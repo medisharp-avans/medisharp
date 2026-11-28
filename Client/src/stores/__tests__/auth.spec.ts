@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 
 // De echte api-module importeert de router; vervang hem door een simpele mock.
 vi.mock('@/services/api', () => ({
-  default: { post: vi.fn() },
+  default: { post: vi.fn<() => void>() },
 }))
 
 import api from '@/services/api'

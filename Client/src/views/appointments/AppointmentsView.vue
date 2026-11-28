@@ -1,13 +1,10 @@
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import axios from 'axios'
 import { useCreate } from '@/composables/api/useCreate'
 import { useFetch } from '@/composables/api/useFetch'
 
-const { create, loading } = useCreate(
-  '/api/appointments',
-  { skipErrorRedirect: true },
-)
+const { create, loading } = useCreate('/api/appointments', { skipErrorRedirect: true })
 
 const { data } = useFetch('api/Patients/search/patients')
 console.log(data)
@@ -25,7 +22,7 @@ const form = ref({
   treatmentCode: '',
 })
 
-const message = ref(null)
+const message = ref<{ type: 'error' | 'success'; text: string } | null>(null)
 
 async function submit() {
   message.value = null
@@ -52,9 +49,10 @@ async function submit() {
 
     message.value = {
       type: 'error',
-      text: axios.isAxiosError(error) && typeof error.response?.data === 'string'
-        ? error.response.data
-        : 'Er is iets misgegaan bij het opslaan van de afspraak.',
+      text:
+        axios.isAxiosError(error) && typeof error.response?.data === 'string'
+          ? error.response.data
+          : 'Er is iets misgegaan bij het opslaan van de afspraak.',
     }
 
     return
@@ -82,16 +80,11 @@ async function submit() {
 
 <template>
   <div class="mx-auto max-w-3xl p-6">
-    <h1 class="mb-6 text-2xl font-semibold">
-      Afspraak aanmaken
-    </h1>
+    <h1 class="mb-6 text-2xl font-semibold">Afspraak aanmaken</h1>
 
     <form @submit.prevent="submit" class="space-y-5">
-
       <div>
-        <label for="patientId" class="block text-sm font-medium">
-          Patiënt ID
-        </label>
+        <label for="patientId" class="block text-sm font-medium"> Patiënt ID </label>
         <input
           id="patientId"
           v-model="form.patientId"
@@ -104,9 +97,7 @@ async function submit() {
       </div>
 
       <div>
-        <label for="specialistId" class="block text-sm font-medium">
-          Specialist ID
-        </label>
+        <label for="specialistId" class="block text-sm font-medium"> Specialist ID </label>
         <input
           id="specialistId"
           v-model="form.specialistId"
@@ -119,9 +110,7 @@ async function submit() {
       </div>
 
       <div>
-        <label for="startTime" class="block text-sm font-medium">
-          Datum en tijd
-        </label>
+        <label for="startTime" class="block text-sm font-medium"> Datum en tijd </label>
         <input
           id="startTime"
           v-model="form.startTime"
@@ -133,9 +122,7 @@ async function submit() {
       </div>
 
       <div>
-        <label for="generalPractitionerId" class="block text-sm font-medium">
-          Huisarts ID
-        </label>
+        <label for="generalPractitionerId" class="block text-sm font-medium"> Huisarts ID </label>
         <input
           id="generalPractitionerId"
           v-model="form.generalPractitionerId"
@@ -148,9 +135,7 @@ async function submit() {
       </div>
 
       <div>
-        <label for="specialism" class="block text-sm font-medium">
-          Specialisme (enumwaarde)
-        </label>
+        <label for="specialism" class="block text-sm font-medium"> Specialisme (enumwaarde) </label>
         <input
           id="specialism"
           v-model="form.specialism"
@@ -177,9 +162,7 @@ async function submit() {
       </div>
 
       <div>
-        <label for="reason" class="block text-sm font-medium">
-          Reden
-        </label>
+        <label for="reason" class="block text-sm font-medium"> Reden </label>
         <textarea
           id="reason"
           v-model="form.reason"
@@ -205,9 +188,7 @@ async function submit() {
       </div>
 
       <div>
-        <label for="urgency" class="block text-sm font-medium">
-          Urgentie
-        </label>
+        <label for="urgency" class="block text-sm font-medium"> Urgentie </label>
         <select
           id="urgency"
           v-model="form.urgency"
@@ -222,9 +203,7 @@ async function submit() {
       </div>
 
       <div>
-        <label for="treatmentCode" class="block text-sm font-medium">
-          Behandelcode
-        </label>
+        <label for="treatmentCode" class="block text-sm font-medium"> Behandelcode </label>
         <input
           id="treatmentCode"
           v-model="form.treatmentCode"
@@ -239,9 +218,11 @@ async function submit() {
         v-if="message"
         data-testid="message"
         :role="message.type === 'error' ? 'alert' : 'status'"
-        :class="message.type === 'error'
-          ? 'rounded-md bg-red-50 p-3 text-red-800'
-          : 'rounded-md bg-green-50 p-3 text-green-800'"
+        :class="
+          message.type === 'error'
+            ? 'rounded-md bg-red-50 p-3 text-red-800'
+            : 'rounded-md bg-green-50 p-3 text-green-800'
+        "
       >
         {{ message.text }}
       </p>
@@ -254,7 +235,6 @@ async function submit() {
       >
         {{ loading ? 'Bezig...' : 'Afspraak aanmaken' }}
       </button>
-
     </form>
   </div>
 </template>
