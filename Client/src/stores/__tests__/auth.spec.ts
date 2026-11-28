@@ -252,7 +252,9 @@ describe('useAuthStore', () => {
 
     it('logt uit als de server de refresh token weigert', async () => {
       storeSession(pastDate())
-      post.mockRejectedValue(Object.assign(new Error('Unauthorized'), { response: { status: 401 } }))
+      post.mockRejectedValue(
+        Object.assign(new Error('Unauthorized'), { response: { status: 401 } }),
+      )
       const auth = useAuthStore()
 
       expect(await auth.refresh()).toBe(false)
