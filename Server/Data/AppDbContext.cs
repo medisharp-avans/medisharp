@@ -24,20 +24,13 @@ namespace Server.Data
         {
             base.OnModelCreating(modelBuilder);
 
+            // Picks up every IEntityTypeConfiguration in Data/Configurations
+            modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+
             // User configuratie: inloggen gaat op e-mailadres, dus die moet uniek zijn
             modelBuilder.Entity<User>(e =>
             {
                 e.HasIndex(u => u.Email).IsUnique();
-            });
-
-            // RefreshToken: opzoeken op hash, verwijderd met de gebruiker
-            modelBuilder.Entity<RefreshToken>(e =>
-            {
-                e.HasIndex(t => t.TokenHash).IsUnique();
-                e.HasOne(t => t.User)
-                    .WithMany()
-                    .HasForeignKey(t => t.UserId)
-                    .OnDelete(DeleteBehavior.Cascade);
             });
 
             // TreatmentCode configuratie
