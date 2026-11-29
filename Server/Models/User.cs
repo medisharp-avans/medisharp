@@ -7,6 +7,8 @@ namespace Server.Models
     {
         public int Id { get; set; }
 
+        [Required] 
+        [StringLength(100)] 
         public string SurName { get; set; } = string.Empty;
 
         public string LastName { get; set; } = string.Empty;
@@ -22,6 +24,9 @@ namespace Server.Models
         public bool IsActive { get; set; } = true;
 
         public bool IsLockedOut { get; set; } = false;
+
+        /// <summary>Moment of the last successful login (UTC).</summary>
+        public DateTime? LastLoginAt { get; set; }
 
         public Patient? PatientDetails { get; set; }
 

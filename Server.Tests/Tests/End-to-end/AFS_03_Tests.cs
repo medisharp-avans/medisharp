@@ -71,18 +71,17 @@ namespace Server.Tests.Tests.EndToEnd
                 WindowEnd);
         }
 
-        private static void LoginAs(IWebDriver driver, string username)
+        private static void LoginAs(IWebDriver driver, string email)
         {
-            // new LoginPage(driver).LoginAs(username);
-            _ = driver; // Discards keep the parameters until the login page exists.
-            _ = username;
+            // new LoginPage(driver).LoginAs(email);
         }
 
         private static Task<PlanAppointmentPage> OpenPlanningAsync(
             IWebDriver driver,
-            string staffUser)
+            string staffEmail)
         {
-            LoginAs(driver, staffUser);
+            LoginAs(driver, staffEmail);
+
             var plan = new PlanAppointmentPage(driver).Open();
             return Task.FromResult(plan);
         }
@@ -126,7 +125,7 @@ namespace Server.Tests.Tests.EndToEnd
                 await AfsAppointmentsQueries.CountReferralsOfPatientAsync(Jan);
 
             var plan =
-                await OpenPlanningAsync(Driver, "medewerker.a");
+                await OpenPlanningAsync(Driver, "medewerker.a@test.nl");
 
             Book(plan, Jan);
 
@@ -147,7 +146,7 @@ namespace Server.Tests.Tests.EndToEnd
                 Piet, DeVries, FirstSlot);
 
             var plan =
-                await OpenPlanningAsync(Driver, "medewerker.a");
+                await OpenPlanningAsync(Driver, "medewerker.a@test.nl");
 
             Book(plan, Jan);
 
@@ -179,8 +178,8 @@ namespace Server.Tests.Tests.EndToEnd
         {
             Assert.AreEqual(0, await AfsAppointmentsQueries.CountReferralsOfPatientAsync(Piet));
 
-            var plan = await OpenPlanningAsync(Driver, "medewerker.a");
-            Book(plan, Piet);
+            var plan =
+                await OpenPlanningAsync(Driver, "medewerker.a@test.nl");
 
             Assert.IsTrue(plan.HasSuccessMessage, plan.Message);
             Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsOfPatientAsync(Piet));
@@ -199,9 +198,9 @@ namespace Server.Tests.Tests.EndToEnd
             await AfsAppointmentsQueries.CreateAppointmentAsync(Jan, DeVries, earlier);
 
             var referralsBefore = await AfsAppointmentsQueries.CountReferralsOfPatientAsync(Jan);
-            var plan = await OpenPlanningAsync(Driver, "medewerker.a");
 
-            Book(plan, Jan);
+            var plan =
+                await OpenPlanningAsync(Driver, "medewerker.a@test.nl");
 
             Assert.IsTrue(plan.HasSuccessMessage, plan.Message);
             Assert.AreEqual(2, await AfsAppointmentsQueries.CountAppointmentsOfPatientAsync(Jan));
@@ -214,6 +213,7 @@ namespace Server.Tests.Tests.EndToEnd
         public async Task TC_AFS_03_2_3_Backend_AccepteertAfspraakZonderVerwijzingEnMaaktErEenAan()
         {
             Driver.Navigate().GoToUrl(TestSettings.ClientUrl);
+            //LoginAs(Driver, "medewerker.a@test.nl");
 
             var response = await PostAsync(Driver, Piet, DeVries);
 
@@ -235,8 +235,11 @@ namespace Server.Tests.Tests.EndToEnd
         {
             using var driverB = ExtraBrowser.Start();
 
-            var planA = await OpenPlanningAsync(Driver, "medewerker.a");
-            var planB = await OpenPlanningAsync(driverB, "medewerker.b");
+            var planA =
+                await OpenPlanningAsync(Driver, "medewerker.a@test.nl");
+
+            var planB =
+                await OpenPlanningAsync(driverB, "medewerker.b@test.nl");
 
             planA.FillForm(Jan, Specialism.KNO, DeVries);
             planB.FillForm(Piet, Specialism.KNO, DeVries);
@@ -264,7 +267,8 @@ namespace Server.Tests.Tests.EndToEnd
             await AfsAppointmentsQueries.BlockAllSpecialistsForWindowAsync(
                 Specialism.KNO, WindowStart, WindowEnd);
 
-            var plan = await OpenPlanningAsync(Driver, "medewerker.a");
+            var plan =
+                await OpenPlanningAsync(Driver, "medewerker.a@test.nl");
             plan.FillForm(Jan, Specialism.KNO, DeVries);
 
             // Act 1: eerste poging mislukt
@@ -295,7 +299,9 @@ namespace Server.Tests.Tests.EndToEnd
         [TestMethod, TestCategory("TC-AFS-03_4_1")]
         public async Task TC_AFS_03_4_1_Afsprakenpagina_ToontAlleBenodigdeFormuliervelden()
         {
-            var plan = await OpenPlanningAsync(Driver, "medewerker.a");
+            // Arrange
+            var plan =
+                await OpenPlanningAsync(Driver, "medewerker.a@test.nl");
 
             Assert.AreEqual("patient", plan.CurrentStepId);
             Assert.IsTrue(plan.HasField("patient-id"));
@@ -323,7 +329,8 @@ namespace Server.Tests.Tests.EndToEnd
         {
             await AfsAppointmentsQueries.CreateAppointmentAsync(Jan, DeVries, FirstSlot);
 
-            var plan = await OpenPlanningAsync(Driver, "medewerker.a");
+            var plan =
+                await OpenPlanningAsync(Driver, "medewerker.a@test.nl");
             Book(plan, Piet);
 
             Assert.IsTrue(plan.HasSuccessMessage, plan.Message);
@@ -340,8 +347,10 @@ namespace Server.Tests.Tests.EndToEnd
 
             await AfsAppointmentsQueries.CreateAppointmentAsync(Jan, DeVries, FirstSlot);
             await AfsAppointmentsQueries.CreateAppointmentAsync(Piet, DeVries, afterSlot);
+            // Act
+            var planPiet =
+                await OpenPlanningAsync(Driver, "medewerker.a@test.nl");
 
-            var plan = await OpenPlanningAsync(Driver, "medewerker.a");
             Book(plan, Anna);
 
             Assert.IsTrue(plan.HasSuccessMessage, plan.Message);
@@ -365,6 +374,9 @@ namespace Server.Tests.Tests.EndToEnd
 
             Driver.Navigate().GoToUrl(TestSettings.ClientUrl);
             driverB.Navigate().GoToUrl(TestSettings.ClientUrl);
+
+            //LoginAs(Driver, "medewerker.a@test.nl");
+            //LoginAs(driverB, "medewerker.b@test.nl");
 
             for (var run = 1; run <= 10; run++)
             {
@@ -406,7 +418,8 @@ namespace Server.Tests.Tests.EndToEnd
             await AfsAppointmentsQueries.BlockSpecialistExternalAsync(DeVries, WindowStart, WindowEnd);
 
             var referralsBefore = await AfsAppointmentsQueries.CountReferralsAsync();
-            var plan = await OpenPlanningAsync(Driver, "medewerker.a");
+            var plan =
+                await OpenPlanningAsync(Driver, "medewerker.a@test.nl");
 
             Book(plan, Jan);
 
@@ -423,7 +436,8 @@ namespace Server.Tests.Tests.EndToEnd
                 DeVries, FirstSlot, FirstSlot.Date.AddHours(17));
 
             var expectedSlot = NextWorkdaySlot(FirstSlot);
-            var plan = await OpenPlanningAsync(Driver, "medewerker.a");
+            var planJan =
+                await OpenPlanningAsync(Driver, "medewerker.a@test.nl");
 
             Book(plan, Jan);
 
@@ -440,6 +454,7 @@ namespace Server.Tests.Tests.EndToEnd
 
             var referralsBefore = await AfsAppointmentsQueries.CountReferralsAsync();
             Driver.Navigate().GoToUrl(TestSettings.ClientUrl);
+            //LoginAs(Driver, "medewerker.a@test.nl");
 
             var response = await PostAsync(Driver, Jan, DeVries);
 
