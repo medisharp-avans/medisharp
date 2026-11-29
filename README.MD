@@ -214,7 +214,10 @@ The Dokploy project `Medisharp` has two environments, `staging` and `production`
    ASPNETCORE_ENVIRONMENT=Staging   # production: Production
    MSSQL_SA_PASSWORD=<a long, strong password, different per environment>
    MSSQL_DB_NAME=Medisharp
+   JWT_KEY=<at least 32 random characters, different per environment>
    ```
+
+   Use a different `JWT_KEY` on staging and production. With the same key, a login token from staging would also be accepted by production.
 
 3. **Domains** tab → **Add Domain**: **Service Name** `client`, **Host** your staging or production host, **Path** `/`, **Container Port** `80`, **HTTPS** on with Let's Encrypt. Dokploy adds the Traefik labels and the `dokploy-network` for you.
 4. **Advanced** tab: leave **Run Command** empty.
@@ -231,7 +234,7 @@ Settings → Environments. The jobs in `docker.yml` read their values from these
 - `DOKPLOY_URL` is the address of the Dokploy dashboard, without a trailing `/`.
 - `DOKPLOY_COMPOSE_ID` is the last part of the URL of the Compose service in Dokploy, after `/services/compose/`.
 
-The database password and other runtime settings live only in Dokploy, not in GitHub.
+The database password, the JWT key and other runtime settings live only in Dokploy, not in GitHub.
 
 ### 2.6 Rolling back
 
@@ -248,6 +251,7 @@ Every build stays in GHCR as `sha-<commit>`. To go back, run the **Build and dep
   ```
 
 - **Changing the SA password:** the password is saved inside the database the first time the volume is created. Changing `MSSQL_SA_PASSWORD` later does **not** change the real password. Change it in SQL Server first (`ALTER LOGIN sa WITH PASSWORD = '...'`), then update the variable in Dokploy and redeploy.
+- **Changing the JWT key:** update `JWT_KEY` in Dokploy and redeploy. Every token signed with the old key stops working, so all users have to log in again.
 - **HTTPS redirect.** `Program.cs` calls `UseHttpsRedirection()`, but the server container only listens on HTTP 8080 behind nginx and Traefik. That is fine, but ASP.NET logs a warning that it cannot find the HTTPS port.
 
 ---
@@ -277,19 +281,25 @@ MSSQL_PORT=1433
 
 ### 3.2 Production (`docker-compose.prod.yml`)
 
-| Variable            | Required | Default                                      | Description                                                                                                 |
-| ------------------- | -------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `MSSQL_SA_PASSWORD` | **Yes**  | none, the deploy stops if it is missing      | Password of the `sa` user. Also used in the server's connection string.                                     |
-| `MSSQL_DB_NAME`     | No       | `Medisharp`                                  | Name of the database the server connects to.                                                                |
-| `CLIENT_PORT`       | No       | `80`                                         | Host port for the website. **On Dokploy, set this to a free port such as `8085`**, because Traefik uses 80. |
-| `MSSQL_IMAGE`       | No       | `mcr.microsoft.com/mssql/server:2022-latest` | SQL Server Docker image.                                                                                    |
-| `MSSQL_PRODUCT_ID`  | No       | `Express`                                    | SQL Server edition. Express is free for production. Other editions need a license.                          |
+Used for staging and production on Dokploy, and locally with `docker-compose.build.yml`.
+
+| Variable                 | Required | Default                                      | Description                                                                                           |
+| ------------------------ | -------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `MSSQL_SA_PASSWORD`      | **Yes**  | none, the deploy stops if it is missing      | Password of the `sa` user. Also used in the server's connection string.                               |
+| `JWT_KEY`                | **Yes**  | none, the deploy stops if it is missing      | Secret key that signs the login tokens (JWT). At least 32 characters, e.g. `openssl rand -base64 48`. |
+| `IMAGE_TAG`              | No       | `production`                                 | Which images to run: `staging` or `production` on Dokploy.                                            |
+| `ASPNETCORE_ENVIRONMENT` | No       | `Production`                                 | `Staging` on staging, `Production` on production.                                                     |
+| `MSSQL_DB_NAME`          | No       | `Medisharp`                                  | Name of the database the server connects to.                                                          |
+| `MSSQL_IMAGE`            | No       | `mcr.microsoft.com/mssql/server:2022-latest` | SQL Server Docker image.                                                                              |
+| `MSSQL_PRODUCT_ID`       | No       | `Express`                                    | SQL Server edition. Express is free for production. Other editions need a license.                    |
+| `CLIENT_PORT`            | No       | `8080`                                       | Only locally (`docker-compose.build.yml`): port on your machine for the website.                      |
 
 Example `.env.prod` for running locally:
 
 ```env
 MSSQL_SA_PASSWORD=ChangeMe-Use-A-Long-Random-Password-123!
 MSSQL_DB_NAME=Medisharp
+JWT_KEY=<output of: openssl rand -base64 48>
 ASPNETCORE_ENVIRONMENT=Production
 CLIENT_PORT=8080
 ```
@@ -301,17 +311,10 @@ SQL Server will not start if the `sa` password is too weak. It must:
 - be at least **8 characters** long, and
 - contain characters from at least **three** of these four groups: uppercase letters, lowercase letters, digits, symbols.
 
-Avoid `;` in the password, because it breaks the connection string. Avoid `$`, because Compose reads it as the start of a variable (write `$$` if you really need one).
+Avoid `;` in the password, because it breaks the connection string. Avoid `$`, because Compose reads it as the start of a variable (write `$$` if you really need one). The `$` rule applies to `JWT_KEY` too. `openssl rand -base64` never produces a `$`.
 
 ### 3.4 Variables the server receives
 
 Apart from `ASPNETCORE_ENVIRONMENT`, you do not set these in `.env`. `docker-compose.prod.yml` builds them for the server container:
 
 | Variable                               | Value                                                                                                            |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `ASPNETCORE_ENVIRONMENT`               | `${ASPNETCORE_ENVIRONMENT}` (default `Production`)                                                               |
-| `ASPNETCORE_HTTP_PORTS`                | `8080`                                                                                                           |
-| `ConnectionStrings__DefaultConnection` | `Server=db,1433;Database=${MSSQL_DB_NAME};User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;` |
-| `Jwt__Key`                             | `${JWT_KEY}`                                                                                                     |
-
-In code you read the connection string with `builder.Configuration.GetConnectionString("DefaultConnection")`.
