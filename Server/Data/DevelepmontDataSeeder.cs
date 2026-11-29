@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Server.Data;
 using Server.Models;
 using Server.Models.Enums;
@@ -18,8 +19,15 @@ namespace Server.Services;
 /// </summary>
 public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : IHostedService
 {
+    // Seed users are recognised by their email address: dev-{name}@example.test
     private const string UserEmailPrefix = "dev-";
+    private const string UserEmailDomain = "@example.test";
     private const string TreatmentCodePrefix = "DEV-";
+
+    /// <summary>Password of every seeded user, e.g. log in as "dev-seed-huisarts" (development only).</summary>
+    public const string DevPassword = "DevWachtwoord123!";
+
+    private static readonly PasswordHasher<User> PasswordHasher = new();
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
@@ -172,7 +180,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         CancellationToken cancellationToken)
     {
         var seededUserIds = await db.Users
-            .Where(u => u.Email.StartsWith("dev-"))
+            .Where(u => u.Email.StartsWith(UserEmailPrefix) && u.Email.EndsWith(UserEmailDomain))
             .Select(u => u.Id)
             .ToListAsync(cancellationToken);
 
@@ -278,8 +286,8 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         SurName = surName,
         LastName = lastName,
         FullName = $"{surName} {lastName}",
-        Email = $"dev-{name}@example.test",
-        PasswordHash = $"DEV-ONLY-random-password-hash-{number:00}",
+        Email = $"{UserEmailPrefix}{name}{UserEmailDomain}",
+        PasswordHash = PasswordHasher.HashPassword(null!, DevPassword),
         Role = role,
         IsActive = true
     };

@@ -1,6 +1,8 @@
 ﻿using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
 using Server.Data;
+﻿using Microsoft.AspNetCore.Identity;
+using Server.Models;
 using Server.Services.InterFaces;
 
 namespace Server.Services
@@ -26,6 +28,9 @@ namespace Server.Services
             services.AddScoped<IAgendaService, CalendarSyncService>();
             services.AddScoped<IAppointmentService, AppointmentService>();
             services.AddScoped<IPlanningService, PlanningService>();
+
+            services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
+            services.AddScoped<IAuthService, AuthService>();
             return services;
         }
     }

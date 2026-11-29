@@ -13,6 +13,16 @@ const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 })
 
+// Stuur het JWT (gezet door de auth store na inloggen) mee met elke request.
+api.interceptors.request.use((config) => {
+  let token: string | null = null
+  try {
+    token = sessionStorage.getItem('jwt_token')
+  } catch {}
+  if (token) config.headers.Authorization = `Bearer ${token}`
+  return config
+})
+
 api.interceptors.response.use(
   (response) => response,
   (error: unknown) => {

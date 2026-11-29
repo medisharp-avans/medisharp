@@ -156,6 +156,9 @@ jobs:
       # If AppServer started the API itself, the 'Tests' launch profile would point it at LocalDB,
       # which does not exist on Linux; '--no-launch-profile' keeps the connection string from 'env' above.
       - name: Start API and client
+        env:
+          # Read by Vite. Without it the client calls its default API URL (port 7004), which does not run here.
+          VITE_API_URL: https://localhost:5071
         run: |
           ASPNETCORE_ENVIRONMENT=Development dotnet run --project Server --no-build -c Release \
             --no-launch-profile --urls https://localhost:5071 > api.log 2>&1 &

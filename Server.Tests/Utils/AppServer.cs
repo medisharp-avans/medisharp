@@ -91,6 +91,8 @@ namespace Server.Tests.Utils
             // The output must be read, otherwise the app blocks once the output buffer is full
             process.OutputDataReceived += (_, e) => KeepLast(lastOutput, e.Data);
             process.ErrorDataReceived += (_, e) => KeepLast(lastOutput, e.Data);
+            // Vite passes this on to the client, so the client calls the test API instead of its default API URL
+            process.StartInfo.Environment["VITE_API_URL"] = TestSettings.ApiUrl;
             process.Start();
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();

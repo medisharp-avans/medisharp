@@ -33,3 +33,20 @@ export interface TreatmentCode {
   code: string
   description: string
 }
+
+/** GET /api/timeslots?specialism=KNO&treatmentCode=KNO002&from=2027-01-11&days=14 */
+export interface TimeSlot {
+  specialistId: number
+  specialistName: string
+  /** ISO zonder tijdzone, bijvoorbeeld 2027-01-12T10:00:00 */
+  startTime: string
+}
+
+/** GET /api/referrals */
+export interface ReferralListItem {
+  id: number
+  patientName: string
+  specialism: Specialism
+  urgency: string
+  status: string
+}
