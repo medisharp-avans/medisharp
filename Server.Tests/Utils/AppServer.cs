@@ -45,7 +45,7 @@ namespace Server.Tests.Utils
             // without a shell on Windows. Run 'npm install' in Client once before the first test run.
             var port = new Uri(TestSettings.ClientUrl).Port.ToString();
             await StartAsync("Client", TestSettings.ClientUrl, Path.Combine(root, "Client"),
-                "node", [Path.Combine("node_modules", "vite", "bin", "vite.js"), "--port", port, "--strictPort"]);
+                "node", [Path.Combine("node_modules", "vite", "bin", "vite.js"), "--mode", "test", "--port", port, "--strictPort"]);
 
             _isStarted = true;
         }
@@ -91,6 +91,8 @@ namespace Server.Tests.Utils
             // The output must be read, otherwise the app blocks once the output buffer is full
             process.OutputDataReceived += (_, e) => KeepLast(lastOutput, e.Data);
             process.ErrorDataReceived += (_, e) => KeepLast(lastOutput, e.Data);
+            // Vite passes this on to the client, so the client calls the test API instead of its default API URL
+            process.StartInfo.Environment["VITE_API_URL"] = TestSettings.ApiUrl;
             process.Start();
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();

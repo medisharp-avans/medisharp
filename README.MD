@@ -277,17 +277,13 @@ MSSQL_PORT=1433
 
 ### 3.2 Production (`docker-compose.prod.yml`)
 
-Used for staging and production on Dokploy, and locally with `docker-compose.build.yml`.
-
-| Variable                 | Required | Default                                      | Description                                                                               |
-| ------------------------ | -------- | -------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `MSSQL_SA_PASSWORD`      | **Yes**  | none, the deploy stops if it is missing      | Password of the `sa` user. Also used in the server's connection string.                   |
-| `IMAGE_TAG`              | No       | `production`                                 | Which images to run: `staging` or `production` on Dokploy.                                |
-| `ASPNETCORE_ENVIRONMENT` | No       | `Production`                                 | `Staging` on staging, `Production` on production.                                         |
-| `MSSQL_DB_NAME`          | No       | `Medisharp`                                  | Name of the database the server connects to.                                              |
-| `MSSQL_IMAGE`            | No       | `mcr.microsoft.com/mssql/server:2022-latest` | SQL Server Docker image.                                                                  |
-| `MSSQL_PRODUCT_ID`       | No       | `Express`                                    | SQL Server edition. Express is free for production. Other editions need a license.        |
-| `CLIENT_PORT`            | No       | `8080`                                       | Only locally (`docker-compose.build.yml`): port on your machine for the website.          |
+| Variable            | Required | Default                                      | Description                                                                                                 |
+| ------------------- | -------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `MSSQL_SA_PASSWORD` | **Yes**  | none, the deploy stops if it is missing      | Password of the `sa` user. Also used in the server's connection string.                                     |
+| `MSSQL_DB_NAME`     | No       | `Medisharp`                                  | Name of the database the server connects to.                                                                |
+| `CLIENT_PORT`       | No       | `80`                                         | Host port for the website. **On Dokploy, set this to a free port such as `8085`**, because Traefik uses 80. |
+| `MSSQL_IMAGE`       | No       | `mcr.microsoft.com/mssql/server:2022-latest` | SQL Server Docker image.                                                                                    |
+| `MSSQL_PRODUCT_ID`  | No       | `Express`                                    | SQL Server edition. Express is free for production. Other editions need a license.                          |
 
 Example `.env.prod` for running locally:
 
@@ -316,5 +312,6 @@ Apart from `ASPNETCORE_ENVIRONMENT`, you do not set these in `.env`. `docker-com
 | `ASPNETCORE_ENVIRONMENT`               | `${ASPNETCORE_ENVIRONMENT}` (default `Production`)                                                               |
 | `ASPNETCORE_HTTP_PORTS`                | `8080`                                                                                                           |
 | `ConnectionStrings__DefaultConnection` | `Server=db,1433;Database=${MSSQL_DB_NAME};User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;` |
+| `Jwt__Key`                             | `${JWT_KEY}`                                                                                                     |
 
 In code you read the connection string with `builder.Configuration.GetConnectionString("DefaultConnection")`.
