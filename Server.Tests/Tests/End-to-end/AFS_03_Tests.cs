@@ -329,7 +329,8 @@ namespace Server.Tests.Tests.EndToEnd
         {
             await AfsAppointmentsQueries.CreateAppointmentAsync(Jan, DeVries, FirstSlot);
 
-            var plan = await OpenPlanningAsync(Driver, "medewerker.a");
+            var plan =
+                await OpenPlanningAsync(Driver, "medewerker.a@test.nl");
             Book(plan, Piet);
 
             Assert.IsTrue(plan.HasSuccessMessage, plan.Message);
@@ -452,7 +453,6 @@ namespace Server.Tests.Tests.EndToEnd
 
             var referralsBefore = await AfsAppointmentsQueries.CountReferralsAsync();
             Driver.Navigate().GoToUrl(TestSettings.ClientUrl);
-
             //LoginAs(Driver, "medewerker.a@test.nl");
 
             var response = await PostAsync(Driver, Jan, DeVries);
