@@ -197,7 +197,7 @@ The compose file has no `build:` settings, so Dokploy never builds on the server
 - A server (VPS) with Dokploy installed. Two SQL Servers (staging and production) need about **4 GB RAM** together.
 - A domain name with `A` records for the staging and production hosts pointing to the server's IP.
 - The GHCR packages `medisharp-server` and `medisharp-client` must be public, or ghcr.io must be added as a registry in Dokploy.
-- A Dokploy API key (Settings → Profile → API/CLI) for GitHub Actions.
+- The deploy webhook URL of each Dokploy Compose service (see section 2.5). GitHub Actions calls it to start a deploy, so no Dokploy API key is needed.
 
 ### 2.4 Dokploy: one Compose service per environment
 
@@ -226,13 +226,14 @@ The Dokploy project `Medisharp` has two environments, `staging` and `production`
 
 Settings → Environments. The jobs in `docker.yml` read their values from these environments:
 
-| GitHub environment | Dokploy environment | Deployment branches | Protection          | Secret             | Variables                                                        |
-| ------------------ | ------------------- | ------------------- | ------------------- | ------------------ | ---------------------------------------------------------------- |
-| `acceptance`       | `staging`           | `main`              | none                | `DOKPLOY_API_KEY`  | `DOKPLOY_URL`, `DOKPLOY_COMPOSE_ID` (ID of the staging service)  |
-| `production`       | `production`        | `main`              | required reviewers  | `DOKPLOY_API_KEY`  | `DOKPLOY_URL`, `DOKPLOY_COMPOSE_ID` (ID of the production service) |
+| GitHub environment | Dokploy environment | Deployment branches | Protection                              | Secret                |
+| ------------------ | ------------------- | ------------------- | --------------------------------------- | --------------------- |
+| `acceptance`       | `staging`           | `main`              | none                                    | `DOKPLOY_WEBHOOK_URL` |
+| `production`       | `production`        | `main`              | required reviewers, prevent self-review | `DOKPLOY_WEBHOOK_URL` |
 
-- `DOKPLOY_URL` is the address of the Dokploy dashboard, without a trailing `/`.
-- `DOKPLOY_COMPOSE_ID` is the last part of the URL of the Compose service in Dokploy, after `/services/compose/`.
+- `DOKPLOY_WEBHOOK_URL` is the **Webhook URL** on the **Deployments** tab of the Compose service in Dokploy (`https://<dokploy>/api/deploy/compose/<token>`). Each environment gets the URL of its own service: `acceptance` the one of `medisharp-staging`, `production` the one of `medisharp`.
+- Store it as a **secret**, not as a variable. Anyone who has the URL can start a deploy without logging in.
+- Because of *prevent self-review*, the person who merged into `main` cannot approve the production job. Another reviewer has to do it.
 
 The database password, the JWT key and other runtime settings live only in Dokploy, not in GitHub.
 
