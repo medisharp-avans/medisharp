@@ -348,7 +348,7 @@ namespace Server.Tests.Tests.EndToEnd
             await AfsAppointmentsQueries.CreateAppointmentAsync(Jan, DeVries, FirstSlot);
             await AfsAppointmentsQueries.CreateAppointmentAsync(Piet, DeVries, afterSlot);
 
-            var planPiet =
+            var plan =
                 await OpenPlanningAsync(Driver, "medewerker.a@test.nl");
             Book(plan, Anna);
 

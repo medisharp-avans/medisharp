@@ -12,7 +12,7 @@ using Server.Models.Enums;
 using Server.Repositories.InterFaces;
 using Server.Services;
 
-namespace Server.Tests.Unit
+namespace Server.Tests.Tests.Unit
 {
     [TestClass]
     public class AuthServiceTests
