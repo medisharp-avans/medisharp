@@ -2,11 +2,13 @@
 
 Medisharp is made of three parts:
 
-| Folder      | What it is   | Tech                      |
-| ----------- | ------------ | ------------------------- |
-| `Client/`   | Web frontend | Vue 3, Vite, TypeScript   |
-| `Server/`   | REST API     | ASP.NET Core (.NET 10)    |
-| `Database/` | SQL scripts  | Microsoft SQL Server 2022 |
+| Folder          | What it is                                         | Tech                                             |
+| --------------- | -------------------------------------------------- | ------------------------------------------------ |
+| `Client/`       | Web frontend                                       | Vue 3, Vite, TypeScript                          |
+| `Server/`       | REST API and database model                        | ASP.NET Core (.NET 10), EF Core, SQL Server 2022 |
+| `Server.Tests/` | Unit, integration and end-to-end tests for the API | MSTest, Selenium                                 |
+
+The database schema lives in the EF Core migrations in `Server/Migrations`. The server applies new migrations itself when it starts, so you never run SQL scripts by hand. (`Database/index.sql` is no longer used.)
 
 There are two compose files:
 
@@ -67,26 +69,39 @@ docker compose logs -f mssql_db
 
 SQL Server is now reachable at `localhost,1433` with user `sa` and the password from `.env` (default `Medisharp@123`).
 
-Stop the database with `docker compose down`. Your data is kept in the `mssqlsystem` and `mssqluser` volumes. Use `docker compose down -v` to wipe it.
+Stop the database with `docker compose down`. Your data is kept in the `mssqlsystem` volume. Use `docker compose down -v` to wipe it.
 
 ### 1.5 Run the server (API)
 
+The server needs a connection string and refuses to start without one. Store it with `dotnet user-secrets`, so the password stays out of Git (`Server.csproj` already has a `UserSecretsId`). Use the password from your `.env`:
+
 ```sh
 cd Server
-dotnet restore
-dotnet run --launch-profile http
-```
-
-The API runs at <http://localhost:5174>. Try <http://localhost:5174/weatherforecast>. In Development mode the OpenAPI document is at <http://localhost:5174/openapi/v1.json>.
-
-To point the server at the dev database, add a connection string to `Server/appsettings.Development.json` (or use `dotnet user-secrets` so the password stays out of Git):
-
-```sh
-dotnet user-secrets init
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost,1433;Database=Medisharp;User Id=sa;Password=Medisharp@123;TrustServerCertificate=True;"
 ```
 
-You can also open `Server/Server.slnx` in Visual Studio and press F5.
+Trust the ASP.NET development certificate once, then start the API with the `https` profile:
+
+```sh
+dotnet dev-certs https --trust
+dotnet run --launch-profile https
+```
+
+The API runs at <https://localhost:7004> (and <http://localhost:5174>). The client calls `https://localhost:7004` by default, so use the `https` profile. Swagger UI is at <https://localhost:7004/swagger>.
+
+What happens on startup:
+
+- **Migrations:** pending EF Core migrations are applied to the database, so a fresh database gets all tables automatically.
+- **Test data (Development only):** `DevelopmentDataSeeder` (`Server/Data/DevelepmontDataSeeder.cs`) fills the database with fictitious users, patients, referrals and an appointment, and removes them again when the server stops. You can log in as `dev-seed-huisarts`; the password is the constant `DevPassword` in that file.
+- **JWT:** in Development the signing key comes from `appsettings.Development.json`. That key is for local use only.
+
+New migration after changing a model (needs the `dotnet-ef` tool: `dotnet tool install --global dotnet-ef`):
+
+```sh
+dotnet ef migrations add <DescriptiveName>
+```
+
+You can also open `Server/Server.slnx` in Visual Studio, pick the `https` profile and press F5.
 
 ### 1.6 Run the client (frontend)
 
@@ -98,25 +113,22 @@ npm run dev
 
 The app runs at <http://localhost:5173>.
 
-In production nginx sends every `/api/...` request to the server (see `Client/nginx.conf`). To get the same behaviour in development, add a proxy to `Client/vite.config.ts`:
+The client sends its API calls to `VITE_API_URL`, with `https://localhost:7004` as the default (see `Client/src/services/api.ts`). To use another address, put it in `Client/.env.local` (ignored by Git):
 
-```ts
-server: {
-  proxy: {
-    '/api': {
-      target: 'http://localhost:5174',
-      rewrite: (path) => path.replace(/^\/api/, ''),
-    },
-  },
-},
+```env
+VITE_API_URL=https://localhost:5071
 ```
+
+The server only accepts browser requests (CORS) from <http://localhost:5173>, so keep the client on that port. In the Docker image `VITE_API_URL` is `/` (set in `Client/Dockerfile`), so the browser calls `/api/...` on the same site and nginx forwards those requests to the server unchanged (see `Client/nginx.conf`). API paths in the client therefore always start with `/api/`, matching the `api/...` routes of the controllers.
 
 Other useful commands:
 
 | Command                   | What it does                                                    |
 | ------------------------- | --------------------------------------------------------------- |
 | `npm run build`           | Type-check and build for production                             |
+| `npm run type-check`      | Type-check only, with `vue-tsc`                                 |
 | `npm run test:unit`       | Run unit tests with Vitest (watch mode)                         |
+| `npm run test:ci`         | Run unit tests once, without watch mode                         |
 | `npm run test:coverage`   | Run unit tests once with a coverage report in `coverage/`       |
 | `npm run test:lighthouse` | Run Lighthouse CI on every route (needs `npm run build` first)  |
 | `npm run test:a11y`       | Run axe accessibility checks on every route (needs a build too) |
@@ -139,7 +151,26 @@ Both commands start their own preview server on <http://localhost:4173>, so that
 
 Both checks use your installed Google Chrome. The Lighthouse thresholds live in `lighthouserc.cjs`; the coverage settings live in `vitest.config.ts`. In CI the same checks run in the `client` and `client-quality` jobs, and the reports are uploaded as artifacts on the workflow run.
 
-### 1.7 Optional: test the production setup locally
+### 1.7 Run the server tests
+
+`Server.Tests` holds three kinds of tests: `Tests/Unit`, `Tests/Integration` (against a real database) and `Tests/End-to-end` (Selenium in Chrome).
+
+The tests read their database from `Server.Tests/appsettings.test.json`: SQL Server LocalDB on Windows. Without LocalDB, point them at the Docker database with an environment variable. The database name must end with `Test`, because the tests wipe it.
+
+```sh
+# PowerShell, only without LocalDB:
+$env:ConnectionStrings__DefaultConnection = "Server=localhost,1433;Database=Medisharp_Test;User Id=sa;Password=Medisharp@123;TrustServerCertificate=True;"
+
+# Unit and integration tests (the same as the server job in CI)
+dotnet test Server/Server.slnx --filter "FullyQualifiedName!~Server.Tests.EndToEnd"
+
+# End-to-end tests
+dotnet test Server/Server.slnx --filter "FullyQualifiedName~Server.Tests.EndToEnd"
+```
+
+The end-to-end tests use the API on <https://localhost:5071> (launch profile `Tests`) and the client on <http://localhost:5173>. They start both themselves when they are not running yet. If you start the client yourself, set `VITE_API_URL=https://localhost:5071`. Set `Headless` to `true` in `appsettings.test.json` to run Chrome without a window.
+
+### 1.8 Optional: test the production setup locally
 
 You can run the full production stack on your machine before you deploy. `docker-compose.build.yml` adds the `build:` settings and a local port, so the images are built from your code instead of pulled from GHCR:
 
@@ -159,7 +190,7 @@ The site is served at `http://localhost:${CLIENT_PORT}` (default port 8080).
 GitHub Actions builds the images once. Dokploy only runs them. Production never gets its own build: it gets the exact images that were tested on staging.
 
 ```text
-PR into development or main ──► CI (.github/workflows/ci.yml): lint, unit tests, end-to-end tests
+PR into development or main ──► CI (.github/workflows/ci.yml): lint, unit tests, Lighthouse/axe, server tests, end-to-end tests
 
 merge into main ──► .github/workflows/docker.yml
                     1. build-and-push     build server + client, push to GHCR as :main and :sha-<commit>
@@ -188,7 +219,7 @@ Internet ──► Dokploy (Traefik) ──► client (nginx :80) ──/api/─
 
 - **db** runs SQL Server 2022 (Express edition by default). Data is stored in the `mssql_data` volume. It has a health check.
 - **server** is the image `ghcr.io/medisharp-avans/medisharp-server:${IMAGE_TAG}`. It listens on port 8080 inside Docker and is not exposed to the internet.
-- **client** is the image `ghcr.io/medisharp-avans/medisharp-client:${IMAGE_TAG}`. nginx serves the Vue app and proxies `/api/*` to the server.
+- **client** is the image `ghcr.io/medisharp-avans/medisharp-client:${IMAGE_TAG}`. nginx serves the Vue app and proxies `/api/*` to the server, keeping the `/api` prefix. The app is built with `VITE_API_URL=/`, so it calls the API on its own domain.
 
 The compose file has no `build:` settings, so Dokploy never builds on the server. `pull_policy: always` makes every deploy fetch the newest image for the tag. Only the client needs a public domain.
 
@@ -219,7 +250,7 @@ The Dokploy project `Medisharp` has two environments, `staging` and `production`
 
    Use a different `JWT_KEY` on staging and production. With the same key, a login token from staging would also be accepted by production.
 
-3. **Domains** tab → **Add Domain**: **Service Name** `client`, **Host** your staging or production host, **Path** `/`, **Container Port** `80`, **HTTPS** on with Let's Encrypt. Dokploy adds the Traefik labels and the `dokploy-network` for you.
+3. **Domains** tab → **Add Domain**: **Service Name** `client`, **Host** your staging or production host, **Path** `/`, **Container Port** `80`, **HTTPS** on with Let's Encrypt. Dokploy adds the Traefik labels and the `dokploy-network` for you. The DNS record must exist before Dokploy accepts the host. If the record goes through the Cloudflare proxy (orange cloud), Let's Encrypt may fail to issue a certificate: set the record to *DNS only*, or set the certificate to *None* in Dokploy and Cloudflare's SSL/TLS mode to *Full*.
 4. **Advanced** tab: leave **Run Command** empty.
 
 ### 2.5 GitHub: environments, secrets and variables
@@ -253,7 +284,9 @@ Every build stays in GHCR as `sha-<commit>`. To go back, run the **Build and dep
 
 - **Changing the SA password:** the password is saved inside the database the first time the volume is created. Changing `MSSQL_SA_PASSWORD` later does **not** change the real password. Change it in SQL Server first (`ALTER LOGIN sa WITH PASSWORD = '...'`), then update the variable in Dokploy and redeploy.
 - **Changing the JWT key:** update `JWT_KEY` in Dokploy and redeploy. Every token signed with the old key stops working, so all users have to log in again.
-- **HTTPS redirect.** `Program.cs` calls `UseHttpsRedirection()`, but the server container only listens on HTTP 8080 behind nginx and Traefik. That is fine, but ASP.NET logs a warning that it cannot find the HTTPS port.
+- **Database migrations:** the server applies new EF Core migrations every time it starts, so a deploy updates the schema automatically. Check a migration carefully before it reaches `main`: it runs on the staging and production data.
+- **Swagger** is enabled on staging (`ASPNETCORE_ENVIRONMENT=Staging`) and disabled on production.
+- **HTTPS** ends at Traefik. The server only speaks HTTP on port 8080 inside Docker and reads the original scheme and client IP from the `X-Forwarded-*` headers.
 
 ---
 
@@ -269,9 +302,8 @@ All variables are optional.
 | ------------------- | --------------------------------------- | ------------------------------------------------------------------------- |
 | `MSSQL_SA_PASSWORD` | `Medisharp@123`                         | Password of the `sa` user.                                                |
 | `MSSQL_PORT`        | `1433`                                  | Port on your machine for SQL Server. Change it if 1433 is already in use. |
-| `MSSQL_IMAGE`       | `mcr.microsoft.com/mssql/server:latest` | SQL Server Docker image.                                                  |
+| `MSSQL_IMAGE`       | `mcr.microsoft.com/mssql/server:2022-latest` | SQL Server Docker image.                                             |
 | `MSSQL_PRODUCT_ID`  | `Developer`                             | SQL Server edition (`Developer`, `Express`, ...).                         |
-| `MSSQL_CONFIG_DIR`  | `./config/mssql`                        | Folder with `entrypoint.sh` and the `sql/` init scripts.                  |
 
 Example `.env`:
 
@@ -319,3 +351,10 @@ Avoid `;` in the password, because it breaks the connection string. Avoid `$`, b
 Apart from `ASPNETCORE_ENVIRONMENT`, you do not set these in `.env`. `docker-compose.prod.yml` builds them for the server container:
 
 | Variable                               | Value                                                                                                            |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `ASPNETCORE_ENVIRONMENT`               | `${ASPNETCORE_ENVIRONMENT}` (default `Production`)                                                               |
+| `ASPNETCORE_HTTP_PORTS`                | `8080`                                                                                                           |
+| `ConnectionStrings__DefaultConnection` | `Server=db,1433;Database=${MSSQL_DB_NAME};User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;` |
+| `Jwt__Key`                             | `${JWT_KEY}`                                                                                                     |
+
+In code you read the connection string with `builder.Configuration.GetConnectionString("DefaultConnection")` and the JWT settings through `JwtOptions` (section `Jwt`).

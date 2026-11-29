@@ -3,7 +3,7 @@ name: medisharp
 # Used by Dokploy for both acceptance and production.
 # The images are built by GitHub Actions (.github/workflows/docker.yml) and pulled from GHCR.
 # Which image is used comes from IMAGE_TAG in the Dokploy environment (staging or production).
-# To build and run this stack on your own machine, add docker-compose.build.yml (see README 1.7).
+# To build and run this stack on your own machine, add docker-compose.build.yml (see README 1.8).
 
 services:
   db:
