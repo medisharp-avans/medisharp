@@ -53,10 +53,7 @@ namespace Server.Services
 
             // The hash was made with older settings; store it again with the current settings.
             if (result == PasswordVerificationResult.SuccessRehashNeeded)
-            {
-                user.PasswordHash = passwordHasher.HashPassword(user, request.Password);
-                await users.SaveChangesAsync();
-            }
+                await users.UpdatePasswordHashAsync(user, passwordHasher.HashPassword(user, request.Password));
 
             var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
             var challengeId = Guid.NewGuid();
@@ -101,8 +98,7 @@ namespace Server.Services
             if (user is null || !user.IsActive)
                 return null;
 
-            user.LastLoginAt = now;
-            await users.SaveChangesAsync();
+            await users.UpdateLastLoginAsync(user, now);
 
             return await CreateSessionAsync(user, now);
         }
@@ -119,7 +115,7 @@ namespace Server.Services
             // End every session of this user, so the thief cannot continue either.
             if (stored.RevokedAt is not null)
             {
-                await RevokeAllAsync(stored.UserId, now);
+                await refreshTokens.RevokeAllByUserAsync(stored.UserId, now);
                 return null;
             }
 
@@ -127,14 +123,11 @@ namespace Server.Services
                 return null;
 
             // Rotation: the token can be used once.
-            stored.RevokedAt = now;
+            await refreshTokens.RevokeAsync(stored, now);
 
             var user = await users.GetByIdAsync(stored.UserId);
             if (user is null || !user.IsActive)
-            {
-                await refreshTokens.SaveChangesAsync();
                 return null;
-            }
 
             return await CreateSessionAsync(user, now);
         }
@@ -145,8 +138,7 @@ namespace Server.Services
             if (stored is null || stored.RevokedAt is not null)
                 return;
 
-            stored.RevokedAt = timeProvider.GetUtcNow().UtcDateTime;
-            await refreshTokens.SaveChangesAsync();
+            await refreshTokens.RevokeAsync(stored, timeProvider.GetUtcNow().UtcDateTime);
         }
 
         public async Task<AuthUserDTO?> GetCurrentUserAsync(int userId)
@@ -159,22 +151,11 @@ namespace Server.Services
         private async Task<LoginResponseDTO> CreateSessionAsync(User user, DateTime now)
         {
             // Tidy up: expired tokens of this user are no longer needed.
-            foreach (var old in await refreshTokens.GetUnrevokedByUserAsync(user.Id))
-            {
-                if (old.ExpiresAt <= now)
-                    refreshTokens.Delete(old);
-            }
+            await refreshTokens.DeleteExpiredByUserAsync(user.Id, now);
 
             var refreshToken = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
             var refreshExpiresAt = now.AddMinutes(_jwt.RefreshTokenMinutes);
-            await refreshTokens.AddAsync(new RefreshToken
-            {
-                UserId = user.Id,
-                TokenHash = HashHex(refreshToken),
-                CreatedAt = now,
-                ExpiresAt = refreshExpiresAt
-            });
-            await refreshTokens.SaveChangesAsync();
+            await refreshTokens.CreateAsync(user.Id, HashHex(refreshToken), now, refreshExpiresAt);
 
             var expiresAt = now.AddMinutes(_jwt.ExpiresMinutes);
             return new LoginResponseDTO
@@ -185,13 +166,6 @@ namespace Server.Services
                 RefreshTokenExpiresAt = refreshExpiresAt,
                 User = ToDto(user)
             };
-        }
-
-        private async Task RevokeAllAsync(int userId, DateTime now)
-        {
-            foreach (var token in await refreshTokens.GetUnrevokedByUserAsync(userId))
-                token.RevokedAt = now;
-            await refreshTokens.SaveChangesAsync();
         }
 
         private string CreateToken(User user, DateTime now, DateTime expiresAt)

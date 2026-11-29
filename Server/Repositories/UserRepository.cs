@@ -12,5 +12,17 @@ namespace Server.Repositories
             // SQL Server vergelijkt standaard hoofdletterongevoelig.
             return await _dbSet.FirstOrDefaultAsync(u => u.Email == email);
         }
+
+        public async Task UpdatePasswordHashAsync(User user, string passwordHash)
+        {
+            user.PasswordHash = passwordHash;
+            await _context.SaveChangesAsync();
+        }
+
+        public async Task UpdateLastLoginAsync(User user, DateTime loggedInAt)
+        {
+            user.LastLoginAt = loggedInAt;
+            await _context.SaveChangesAsync();
+        }
     }
 }
