@@ -155,6 +155,7 @@ namespace Server.Tests.TestDb.QueryHelpers
 
     public static class BrowserApi
     {
+
         public static (long Status, string Body) PostWithResponse(
             IWebDriver driver,
             string endpoint,
@@ -170,34 +171,42 @@ namespace Server.Tests.TestDb.QueryHelpers
             var url = $"{TestSettings.ApiUrl.TrimEnd('/')}/{endpoint.TrimStart('/')}";
 
             var result = js.ExecuteAsyncScript(@"
-            const done = arguments[arguments.length - 1];
+                const done = arguments[arguments.length - 1];
 
-            const token = sessionStorage.getItem('auth_token');
+                const token = sessionStorage.getItem('jwt_token');
 
-            fetch(arguments[1], {
-                method: 'POST',
-                credentials: 'include',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': 'Bearer ' + token
-                },
-                body: arguments[0]
-            })
-            .then(async response => {
-                const responseBody = await response.text();
+                if (!token) {
+                    done(JSON.stringify({
+                        status: -1,
+                        body: 'Geen JWT-token gevonden in sessionStorage.'
+                    }));
+                    return;
+                }
 
-                done(JSON.stringify({
-                    status: response.status,
-                    body: responseBody
-                }));
-            })
-            .catch(error => {
-                done(JSON.stringify({
-                    status: -1,
-                    body: error.toString()
-                }));
-            });
-        ", body, url);
+                fetch(arguments[1], {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + token
+                    },
+                    body: arguments[0]
+                })
+                .then(async response => {
+                    const responseBody = await response.text();
+
+                    done(JSON.stringify({
+                        status: response.status,
+                        body: responseBody
+                    }));
+                })
+                .catch(error => {
+                    done(JSON.stringify({
+                        status: -1,
+                        body: error.toString()
+                    }));
+                });
+            ", body, url);
 
             using var json = System.Text.Json.JsonDocument.Parse(
                 Convert.ToString(result)!);
@@ -206,6 +215,11 @@ namespace Server.Tests.TestDb.QueryHelpers
                 json.RootElement.GetProperty("status").GetInt64(),
                 json.RootElement.GetProperty("body").GetString() ?? ""
             );
+        }
+        public static string? GetStoredToken(IWebDriver driver)
+        {
+            return ((IJavaScriptExecutor)driver).ExecuteScript(
+                "return sessionStorage.getItem('jwt_token');") as string;
         }
     }
 

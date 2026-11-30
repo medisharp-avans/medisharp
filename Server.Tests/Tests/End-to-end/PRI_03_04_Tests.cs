@@ -1,9 +1,10 @@
+using Microsoft.EntityFrameworkCore;
 using OpenQA.Selenium;
 using Server.Tests.PageModels;
 using Server.Tests.TestDb;
 using Server.Tests.Utils;
 
-namespace Server.Tests.EndToEnd
+namespace Server.Tests.Tests.EndToEnd
 {
     /// <summary>
     /// PRI-03 (inloggen met e-mailadres en wachtwoord) and PRI-04 (tweestapsverificatie met een code per e-mail),
@@ -24,6 +25,11 @@ namespace Server.Tests.EndToEnd
 
         [TestInitialize]
         public void OpenLoginPage() => _login = new LoginPage(Driver).Open();
+
+        protected override Func<DbContext, Task>? GetTestDataInitializer()
+        {
+            return TestPRIDataInitializer.SeedAsync;
+        }
 
         // =========================================================
         // AC-PRI-03_1 – Inloggen met juiste gegevens start de tweede stap

@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Server.Models;
 using Server.Models.Enums;
 
-namespace Server.Tests.TestDb
+namespace Server.Tests.TestDb.DataInitializers
 {
     /// <summary>
     /// Fills the empty test database with the fixed test data of the test cases.
@@ -11,50 +11,46 @@ namespace Server.Tests.TestDb
     /// </summary>
     public static class TestAFSDataInitializer
     {
-        private const string TestPassword = "fake-hash-niet-echt";
-
-        private static readonly PasswordHasher<User> PasswordHasher = new();
-
         public static async Task SeedAsync(DbContext context)
         {
             // Users
-            var patientUser1 = CreateUser(
+            var patientUser1 = TestDbInitializer.CreateUser(
                 "Jan", "Jansen", "Jan Jansen",
                 "jan.jansen@test.nl", UserRole.Patient);
 
-            var gpUser = CreateUser(
+            var gpUser = TestDbInitializer.CreateUser(
                 "Dr.", "Visser", "Dr. Visser",
                 "visser@test.nl", UserRole.Huisarts);
 
-            var specialistUser1 = CreateUser(
+            var specialistUser1 = TestDbInitializer.CreateUser(
                 "Dr.", "De Vries", "Dr. De Vries",
                 "devries@test.nl", UserRole.Specialist);
 
-            var patientUser2 = CreateUser(
+            var patientUser2 = TestDbInitializer.CreateUser(
                 "Piet", "Pietersen", "Piet Pietersen",
                 "piet.pietersen@test.nl", UserRole.Patient);
 
-            var patientUser3 = CreateUser(
+            var patientUser3 = TestDbInitializer.CreateUser(
                 "Anna", "de Boer", "Anna de Boer",
                 "anna.deboer@test.nl", UserRole.Patient);
 
-            var specialistUser2 = CreateUser(
+            var specialistUser2 = TestDbInitializer.CreateUser(
                 "Dr.", "Bakker", "Dr. Bakker",
                 "bakker@test.nl", UserRole.Specialist);
 
-            var specialistUser3 = CreateUser(
+            var specialistUser3 = TestDbInitializer.CreateUser(
                 "Dr.", "Smit", "Dr. Smit",
                 "smit@test.nl", UserRole.Specialist);
 
-            var employeeUser1 = CreateUser(
+            var employeeUser1 = TestDbInitializer.CreateUser(
                 "Medewerker", "A", "Medewerker A",
                 "medewerker.a@test.nl", UserRole.Ziekenhuismedewerker);
 
-            var employeeUser2 = CreateUser(
+            var employeeUser2 = TestDbInitializer.CreateUser(
                 "Medewerker", "B", "Medewerker B",
                 "medewerker.b@test.nl", UserRole.Ziekenhuismedewerker);
 
-            var adminUser = CreateUser(
+            var adminUser = TestDbInitializer.CreateUser(
                 "Beheerder", "Een", "Beheerder Een",
                 "beheerder1@test.nl", UserRole.Systeembeheerder);
 
@@ -205,20 +201,5 @@ namespace Server.Tests.TestDb
 
             context.ChangeTracker.Clear();
         }
-        private static User CreateUser(
-            string surName,
-            string lastName,
-            string fullName,
-            string email,
-            UserRole role) => new()
-        {
-            SurName = surName,
-            LastName = lastName,
-            FullName = fullName,
-            Email = email,
-            PasswordHash = PasswordHasher.HashPassword(null!, TestPassword),
-            Role = role,
-            IsActive = true
-        };
     }
 }

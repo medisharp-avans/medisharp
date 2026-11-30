@@ -3,7 +3,7 @@ using OpenQA.Selenium;
 using Server.Models.Enums;
 using Server.Tests.PageModels;
 using Server.Tests.PageModels.AppointmentPages;
-using Server.Tests.TestDb;
+using Server.Tests.TestDb.DataInitializers;
 using Server.Tests.TestDb.QueryHelpers;
 using Server.Tests.Utils;
 
@@ -77,10 +77,7 @@ namespace Server.Tests.Tests.EndToEnd
 
         private static void LoginAs(IWebDriver driver, string email)
         {
-            var loginPage = new LoginPage(driver);
-
-            loginPage.Open();
-            loginPage.Login(email, "fake-hash-niet-echt");
+            new LoginPage(driver).LoginAs(email);
         }
 
         private ProfilePage OpenProfileAs(string email)

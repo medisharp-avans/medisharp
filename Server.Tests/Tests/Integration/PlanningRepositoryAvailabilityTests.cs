@@ -4,7 +4,7 @@ using Server.Models;
 using Server.Models.DTO.Requests;
 using Server.Models.Enums;
 using Server.Repositories;
-using Server.Tests.TestDb;
+using Server.Tests.TestDb.DataInitializers;
 
 namespace Server.Tests.Tests.Integration
 {

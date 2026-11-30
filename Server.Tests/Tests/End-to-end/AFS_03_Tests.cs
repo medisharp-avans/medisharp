@@ -4,7 +4,7 @@ using OpenQA.Selenium;
 using Server.Models.Enums;
 using Server.Tests.PageModels;
 using Server.Tests.PageModels.AppointmentPages;
-using Server.Tests.TestDb;
+using Server.Tests.TestDb.DataInitializers;
 using Server.Tests.TestDb.QueryHelpers;
 using Server.Tests.Utils;
 
@@ -62,7 +62,6 @@ namespace Server.Tests.Tests.EndToEnd
         protected override Func<DbContext, Task>? GetTestDataInitializer()
         {
             return TestAFSDataInitializer.SeedAsync;
-            new LoginPage(driver).LoginAs(email);
         }
 
         [TestInitialize]
@@ -77,10 +76,7 @@ namespace Server.Tests.Tests.EndToEnd
 
         private static void LoginAs(IWebDriver driver, string email)
         {
-            var loginPage = new LoginPage(driver);
-
-            loginPage.Open();
-            loginPage.Login(email, "fake-hash-niet-echt");
+            new LoginPage(driver).LoginAs(email);
         }
 
         private static Task<PlanAppointmentPage> OpenPlanningAsync(
@@ -431,6 +427,12 @@ namespace Server.Tests.Tests.EndToEnd
             // Beide browsers gebruiken dezelfde specialist.
             LoginAs(Driver, "devries@test.nl");
             LoginAs(driverB, "devries@test.nl");
+
+            var tokenA = BrowserApi.GetStoredToken(Driver);
+            var tokenB = BrowserApi.GetStoredToken(driverB);
+
+            Assert.IsFalse(string.IsNullOrWhiteSpace(tokenA), "Browser A heeft geen JWT-token.");
+            Assert.IsFalse(string.IsNullOrWhiteSpace(tokenB), "Browser B heeft geen JWT-token.");
 
             for (var run = 1; run <= 10; run++)
             {

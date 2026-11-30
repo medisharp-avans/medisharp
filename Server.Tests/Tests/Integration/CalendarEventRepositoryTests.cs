@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Server.Models;
 using Server.Repositories;
 using Server.Tests.TestDb;
+using Server.Tests.TestDb.DataInitializers;
 
 namespace Server.Tests.Tests.Integration
 {
