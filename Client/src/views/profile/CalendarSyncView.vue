@@ -7,9 +7,7 @@ import type { ConnectIcalRequest, ConnectIcalResponse, CalendarStatus } from '@/
 import PrimaryButton from '@/components/elements/PrimaryButton.vue'
 
 // Bestaat er al een koppeling?
-const { data: status, loading: isLoadingStatus } = useFetch<CalendarStatus>(
-  'api/calendar/status',
-)
+const { data: status, loading: isLoadingStatus } = useFetch<CalendarStatus>('api/calendar/status')
 
 const isConnected = ref(false)
 

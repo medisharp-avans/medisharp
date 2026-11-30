@@ -1,4 +1,3 @@
-
 <script setup lang="ts">
 import DatalistField from '@/components/forms/DataListField.vue'
 import TextAreaField from '@/components/forms/TextAreaField.vue'
@@ -12,11 +11,7 @@ import { useFetch } from '@/composables/api/useFetch'
 import { useLookup } from '@/composables/forms/useLookup'
 import { useFormMessage } from '@/composables/forms/useFormMessage'
 import { enumOptions } from '@/utils/enumOptions'
-import {
-  ReferralUrgency,
-  type Patient,
-  type TreatmentCode,
-} from '@/types/appointment'
+import { ReferralUrgency, type Patient, type TreatmentCode } from '@/types/appointment'
 import ContentCard from '@/components/Layout/ContentCard.vue'
 
 const steps = [
@@ -53,31 +48,18 @@ const emptyForm = () => ({
 
 const form = ref(emptyForm())
 
-const {
-  message,
-  clear: clearMessage,
-  success,
-  error: showError,
-  fail,
-} = useFormMessage()
+const { message, clear: clearMessage, success, error: showError, fail } = useFormMessage()
 
 const urgencyOptions = enumOptions(ReferralUrgency)
 
 // Haal de behandelcodes op.
 // Het backend bepaalt het specialisme aan de hand van de ingelogde specialist.
-const { data: treatmentCodes } = useFetch<TreatmentCode[]>(
-  'api/Planning/treatmentcodes',
-)
+const { data: treatmentCodes } = useFetch<TreatmentCode[]>('api/Planning/treatmentcodes')
 
-const { data: patients } = useFetch<Patient[]>(
-  'api/Planning/search/patients',
-)
+const { data: patients } = useFetch<Patient[]>('api/Planning/search/patients')
 
 // Handmatig afspraak-endpoint
-const { create, loading } = useCreate(
-  'api/appointments/manual',
-  { skipErrorRedirect: true },
-)
+const { create, loading } = useCreate('api/appointments/manual', { skipErrorRedirect: true })
 
 const {
   text: patientText,
@@ -119,9 +101,7 @@ const summaryItems = computed(() => [
   {
     testid: 'start-time',
     label: 'Starttijd',
-    value: form.value.startTime
-      ? new Date(form.value.startTime).toLocaleString('nl-NL')
-      : '',
+    value: form.value.startTime ? new Date(form.value.startTime).toLocaleString('nl-NL') : '',
     step: 2,
   },
   {
@@ -184,9 +164,7 @@ async function submit() {
   <div class="mx-auto max-w-3xl p-6">
     <ContentCard>
       <template #title>Handmatige afspraak aanmaken</template>
-      <template #description>
-        Velden zonder "optioneel" zijn verplicht.
-      </template>
+      <template #description> Velden zonder "optioneel" zijn verplicht. </template>
 
       <FormMessage :message="message" class="mb-6" />
 
@@ -227,10 +205,7 @@ async function submit() {
         <!-- Stap 3: afspraakgegevens -->
         <template #step-details>
           <div>
-            <label
-              for="startTime"
-              class="mb-2 block text-sm font-medium"
-            >
+            <label for="startTime" class="mb-2 block text-sm font-medium">
               Startdatum en -tijd
             </label>
             <input
@@ -273,10 +248,7 @@ async function submit() {
 
         <!-- Stap 4: controleren -->
         <template #step-review>
-          <SummaryList
-            :items="summaryItems"
-            @edit="step = $event"
-          />
+          <SummaryList :items="summaryItems" @edit="step = $event" />
         </template>
       </StepForm>
     </ContentCard>
