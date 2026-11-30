@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +7,6 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Server.Configuration;
 using Server.Data;
-using Server.Models;
 using Server.Repositories;
 using Server.Services;
 using System.Reflection;
@@ -40,6 +38,11 @@ namespace Server
             builder.Services.AddDbContext<ReferralDbContext>(options => options.UseSqlServer(referralConnection));
             builder.Services.AddRegisteredRepositories();
             builder.Services.AddRegisteredServices();
+            if (builder.Environment.IsDevelopment() && applyMigrations &&
+                builder.Configuration.GetValue("Database:SeedDemoData", true))
+            {
+                builder.Services.AddHostedService<DevelopmentDataSeeder>();
+            }
 
             // JWT login. The key comes from JWT:Token (appsettings.Development.json locally,
             // JWT__Token environment variable in production). Startup fails when it is missing or too short.
@@ -134,11 +137,6 @@ namespace Server
                 var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
                 await db.Database.MigrateAsync();
                 await scope.ServiceProvider.GetRequiredService<ReferralDbContext>().Database.MigrateAsync();
-                if (app.Environment.IsDevelopment() && app.Configuration.GetValue("Database:SeedDemoData", true))
-                {
-                    var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>();
-                    await DevelopmentAccountSeeder.SeedAsync(db, passwordHasher, app.Lifetime.ApplicationStopping);
-                }
             }
 
             app.UseForwardedHeaders();

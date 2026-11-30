@@ -230,8 +230,7 @@ Nginx stuurt het volledige pad door naar de API-container.
 
 ## Databases voor PRI en AFS-01a
 
-`DefaultConnection` is de database voor PRI-accounts. De bestaande EF-migraties
-bevatten ook planningstabellen en blijven intact voor bestaande databases.
+`DefaultConnection` is de database voor PRI-accounts en de planning uit AFS-03.
 `ReferralConnection` bevat de AFS-01a-verwijzingen, bijlagenmetadata, catalogus en
 het patiëntregister voor de BSN-zoekactie. Zonder expliciete `ReferralConnection`
 gebruikt de server dezelfde SQL Server met het achtervoegsel `_AFS01a` in de
