@@ -22,6 +22,7 @@ const fieldErrors = ref<{ email: string | null; password: string | null; code: s
   code: null,
 })
 const error = ref<string | null>(null)
+const success = ref<string | null>(null)
 const loading = ref(false)
 
 function validate(): boolean {
@@ -37,17 +38,24 @@ function statusOf(err: unknown): number | undefined {
   return axios.isAxiosError(err) ? err.response?.status : undefined
 }
 
+// 429: de server laat per IP-adres maar een paar pogingen per minuut toe.
+const TOO_MANY_ATTEMPTS = 'Te veel pogingen. Wacht een minuut en probeer het opnieuw.'
+
 async function submitCredentials() {
   if (!validate()) return
   try {
     challenge.value = await auth.login(email.value.trim(), password.value)
     code.value = ''
   } catch (err) {
+    const status = statusOf(err)
+    if (status === 429) {
+      error.value = TOO_MANY_ATTEMPTS
+      return
+    }
     error.value =
-      statusOf(err) === 401
+      status === 401
         ? 'Ongeldig e-mailadres of wachtwoord.'
         : 'Inloggen is mislukt. Probeer het later opnieuw.'
-  } finally {
     password.value = ''
   }
 }
@@ -60,19 +68,22 @@ async function submitCode() {
   try {
     await auth.verifyCode(challenge.value.challengeId, value)
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
-    // Alleen interne paden toestaan.
     await router.push(redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : '/')
   } catch (err) {
+    const status = statusOf(err)
     error.value =
-      statusOf(err) === 401
-        ? 'Onjuiste of verlopen verificatiecode.'
-        : 'Verifiëren is mislukt. Probeer het later opnieuw.'
+      status === 429
+        ? TOO_MANY_ATTEMPTS
+        : status === 401
+          ? 'Onjuiste of verlopen verificatiecode.'
+          : 'Verifiëren is mislukt. Probeer het later opnieuw.'
     code.value = ''
   }
 }
 
 async function onSubmit() {
   error.value = null
+  success.value = null
   loading.value = true
   try {
     await (challenge.value ? submitCode() : submitCredentials())
@@ -81,15 +92,37 @@ async function onSubmit() {
   }
 }
 
-function restart() {
-  challenge.value = null
-  code.value = ''
+/** Vraagt een nieuwe code aan met de bewaarde gegevens; blijft op de codestap. */
+async function resendCode() {
   error.value = null
+  success.value = null
+  fieldErrors.value.code = null
+  loading.value = true
+  try {
+    const next = await auth.login(email.value.trim(), password.value)
+    challenge.value = next
+    code.value = ''
+    success.value = `Er is een nieuwe code gestuurd naar ${next.maskedEmail}.`
+  } catch (err) {
+    const status = statusOf(err)
+    if (status === 429) {
+      error.value = TOO_MANY_ATTEMPTS
+    } else if (status === 401) {
+      // Gegevens niet meer geldig: terug naar stap 1.
+      challenge.value = null
+      password.value = ''
+      error.value = 'Log opnieuw in om een nieuwe code te ontvangen.'
+    } else {
+      error.value = 'Nieuwe code aanvragen is mislukt. Probeer het later opnieuw.'
+    }
+  } finally {
+    loading.value = false
+  }
 }
 </script>
 
 <template>
-  <AuthLayout :error="error" @submit="onSubmit">
+  <AuthLayout :error="error" :success="success" @submit="onSubmit">
     <template #title>{{ challenge ? 'Verificatiecode' : 'Inloggen' }}</template>
     <template #subtitle>
       <template v-if="challenge">
@@ -144,10 +177,10 @@ function restart() {
         type="button"
         class="text-sm font-medium text-blue-600 hover:underline"
         :disabled="loading"
-        data-testid="login-restart"
-        @click="restart"
+        data-testid="login-resend"
+        @click="resendCode"
       >
-        Opnieuw inloggen / nieuwe code
+        Nieuwe code aanvragen
       </button>
     </template>
   </AuthLayout>

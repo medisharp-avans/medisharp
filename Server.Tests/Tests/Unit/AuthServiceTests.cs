@@ -43,8 +43,31 @@ namespace Server.Tests.Unit
             public Task<RefreshToken?> GetByHashAsync(string tokenHash) =>
                 Task.FromResult(Tokens.FirstOrDefault(t => t.TokenHash == tokenHash));
 
-            public Task<List<RefreshToken>> GetUnrevokedByUserAsync(int userId) =>
-                Task.FromResult(Tokens.Where(t => t.UserId == userId && t.RevokedAt == null).ToList());
+            public Task<RefreshToken> CreateAsync(int userId, string tokenHash, DateTime createdAt, DateTime expiresAt)
+            {
+                var token = new RefreshToken { Id = _nextId++, UserId = userId, TokenHash = tokenHash, CreatedAt = createdAt, ExpiresAt = expiresAt };
+                Tokens.Add(token);
+                return Task.FromResult(token);
+            }
+
+            public Task RevokeAsync(RefreshToken token, DateTime revokedAt)
+            {
+                token.RevokedAt = revokedAt;
+                return Task.CompletedTask;
+            }
+
+            public Task RevokeAllByUserAsync(int userId, DateTime revokedAt)
+            {
+                foreach (var token in Tokens.Where(t => t.UserId == userId && t.RevokedAt == null))
+                    token.RevokedAt = revokedAt;
+                return Task.CompletedTask;
+            }
+
+            public Task DeleteExpiredByUserAsync(int userId, DateTime now)
+            {
+                Tokens.RemoveAll(t => t.UserId == userId && t.RevokedAt == null && t.ExpiresAt <= now);
+                return Task.CompletedTask;
+            }
 
             public Task AddAsync(RefreshToken entity)
             {
@@ -295,12 +318,11 @@ namespace Server.Tests.Unit
         }
 
         [TestMethod]
-        public async Task VerifyLoginAsync_CorrectCode_StoresLastLoginAndSaves()
+        public async Task VerifyLoginAsync_CorrectCode_StoresLastLogin()
         {
             await FullLoginAsync();
 
-            Assert.AreEqual(Now.UtcDateTime, _user.LastLoginAt);
-            _usersMock.Verify(u => u.SaveChangesAsync(), Times.Once);
+            _usersMock.Verify(u => u.UpdateLastLoginAsync(_user, Now.UtcDateTime), Times.Once);
         }
 
         [TestMethod]
@@ -319,7 +341,7 @@ namespace Server.Tests.Unit
 
             Assert.IsNull(result);
             _hasherMock.Verify(h => h.VerifyHashedPassword(It.IsAny<User>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
-            _usersMock.Verify(u => u.SaveChangesAsync(), Times.Never);
+            _usersMock.Verify(u => u.UpdatePasswordHashAsync(It.IsAny<User>(), It.IsAny<string>()), Times.Never);
         }
 
         [TestMethod]
@@ -332,8 +354,8 @@ namespace Server.Tests.Unit
             var result = await _sut.LoginAsync(Request(password: "fout"));
 
             Assert.IsNull(result);
-            Assert.IsNull(_user.LastLoginAt);
-            _usersMock.Verify(u => u.SaveChangesAsync(), Times.Never);
+            _usersMock.Verify(u => u.UpdatePasswordHashAsync(It.IsAny<User>(), It.IsAny<string>()), Times.Never);
+            _usersMock.Verify(u => u.UpdateLastLoginAsync(It.IsAny<User>(), It.IsAny<DateTime>()), Times.Never);
         }
 
         [TestMethod]
@@ -344,7 +366,7 @@ namespace Server.Tests.Unit
             var result = await _sut.LoginAsync(Request());
 
             Assert.IsNull(result);
-            _usersMock.Verify(u => u.SaveChangesAsync(), Times.Never);
+            _usersMock.Verify(u => u.UpdatePasswordHashAsync(It.IsAny<User>(), It.IsAny<string>()), Times.Never);
         }
 
         [TestMethod]
@@ -358,8 +380,7 @@ namespace Server.Tests.Unit
             var result = await _sut.LoginAsync(Request());
 
             Assert.IsNotNull(result);
-            Assert.AreEqual("new-hash", _user.PasswordHash);
-            _usersMock.Verify(u => u.SaveChangesAsync(), Times.Once);
+            _usersMock.Verify(u => u.UpdatePasswordHashAsync(_user, "new-hash"), Times.Once);
         }
 
         [TestMethod]
@@ -367,8 +388,8 @@ namespace Server.Tests.Unit
         {
             await _sut.LoginAsync(Request());
 
-            Assert.AreEqual("stored-hash", _user.PasswordHash);
             _hasherMock.Verify(h => h.HashPassword(It.IsAny<User>(), It.IsAny<string>()), Times.Never);
+            _usersMock.Verify(u => u.UpdatePasswordHashAsync(It.IsAny<User>(), It.IsAny<string>()), Times.Never);
         }
 
         [TestMethod]

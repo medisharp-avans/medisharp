@@ -1,6 +1,7 @@
 using Patient = Server.Models.Intake.Patient;
 using Referral = Server.Models.Intake.Referral;
 using Microsoft.EntityFrameworkCore;
+using Server.Data.Configurations;
 using Server.Models;
 
 namespace Server.Data
@@ -21,7 +22,10 @@ namespace Server.Data
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
-            modelBuilder.ApplyConfigurationsFromAssembly(typeof(ReferralDbContext).Assembly);
+            modelBuilder.ApplyConfiguration(new PatientConfiguration());
+            modelBuilder.ApplyConfiguration(new ReferralConfiguration());
+            modelBuilder.ApplyConfiguration(new ReferralAttachmentConfiguration());
+            modelBuilder.ApplyConfiguration(new TreatmentConfiguration());
         }
     }
 }

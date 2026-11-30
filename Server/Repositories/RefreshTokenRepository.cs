@@ -12,9 +12,44 @@ namespace Server.Repositories
             return await _dbSet.FirstOrDefaultAsync(t => t.TokenHash == tokenHash);
         }
 
-        public async Task<List<RefreshToken>> GetUnrevokedByUserAsync(int userId)
+        public async Task<RefreshToken> CreateAsync(int userId, string tokenHash, DateTime createdAt, DateTime expiresAt)
         {
-            return await _dbSet.Where(t => t.UserId == userId && t.RevokedAt == null).ToListAsync();
+            var token = new RefreshToken
+            {
+                UserId = userId,
+                TokenHash = tokenHash,
+                CreatedAt = createdAt,
+                ExpiresAt = expiresAt
+            };
+
+            await _dbSet.AddAsync(token);
+            await _context.SaveChangesAsync();
+            return token;
+        }
+
+        public async Task RevokeAsync(RefreshToken token, DateTime revokedAt)
+        {
+            token.RevokedAt = revokedAt;
+            await _context.SaveChangesAsync();
+        }
+
+        public async Task RevokeAllByUserAsync(int userId, DateTime revokedAt)
+        {
+            var tokens = await _dbSet.Where(t => t.UserId == userId && t.RevokedAt == null).ToListAsync();
+            foreach (var token in tokens)
+                token.RevokedAt = revokedAt;
+
+            await _context.SaveChangesAsync();
+        }
+
+        public async Task DeleteExpiredByUserAsync(int userId, DateTime now)
+        {
+            var expired = await _dbSet
+                .Where(t => t.UserId == userId && t.RevokedAt == null && t.ExpiresAt <= now)
+                .ToListAsync();
+            _dbSet.RemoveRange(expired);
+
+            await _context.SaveChangesAsync();
         }
     }
 }

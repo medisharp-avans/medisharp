@@ -1,6 +1,8 @@
 ﻿using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Server.Configuration;
 using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
 using Server.Services.InterFaces;
@@ -16,8 +18,11 @@ namespace Server.Controllers
         /// <response code="200">Credentials correct; a code was sent. Continue with <c>POST /api/login/verify</c>.</response>
         /// <response code="400">The request is invalid (missing fields).</response>
         /// <response code="401">Wrong credentials, or the account is inactive.</response>
+        /// <response code="429">Too many attempts from this IP address; try again later (see Retry-After).</response>
         [HttpPost("login")]
         [AllowAnonymous]
+        [EnableRateLimiting(RateLimitOptions.LoginPolicy)]
+        [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
         [ProducesResponseType<LoginChallengeDTO>(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -34,8 +39,11 @@ namespace Server.Controllers
         /// <response code="200">Code correct; the response contains the JWT.</response>
         /// <response code="400">The request is invalid (code is not 6 digits).</response>
         /// <response code="401">Wrong or expired code, or too many attempts.</response>
+        /// <response code="429">Too many attempts from this IP address; try again later (see Retry-After).</response>
         [HttpPost("login/verify")]
         [AllowAnonymous]
+        [EnableRateLimiting(RateLimitOptions.LoginPolicy)]
+        [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
         [ProducesResponseType<LoginResponseDTO>(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]

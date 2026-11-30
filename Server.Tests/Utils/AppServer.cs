@@ -44,7 +44,9 @@ namespace Server.Tests.Utils
                     ["ConnectionStrings__DefaultConnection"] = TestSettings.ConnectionString,
                     ["ConnectionStrings__ReferralConnection"] = TestSettings.ReferralConnectionString,
                     ["Database__SeedDemoData"] = "false",
-                    ["SMTP__PickupDirectory"] = "bin/test-mails"
+                    ["SMTP__PickupDirectory"] = "bin/test-mails",
+                    // The functional login tests make multiple rapid requests from the same test browser.
+                    ["RateLimit__Enabled"] = "false"
                 });
 
             // Vite is started with node directly (like 'npm run dev'), because npm.cmd cannot be started reliably

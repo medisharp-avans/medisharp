@@ -1,5 +1,3 @@
-using System.ComponentModel.DataAnnotations;
-
 namespace Server.Models
 {
     /// <summary>
@@ -8,7 +6,6 @@ namespace Server.Models
     /// </summary>
     public class RefreshToken
     {
-        [Key]
         public int Id { get; set; }
 
         public int UserId { get; set; }
@@ -16,8 +13,6 @@ namespace Server.Models
         public User? User { get; set; }
 
         /// <summary>SHA-256 of the token, hex encoded.</summary>
-        [Required]
-        [StringLength(64)]
         public string TokenHash { get; set; } = string.Empty;
 
         public DateTime CreatedAt { get; set; }

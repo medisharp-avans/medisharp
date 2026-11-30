@@ -6,7 +6,13 @@ namespace Server.Repositories.InterFaces
     {
         Task<RefreshToken?> GetByHashAsync(string tokenHash);
 
-        /// <summary>All tokens of the user that are not revoked yet (expired ones included).</summary>
-        Task<List<RefreshToken>> GetUnrevokedByUserAsync(int userId);
+        
+        Task<RefreshToken> CreateAsync(int userId, string tokenHash, DateTime createdAt, DateTime expiresAt);
+
+        Task RevokeAsync(RefreshToken token, DateTime revokedAt);
+
+        Task RevokeAllByUserAsync(int userId, DateTime revokedAt);
+
+        Task DeleteExpiredByUserAsync(int userId, DateTime now);
     }
 }
