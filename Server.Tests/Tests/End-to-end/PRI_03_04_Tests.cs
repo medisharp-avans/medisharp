@@ -247,9 +247,8 @@ namespace Server.Tests.EndToEnd
         {
             // Arrange
             var oldCode = _login.RequestCode(Medewerker);
-            _login.Restart();
-            Assert.IsTrue(_login.IsOnCredentialsStep);
-            var newCode = _login.RequestCode(Medewerker);
+            var newCode = _login.RequestNewCode(Medewerker);
+            Assert.IsTrue(_login.IsOnCodeStep);
             if (oldCode == newCode)
                 Assert.Inconclusive("Both random codes are the same (1 in a million); run the test again.");
 

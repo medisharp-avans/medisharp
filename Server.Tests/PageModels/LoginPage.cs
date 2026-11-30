@@ -13,7 +13,8 @@ namespace Server.Tests.PageModels
         private static readonly By PasswordField = By.CssSelector("[data-testid='login-password'] input");
         private static readonly By CodeField = By.CssSelector("[data-testid='login-code'] input");
         private static readonly By SubmitButton = TestId("login-submit");
-        private static readonly By RestartButton = TestId("login-restart");
+        private static readonly By ResendButton = TestId("login-resend");
+        private static readonly By SuccessBox = TestId("auth-success");
         private static readonly By ErrorBox = TestId("auth-error");
         private static readonly By Title = By.Id("auth-title");
         // The subtitle is the paragraph right after the title
@@ -60,11 +61,13 @@ namespace Server.Tests.PageModels
             SubmitAndWait("bevestigen", d => !IsOnLoginPage);
         }
 
-        /// <summary>Goes back from the code step to the email and password step.</summary>
-        public void Restart()
+        /// <summary>On the code step: requests a new code and returns it from the email.</summary>
+        public string RequestNewCode(string email)
         {
-            Click(RestartButton, "opnieuw inloggen");
-            Driver.WaitForElement(EmailField);
+            var mailsBefore = TestMailbox.Snapshot();
+            Click(ResendButton, "nieuwe code aanvragen");
+            Driver.WaitForElement(SuccessBox);
+            return TestMailbox.WaitForLoginCode(email, mailsBefore);
         }
 
         /// <summary>Waits until the app has left the login page after a successful login.</summary>
