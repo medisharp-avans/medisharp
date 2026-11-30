@@ -17,7 +17,7 @@ const api = axios.create({
 api.interceptors.request.use((config) => {
   let token: string | null = null
   try {
-    token = sessionStorage.getItem('jwt_token')
+    token = sessionStorage.getItem('auth_token')
   } catch {}
   if (token) config.headers.Authorization = `Bearer ${token}`
   return config

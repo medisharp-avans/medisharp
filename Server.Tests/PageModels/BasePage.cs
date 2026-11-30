@@ -74,6 +74,7 @@ namespace Server.Tests.PageModels
         protected void TypeInDatalist(By by, string text, string? description = null)
         {
             var element = Driver.WaitForElement(by);
+            element.Click();
             var listId = element.GetDomAttribute("list")
                 ?? throw new InvalidOperationException($"{description ?? by.ToString()} has no datalist.");
 

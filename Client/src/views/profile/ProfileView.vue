@@ -16,7 +16,7 @@ import CalendarSyncView from './CalendarSyncView.vue'
       <ContentCard>
         <template #title>Agenda koppeling</template>
         <template #description>Koppel je persoonlijke agenda aan ons systeem</template>
-        <CalendarSyncView :specialist-id="1" />
+        <CalendarSyncView />
       </ContentCard>
     </div>
   </div>

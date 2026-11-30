@@ -14,9 +14,9 @@ namespace Server.Repositories
         }
 
         /// <inheritdoc />
-        public async Task<Specialist?> GetConnectionUser(int specialistId)
+        public async Task<Specialist?> GetConnectionUser(int userId)
         {
-            return await _context.Specialists.FirstOrDefaultAsync(x => x.Id == specialistId);
+            return await _context.Specialists.FirstOrDefaultAsync(x => x.UserId == userId);
         }
 
         /// <inheritdoc />
@@ -29,27 +29,27 @@ namespace Server.Repositories
         }
 
         /// <inheritdoc />
-        public async Task DisconnectAsync(int specialistId)
+        public async Task DisconnectAsync(int userId)
         {
             var strategy = _context.Database.CreateExecutionStrategy();
+
             await strategy.ExecuteAsync(async () =>
             {
                 await using var tx = await _context.Database.BeginTransactionAsync();
 
+                var specialist = await _context.Specialists
+                    .FirstOrDefaultAsync(s => s.UserId == userId);
+
+                if (specialist == null) return;
+
                 await _context.ExternalCalendarEvents
-                    .Where(e => e.SpecialistId == specialistId)
+                    .Where(e => e.SpecialistId == specialist.Id)
                     .ExecuteDeleteAsync();
 
-                var specialist = await _context.Specialists
-                    .FirstOrDefaultAsync(s => s.Id == specialistId);
+                specialist.EncryptedIcalUrl = null;
+                specialist.LastSyncedUtc = null;
 
-                if (specialist != null)
-                {
-                    specialist.EncryptedIcalUrl = null;
-                    specialist.LastSyncedUtc = null;
-
-                    await _context.SaveChangesAsync();
-                }
+                await _context.SaveChangesAsync();
 
                 await tx.CommitAsync();
             });

@@ -1,6 +1,9 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Server.Extensions;
 using Server.Models;
 using Server.Models.DTO.Responses;
+using Server.Models.Enums;
 using Server.Services.InterFaces;
 
 namespace Server.Controllers
@@ -29,8 +32,12 @@ namespace Server.Controllers
         /// <returns>A list of <see cref="PlanningResponseDTO"/> representing the patients.</returns>
         /// <response code="200">Returns the list of patients.</response>
         [HttpGet("search/patients")]
+        [Authorize(Roles = UserRoles.Specialist)]
         public async Task<ActionResult<List<PlanningResponseDTO>>> SearchPatients()
         {
+            if (!User.TryGetUserId(out var userId))
+                return Unauthorized();
+
             return Ok(await _service.GetPatientsAsync());
         }
 
@@ -41,8 +48,28 @@ namespace Server.Controllers
         /// <returns>A list of matching <see cref="TreatmentCode"/> entities.</returns>
         /// <response code="200">Returns the list of treatment codes.</response>
         [HttpGet("treatmentcodes")]
-        public async Task<ActionResult<List<TreatmentCode>>> GetTreatmentCodesBySpecialist([FromQuery] string specialism)
+        [Authorize(Roles = UserRoles.Specialist)]
+        public async Task<ActionResult<List<TreatmentCode>>> GetTreatmentCodesBySpecialist([FromQuery] string? specialism)
         {
+            if (!User.TryGetUserId(out var userId))
+                return Unauthorized();
+
+            if (User.IsInRole(UserRoles.Specialist))
+            {
+                var specialist = await _service.GetSpecialismByUserId(userId);
+
+                if (specialist == null)
+                    return NotFound("Geen specialist gevonden voor deze gebruiker.");
+
+                specialism = specialist.Specialism.ToString();
+            }
+            else
+            {
+                // Voor bijvoorbeeld een huisarts is een specialisme verplicht.
+                if (string.IsNullOrWhiteSpace(specialism))
+                    return BadRequest("Een specialisme is verplicht.");
+            }
+
             return Ok(await _service.GetCodesBySpecialist(specialism));
         }
 
@@ -53,8 +80,12 @@ namespace Server.Controllers
         /// <returns>A list of <see cref="PlanningResponseDTO"/> representing the specialists.</returns>
         /// <response code="200">Returns the list of specialists.</response>
         [HttpGet("search/specialists")]
+        [Authorize(Roles = UserRoles.Specialist)]
         public async Task<ActionResult<List<PlanningResponseDTO>>> GetSpecialistsBySpecialism([FromQuery] string specialism)
         {
+            if (!User.TryGetUserId(out var userId))
+                return Unauthorized();
+
             return Ok(await _service.GetSpecialistsBySpecialism(specialism));
         }
     }

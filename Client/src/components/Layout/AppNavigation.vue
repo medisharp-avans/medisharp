@@ -18,8 +18,8 @@ import {
       <AppNavigationItem route-name="Appointments" :icon="Calendar03Icon">
         Afspraken
       </AppNavigationItem>
-      <AppNavigationItem route-name="NewAppointment" :icon="Calendar03Icon">
-        Afspraak aanmaken
+      <AppNavigationItem route-name="NewAppointmentSpecialist" :icon="Calendar03Icon">
+        Afspraak aanmaken Specialist
       </AppNavigationItem>
       <AppNavigationItem route-name="MedicalFile" :icon="MedicalFileIcon">
         Medisch Dossier

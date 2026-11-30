@@ -14,5 +14,7 @@ namespace Server.Services.InterFaces
         /// <param name="appointment">The data transfer object containing the manual appointment creation details.</param>
         /// <returns>The newly created <see cref="Appointment"/> entity.</returns>
         Task<Appointment> CreateAppointment(AppointmentManualRequestDTO appointment);
+
+        Task<Specialist?> GetSpecialistByUserIdAsync(int userId);
     }
 }

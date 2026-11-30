@@ -1,5 +1,4 @@
 export interface ConnectIcalRequest {
-  specialistId: number
   icalUrl: string
 }
 

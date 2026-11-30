@@ -13,7 +13,7 @@ namespace Server.Models.DTO.Requests
         public int PatientId { get; set; }
 
         [EnumDataType(typeof(Specialism))]
-        public Specialism Specialism { get; set; }
+        public Specialism? Specialism { get; set; }
 
         [Range(1, int.MaxValue)]
         public int? PreferredSpecialistId { get; set; }

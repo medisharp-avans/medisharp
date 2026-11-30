@@ -36,5 +36,7 @@ namespace Server.Services.InterFaces
         /// <param name="dto">The data transfer object containing the appointment and specialist assignment details.</param>
         /// <returns>A <see cref="SpecialistAppointmentDTO"/> containing the updated appointment and specialist info.</returns>
         Task<SpecialistAppointmentDTO> SetSpecialistForAppointment(AppointmentManualRequestDTO dto);
+
+        Task<Specialist?> GetSpecialismByUserId(int userId);
     }
 }

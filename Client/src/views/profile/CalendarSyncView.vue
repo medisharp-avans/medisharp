@@ -6,16 +6,13 @@ import { useFetch } from '@/composables/api/useFetch'
 import type { ConnectIcalRequest, ConnectIcalResponse, CalendarStatus } from '@/types/calendar'
 import PrimaryButton from '@/components/elements/PrimaryButton.vue'
 
-const props = defineProps<{
-  specialistId: number
-}>()
-
-// Bestaat er al een koppeling? (ook na het herladen van de pagina)
+// Bestaat er al een koppeling?
 const { data: status, loading: isLoadingStatus } = useFetch<CalendarStatus>(
-  `api/calendar/status/${props.specialistId}`,
+  'api/calendar/status',
 )
 
 const isConnected = ref(false)
+
 watch(
   status,
   (value) => {
@@ -36,7 +33,7 @@ const {
   deleteItem: disconnectIcal,
   loading: isDisconnecting,
   error: disconnectError,
-} = useDelete(`api/calendar/disconnect/${props.specialistId}`, {
+} = useDelete('api/calendar/disconnect', {
   skipErrorRedirect: true,
 })
 
@@ -51,7 +48,6 @@ async function handleConnect(): Promise<void> {
   successMessage.value = ''
 
   const result = await connectIcal({
-    specialistId: props.specialistId,
     icalUrl: trimmedUrl,
   })
 

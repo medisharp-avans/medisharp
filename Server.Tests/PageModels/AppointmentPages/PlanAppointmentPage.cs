@@ -10,7 +10,7 @@ namespace Server.Tests.PageModels.AppointmentPages
 
         public PlanAppointmentPage Open()
         {
-            Navigate("afspraken/nieuw");
+            Navigate("afspraken/nieuw-specialist");
             _steps.WaitForStep("patient");
             return this;
         }
@@ -37,24 +37,16 @@ namespace Server.Tests.PageModels.AppointmentPages
         // Eén methode per stap (vullen, niet doorgaan)
         // =========================================================
 
-        /// <summary>Stap "patient": patiënt (op naam) en specialisme.</summary>
-        public PlanAppointmentPage FillPatientStep(string patient, Specialism specialism)
+        /// <summary>Stap "patient": patiënt selecteren.</summary>
+        public PlanAppointmentPage FillPatientStep(string patient)
         {
             TypeInDatalist(TestId("patient-id"), patient, "patiënt");
-            Select(TestId("specialism"), ((int)specialism).ToString(), "specialisme");
             return this;
         }
 
-        /// <summary>Stap "care": behandelcode en optioneel een voorkeursspecialist (op naam).</summary>
-        public PlanAppointmentPage FillCareStep(
-            string treatmentCode = "KNO002",
-            string? preferredSpecialist = null)
+        /// <summary>Stap "care": behandelcode selecteren.</summary>
+        public PlanAppointmentPage FillCareStep(string treatmentCode = "KNO002")
         {
-            if (!string.IsNullOrWhiteSpace(preferredSpecialist))
-            {
-                TypeInDatalist(TestId("specialist-id"), preferredSpecialist, "voorkeursspecialist");
-            }
-
             TypeInDatalist(TestId("treatment-code"), treatmentCode, "behandelcode");
             return this;
         }
@@ -79,16 +71,15 @@ namespace Server.Tests.PageModels.AppointmentPages
         /// <summary>Vult alle stappen in en stopt op de controle-stap. Daarna kun je Submit() aanroepen.</summary>
         public PlanAppointmentPage FillForm(
             string patient,
-            Specialism specialism,
-            string? preferredSpecialist = null,
             string treatmentCode = "KNO002",
             string reason = "Testafspraak",
             ReferralUrgency urgency = ReferralUrgency.Regulier,
             string? questionnaire = null)
         {
-            FillPatientStep(patient, specialism).NextStep("care");
-            FillCareStep(treatmentCode, preferredSpecialist).NextStep("details");
+            FillPatientStep(patient).NextStep("care");
+            FillCareStep(treatmentCode).NextStep("details");
             FillDetailsStep(reason, urgency, questionnaire).NextStep("review");
+
             return this;
         }
 

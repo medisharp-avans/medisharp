@@ -153,58 +153,57 @@ namespace Server.Tests.TestDb.QueryHelpers
     }
 
 
-        public static class BrowserApi
+    public static class BrowserApi
     {
-        public static (long Status, string Body) PostAppointmentWithResponse(
+        public static (long Status, string Body) PostWithResponse(
             IWebDriver driver,
-            int patientId,
-            int specialistId,
-            string treatmentCode = "KNO002",
-            Specialism specialism = Specialism.KNO)
+            string endpoint,
+            object requestBody)
         {
             var js = (IJavaScriptExecutor)driver;
 
-            var body = System.Text.Json.JsonSerializer.Serialize(new
-            {
-                patientId,
-                specialism = (int)specialism,
-                preferredSpecialistId = specialistId,
-                reason = "Testafspraak",
-                questionnaire = "",
-                urgency = (int)ReferralUrgency.Regulier,
-                treatmentCode
-            });
+            var body = System.Text.Json.JsonSerializer.Serialize(
+                requestBody,
+                new System.Text.Json.JsonSerializerOptions(
+                    System.Text.Json.JsonSerializerDefaults.Web));
+
+            var url = $"{TestSettings.ApiUrl.TrimEnd('/')}/{endpoint.TrimStart('/')}";
 
             var result = js.ExecuteAsyncScript(@"
-                const done = arguments[arguments.length - 1];
+            const done = arguments[arguments.length - 1];
 
-                fetch(arguments[1] + '/api/appointments', {
-                    method: 'POST',
-                    credentials: 'include',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: arguments[0]
-                })
-                .then(async response => {
-                    const responseBody = await response.text();
+            const token = sessionStorage.getItem('auth_token');
 
-                    done(JSON.stringify({
-                        status: response.status,
-                        body: responseBody
-                    }));
-                })
-                .catch(error => {
-                    done(JSON.stringify({
-                        status: -1,
-                        body: error.toString()
-                    }));
-                });
-            ", body, TestSettings.ApiUrl);
+            fetch(arguments[1], {
+                method: 'POST',
+                credentials: 'include',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + token
+                },
+                body: arguments[0]
+            })
+            .then(async response => {
+                const responseBody = await response.text();
+
+                done(JSON.stringify({
+                    status: response.status,
+                    body: responseBody
+                }));
+            })
+            .catch(error => {
+                done(JSON.stringify({
+                    status: -1,
+                    body: error.toString()
+                }));
+            });
+        ", body, url);
 
             using var json = System.Text.Json.JsonDocument.Parse(
                 Convert.ToString(result)!);
 
             return (
-                json.RootElement.GetProperty("status").GetInt32(),
+                json.RootElement.GetProperty("status").GetInt64(),
                 json.RootElement.GetProperty("body").GetString() ?? ""
             );
         }

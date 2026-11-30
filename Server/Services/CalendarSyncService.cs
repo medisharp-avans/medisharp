@@ -29,7 +29,7 @@ namespace Server.Services
             _protector = protector.CreateProtector("UserIcalUrls");
         }
 
-        public async Task SaveAndSyncUrlAsync(int specialistId, string rawUrl)
+        public async Task SaveAndSyncUrlAsync(int userId, string rawUrl)
         {
             var cleanUrl = rawUrl.Trim();
             if (cleanUrl.StartsWith("webcal://", StringComparison.OrdinalIgnoreCase))
@@ -61,7 +61,7 @@ namespace Server.Services
             }
 
             var encryptedUrl = _protector.Protect(cleanUrl);
-            var connection = await _connectionRepository.GetConnectionUser(specialistId);
+            var connection = await _connectionRepository.GetConnectionUser(userId);
 
             if (connection == null)
                 throw new InvalidOperationException("Specialist niet gevonden.");
@@ -126,16 +126,16 @@ namespace Server.Services
                 connection);
         }
 
-        public async Task<bool> IsConnectedAsync(int specialistId)
+        public async Task<bool> IsConnectedAsync(int userId)
         {
-            var specialist = await _connectionRepository.GetConnectionUser(specialistId);
+            var specialist = await _connectionRepository.GetConnectionUser(userId);
 
             return specialist?.EncryptedIcalUrl != null;
         }
 
-        public Task DisconnectAsync(int specialistId)
+        public Task DisconnectAsync(int userId)
         {
-            return _connectionRepository.DisconnectAsync(specialistId);
+            return _connectionRepository.DisconnectAsync(userId);
         }
 
         private static DateTime ResolveEndUtc(CalendarEvent ev, DateTime startUtc, DateTime? periodEndUtc)

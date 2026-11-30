@@ -40,6 +40,11 @@ namespace Server.Services
             return await _repository.GetSpecialistsBySpecialism(spec);
         }
 
+        public async Task<Specialist?> GetSpecialismByUserId(int userId)
+        {
+            return await _repository.GetSpecialistAsync(userId);
+        }
+
         /// <inheritdoc />
         /// <exception cref="SlotUnavailableException">Thrown when no suitable specialist is found within the 3-week window.</exception>
         public async Task<SpecialistAppointmentDTO> SetSpecialistForAppointment(AppointmentManualRequestDTO dto)

@@ -33,9 +33,9 @@ const routes = [
     meta: { requiresAuth: true },
   },
   {
-    path: '/afspraken/nieuw',
-    name: 'NewAppointment',
-    component: () => import('@/views/appointments/AppointmentsForm.vue'),
+    path: '/afspraken/nieuw-specialist',
+    name: 'NewAppointmentSpecialist',
+    component: () => import('@/views/appointments/AppointmentsFormSpecialist.vue'),
     meta: { requiresAuth: true },
   },
   {

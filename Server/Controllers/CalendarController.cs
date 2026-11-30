@@ -1,5 +1,8 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Server.Extensions;
 using Server.Models.DTO.Requests;
+using Server.Models.Enums;
 using Server.Services.InterFaces;
 
 namespace Server.Controllers
@@ -9,6 +12,7 @@ namespace Server.Controllers
     /// </summary>
     [ApiController]
     [Route("api/calendar")]
+    [Authorize]
     public class CalendarController : ControllerBase
     {
         private readonly IAgendaService _service;
@@ -30,13 +34,17 @@ namespace Server.Controllers
         /// <response code="200">Returns a confirmation message indicating the calendar is connected and synced.</response>
         /// <response code="400">If the request model is invalid or the iCal/ICS URL is unreachable or invalid.</response>
         [HttpPost("connect")]
+        [Authorize(Roles = UserRoles.Specialist)]
         public async Task<IActionResult> Connect([FromBody] ConnectIcalRequestDTO request)
         {
+            if (!User.TryGetUserId(out var userId))
+                return Unauthorized();
+
             if (!ModelState.IsValid) return BadRequest();
 
             try
             {
-                await _service.SaveAndSyncUrlAsync(request.SpecialistId, request.IcalUrl);
+                await _service.SaveAndSyncUrlAsync(userId, request.IcalUrl);
                 return Ok(new { message = "Agenda gekoppeld en gesynchroniseerd." });
             }
             catch (ArgumentException)
@@ -48,25 +56,32 @@ namespace Server.Controllers
         /// <summary>
         /// Retrieves the external calendar connection status for a specific specialist.
         /// </summary>
-        /// <param name="specialistId">The unique identifier of the specialist.</param>
         /// <returns>An object indicating whether an external calendar is currently connected.</returns>
         /// <response code="200">Returns the connection status (<c>connected: true/false</c>).</response>
-        [HttpGet("status/{specialistId:int}")]
-        public async Task<IActionResult> Status(int specialistId)
+        [HttpGet("status")]
+        [Authorize(Roles = UserRoles.Specialist)]
+        public async Task<IActionResult> Status()
         {
-            return Ok(new { connected = await _service.IsConnectedAsync(specialistId) });
+            if (!User.TryGetUserId(out var userId))
+                return Unauthorized();
+
+            return Ok(new { connected = await _service.IsConnectedAsync(userId) });
         }
 
         /// <summary>
         /// Disconnects a specialist's external calendar and removes all associated synced events.
         /// </summary>
-        /// <param name="specialistId">The unique identifier of the specialist.</param>
         /// <returns>No content upon successful disconnection.</returns>
         /// <response code="204">The calendar connection and synced events have been removed.</response>
-        [HttpDelete("disconnect/{specialistId:int}")]
-        public async Task<IActionResult> Disconnect(int specialistId)
+        [HttpDelete("disconnect")]
+        [Authorize(Roles = UserRoles.Specialist)]
+        public async Task<IActionResult> Disconnect()
         {
-            await _service.DisconnectAsync(specialistId);
+            if (!User.TryGetUserId(out var userId))
+                return Unauthorized();
+
+            await _service.DisconnectAsync(userId);
+
             return NoContent();
         }
     }

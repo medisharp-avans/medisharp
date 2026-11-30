@@ -1,7 +1,7 @@
-﻿
+﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Server.Models;
 using Server.Models.Enums;
-using Microsoft.EntityFrameworkCore;
 
 namespace Server.Tests.TestDb
 {
@@ -11,121 +11,52 @@ namespace Server.Tests.TestDb
     /// </summary>
     public static class TestAFSDataInitializer
     {
+        private const string TestPassword = "fake-hash-niet-echt";
+
+        private static readonly PasswordHasher<User> PasswordHasher = new();
+
         public static async Task SeedAsync(DbContext context)
         {
             // Users
-            var patientUser1 = new User
-            {
-                SurName = "Jan",
-                LastName = "Jansen",
-                FullName = "Jan Jansen",
-                PasswordHash = "fake-hash-niet-echt",
-                Email = "jan.jansen@test.nl",
-                Role = UserRole.Patient
-            };
+            var patientUser1 = CreateUser(
+                "Jan", "Jansen", "Jan Jansen",
+                "jan.jansen@test.nl", UserRole.Patient);
 
-            var gpUser = new User
-            {
-                SurName = "Dr.",
-                LastName = "Visser",
-                FullName = "Dr. Visser",
-                PasswordHash = "fake-hash-niet-echt",
-                Email = "visser@test.nl",
-                Role = UserRole.Huisarts
-            };
+            var gpUser = CreateUser(
+                "Dr.", "Visser", "Dr. Visser",
+                "visser@test.nl", UserRole.Huisarts);
 
-            var specialistUser1 = new User
-            {
-                SurName = "Dr.",
-                LastName = "De Vries",
-                FullName = "Dr. De Vries",
-                PasswordHash = "fake-hash-niet-echt",
-                Email = "devries@test.nl",
-                Role = UserRole.Specialist
-            };
+            var specialistUser1 = CreateUser(
+                "Dr.", "De Vries", "Dr. De Vries",
+                "devries@test.nl", UserRole.Specialist);
 
-            var patientUser2 = new User
-            {
-                SurName = "Piet",
-                LastName = "Pietersen",
-                FullName = "Piet Pietersen",
-                PasswordHash = "fake-hash-niet-echt",
-                Email = "piet.pietersen@test.nl",
-                Role = UserRole.Patient
-            };
+            var patientUser2 = CreateUser(
+                "Piet", "Pietersen", "Piet Pietersen",
+                "piet.pietersen@test.nl", UserRole.Patient);
 
-            var patientUser3 = new User
-            {
-                SurName = "Anna",
-                LastName = "de Boer",
-                FullName = "Anna de Boer",
-                PasswordHash = "fake-hash-niet-echt",
-                Email = "anna.deboer@test.nl",
-                Role = UserRole.Patient
-            };
+            var patientUser3 = CreateUser(
+                "Anna", "de Boer", "Anna de Boer",
+                "anna.deboer@test.nl", UserRole.Patient);
 
-            var specialistUser2 = new User
-            {
-                SurName = "Dr.",
-                LastName = "Bakker",
-                FullName = "Dr. Bakker",
-                PasswordHash = "fake-hash-niet-echt",
-                Email = "bakker@test.nl",
-                Role = UserRole.Specialist
-            };
+            var specialistUser2 = CreateUser(
+                "Dr.", "Bakker", "Dr. Bakker",
+                "bakker@test.nl", UserRole.Specialist);
 
-            var specialistUser3 = new User
-            {
-                SurName = "Dr.",
-                LastName = "Smit",
-                FullName = "Dr. Smit",
-                PasswordHash = "fake-hash-niet-echt",
-                Email = "smit@test.nl",
-                Role = UserRole.Specialist
-            };
+            var specialistUser3 = CreateUser(
+                "Dr.", "Smit", "Dr. Smit",
+                "smit@test.nl", UserRole.Specialist);
 
-            var employeeUser1 = new User
-            {
-                SurName = "Medewerker",
-                LastName = "A",
-                FullName = "Medewerker A",
-                PasswordHash = "fake-hash-niet-echt",
-                Email = "medewerker.a@test.nl",
-                Role = UserRole.Ziekenhuismedewerker
-            };
+            var employeeUser1 = CreateUser(
+                "Medewerker", "A", "Medewerker A",
+                "medewerker.a@test.nl", UserRole.Ziekenhuismedewerker);
 
-            var employeeUser2 = new User
-            {
-                SurName = "Medewerker",
-                LastName = "B",
-                FullName = "Medewerker B",
-                PasswordHash = "fake-hash-niet-echt",
-                Email = "medewerker.b@test.nl",
-                Role = UserRole.Ziekenhuismedewerker
-            };
+            var employeeUser2 = CreateUser(
+                "Medewerker", "B", "Medewerker B",
+                "medewerker.b@test.nl", UserRole.Ziekenhuismedewerker);
 
-            var adminUser = new User
-            {
-                SurName = "Beheerder",
-                LastName = "Een",
-                FullName = "Beheerder Een",
-                PasswordHash = "fake-hash-niet-echt",
-                Email = "beheerder1@test.nl",
-                Role = UserRole.Systeembeheerder
-            };
-
-            context.Set<User>().AddRange(
-                patientUser1,
-                gpUser,
-                specialistUser1,
-                patientUser2,
-                patientUser3,
-                specialistUser2,
-                specialistUser3,
-                employeeUser1,
-                employeeUser2,
-                adminUser
-            );
+            var adminUser = CreateUser(
+                "Beheerder", "Een", "Beheerder Een",
+                "beheerder1@test.nl", UserRole.Systeembeheerder);
 
             await context.SaveChangesAsync();
 
@@ -274,5 +205,20 @@ namespace Server.Tests.TestDb
 
             context.ChangeTracker.Clear();
         }
+        private static User CreateUser(
+            string surName,
+            string lastName,
+            string fullName,
+            string email,
+            UserRole role) => new()
+        {
+            SurName = surName,
+            LastName = lastName,
+            FullName = fullName,
+            Email = email,
+            PasswordHash = PasswordHasher.HashPassword(null!, TestPassword),
+            Role = role,
+            IsActive = true
+        };
     }
 }

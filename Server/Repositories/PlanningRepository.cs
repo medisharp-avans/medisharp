@@ -114,5 +114,10 @@ namespace Server.Repositories
 
             return busyIntervals;
         }
+
+        public async Task<Specialist?> GetSpecialistAsync(int userId)
+        {
+            return await _context.Specialists.FirstOrDefaultAsync(x => x.UserId == userId);
+        }
     }
 }

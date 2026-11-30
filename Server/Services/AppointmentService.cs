@@ -31,6 +31,7 @@ namespace Server.Services
 
             if (patient == null)
                 throw new KeyNotFoundException("De patiënt bestaat niet.");
+            
 
             return await _repository.CreateWithReferralAsync(
                 new CreateAppointmentDTO
@@ -44,13 +45,18 @@ namespace Server.Services
                 {
                     PatientId = dto.PatientId,
                     GeneralPractitionerId = patient.GeneralPractitionerId ?? 0,
-                    Specialism = dto.Specialism,
+                    Specialism = dto.Specialism!.Value,
                     PreferredSpecialistId = dto.PreferredSpecialistId,
                     Reason = dto.Reason,
                     Questionnaire = dto.Questionnaire,
                     Urgency = dto.Urgency,
                     TreatmentCode = dto.TreatmentCode
                 });
+        }
+
+        public async Task<Specialist?> GetSpecialistByUserIdAsync(int userId)
+        {
+            return await _planningRepository.GetSpecialistAsync(userId);
         }
     }
 }

@@ -11,9 +11,9 @@ namespace Server.Repositories.InterFaces
         /// <summary>
         /// Retrieves the external calendar connection for the specified specialist, if one exists.
         /// </summary>
-        /// <param name="specialistId">The unique identifier of the specialist.</param>
+        /// <param name="userId">The unique identifier of the specialist.</param>
         /// <returns>The <see cref="Specialist"/> if found; otherwise, <c>null</c>.</returns>
-        Task<Specialist?> GetConnectionUser(int specialistId);
+        Task<Specialist?> GetConnectionUser(int userId);
 
         /// <summary>
         /// Updates the encrypted iCal/ICS URL of an existing specialist.
@@ -28,8 +28,8 @@ namespace Server.Repositories.InterFaces
         /// <summary>
         /// Deletes the specialist's external calendar connection from the database.
         /// </summary>
-        /// <param name="specialistId">The unique identifier of the specialist.</param>
+        /// <param name="userId">The unique identifier of the specialist.</param>
         /// <returns>A <see cref="Task"/> representing the asynchronous delete operation.</returns>
-        Task DisconnectAsync(int specialistId);
+        Task DisconnectAsync(int userId);
     }
 }

@@ -53,6 +53,11 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  async function getUser(): Promise<void> {
+    const { data } = await api.get<AuthUser>('/api/me')
+    user.value = data
+  }
+
   function logout(): void {
     token.value = null
     expiresAt.value = null
@@ -65,5 +70,5 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  return { token, expiresAt, user, isAuthenticated, login, logout }
+  return { token, expiresAt, user, isAuthenticated, login, logout, getUser }
 })

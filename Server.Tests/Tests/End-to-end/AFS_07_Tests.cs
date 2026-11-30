@@ -16,6 +16,9 @@ namespace Server.Tests.Tests.EndToEnd
         private const string Bakker = "Dr. Bakker";
         private const string Jan = "Jan Jansen";
 
+        private const string DeVriesEmail = "devries@test.nl";
+        private const string BakkerEmail = "bakker@test.nl";
+
         private const string MsgNoSpecialist =
             "Geen beschikbare specialist gevonden binnen de termijn van 3 weken.";
 
@@ -30,6 +33,8 @@ namespace Server.Tests.Tests.EndToEnd
 
         private static DateTime WindowEnd =>
             WindowStart.AddDays(21);
+
+        private TestIcsServer _ics = null!;
 
         /// <summary>
         /// Het eerste tijdslot dat het nieuwe algoritme kiest:
@@ -47,8 +52,6 @@ namespace Server.Tests.Tests.EndToEnd
                 return day.AddHours(9);
             }
         }
-
-        private TestIcsServer _ics = null!;
 
         // =========================================================
         // Helpers
@@ -72,33 +75,40 @@ namespace Server.Tests.Tests.EndToEnd
         [TestCleanup]
         public void StopIcsServer() => _ics?.Dispose();
 
-        private static void LoginAs(IWebDriver driver, string username)
+        private static void LoginAs(IWebDriver driver, string email)
         {
-            // new LoginPage(driver).LoginAs(username);
+            var loginPage = new LoginPage(driver);
+
+            loginPage.Open();
+            loginPage.Login(email, "fake-hash-niet-echt");
         }
 
-        private ProfilePage OpenProfileAs(string username)
+        private ProfilePage OpenProfileAs(string email)
         {
-            LoginAs(Driver, username);
+            LoginAs(Driver, email);
             return new ProfilePage(Driver).Open();
         }
 
         /// <summary>Koppelt de agenda via de profielpagina en wacht op de gekoppelde staat.</summary>
-        private ProfilePage ConnectCalendarAs(string username, string url)
+        private ProfilePage ConnectCalendarAs(string email, string url)
         {
-            var profile = OpenProfileAs(username);
+            var profile = OpenProfileAs(email);
+            Assert.IsTrue(
+                profile.HasConnectForm,
+                $"Het koppelingsformulier is niet zichtbaar voor {email}. " +
+                "Controleer of de gebruiker daadwerkelijk is ingelogd en of de agenda-status klopt.");
             profile.ConnectWith(url);
             profile.WaitUntilConnected();
             return profile;
         }
 
         /// <summary>Plant als medewerker een afspraak en wacht op de melding.</summary>
-        private PlanAppointmentPage BookAsEmployee(string patient)
+        private PlanAppointmentPage BookAsSpecialist(string patient)
         {
-            LoginAs(Driver, "medewerker.a");
+            LoginAs(Driver, BakkerEmail);
 
             var plan = new PlanAppointmentPage(Driver).Open();
-            plan.FillForm(patient, Specialism.KNO, DeVries);
+            plan.FillForm(patient);
             plan.Submit();
             plan.WaitForMessage();
             return plan;
@@ -113,7 +123,7 @@ namespace Server.Tests.Tests.EndToEnd
         {
             // Arrange
             var url = _ics.AddCalendar(FirstSlot.Date.AddHours(14), TimeSpan.FromHours(1));
-            var profile = OpenProfileAs("dr.devries");
+            var profile = OpenProfileAs(DeVriesEmail);
 
             Assert.IsFalse(profile.IsConnectButtonEnabled, "Zonder link moet 'Koppelen' uitgeschakeld zijn.");
             Assert.AreEqual(0, await AfsCalendarQueries.CountLinksAsync(DeVries));
@@ -144,7 +154,7 @@ namespace Server.Tests.Tests.EndToEnd
         {
             // Arrange
             var url = _ics.AddCalendar(FirstSlot.Date.AddHours(14), TimeSpan.FromHours(1), prodId);
-            var profile = OpenProfileAs("dr.devries");
+            var profile = OpenProfileAs(DeVriesEmail);
 
             // Act
             profile.ConnectWith(url);
@@ -164,10 +174,10 @@ namespace Server.Tests.Tests.EndToEnd
         {
             // Arrange: privéafspraak blokkeert FirstSlot (09:00-10:00); het algoritme moet dus uitwijken naar 10:00.
             var url = _ics.AddCalendar(FirstSlot, TimeSpan.FromHours(1));
-            ConnectCalendarAs("dr.devries", url);
+            ConnectCalendarAs(DeVriesEmail, url);
 
             // Act
-            var plan = BookAsEmployee(Jan);
+            var plan = BookAsSpecialist(Jan);
 
             // Assert
             Assert.IsTrue(plan.HasSuccessMessage, plan.Message);
@@ -182,10 +192,10 @@ namespace Server.Tests.Tests.EndToEnd
         {
             // Arrange: de privéafspraak staat pas om 14:00, dus FirstSlot (09:00) is vrij.
             var url = _ics.AddCalendar(FirstSlot.Date.AddHours(14), TimeSpan.FromHours(1));
-            ConnectCalendarAs("dr.devries", url);
+            ConnectCalendarAs(DeVriesEmail, url);
 
             // Act
-            var plan = BookAsEmployee(Jan);
+            var plan = BookAsSpecialist(Jan);
 
             // Assert
             Assert.IsTrue(plan.HasSuccessMessage, plan.Message);
@@ -201,7 +211,7 @@ namespace Server.Tests.Tests.EndToEnd
         {
             // Arrange: privéafspraak blokkeert FirstSlot (09:00-10:00)
             var url = _ics.AddCalendar(FirstSlot, TimeSpan.FromHours(1));
-            var profile = ConnectCalendarAs("dr.devries", url);
+            var profile = ConnectCalendarAs(DeVriesEmail, url);
 
             Assert.AreEqual(1, await AfsCalendarQueries.CountLinksAsync(DeVries));
             Assert.IsTrue(await AfsCalendarQueries.CountEventsAsync(DeVries) > 0,
@@ -218,18 +228,17 @@ namespace Server.Tests.Tests.EndToEnd
             Assert.AreEqual(0, await AfsCalendarQueries.CountEventsAsync(DeVries));
 
             // Na ontkoppelen is FirstSlot (09:00) niet langer geblokkeerd en wordt daar weer direct gepland
-            var plan = BookAsEmployee(Jan);
+            var plan = BookAsSpecialist(Jan);
             Assert.IsTrue(plan.HasSuccessMessage, plan.Message);
             Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsAsync(DeVries, FirstSlot));
         }
 
         [TestMethod, TestCategory("TC-AFS-07_3_2")]
-        [Ignore("Tijdelijk overgeslagen: inloggen als verschillende specialisten is nog niet geïmplementeerd.")]
         public async Task TC_AFS_07_3_2_Specialist_OntkoppeltAgenda_AgendaVanAndereSpecialistBlijftBestaan()
         {
             // Arrange
-            ConnectCalendarAs("dr.bakker", _ics.AddCalendar(FirstSlot.Date.AddHours(14), TimeSpan.FromHours(1)));
-            var profile = ConnectCalendarAs("dr.devries", _ics.AddCalendar(FirstSlot.Date.AddHours(15), TimeSpan.FromHours(1)));
+            ConnectCalendarAs(BakkerEmail, _ics.AddCalendar(FirstSlot.Date.AddHours(14), TimeSpan.FromHours(1)));
+            var profile = ConnectCalendarAs(DeVriesEmail, _ics.AddCalendar(FirstSlot.Date.AddHours(15), TimeSpan.FromHours(1)));
 
             var bakkerEventsBefore = await AfsCalendarQueries.CountEventsAsync(Bakker);
 
@@ -253,7 +262,7 @@ namespace Server.Tests.Tests.EndToEnd
         public async Task TC_AFS_07_4_1_Specialist_KoppeltGeldigeUrlZonderAgenda_KrijgtFoutmelding()
         {
             // Arrange
-            var profile = OpenProfileAs("dr.devries");
+            var profile = OpenProfileAs(DeVriesEmail);
 
             // Act
             profile.ConnectWith(_ics.NotACalendarUrl);
@@ -272,7 +281,7 @@ namespace Server.Tests.Tests.EndToEnd
         public async Task TC_AFS_07_4_2_Specialist_KoppeltNietBestaandeUrl_KrijgtFoutmelding()
         {
             // Arrange
-            var profile = OpenProfileAs("dr.devries");
+            var profile = OpenProfileAs(DeVriesEmail);
 
             // Act
             profile.ConnectWith(_ics.NotFoundUrl);
@@ -290,7 +299,7 @@ namespace Server.Tests.Tests.EndToEnd
         public async Task TC_AFS_07_4_3_Specialist_VultTekstZonderUrlIn_BrowserHoudtInvoerTegen()
         {
             // Arrange
-            var profile = OpenProfileAs("dr.devries");
+            var profile = OpenProfileAs(DeVriesEmail);
 
             // Act
             profile.ConnectWith("geen-link");
@@ -306,7 +315,7 @@ namespace Server.Tests.Tests.EndToEnd
         public async Task TC_AFS_07_4_4_Specialist_LaatVeldLeeg_KoppelenIsUitgeschakeld()
         {
             // Arrange
-            var profile = OpenProfileAs("dr.devries");
+            var profile = OpenProfileAs(DeVriesEmail);
 
             // Act + Assert
             Assert.IsFalse(profile.IsConnectButtonEnabled);

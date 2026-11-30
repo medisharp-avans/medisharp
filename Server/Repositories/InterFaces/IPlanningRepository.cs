@@ -46,5 +46,7 @@ namespace Server.Repositories.InterFaces
         /// <param name="windowEnd">The end of the search window in Dutch local time.</param>
         /// <returns>A list of <c>(Start, End)</c> tuples in Dutch local time representing unavailable intervals.</returns>
         Task<List<(DateTime Start, DateTime End)>> GetBusyIntervalsAsync(int specialistId, DateTime windowStart, DateTime windowEnd);
+
+        Task<Specialist?> GetSpecialistAsync(int userId);
     }
 }
