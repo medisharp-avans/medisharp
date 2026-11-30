@@ -1,7 +1,7 @@
 name: medisharp
 
-# Used by Dokploy for both staging and production.
-# Dokploy builds the images itself from the branch it watches: main = staging, master = production.
+# Used by Dokploy for test, staging and production.
+# Dokploy builds the images itself from the branch it watches: development = test, main = staging, master = production.
 # You can also build and run this stack on your own machine (see README 1.8).
 
 services:
@@ -53,7 +53,7 @@ services:
     depends_on:
       - server
     # Nginx Proxy Manager on the server forwards the domain to CLIENT_PORT on the host
-    # (8090 production, 8091 staging, see README 2.4).
+    # (8090 production, 8091 staging, 8092 test, see README 2.4).
     ports:
       - "${CLIENT_PORT:?Set CLIENT_PORT in .env}:80"
     networks:

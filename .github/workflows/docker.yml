@@ -2,7 +2,7 @@ name: Docker build
 
 # Checks that both Docker images build before a pull request is merged into main or master.
 # Nothing is pushed or deployed here: Dokploy builds and deploys the branch itself
-# (main = staging, master = production).
+# (development = test, main = staging, master = production).
 on:
   pull_request:
     branches: [main, master]

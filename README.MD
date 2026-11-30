@@ -15,7 +15,7 @@ There are two compose files:
 | File                      | Used for                                                                                    |
 | ------------------------- | ------------------------------------------------------------------------------------------- |
 | `docker-compose.yml`      | **Development.** Starts only SQL Server. You run the client and server on your own machine. |
-| `docker-compose.prod.yml` | **Staging and production (Dokploy).** Runs the database, server and client together.       |
+| `docker-compose.prod.yml` | **Test, staging and production (Dokploy).** Runs the database, server and client together.       |
 
 ---
 
@@ -39,7 +39,7 @@ cd medisharp
 git checkout development
 ```
 
-Work on a branch from `development` and open pull requests into `development`. A merge from `development` into `main` is deployed to staging, and after approval to production (see section 2).
+Work on a branch from `development` and open pull requests into `development`. The test environment runs `development` and is deployed by hand in Dokploy. A merge from `development` into `main` is deployed to staging, and after approval to production (see section 2).
 
 ### 1.3 Create the `.env` file
 
@@ -183,14 +183,15 @@ The site is served at `http://localhost:${CLIENT_PORT}`.
 
 ---
 
-## 2. Staging and production (Dokploy)
+## 2. Test, staging and production (Dokploy)
 
 ### 2.1 How a change reaches production
 
-Dokploy watches two branches and builds the images itself: `main` is staging, `master` is production. GitHub Actions only checks pull requests. It does not deploy.
+Dokploy watches three branches and builds the images itself: `development` is test, `main` is staging, `master` is production. GitHub Actions only checks pull requests. It does not deploy.
 
 ```text
 PR into development ──► CI (.github/workflows/ci.yml): lint, unit tests, Lighthouse/axe, server tests, end-to-end tests
+merge into development  (no automatic deploy: click Deploy in Dokploy (testing) to build and deploy development)
 
 PR into main        ──► CI + Docker build (.github/workflows/docker.yml)
 merge into main     ──► Dokploy (staging) builds and deploys main
@@ -205,6 +206,7 @@ The reviewer checks the change on staging before approving the PR to `master`. T
 | ----------- | -------------------------------- | ------------------------------------------ |
 | Development | your own machine (section 1)     | feature branches                           |
 | Test        | GitHub Actions CI                | every pull request                         |
+| Test        | Dokploy environment `testing`    | **Deploy** button, builds `development`    |
 | Acceptance  | Dokploy environment `staging`    | every merge into `main`                    |
 | Production  | Dokploy environment `production` | every merge into `master`, after approval  |
 
@@ -216,7 +218,7 @@ Rules that keep production equal to what was tested:
 
 ### 2.2 What runs on Dokploy
 
-Both environments use `docker-compose.prod.yml`. It starts three services:
+All three environments use `docker-compose.prod.yml`. It starts three services:
 
 ```text
 Internet ──► Nginx Proxy Manager ──:CLIENT_PORT──► client (nginx :80) ──/api/──► server (:8080) ──► db (SQL Server :1433)
@@ -231,42 +233,42 @@ Only the client publishes a port (`CLIENT_PORT`) and needs a public domain.
 
 ### 2.3 Requirements
 
-- A server (VPS) with Dokploy installed. Two SQL Servers (staging and production) need about **4 GB RAM** together, and Dokploy needs extra RAM and CPU while it builds the images.
-- A domain name with DNS records for the staging and production hosts pointing to the Nginx Proxy Manager.
+- A server (VPS) with Dokploy installed. Three SQL Servers (test, staging and production) need about **6 GB RAM** together, and Dokploy needs extra RAM and CPU while it builds the images.
+- A domain name with DNS records for the test, staging and production hosts pointing to the Nginx Proxy Manager.
 - Access to the Nginx Proxy Manager that forwards traffic to the Dokploy server. Dokploy's Traefik is not used.
 
 ### 2.4 Dokploy: one Compose service per environment
 
-The Dokploy project `Medisharp` has two environments, `staging` and `production`, each with one Compose service. Set both the same way, with the values below:
+The Dokploy project `Medisharp` has three environments, `testing`, `staging` and `production`, each with one Compose service. Set all three the same way, with the values below:
 
 1. **General** tab:
    - **Provider:** GitHub, **Repository:** `medisharp-avans/medisharp`
-   - **Branch:** `main` for staging, `master` for production
+   - **Branch:** `development` for test, `main` for staging, `master` for production
    - **Compose Path:** `./docker-compose.prod.yml`
-   - **Autodeploy:** on, **Trigger:** On Push
+   - **Autodeploy:** on for staging and production, off for test (click **Deploy** when you want to test). **Trigger:** On Push
 2. **Environment** tab (see [section 3.2](#32-production-docker-composeprodyml)):
 
    ```env
-   ASPNETCORE_ENVIRONMENT=Staging   # production: Production
+   ASPNETCORE_ENVIRONMENT=Staging   # test: Test, production: Production
    MSSQL_SA_PASSWORD=<a long, strong password, different per environment>
    MSSQL_DB_NAME=Medisharp
    JWT_KEY=<at least 32 random characters, different per environment>
-   CLIENT_PORT=8091             # production: CLIENT_PORT=8090
+   CLIENT_PORT=8091             # test: CLIENT_PORT=8092, production: CLIENT_PORT=8090
    ```
 
-   Use a different `JWT_KEY` on staging and production. With the same key, a login token from staging would also be accepted by production.
+   Use a different `JWT_KEY` and SA password on every environment. With the same key, a login token from test or staging would also be accepted by production.
 
 3. **Domains** tab: leave it empty. Add a **Proxy Host** in the Nginx Proxy Manager for each environment instead:
 
-   |                       | Staging                           | Production                      |
-   | --------------------- | --------------------------------- | ------------------------------- |
-   | Domain Names          | `staging.medisharp.itsmichal.dev` | `medisharp.itsmichal.dev`       |
-   | Scheme                | `http`                            | `http`                          |
-   | Forward Hostname / IP | IP of the Dokploy server          | IP of the Dokploy server        |
-   | Forward Port          | `8091`                            | `8090`                          |
-   | SSL                   | Let's Encrypt, **Force SSL** on   | Let's Encrypt, **Force SSL** on |
+   |                       | Test                              | Staging                           | Production                      |
+   | --------------------- | --------------------------------- | --------------------------------- | ------------------------------- |
+   | Domain Names          | `test.medisharp.itsmichal.dev`    | `staging.medisharp.itsmichal.dev` | `medisharp.itsmichal.dev`       |
+   | Scheme                | `http`                            | `http`                            | `http`                          |
+   | Forward Hostname / IP | IP of the Dokploy server          | IP of the Dokploy server          | IP of the Dokploy server        |
+   | Forward Port          | `8092`                            | `8091`                            | `8090`                          |
+   | SSL                   | Let's Encrypt, **Force SSL** on   | Let's Encrypt, **Force SSL** on   | Let's Encrypt, **Force SSL** on |
 
-   The Forward Port must equal `CLIENT_PORT` of that environment. If the proxy manager runs in Docker, do not use `localhost` as forward host: that is the proxy's own container. Let only the proxy manager reach ports 8090 and 8091; ports published by Docker can bypass ufw.
+   The Forward Port must equal `CLIENT_PORT` of that environment. If the proxy manager runs in Docker, do not use `localhost` as forward host: that is the proxy's own container. Let only the proxy manager reach ports 8090, 8091 and 8092; ports published by Docker can bypass ufw.
 4. **Advanced** tab: leave **Run Command** empty.
 
 Dokploy reads the compose file from the branch it watches. A change to it only works on production after it has reached `master`.
@@ -278,7 +280,7 @@ Settings → Rules → Rulesets. The ruleset on `master` is what protects produc
 - A pull request is required, with at least **1 approval**. The author cannot approve their own PR.
 - Direct pushes and force pushes are blocked.
 - The bypass list is empty, so the rules also apply to admins.
-- Required status checks on PRs to `main` and `master`: the jobs of **CI** and of **Docker build**.
+- Required status checks: the jobs of **CI** on PRs to `development`, `main` and `master`, and the jobs of **Docker build** on PRs to `main` and `master`.
 
 A ruleset cannot require that the PR comes from `main`. The reviewer checks that.
 
@@ -304,8 +306,8 @@ A rollback does not undo database migrations.
 
 - **Changing the SA password:** the password is saved inside the database the first time the volume is created. Changing `MSSQL_SA_PASSWORD` later does **not** change the real password. Change it in SQL Server first (`ALTER LOGIN sa WITH PASSWORD = '...'`), then update the variable in Dokploy and redeploy.
 - **Changing the JWT key:** update `JWT_KEY` in Dokploy and redeploy. Every token signed with the old key stops working, so all users have to log in again.
-- **Database migrations:** the server applies new EF Core migrations every time it starts, so a deploy updates the schema automatically. Check a migration carefully before it reaches `main` (staging data) and `master` (production data).
-- **Swagger** is enabled on staging (`ASPNETCORE_ENVIRONMENT=Staging`) and disabled on production.
+- **Database migrations:** the server applies new EF Core migrations every time it starts, so a deploy updates the schema automatically. Check a migration carefully before it reaches `development` (test data), `main` (staging data) and `master` (production data).
+- **Swagger** is enabled on test and staging (`ASPNETCORE_ENVIRONMENT=Test` / `Staging`) and disabled on production.
 - **HTTPS** ends at the Nginx Proxy Manager. The server only speaks HTTP on port 8080 inside Docker and reads the original scheme and client IP from the `X-Forwarded-*` headers.
 
 ---
@@ -334,17 +336,17 @@ MSSQL_PORT=1433
 
 ### 3.2 Production (`docker-compose.prod.yml`)
 
-Used for staging and production on Dokploy, and locally to test the production setup (section 1.8).
+Used for test, staging and production on Dokploy, and locally to test the production setup (section 1.8).
 
 | Variable                 | Required | Default                                      | Description                                                                                           |
 | ------------------------ | -------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `MSSQL_SA_PASSWORD`      | **Yes**  | none, the deploy stops if it is missing      | Password of the `sa` user. Also used in the server's connection string.                               |
 | `JWT_KEY`                | **Yes**  | none, the deploy stops if it is missing      | Secret key that signs the login tokens (JWT). At least 32 characters, e.g. `openssl rand -base64 48`. |
-| `ASPNETCORE_ENVIRONMENT` | No       | `Production`                                 | `Staging` on staging, `Production` on production.                                                     |
+| `ASPNETCORE_ENVIRONMENT` | No       | `Production`                                 | `Test` on test, `Staging` on staging, `Production` on production.                                                     |
 | `MSSQL_DB_NAME`          | No       | `Medisharp`                                  | Name of the database the server connects to.                                                          |
 | `MSSQL_IMAGE`            | No       | `mcr.microsoft.com/mssql/server:2022-latest` | SQL Server Docker image.                                                                              |
 | `MSSQL_PRODUCT_ID`       | No       | `Express`                                    | SQL Server edition. Express is free for production. Other editions need a license.                    |
-| `CLIENT_PORT`            | **Yes**  | none, the deploy stops if it is missing      | Port on the host for the website: `8091` on staging, `8090` on production, `8080` locally.            |
+| `CLIENT_PORT`            | **Yes**  | none, the deploy stops if it is missing      | Port on the host for the website: `8092` on test, `8091` on staging, `8090` on production, `8080` locally.            |
 
 Example `.env.prod` for running locally:
 
