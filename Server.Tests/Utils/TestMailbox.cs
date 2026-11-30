@@ -19,6 +19,23 @@ namespace Server.Tests.Utils
             System.IO.Directory.Exists(Directory) ? [.. System.IO.Directory.GetFiles(Directory, "*.eml")] : [];
 
         /// <summary>
+        /// True when an email to this address arrived after the snapshot. The API writes the email before it
+        /// answers the login request, so check this after the answer is shown; no waiting is needed.
+        /// </summary>
+        public static bool HasMailTo(string email, HashSet<string> before) =>
+            Snapshot().Except(before).Any(file =>
+            {
+                try
+                {
+                    return File.ReadAllText(file).Contains($"To: {email}", StringComparison.OrdinalIgnoreCase);
+                }
+                catch (IOException)
+                {
+                    return true; // Still being written, so it did arrive
+                }
+            });
+
+        /// <summary>
         /// Waits for a new email to this address with a login code, deletes it and returns the code.
         /// </summary>
         public static string WaitForLoginCode(string email, HashSet<string> before)
