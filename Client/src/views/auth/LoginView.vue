@@ -145,7 +145,7 @@ function restart() {
         data-testid="login-restart"
         @click="restart"
       >
-        Opnieuw inloggen / nieuwe code
+        Nieuwe code aanvragen
       </button>
     </template>
   </AuthLayout>
