@@ -21,10 +21,9 @@ namespace Server.Tests.Tests.Integration
         // Helpers
         // =========================================================
 
-        private async Task<int> SpecialistIdAsync(string fullName) =>
+        private async Task<Specialist> SpecialistAsync(string fullName) =>
             await DbContext.Set<Specialist>()
                 .Where(s => s.User.FullName == fullName)
-                .Select(s => s.Id)
                 .SingleAsync();
 
         private async Task SeedAsync(int specialistId, string encryptedUrl, int eventCount)
@@ -67,32 +66,32 @@ namespace Server.Tests.Tests.Integration
         public async Task UpdateUserCalendarConnection_GeenBestaandeKoppeling_MaaktNieuweAan()
         {
             // Arrange
-            var id = await SpecialistIdAsync(DeVries);
+            var specialist = await SpecialistAsync(DeVries);
             await using var context = TestDatabase.CreateDbContext();
             var repository = new CalendarConnectionRepository(context);
-            var specialist = await repository.GetConnectionUser(id);
+            var connectedSpecialist = await repository.GetConnectionUser(specialist.UserId);
 
-            Assert.IsNotNull(specialist);
+            Assert.IsNotNull(connectedSpecialist);
 
             // Act
-            var result = await repository.UpdateUserCalendarConnection(specialist, "versleuteld-1");
+            var result = await repository.UpdateUserCalendarConnection(connectedSpecialist, "versleuteld-1");
 
             // Assert
-            Assert.AreEqual(id, result.Id);
+            Assert.AreEqual(specialist.Id, result.Id);
             Assert.AreEqual("versleuteld-1", result.EncryptedIcalUrl);
-            Assert.AreEqual(1, (await CountsAsync(id)).Connections);
+            Assert.AreEqual(1, (await CountsAsync(specialist.Id)).Connections);
         }
 
         [TestMethod]
         public async Task UpdateUserCalendarConnection_BestaandeKoppeling_UpdatetDeUrlZonderDuplicaat()
         {
             // Arrange
-            var id = await SpecialistIdAsync(DeVries);
-            await SeedAsync(id, "oud", eventCount: 0);
+            var specialist = await SpecialistAsync(DeVries);
+            await SeedAsync(specialist.Id, "oud", eventCount: 0);
 
             await using var context = TestDatabase.CreateDbContext();
             var repository = new CalendarConnectionRepository(context);
-            var existing = await repository.GetConnectionUser(id);
+            var existing = await repository.GetConnectionUser(specialist.UserId);
             Assert.IsNotNull(existing);
 
             // Act
@@ -101,12 +100,12 @@ namespace Server.Tests.Tests.Integration
             // Assert
             Assert.AreEqual(existing.Id, result.Id);
             await using var verify = TestDatabase.CreateDbContext();
-            var specialist = await verify.Set<Specialist>()
+            var newspecialist = await verify.Set<Specialist>()
                 .AsNoTracking()
-                .SingleAsync(s => s.Id == id);
+                .SingleAsync(s => s.Id == specialist.Id);
 
-            Assert.AreEqual("nieuw", specialist.EncryptedIcalUrl);
-            Assert.AreEqual(1, (await CountsAsync(id)).Connections);
+            Assert.AreEqual("nieuw", newspecialist.EncryptedIcalUrl);
+            Assert.AreEqual(1, (await CountsAsync(specialist.Id)).Connections);
         }
 
         // =========================================================
@@ -117,80 +116,80 @@ namespace Server.Tests.Tests.Integration
         public async Task DisconnectAsync_VerwijdertKoppelingEnAlleEventsVanDeSpecialist()
         {
             // Arrange
-            var id = await SpecialistIdAsync(DeVries);
-            await SeedAsync(id, "versleuteld", eventCount: 3);
-            Assert.AreEqual((1, 3), await CountsAsync(id));
+            var specialist = await SpecialistAsync(DeVries);
+            await SeedAsync(specialist.Id, "versleuteld", eventCount: 3);
+            Assert.AreEqual((1, 3), await CountsAsync(specialist.Id));
 
             await using var context = TestDatabase.CreateDbContext();
             var repository = new CalendarConnectionRepository(context);
 
             // Act
-            await repository.DisconnectAsync(id);
+            await repository.DisconnectAsync(specialist.UserId);
 
             // Assert
-            Assert.AreEqual((0, 0), await CountsAsync(id));
+            Assert.AreEqual((0, 0), await CountsAsync(specialist.Id));
 
             await using var verify = TestDatabase.CreateDbContext();
-            var specialist = await verify.Set<Specialist>()
-                .SingleAsync(s => s.Id == id);
+            var newspecialist = await verify.Set<Specialist>()
+                .SingleAsync(s => s.Id == specialist.Id);
 
-            Assert.IsNull(specialist.EncryptedIcalUrl);
-            Assert.IsNull(specialist.LastSyncedUtc);
+            Assert.IsNull(newspecialist.EncryptedIcalUrl);
+            Assert.IsNull(newspecialist.LastSyncedUtc);
         }
 
         [TestMethod]
         public async Task DisconnectAsync_LaatKoppelingEnEventsVanAndereSpecialistOngemoeid()
         {
             // Arrange
-            var devries = await SpecialistIdAsync(DeVries);
-            var bakker = await SpecialistIdAsync(Bakker);
-            await SeedAsync(devries, "versleuteld-1", eventCount: 2);
-            await SeedAsync(bakker, "versleuteld-2", eventCount: 4);
+            var devries = await SpecialistAsync(DeVries);
+            var bakker = await SpecialistAsync(Bakker);
+            await SeedAsync(devries.Id, "versleuteld-1", eventCount: 2);
+            await SeedAsync(bakker.Id, "versleuteld-2", eventCount: 4);
 
             await using var context = TestDatabase.CreateDbContext();
             var repository = new CalendarConnectionRepository(context);
 
             // Act
-            await repository.DisconnectAsync(devries);
+            await repository.DisconnectAsync(devries.UserId);
 
             // Assert
-            Assert.AreEqual((0, 0), await CountsAsync(devries));
-            Assert.AreEqual((1, 4), await CountsAsync(bakker));
+            Assert.AreEqual((0, 0), await CountsAsync(devries.Id));
+            Assert.AreEqual((1, 4), await CountsAsync(bakker.Id));
         }
 
         [TestMethod]
         public async Task DisconnectAsync_ZonderKoppeling_GooitGeenFoutEnRaaktAndereDataNiet()
         {
             // Arrange
-            var devries = await SpecialistIdAsync(DeVries);
-            var bakker = await SpecialistIdAsync(Bakker);
-            await SeedAsync(bakker, "versleuteld", eventCount: 2);
+            var devries = await SpecialistAsync(DeVries);
+            var bakker = await SpecialistAsync(Bakker);
+            await SeedAsync(bakker.Id, "versleuteld", eventCount: 2);
 
             await using var context = TestDatabase.CreateDbContext();
             var repository = new CalendarConnectionRepository(context);
 
             // Act
-            await repository.DisconnectAsync(devries);
+            await repository.DisconnectAsync(devries.UserId);
 
             // Assert
-            Assert.AreEqual((0, 0), await CountsAsync(devries));
-            Assert.AreEqual((1, 2), await CountsAsync(bakker));
+            Assert.AreEqual((0, 0), await CountsAsync(devries.Id));
+            Assert.AreEqual((1, 2), await CountsAsync(bakker.Id));
         }
 
         [TestMethod]
         public async Task GetConnectionUser_ZonderKoppeling_GeeftSpecialistZonderAgendaTerug()
         {
             // Arrange
-            var id = await SpecialistIdAsync(DeVries);
+            var specialist = await SpecialistAsync(DeVries);
             await using var context = TestDatabase.CreateDbContext();
             var repository = new CalendarConnectionRepository(context);
 
             // Act
-            var result = await repository.GetConnectionUser(id);
+            var result = await repository.GetConnectionUser(specialist.UserId);
 
             // Assert
             Assert.IsNotNull(result);
-            Assert.AreEqual(id, result.Id);
+            Assert.AreEqual(specialist.Id, result.Id);
             Assert.IsNull(result.EncryptedIcalUrl);
         }
     }

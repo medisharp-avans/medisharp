@@ -33,7 +33,7 @@ const steps = [
   {
     id: 'details',
     title: 'Details',
-    description: 'Geef aan waarom de afspraak nodig is.',
+    description: 'Geef de afspraakgegevens op.',
   },
   {
     id: 'review',
@@ -45,24 +45,39 @@ const steps = [
 const step = ref(0)
 
 const emptyForm = () => ({
+  startTime: '',
   reason: '',
   questionnaire: '',
   urgency: ReferralUrgency.Regulier,
 })
 
 const form = ref(emptyForm())
-const { message, clear: clearMessage, success, error: showError, fail } = useFormMessage()
+
+const {
+  message,
+  clear: clearMessage,
+  success,
+  error: showError,
+  fail,
+} = useFormMessage()
 
 const urgencyOptions = enumOptions(ReferralUrgency)
 
 // Haal de behandelcodes op.
-// De backend bepaalt het specialisme aan de hand van de ingelogde specialist.
+// Het backend bepaalt het specialisme aan de hand van de ingelogde specialist.
 const { data: treatmentCodes } = useFetch<TreatmentCode[]>(
   'api/Planning/treatmentcodes',
 )
 
-const { data: patients } = useFetch<Patient[]>('api/Planning/search/patients')
-const { create, loading } = useCreate('api/appointments', { skipErrorRedirect: true })
+const { data: patients } = useFetch<Patient[]>(
+  'api/Planning/search/patients',
+)
+
+// Handmatig afspraak-endpoint
+const { create, loading } = useCreate(
+  'api/appointments/manual',
+  { skipErrorRedirect: true },
+)
 
 const {
   text: patientText,
@@ -102,6 +117,14 @@ const summaryItems = computed(() => [
     step: 1,
   },
   {
+    testid: 'start-time',
+    label: 'Starttijd',
+    value: form.value.startTime
+      ? new Date(form.value.startTime).toLocaleString('nl-NL')
+      : '',
+    step: 2,
+  },
+  {
     testid: 'reason',
     label: 'Reden',
     value: form.value.reason,
@@ -129,8 +152,14 @@ async function submit() {
     return
   }
 
+  if (!form.value.startTime) {
+    showError('Vul een starttijd in.')
+    return
+  }
+
   const result = await create({
     patientId: patient.value.patientId,
+    startTime: form.value.startTime,
     reason: form.value.reason,
     questionnaire: form.value.questionnaire || null,
     urgency: form.value.urgency,
@@ -154,8 +183,10 @@ async function submit() {
 <template>
   <div class="mx-auto max-w-3xl p-6">
     <ContentCard>
-      <template #title>Afspraak aanmaken</template>
-      <template #description>Velden zonder "optioneel" zijn verplicht.</template>
+      <template #title>Handmatige afspraak aanmaken</template>
+      <template #description>
+        Velden zonder "optioneel" zijn verplicht.
+      </template>
 
       <FormMessage :message="message" class="mb-6" />
 
@@ -193,8 +224,25 @@ async function submit() {
           />
         </template>
 
-        <!-- Stap 3: details -->
+        <!-- Stap 3: afspraakgegevens -->
         <template #step-details>
+          <div>
+            <label
+              for="startTime"
+              class="mb-2 block text-sm font-medium"
+            >
+              Startdatum en -tijd
+            </label>
+            <input
+              id="startTime"
+              v-model="form.startTime"
+              type="datetime-local"
+              data-testid="start-time"
+              required
+              class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            />
+          </div>
+
           <TextAreaField
             id="reason"
             v-model="form.reason"
@@ -225,7 +273,10 @@ async function submit() {
 
         <!-- Stap 4: controleren -->
         <template #step-review>
-          <SummaryList :items="summaryItems" @edit="step = $event" />
+          <SummaryList
+            :items="summaryItems"
+            @edit="step = $event"
+          />
         </template>
       </StepForm>
     </ContentCard>

@@ -89,5 +89,21 @@ namespace Server.Tests.PageModels
             // Closes the browser's suggestion popup so it cannot cover the buttons below.
             element.SendKeys(Keys.Escape);
         }
+
+        protected void TypeDateTimeLocal(By by, DateTime dateTime, string? description = null)
+        {
+            var value = dateTime.ToString("yyyy-MM-ddTHH:mm");
+
+            TestLog.Step($"Type '{value}' in {description ?? by.ToString()}");
+
+            var element = Driver.WaitForElement(by);
+
+            ((IJavaScriptExecutor)Driver).ExecuteScript(
+                "arguments[0].value = arguments[1];" +
+                "arguments[0].dispatchEvent(new Event('input', { bubbles: true }));" +
+                "arguments[0].dispatchEvent(new Event('change', { bubbles: true }));",
+                element,
+                value);
+        }
     }
 }

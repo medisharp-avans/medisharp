@@ -1,12 +1,15 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿
+using Microsoft.EntityFrameworkCore;
 using Server.Models;
 using Server.Models.Enums;
 using Server.Repositories;
-using Server.Repositories.InterFaces;
 using Server.Tests.TestDb;
 
 namespace Server.Tests.Tests.Integration
 {
+    /// <summary>
+    /// Integration tests for the general data access methods of PlanningRepository.
+    /// </summary>
     [TestClass]
     public class PlanningRepositoryTests : DatabaseTestBase
     {
@@ -24,6 +27,9 @@ namespace Server.Tests.Tests.Integration
             return Task.CompletedTask;
         }
 
+        /// <summary>
+        /// Creates an appointment for the given specialist.
+        /// </summary>
         public async Task CreateAppointmentAsync(Specialist specialist)
         {
             var patient = await DbContext.Patients.FirstAsync();
@@ -41,6 +47,8 @@ namespace Server.Tests.Tests.Integration
             await DbContext.SaveChangesAsync();
         }
 
+        #region GetAllPatientsAsync
+
         [TestMethod]
         public async Task GetAllPatientsAsync_ReturnsPatientsWithFullName()
         {
@@ -57,11 +65,17 @@ namespace Server.Tests.Tests.Integration
             }
         }
 
+        #endregion
+
+        #region GetCodesBySpecialism
+
         [TestMethod]
-        public async Task GetCodesBySpecialism_ValidSpecialism_ReturnsMatchingCodes()
+        public async Task GetCodesBySpecialism_ValidSpecialism_ReturnsMatchingActiveCodes()
         {
             // Arrange
-            var existingCode = await DbContext.TreatmentCodes.FirstAsync(TestContext.CancellationToken);
+            var existingCode = await DbContext.TreatmentCodes
+                .FirstAsync(TestContext.CancellationToken);
+
             var specialism = existingCode.Specialism.ToString();
 
             // Act
@@ -69,7 +83,35 @@ namespace Server.Tests.Tests.Integration
 
             // Assert
             Assert.IsNotEmpty(result);
-            Assert.IsTrue(result.All(c => c.Specialism == existingCode.Specialism));
+
+            Assert.IsTrue(
+                result.All(c => c.Specialism == existingCode.Specialism),
+                "Alle zorgcodes moeten bij het opgegeven specialisme horen.");
+
+            Assert.IsTrue(
+                result.All(c => c.IsActive),
+                "Inactieve zorgcodes mogen niet worden teruggegeven.");
+        }
+
+        [TestMethod]
+        public async Task GetCodesBySpecialism_LowercaseSpecialism_ReturnsMatchingCodes()
+        {
+            // Arrange
+            var existingCode = await DbContext.TreatmentCodes
+                .FirstAsync(TestContext.CancellationToken);
+
+            var specialism = existingCode.Specialism
+                .ToString()
+                .ToLowerInvariant();
+
+            // Act
+            var result = await _sut.GetCodesBySpecialism(specialism);
+
+            // Assert
+            Assert.IsNotEmpty(result);
+
+            Assert.IsTrue(
+                result.All(c => c.Specialism == existingCode.Specialism));
         }
 
         [TestMethod]
@@ -82,11 +124,17 @@ namespace Server.Tests.Tests.Integration
             Assert.IsEmpty(result);
         }
 
+        #endregion
+
+        #region GetSpecialistsBySpecialism
+
         [TestMethod]
         public async Task GetSpecialistsBySpecialism_ValidSpecialism_ReturnsMatchingSpecialists()
         {
             // Arrange
-            var existingSpecialist = await DbContext.Specialists.FirstAsync(TestContext.CancellationToken);
+            var existingSpecialist = await DbContext.Specialists
+                .FirstAsync(TestContext.CancellationToken);
+
             var specialism = existingSpecialist.Specialism.ToString();
 
             // Act
@@ -98,19 +146,90 @@ namespace Server.Tests.Tests.Integration
             foreach (var specialist in result)
             {
                 Assert.IsTrue(specialist.SpecialistId > 0);
-                Assert.IsFalse(string.IsNullOrWhiteSpace(specialist.SpecialistFullName));
+
+                Assert.IsFalse(
+                    string.IsNullOrWhiteSpace(specialist.SpecialistFullName));
+
                 Assert.AreEqual(specialism, specialist.Specialism);
             }
         }
 
         [TestMethod]
+        public async Task GetSpecialistsBySpecialism_LowercaseSpecialism_ReturnsMatchingSpecialists()
+        {
+            // Arrange
+            var existingSpecialist = await DbContext.Specialists
+                .FirstAsync(TestContext.CancellationToken);
+
+            var specialism = existingSpecialist.Specialism
+                .ToString()
+                .ToLowerInvariant();
+
+            // Act
+            var result = await _sut.GetSpecialistsBySpecialism(specialism);
+
+            // Assert
+            Assert.IsNotEmpty(result);
+
+            Assert.IsTrue(
+                result.All(s => s.Specialism == existingSpecialist.Specialism.ToString()));
+        }
+
+        [TestMethod]
+        public async Task GetSpecialistsBySpecialism_InvalidSpecialism_ReturnsEmptyList()
+        {
+            // Act
+            var result = await _sut.GetSpecialistsBySpecialism("BestaatNiet");
+
+            // Assert
+            Assert.IsEmpty(result);
+        }
+
+        #endregion
+
+        #region GetSpecialistAsync
+
+        [TestMethod]
+        public async Task GetSpecialistAsync_ExistingUserId_ReturnsSpecialist()
+        {
+            // Arrange
+            var expectedSpecialist = await DbContext.Specialists
+                .FirstAsync(TestContext.CancellationToken);
+
+            // Act
+            var result = await _sut.GetSpecialistAsync(expectedSpecialist.UserId);
+
+            // Assert
+            Assert.IsNotNull(result);
+            Assert.AreEqual(expectedSpecialist.Id, result.Id);
+            Assert.AreEqual(expectedSpecialist.UserId, result.UserId);
+        }
+
+        [TestMethod]
+        public async Task GetSpecialistAsync_UnknownUserId_ReturnsNull()
+        {
+            // Act
+            var result = await _sut.GetSpecialistAsync(int.MaxValue);
+
+            // Assert
+            Assert.IsNull(result);
+        }
+
+        #endregion
+
+        #region HasOverlapAsync
+
+        [TestMethod]
         public async Task HasOverlapAsync_ExistingAppointment_ReturnsTrue()
         {
             // Arrange
-            var specialist = await DbContext.Specialists.FirstAsync(TestContext.CancellationToken);
+            var specialist = await DbContext.Specialists
+                .FirstAsync(TestContext.CancellationToken);
+
             await CreateAppointmentAsync(specialist);
 
-            var appointment = await DbContext.Appointments.FirstAsync(TestContext.CancellationToken);
+            var appointment = await DbContext.Appointments
+                .FirstAsync(TestContext.CancellationToken);
 
             // Act
             var result = await _sut.HasOverlapAsync(
@@ -123,10 +242,38 @@ namespace Server.Tests.Tests.Integration
         }
 
         [TestMethod]
+        public async Task HasOverlapAsync_AdjacentTimeSlot_ReturnsFalse()
+        {
+            // Arrange
+            var specialist = await DbContext.Specialists
+                .FirstAsync(TestContext.CancellationToken);
+
+            await CreateAppointmentAsync(specialist);
+
+            var appointment = await DbContext.Appointments
+                .FirstAsync(TestContext.CancellationToken);
+
+            // Act: new appointment starts exactly when the existing appointment ends.
+            var result = await _sut.HasOverlapAsync(
+                specialist.Id,
+                appointment.EndTime,
+                appointment.EndTime.AddHours(1));
+
+            // Assert
+            Assert.IsFalse(result);
+        }
+
+        #endregion
+
+        #region GetBusyIntervalsAsync
+
+        [TestMethod]
         public async Task GetBusyIntervalsAsync_WithAppointmentAndExternalEvent_ReturnsBothIntervals()
         {
             // Arrange
-            var specialist = await DbContext.Specialists.FirstAsync();
+            var specialist = await DbContext.Specialists
+                .FirstAsync(TestContext.CancellationToken);
+
             await CreateAppointmentAsync(specialist);
 
             DbContext.ExternalCalendarEvents.Add(new ExternalCalendarEvent
@@ -134,23 +281,29 @@ namespace Server.Tests.Tests.Integration
                 SpecialistId = specialist.Id,
                 ExternalUid = "ext-123",
                 Title = "Privé afspraak",
-                StartUtc = new DateTime(2027, 1, 5, 13, 0, 0, DateTimeKind.Utc), // 14:00 CET
-                EndUtc = new DateTime(2027, 1, 5, 14, 0, 0, DateTimeKind.Utc),   // 15:00 CET
+                StartUtc = new DateTime(2027, 1, 5, 13, 0, 0, DateTimeKind.Utc),
+                EndUtc = new DateTime(2027, 1, 5, 14, 0, 0, DateTimeKind.Utc),
                 IsAllDay = false
             });
+
             await DbContext.SaveChangesAsync();
 
             var windowStart = new DateTime(2027, 1, 5, 0, 0, 0);
             var windowEnd = new DateTime(2027, 1, 26, 0, 0, 0);
 
             // Act
-            var result = await _sut.GetBusyIntervalsAsync(specialist.Id, windowStart, windowEnd);
+            var result = await _sut.GetBusyIntervalsAsync(
+                specialist.Id,
+                windowStart,
+                windowEnd);
 
             // Assert
             Assert.AreEqual(2, result.Count);
+
             Assert.IsTrue(result.Any(r =>
                 r.Start == new DateTime(2027, 1, 5, 10, 0, 0) &&
                 r.End == new DateTime(2027, 1, 5, 11, 0, 0)));
+
             Assert.IsTrue(result.Any(r =>
                 r.Start == new DateTime(2027, 1, 5, 14, 0, 0) &&
                 r.End == new DateTime(2027, 1, 5, 15, 0, 0)));
@@ -160,17 +313,24 @@ namespace Server.Tests.Tests.Integration
         public async Task GetBusyIntervalsAsync_OutsideSearchWindow_ReturnsEmptyList()
         {
             // Arrange
-            var specialist = await DbContext.Specialists.FirstAsync();
-            await CreateAppointmentAsync(specialist); // Gepland op 5 jan 2027
+            var specialist = await DbContext.Specialists
+                .FirstAsync(TestContext.CancellationToken);
+
+            await CreateAppointmentAsync(specialist);
 
             var windowStart = new DateTime(2027, 2, 1, 0, 0, 0);
             var windowEnd = new DateTime(2027, 2, 22, 0, 0, 0);
 
             // Act
-            var result = await _sut.GetBusyIntervalsAsync(specialist.Id, windowStart, windowEnd);
+            var result = await _sut.GetBusyIntervalsAsync(
+                specialist.Id,
+                windowStart,
+                windowEnd);
 
             // Assert
             Assert.AreEqual(0, result.Count);
         }
+
+        #endregion
     }
 }

@@ -7,6 +7,11 @@ using Server.Repositories.InterFaces;
 
 namespace Server.Repositories
 {
+    /// <summary>
+    /// Provides data access operations for planning, including patient and specialist lookups
+    /// and availability checks using internal appointments and external calendar events.
+    /// </summary>
+    /// <param name="context">The database context used to access planning-related data.</param>
     public class PlanningRepository(AppDbContext context) : Repository<Patient>(context), IPlanningRepository
     {
         private static readonly TimeZoneInfo DutchTimeZone =
@@ -53,12 +58,17 @@ namespace Server.Repositories
         }
 
         /// <inheritdoc />
-        public Task<bool> HasOverlapAsync(int specialistId, DateTime start, DateTime end) =>
-            _context.Appointments.AnyAsync(a =>
-                a.SpecialistId == specialistId
-                && a.Status != AppointmentStatus.Geannuleerd
-                && a.StartTime < end
-                && a.EndTime > start);
+        public async Task<bool> HasOverlapAsync(
+            int specialistId,
+            DateTime start,
+            DateTime end)
+        {
+            var busyIntervals = await GetBusyIntervalsAsync(
+                specialistId, start, end);
+
+            return busyIntervals.Any(busy =>
+                busy.Start < end && busy.End > start);
+        }
 
         /// <inheritdoc />
         public async Task<List<(DateTime Start, DateTime End)>> GetBusyIntervalsAsync(
@@ -66,24 +76,71 @@ namespace Server.Repositories
             DateTime windowStart,
             DateTime windowEnd)
         {
-            // Step 1: Fetch all active (non-cancelled) internal appointments overlapping the search window.
-            // Internal appointments are already stored in Dutch local time (Europe/Amsterdam).
+            var appointments = await GetAppointmentIntervalsAsync(
+                specialistId, windowStart, windowEnd);
+
+            var externalEvents = await GetExternalCalendarIntervalsAsync(
+                specialistId, windowStart, windowEnd);
+
+            return appointments.Concat(externalEvents).ToList();
+        }
+
+        /// <inheritdoc />
+        public async Task<Specialist?> GetSpecialistAsync(int userId)
+        {
+            return await _context.Specialists.FirstOrDefaultAsync(x => x.UserId == userId);
+        }
+
+        /// <summary>
+        /// Retrieves the intervals of non-cancelled appointments for a specialist
+        /// that overlap with the specified search window.
+        /// </summary>
+        /// <param name="specialistId">The unique identifier of the specialist.</param>
+        /// <param name="windowStart">The start of the search window in local time.</param>
+        /// <param name="windowEnd">The end of the search window in local time.</param>
+        /// <returns>A list of appointment intervals represented by <c>(Start, End)</c> tuples.</returns>
+        private async Task<List<(DateTime Start, DateTime End)>> GetAppointmentIntervalsAsync(
+            int specialistId,
+            DateTime windowStart,
+            DateTime windowEnd)
+        {
             var appointments = await _context.Appointments
                 .Where(a => a.SpecialistId == specialistId
                     && a.Status != AppointmentStatus.Geannuleerd
                     && a.StartTime < windowEnd
                     && a.EndTime > windowStart)
-                .Select(a => new { a.StartTime, a.EndTime })
+                .Select(a => new
+                {
+                    a.StartTime,
+                    a.EndTime
+                })
                 .ToListAsync();
 
-            // Step 2: Convert the local search window to UTC so we can accurately query external calendar events,
-            // which are persisted in UTC.
+            return appointments
+                .Select(a => (a.StartTime, a.EndTime))
+                .ToList();
+        }
+
+        /// <summary>
+        /// Retrieves external calendar event intervals for a specialist that overlap with the specified search window.
+        /// Converts the Dutch local search window to UTC for the database query and converts the retrieved events back to Dutch local time.
+        /// </summary>
+        /// <param name="specialistId">The unique identifier of the specialist.</param>
+        /// <param name="windowStart">The start of the search window in Dutch local time.</param>
+        /// <param name="windowEnd">The end of the search window in Dutch local time.</param>
+        /// <returns>A list of external calendar event intervals represented by <c>(Start, End)</c> tuples in Dutch local time.</returns>
+        private async Task<List<(DateTime Start, DateTime End)>> GetExternalCalendarIntervalsAsync(
+            int specialistId,
+            DateTime windowStart,
+            DateTime windowEnd)
+        {
+            // Convert Dutch local time to UTC.
             var windowStartUtc = TimeZoneInfo.ConvertTimeToUtc(
                 DateTime.SpecifyKind(windowStart, DateTimeKind.Unspecified), DutchTimeZone);
+
             var windowEndUtc = TimeZoneInfo.ConvertTimeToUtc(
                 DateTime.SpecifyKind(windowEnd, DateTimeKind.Unspecified), DutchTimeZone);
 
-            // Step 3: Fetch all synced external calendar events (e.g., Google/Outlook iCal) overlapping the UTC window.
             var externalEvents = await _context.ExternalCalendarEvents
                 .Where(e => e.SpecialistId == specialistId
                     && e.StartUtc < windowEndUtc
@@ -91,33 +148,17 @@ namespace Server.Repositories
                 .Select(e => new { e.StartUtc, e.EndUtc })
                 .ToListAsync();
 
-            // Step 4: Normalize all busy blocks into a single unified list in Dutch local time.
-            var busyIntervals = new List<(DateTime Start, DateTime End)>(
-                appointments.Count + externalEvents.Count);
-
-            foreach (var app in appointments)
+            // Convert UTC events back to Dutch local time.
+            return externalEvents.Select(e =>
             {
-                busyIntervals.Add((app.StartTime, app.EndTime));
-            }
-
-            foreach (var ext in externalEvents)
-            {
-                // Convert UTC timestamps from the external calendar back to Europe/Amsterdam local time
-                // (automatically accounting for Daylight Saving Time / CET vs. CEST).
                 var startLocal = TimeZoneInfo.ConvertTimeFromUtc(
-                    DateTime.SpecifyKind(ext.StartUtc, DateTimeKind.Utc), DutchTimeZone);
+                    DateTime.SpecifyKind(e.StartUtc, DateTimeKind.Utc), DutchTimeZone);
+
                 var endLocal = TimeZoneInfo.ConvertTimeFromUtc(
-                    DateTime.SpecifyKind(ext.EndUtc, DateTimeKind.Utc), DutchTimeZone);
+                    DateTime.SpecifyKind(e.EndUtc, DateTimeKind.Utc), DutchTimeZone);
 
-                busyIntervals.Add((startLocal, endLocal));
-            }
-
-            return busyIntervals;
-        }
-
-        public async Task<Specialist?> GetSpecialistAsync(int userId)
-        {
-            return await _context.Specialists.FirstOrDefaultAsync(x => x.UserId == userId);
+                return (startLocal, endLocal);
+            }).ToList();
         }
     }
 }

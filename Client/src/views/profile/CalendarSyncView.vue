@@ -77,7 +77,7 @@ async function handleDisconnect(): Promise<void> {
       automatisch te synchroniseren.
     </p>
     <p class="mt-1 text-sm text-red-700" data-testid="ical-privacy-warning">
-      Let op! Met het delen van deze iCal/ICS-link, geef je ons systeem toegang om in je
+      Let op! Met het delen van deze iCal/ICS-link, geef je het systeem toegang om in je
       persoonlijke agenda te kijken inclusief mogelijke persoonlijke gegevens. Het is altijd
       mogelijk om uw agenda weer te ontkoppelen en de verkregen data te verwijderen!
     </p>

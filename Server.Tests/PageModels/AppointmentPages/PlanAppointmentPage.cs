@@ -51,12 +51,18 @@ namespace Server.Tests.PageModels.AppointmentPages
             return this;
         }
 
-        /// <summary>Stap "details": reden, urgentie en optioneel een vragenlijst.</summary>
+        /// <summary>Stap "details": starttijd, reden, urgentie en optioneel een vragenlijst.</summary>
         public PlanAppointmentPage FillDetailsStep(
+            DateTime startTime,
             string reason = "Testafspraak",
             ReferralUrgency urgency = ReferralUrgency.Regulier,
             string? questionnaire = null)
         {
+            TypeDateTimeLocal(
+                TestId("start-time"),
+                startTime,
+                "starttijd");
+
             Type(TestId("reason"), reason, "reden");
             Select(TestId("urgency"), ((int)urgency).ToString(), "urgentie");
 
@@ -71,6 +77,7 @@ namespace Server.Tests.PageModels.AppointmentPages
         /// <summary>Vult alle stappen in en stopt op de controle-stap. Daarna kun je Submit() aanroepen.</summary>
         public PlanAppointmentPage FillForm(
             string patient,
+            DateTime startTime,
             string treatmentCode = "KNO002",
             string reason = "Testafspraak",
             ReferralUrgency urgency = ReferralUrgency.Regulier,
@@ -78,7 +85,7 @@ namespace Server.Tests.PageModels.AppointmentPages
         {
             FillPatientStep(patient).NextStep("care");
             FillCareStep(treatmentCode).NextStep("details");
-            FillDetailsStep(reason, urgency, questionnaire).NextStep("review");
+            FillDetailsStep(startTime, reason, urgency, questionnaire).NextStep("review");
 
             return this;
         }

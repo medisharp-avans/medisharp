@@ -19,7 +19,7 @@ import {
         Afspraken
       </AppNavigationItem>
       <AppNavigationItem route-name="NewAppointmentSpecialist" :icon="Calendar03Icon">
-        Afspraak aanmaken Specialist
+        Eigen afspraak maken
       </AppNavigationItem>
       <AppNavigationItem route-name="MedicalFile" :icon="MedicalFileIcon">
         Medisch Dossier

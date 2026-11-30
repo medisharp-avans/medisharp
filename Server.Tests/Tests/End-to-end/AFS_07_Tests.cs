@@ -103,14 +103,20 @@ namespace Server.Tests.Tests.EndToEnd
         }
 
         /// <summary>Plant als medewerker een afspraak en wacht op de melding.</summary>
-        private PlanAppointmentPage BookAsSpecialist(string patient)
+        /// <summary>
+        /// Plant als specialist een afspraak op het opgegeven tijdstip.
+        /// </summary>
+        private PlanAppointmentPage BookAsSpecialist(
+            string patient,
+            DateTime startTime)
         {
-            LoginAs(Driver, BakkerEmail);
+            LoginAs(Driver, DeVriesEmail);
 
             var plan = new PlanAppointmentPage(Driver).Open();
-            plan.FillForm(patient);
+            plan.FillForm(patient, startTime);
             plan.Submit();
             plan.WaitForMessage();
+
             return plan;
         }
 
@@ -170,32 +176,42 @@ namespace Server.Tests.Tests.EndToEnd
         // =========================================================
 
         [TestMethod, TestCategory("TC-AFS-07_2_1")]
-        public async Task TC_AFS_07_2_1_Medewerker_PlantOpTijdstipMetPriveafspraak_SchuiftDoorNaarVolgendVrijSlot()
+        public async Task TC_AFS_07_2_1_Specialist_PlantTijdensPriveafspraak_AfspraakWordtGeweigerd()
         {
-            // Arrange: privéafspraak blokkeert FirstSlot (09:00-10:00); het algoritme moet dus uitwijken naar 10:00.
+            // Arrange: privéafspraak blokkeert FirstSlot (09:00-10:00).
             var url = _ics.AddCalendar(FirstSlot, TimeSpan.FromHours(1));
             ConnectCalendarAs(DeVriesEmail, url);
 
-            // Act
-            var plan = BookAsSpecialist(Jan);
+            // Act: probeer handmatig op het geblokkeerde tijdstip te plannen.
+            var plan = BookAsSpecialist(Jan, FirstSlot);
 
             // Assert
-            Assert.IsTrue(plan.HasSuccessMessage, plan.Message);
-            Assert.AreEqual(0, await AfsAppointmentsQueries.CountAppointmentsAsync(DeVries, FirstSlot),
-                "Er mag niet tijdens de privéafspraak (09:00) gepland worden.");
-            Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsAsync(DeVries, FirstSlot.AddHours(1)),
-                "De afspraak moet aansluitend om 10:00 zijn ingepland.");
+            Assert.IsTrue(plan.HasErrorMessage, plan.Message);
+            Assert.AreEqual(
+                0,
+                await AfsAppointmentsQueries.CountAppointmentsAsync(DeVries, FirstSlot),
+                "Er mag geen afspraak tijdens de privéafspraak worden ingepland.");
+
+            Assert.AreEqual(
+                0,
+                await AfsAppointmentsQueries.CountAppointmentsOfPatientAsync(Jan),
+                "De patiënt mag geen afspraak hebben gekregen.");
+
+            Assert.AreEqual(
+                0,
+                await AfsAppointmentsQueries.CountTotalAppointmentsOfSpecialistAsync(DeVries),
+                "De specialist mag geen afspraak hebben gekregen.");
         }
 
         [TestMethod, TestCategory("TC-AFS-07_2_2")]
-        public async Task TC_AFS_07_2_2_Medewerker_PlantOpDagZonderPriveafspraakOpEersteSlot_WordtOpFirstSlotOpgeslagen()
+        public async Task TC_AFS_07_2_2_Specialist_PlantOpVrijTijdstip_AfspraakWordtOpFirstSlotOpgeslagen()
         {
             // Arrange: de privéafspraak staat pas om 14:00, dus FirstSlot (09:00) is vrij.
             var url = _ics.AddCalendar(FirstSlot.Date.AddHours(14), TimeSpan.FromHours(1));
             ConnectCalendarAs(DeVriesEmail, url);
 
             // Act
-            var plan = BookAsSpecialist(Jan);
+            var plan = BookAsSpecialist(Jan, FirstSlot);
 
             // Assert
             Assert.IsTrue(plan.HasSuccessMessage, plan.Message);
@@ -228,7 +244,7 @@ namespace Server.Tests.Tests.EndToEnd
             Assert.AreEqual(0, await AfsCalendarQueries.CountEventsAsync(DeVries));
 
             // Na ontkoppelen is FirstSlot (09:00) niet langer geblokkeerd en wordt daar weer direct gepland
-            var plan = BookAsSpecialist(Jan);
+            var plan = BookAsSpecialist(Jan, FirstSlot);
             Assert.IsTrue(plan.HasSuccessMessage, plan.Message);
             Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsAsync(DeVries, FirstSlot));
         }

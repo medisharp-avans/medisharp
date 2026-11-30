@@ -28,9 +28,9 @@ namespace Server.Services
 
             var durationInMinutes = code.DurationInQuarters * 15;
 
-            return startTime.AddMinutes(durationInMinutes);
+            DateTime endTime = startTime.AddMinutes(durationInMinutes);
+
+            return endTime;
         }
-
-
     }
 }

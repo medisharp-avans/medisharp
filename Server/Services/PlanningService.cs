@@ -1,4 +1,5 @@
-﻿using Server.Exceptions;
+﻿
+using Server.Exceptions;
 using Server.Models;
 using Server.Models.DTO;
 using Server.Models.DTO.Requests;
@@ -8,6 +9,10 @@ using Server.Services.InterFaces;
 
 namespace Server.Services
 {
+    /// <summary>
+    /// Provides planning functionality for retrieving patients and specialists
+    /// and finding available appointment time slots.
+    /// </summary>
     public class PlanningService : IPlanningService
     {
         private static readonly TimeZoneInfo DutchTimeZone =
@@ -16,6 +21,11 @@ namespace Server.Services
         private readonly IPlanningRepository _repository;
         private readonly ICalculateService _calculateService;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="PlanningService"/> class.
+        /// </summary>
+        /// <param name="repository">The repository used to retrieve planning data and specialist availability.</param>
+        /// <param name="calculateService">The service used to calculate appointment durations.</param>
         public PlanningService(IPlanningRepository repository, ICalculateService calculateService)
         {
             _repository = repository;
@@ -40,13 +50,15 @@ namespace Server.Services
             return await _repository.GetSpecialistsBySpecialism(spec);
         }
 
+        /// <inheritdoc />
         public async Task<Specialist?> GetSpecialismByUserId(int userId)
         {
             return await _repository.GetSpecialistAsync(userId);
         }
 
         /// <inheritdoc />
-        /// <exception cref="SlotUnavailableException">Thrown when no suitable specialist is found within the 3-week window.</exception>
+        /// <exception cref="KeyNotFoundException">Thrown when the specified treatment code does not exist.</exception>
+        /// <exception cref="SlotUnavailableException">Thrown when no suitable specialist or available time slot is found within the three-week search window.</exception>
         public async Task<SpecialistAppointmentDTO> SetSpecialistForAppointment(AppointmentManualRequestDTO dto)
         {
             // Step 1: Determine the exact appointment duration based on the treatment code's quarter-hour units.
@@ -96,9 +108,19 @@ namespace Server.Services
         }
 
         /// <summary>
-        /// Scans a single specialist's schedule in 15-minute increments across workdays (Mon-Fri, 09:00-17:00)
-        /// within the 21-day window and returns the first conflict-free time slot.
+        /// Searches for the earliest available appointment time for a specific specialist.
+        /// Only weekdays between 09:00 and 17:00 are considered, using 15-minute increments.
+        /// The entire appointment duration must fit within working hours and must not overlap
+        /// with existing appointments or external calendar events.
         /// </summary>
+        /// <param name="specialistId">The ID of the specialist whose availability is being checked.</param>
+        /// <param name="windowStart">The start of the search window in Dutch local time.</param>
+        /// <param name="windowEnd">The end of the search window in Dutch local time.</param>
+        /// <param name="duration">The required duration of the appointment.</param>
+        /// <returns>
+        /// A <see cref="SpecialistAppointmentDTO"/> containing the earliest available time slot,
+        /// or <see langword="null"/> if no suitable slot is found.
+        /// </returns>
         private async Task<SpecialistAppointmentDTO?> FindFirstAvailableSlotAsync(
             int specialistId,
             DateTime windowStart,
