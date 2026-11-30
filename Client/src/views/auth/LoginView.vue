@@ -22,6 +22,7 @@ const fieldErrors = ref<{ email: string | null; password: string | null; code: s
   code: null,
 })
 const error = ref<string | null>(null)
+const success = ref<string | null>(null)
 const loading = ref(false)
 
 function validate(): boolean {
@@ -71,6 +72,7 @@ async function submitCode() {
 
 async function onSubmit() {
   error.value = null
+  success.value = null
   loading.value = true
   try {
     await (challenge.value ? submitCode() : submitCredentials())
@@ -79,15 +81,34 @@ async function onSubmit() {
   }
 }
 
-function restart() {
-  challenge.value = null
-  code.value = ''
+/** Vraagt een nieuwe code aan met de bewaarde gegevens; blijft op de codestap. */
+async function resendCode() {
   error.value = null
+  success.value = null
+  fieldErrors.value.code = null
+  loading.value = true
+  try {
+    const next = await auth.login(email.value.trim(), password.value)
+    challenge.value = next
+    code.value = ''
+    success.value = `Er is een nieuwe code gestuurd naar ${next.maskedEmail}.`
+  } catch (err) {
+    if (statusOf(err) === 401) {
+      // Gegevens niet meer geldig: terug naar stap 1.
+      challenge.value = null
+      password.value = ''
+      error.value = 'Log opnieuw in om een nieuwe code te ontvangen.'
+    } else {
+      error.value = 'Nieuwe code aanvragen is mislukt. Probeer het later opnieuw.'
+    }
+  } finally {
+    loading.value = false
+  }
 }
 </script>
 
 <template>
-  <AuthLayout :error="error" @submit="onSubmit">
+  <AuthLayout :error="error" :success="success" @submit="onSubmit">
     <template #title>{{ challenge ? 'Verificatiecode' : 'Inloggen' }}</template>
     <template #subtitle>
       <template v-if="challenge">
@@ -142,8 +163,8 @@ function restart() {
         type="button"
         class="text-sm font-medium text-blue-600 hover:underline"
         :disabled="loading"
-        data-testid="login-restart"
-        @click="restart"
+        data-testid="login-resend"
+        @click="resendCode"
       >
         Nieuwe code aanvragen
       </button>
