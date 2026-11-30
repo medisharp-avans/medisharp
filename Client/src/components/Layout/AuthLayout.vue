@@ -9,8 +9,10 @@ const props = withDefaults(
   defineProps<{
     /** Algemene foutmelding boven het formulier (bv. ongeldige inloggegevens). */
     error?: string | null
+    /** Algemene bevestiging boven het formulier (bv. nieuwe code verstuurd). */
+    success?: string | null
   }>(),
-  { error: null },
+  { error: null, success: null },
 )
 
 const emit = defineEmits<{ submit: [] }>()
@@ -39,6 +41,14 @@ const emit = defineEmits<{ submit: [] }>()
         data-testid="auth-error"
       >
         {{ props.error }}
+      </div>
+      <div
+        v-else-if="props.success"
+        role="status"
+        class="mb-6 px-4 py-3 text-sm text-green-700 bg-green-50 border border-green-200 rounded-xl"
+        data-testid="auth-success"
+      >
+        {{ props.success }}
       </div>
 
       <form class="flex flex-col gap-5" novalidate @submit.prevent="emit('submit')">

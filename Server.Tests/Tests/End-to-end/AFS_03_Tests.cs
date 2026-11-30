@@ -62,6 +62,7 @@ namespace Server.Tests.Tests.EndToEnd
         protected override Func<DbContext, Task>? GetTestDataInitializer()
         {
             return TestAFSDataInitializer.SeedAsync;
+            new LoginPage(driver).LoginAs(email);
         }
 
         [TestInitialize]

@@ -29,6 +29,8 @@ namespace Server.Services
             services.AddScoped<IAppointmentService, AppointmentService>();
             services.AddScoped<IPlanningService, PlanningService>();
 
+            services.AddMemoryCache();
+            services.AddScoped<IEmailService, EmailService>();
             services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
             services.AddScoped<IAuthService, AuthService>();
             return services;

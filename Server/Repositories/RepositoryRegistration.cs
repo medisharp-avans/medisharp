@@ -1,4 +1,3 @@
-﻿using Microsoft.Extensions.DependencyInjection;
 using Server.Repositories.InterFaces;
 
 namespace Server.Repositories
@@ -23,6 +22,7 @@ namespace Server.Repositories
             repositories.AddScoped<ICalendarEventRepository, CalendarEventRepository>();
             repositories.AddScoped<ICalendarConnectionRepository, CalendarConnectionRepository>();
             repositories.AddScoped<IUserRepository, UserRepository>();
+            repositories.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
             return repositories;
         }
     }
