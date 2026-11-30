@@ -38,14 +38,22 @@ function statusOf(err: unknown): number | undefined {
   return axios.isAxiosError(err) ? err.response?.status : undefined
 }
 
+// 429: de server laat per IP-adres maar een paar pogingen per minuut toe.
+const TOO_MANY_ATTEMPTS = 'Te veel pogingen. Wacht een minuut en probeer het opnieuw.'
+
 async function submitCredentials() {
   if (!validate()) return
   try {
     challenge.value = await auth.login(email.value.trim(), password.value)
     code.value = ''
   } catch (err) {
+    const status = statusOf(err)
+    if (status === 429) {
+      error.value = TOO_MANY_ATTEMPTS
+      return
+    }
     error.value =
-      statusOf(err) === 401
+      status === 401
         ? 'Ongeldig e-mailadres of wachtwoord.'
         : 'Inloggen is mislukt. Probeer het later opnieuw.'
     password.value = ''
@@ -62,10 +70,13 @@ async function submitCode() {
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
     await router.push(redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : '/')
   } catch (err) {
+    const status = statusOf(err)
     error.value =
-      statusOf(err) === 401
-        ? 'Onjuiste of verlopen verificatiecode.'
-        : 'Verifiëren is mislukt. Probeer het later opnieuw.'
+      status === 429
+        ? TOO_MANY_ATTEMPTS
+        : status === 401
+          ? 'Onjuiste of verlopen verificatiecode.'
+          : 'Verifiëren is mislukt. Probeer het later opnieuw.'
     code.value = ''
   }
 }
@@ -93,7 +104,10 @@ async function resendCode() {
     code.value = ''
     success.value = `Er is een nieuwe code gestuurd naar ${next.maskedEmail}.`
   } catch (err) {
-    if (statusOf(err) === 401) {
+    const status = statusOf(err)
+    if (status === 429) {
+      error.value = TOO_MANY_ATTEMPTS
+    } else if (status === 401) {
       // Gegevens niet meer geldig: terug naar stap 1.
       challenge.value = null
       password.value = ''

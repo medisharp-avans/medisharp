@@ -24,6 +24,7 @@
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
         "SMTP__PickupDirectory": "bin/test-mails",
+        "RateLimit__Enabled": "false",
         "ConnectionStrings__DefaultConnection": "Server=(localdb)\\MSSQLLocalDB;Database=DeZachteHeelmeesters_DbTest;Trusted_Connection=True;TrustServerCertificate=True"
       }
     },
