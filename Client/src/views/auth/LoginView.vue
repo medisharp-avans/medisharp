@@ -47,7 +47,6 @@ async function submitCredentials() {
       statusOf(err) === 401
         ? 'Ongeldig e-mailadres of wachtwoord.'
         : 'Inloggen is mislukt. Probeer het later opnieuw.'
-  } finally {
     password.value = ''
   }
 }
@@ -60,7 +59,6 @@ async function submitCode() {
   try {
     await auth.verifyCode(challenge.value.challengeId, value)
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
-    // Alleen interne paden toestaan.
     await router.push(redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : '/')
   } catch (err) {
     error.value =
