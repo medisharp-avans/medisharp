@@ -1,116 +1,39 @@
-name: Build and deploy
+name: Docker build
 
-# After every merge into main:
-#   1. build the server and client images once and push them to GitHub Container Registry (GHCR),
-#   2. deploy that build to staging (Dokploy),
-#   3. after a reviewer approves, deploy the same build to production (Dokploy).
-#
-# Production never gets a new build: it gets the image that was tested on staging.
-# Each environment pulls its own tag (:staging / :production); the jobs below move that tag
-# to the build of this run just before they deploy.
+# Checks that both Docker images build before a pull request is merged into main or master.
+# Nothing is pushed or deployed here: Dokploy builds and deploys the branch itself
+# (main = staging, master = production).
 on:
-  push:
-    branches: [main]
-  workflow_dispatch:
+  pull_request:
+    branches: [main, master]
 
 permissions:
   contents: read
-  packages: write
 
-env:
-  IMAGE_PREFIX: ghcr.io/${{ github.repository_owner }}/medisharp
+# A new push to the same pull request cancels the run that is still busy.
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  build-and-push:
+  build:
     runs-on: ubuntu-latest
     strategy:
       matrix:
         include:
           - name: server
             context: ./Server
-            target: final
           - name: client
             context: ./Client
-            target: final
     steps:
       - uses: actions/checkout@v7
 
       - uses: docker/setup-buildx-action@v3
 
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      # Tags: the branch name (main) and the commit SHA (sha-<full sha>).
-      - id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.IMAGE_PREFIX }}-${{ matrix.name }}
-          tags: |
-            type=ref,event=branch
-            type=sha,format=long
-
       - uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.context }}
-          target: ${{ matrix.target }}
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          target: final
+          push: false
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
-
-  deploy-staging:
-    needs: build-and-push
-    runs-on: ubuntu-latest
-    # Secrets and variables come from the GitHub Environment "acceptance" (Dokploy: staging).
-    environment: acceptance
-    # One staging deploy at a time; a newer waiting run replaces an older one.
-    concurrency: deploy-staging
-    steps:
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      # Does not rebuild anything: it adds the tag "staging" to the images of this run.
-      - name: Tag this build as staging
-        run: |
-          for app in server client; do
-            docker buildx imagetools create \
-              --tag "$IMAGE_PREFIX-$app:staging" \
-              "$IMAGE_PREFIX-$app:sha-$GITHUB_SHA"
-          done
-
-      - name: Deploy to Dokploy
-        run: curl --fail-with-body -sS -X POST "${{ secrets.DOKPLOY_WEBHOOK_URL }}"
-
-  deploy-production:
-    needs: deploy-staging
-    runs-on: ubuntu-latest
-    # The GitHub Environment "production" has required reviewers: this job waits until one of
-    # them approves, after checking the build on staging.
-    environment: production
-    # If a newer run is waiting for approval, the older waiting one is cancelled.
-    concurrency: deploy-production
-    steps:
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      # Same images as staging: this run's SHA, now also tagged "production".
-      - name: Tag this build as production
-        run: |
-          for app in server client; do
-            docker buildx imagetools create \
-              --tag "$IMAGE_PREFIX-$app:production" \
-              "$IMAGE_PREFIX-$app:sha-$GITHUB_SHA"
-          done
-
-      - name: Deploy to Dokploy
-        run: curl --fail-with-body -sS -X POST "${{ secrets.DOKPLOY_WEBHOOK_URL }}"
