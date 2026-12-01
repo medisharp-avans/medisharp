@@ -1,5 +1,5 @@
 import 'vue-router'
-import type { UserRole } from '@/stores/auth'
+import type { UserRole } from '@/types/authentication'
 
 declare module 'vue-router' {
   interface RouteMeta {
