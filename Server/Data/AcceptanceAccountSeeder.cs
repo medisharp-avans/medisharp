@@ -16,7 +16,7 @@ public sealed class AcceptanceAccountSeeder(
     ILogger<AcceptanceAccountSeeder> logger) : IHostedService
 {
     private const string RolePlaceholder = "{role}";
-    private const int MinPasswordLength = 12;
+    private const int MinLength = 12;
 
     private static readonly (UserRole Role, string Name, string LastName)[] Accounts =
     [
@@ -41,9 +41,9 @@ public sealed class AcceptanceAccountSeeder(
             return;
         }
 
-        if (password.Length < MinPasswordLength)
+        if (password.Length < MinLength)
         {
-            logger.LogError("Acceptance accounts not created: ACCEPTANCE_PASSWORD is missing or shorter than {Length} characters.", MinPasswordLength);
+            logger.LogError("Acceptance accounts not created: ACCEPTANCE_PASSWORD is missing or shorter than {Length} characters.", MinLength);
             return;
         }
 
