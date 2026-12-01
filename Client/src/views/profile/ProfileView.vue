@@ -1,6 +1,9 @@
 <script lang="ts" setup>
+import { useAuthStore } from '@/stores/auth'
 import ContentCard from '@/components/Layout/ContentCard.vue'
 import CalendarSyncView from './CalendarSyncView.vue'
+
+const authStore = useAuthStore()
 </script>
 
 <template>
@@ -12,10 +15,10 @@ import CalendarSyncView from './CalendarSyncView.vue'
       >
     </ContentCard>
 
-    <div class="mt-6">
+    <div v-if="authStore.user?.role === 'Specialist'" class="mt-6">
       <ContentCard>
         <template #title>Agenda koppeling</template>
-        <template #description>Koppel je persoonlijke agenda aan ons systeem</template>
+        <template #description> Koppel je persoonlijke agenda aan het systeem </template>
         <CalendarSyncView />
       </ContentCard>
     </div>

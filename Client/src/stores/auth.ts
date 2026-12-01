@@ -1,30 +1,7 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import api from '@/services/api'
-
-export interface AuthUser {
-  id: number
-  fullName: string
-  email: string
-  role: UserRole
-}
-
-interface LoginResponse {
-  token: string
-  expiresAt: string
-  refreshToken: string
-  refreshTokenExpiresAt: string
-  user: AuthUser
-}
-
-export interface LoginChallenge {
-  challengeId: string
-  expiresAt: string
-  maskedEmail: string
-}
-
-export type UserRole =
-  'Patient' | 'Huisarts' | 'Specialist' | 'Ziekenhuismedewerker' | 'Systeembeheerder'
+import type { AuthUser, LoginChallenge, LoginResponse, UserRole } from '@/types/authentication'
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   Patient: 'Patiënt',
