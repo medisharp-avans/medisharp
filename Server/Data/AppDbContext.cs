@@ -18,10 +18,14 @@ namespace Server.Data
         public DbSet<Appointment> Appointments { get; set; }
         public DbSet<TreatmentCode> TreatmentCodes { get; set; }
         public DbSet<Availability> Availabilities { get; set; }
+        public DbSet<RefreshToken> RefreshTokens { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+
+            // Picks up every IEntityTypeConfiguration in Data/Configurations
+            modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
 
             // User configuratie: inloggen gaat op e-mailadres, dus die moet uniek zijn
             modelBuilder.Entity<User>(e =>

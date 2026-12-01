@@ -10,6 +10,7 @@ using Server.Services;
 using System.Reflection;
 using System.Security.Claims;
 using System.Text;
+using System.Threading.RateLimiting;
 
 namespace Server
 {
@@ -41,12 +42,52 @@ namespace Server
                 builder.Services.AddHostedService<AcceptanceAccountSeeder>();
             }
 
-            // JWT login. The key comes from Jwt:Key (appsettings.Development.json locally,
-            // Jwt__Key environment variable in production). Startup fails when it is missing or too short.
+            // JWT login. The key comes from JWT:Token (appsettings.Development.json locally,
+            // JWT__Token environment variable in production). Startup fails when it is missing or too short.
             builder.Services.AddOptions<JwtOptions>()
                 .Bind(builder.Configuration.GetSection(JwtOptions.SectionName))
                 .ValidateDataAnnotations()
                 .ValidateOnStart();
+
+            builder.Services.Configure<SMTPOptions>(builder.Configuration.GetSection(SMTPOptions.SectionName));
+
+            // Rate limit on the login endpoints against brute force and mass sending of verification emails.
+            builder.Services.AddOptions<RateLimitOptions>()
+                .Bind(builder.Configuration.GetSection(RateLimitOptions.SectionName))
+                .ValidateDataAnnotations()
+                .ValidateOnStart();
+
+            var rateLimit = builder.Configuration.GetSection(RateLimitOptions.SectionName).Get<RateLimitOptions>() ?? new RateLimitOptions();
+            builder.Services.AddRateLimiter(options =>
+            {
+                options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+                options.OnRejected = async (context, cancellationToken) =>
+                {
+                    if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+                        context.HttpContext.Response.Headers.RetryAfter = ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString();
+
+                    await context.HttpContext.Response.WriteAsJsonAsync(
+                        new { message = "Te veel pogingen. Probeer het over een minuut opnieuw." }, cancellationToken);
+                };
+
+                // The policy always exists (the attribute requires it); when disabled it does not limit anything.
+                options.AddPolicy(RateLimitOptions.LoginPolicy, httpContext =>
+                {
+                    if (!rateLimit.Enabled)
+                        return RateLimitPartition.GetNoLimiter("disabled");
+
+                    var ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+                    // Key on the matched endpoint, not the raw path: routing ignores case and a trailing slash,
+                    // so "/api/LOGIN" or "/api/login/" would otherwise get a fresh counter.
+                    var endpoint = httpContext.GetEndpoint()?.DisplayName ?? "unknown";
+                    return RateLimitPartition.GetFixedWindowLimiter($"{ip}|{endpoint}", _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = rateLimit.PermitLimit,
+                        Window = TimeSpan.FromSeconds(rateLimit.WindowSeconds),
+                        QueueLimit = 0,
+                    });
+                });
+            });
 
             var jwt = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
             builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -60,7 +101,7 @@ namespace Server
                         ValidateAudience = true,
                         ValidAudience = jwt.Audience,
                         ValidateIssuerSigningKey = true,
-                        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Key)),
+                        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Token)),
                         ValidateLifetime = true,
                         ClockSkew = TimeSpan.FromMinutes(1),
                         NameClaimType = ClaimTypes.Name,
@@ -140,6 +181,9 @@ namespace Server
             }
 
             app.UseCors("Client");
+
+            // After CORS, so the browser can also read a 429 response.
+            app.UseRateLimiter();
 
             app.UseAuthentication();
             app.UseAuthorization();
