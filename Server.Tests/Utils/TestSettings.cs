@@ -39,7 +39,7 @@ namespace Server.Tests.Utils
         private static string BuildReferralConnectionString()
         {
             var connection = new SqlConnectionStringBuilder(ConnectionString);
-            connection.InitialCatalog += "_AFS01aTest";
+            connection.InitialCatalog += "_AFS01a";
             return connection.ConnectionString;
         }
 
