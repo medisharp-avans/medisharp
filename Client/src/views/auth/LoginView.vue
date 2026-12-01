@@ -5,7 +5,8 @@ import { useRoute, useRouter } from 'vue-router'
 import AuthLayout from '@/components/Layout/AuthLayout.vue'
 import BaseInput from '@/components/elements/BaseInput.vue'
 import BaseButton from '@/components/elements/BaseButton.vue'
-import { useAuthStore, type LoginChallenge } from '@/stores/auth'
+import { useAuthStore } from '@/stores/auth'
+import type { LoginChallenge } from '@/types/authentication'
 
 const auth = useAuthStore()
 const router = useRouter()
