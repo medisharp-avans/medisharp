@@ -167,7 +167,9 @@ namespace Server.Tests.Helpers
                 });
             ", body);
 
-            using var document = System.Text.Json.JsonDocument.Parse(result.ToString()!);
+            var json = result as string
+                ?? throw new InvalidOperationException("The browser returned no result for the appointment request.");
+            using var document = System.Text.Json.JsonDocument.Parse(json);
 
             var root = document.RootElement;
             var status = root.GetProperty("status").GetInt64();
