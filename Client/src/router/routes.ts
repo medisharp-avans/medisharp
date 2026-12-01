@@ -1,5 +1,4 @@
 import type { RouteRecordRaw } from 'vue-router'
-import type { UserRole } from '@/types/authentication'
 
 const routes: RouteRecordRaw[] = [
   //Auth routes
