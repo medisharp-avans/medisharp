@@ -1,12 +1,11 @@
 # Medisharp
 
-Medisharp is made of three parts:
+Medisharp is made of two parts:
 
 | Folder      | What it is   | Tech                      |
 | ----------- | ------------ | ------------------------- |
 | `Client/`   | Web frontend | Vue 3, Vite, TypeScript   |
 | `Server/`   | REST API     | ASP.NET Core (.NET 10)    |
-| `Database/` | SQL scripts  | Microsoft SQL Server 2022 |
 
 There are two compose files:
 
@@ -74,10 +73,10 @@ Stop the database with `docker compose down`. Your data is kept in the `mssqlsys
 ```sh
 cd Server
 dotnet restore
-dotnet run --launch-profile http
+dotnet run --launch-profile https
 ```
 
-The API runs at <http://localhost:5174>. Try <http://localhost:5174/weatherforecast>. In Development mode the OpenAPI document is at <http://localhost:5174/openapi/v1.json>.
+The API runs at <https://localhost:7004> (and <http://localhost:5174>). In Development, Swagger is at <https://localhost:7004/swagger>. Use the `https` profile (or F5 in Visual Studio): the client forwards its API calls to port 7004, see 1.6.
 
 To point the server at the dev database, add a connection string to `Server/appsettings.Development.json` (or use `dotnet user-secrets` so the password stays out of Git):
 
@@ -119,18 +118,12 @@ npm run dev
 
 The app runs at <http://localhost:5173>.
 
-In production nginx sends every `/api/...` request to the server (see `Client/nginx.conf`). To get the same behaviour in development, add a proxy to `Client/vite.config.ts`:
+The client needs no `.env` file. It always calls `/api/...` on its own address, and something in front of it forwards that to the API with the `/api` prefix kept:
 
-```ts
-server: {
-  proxy: {
-    '/api': {
-      target: 'http://localhost:5174',
-      rewrite: (path) => path.replace(/^\/api/, ''),
-    },
-  },
-},
-```
+- In development, Vite forwards `/api` to `https://localhost:7004` (the `proxy` in `Client/vite.config.ts`).
+- In production, nginx forwards `/api` to the server container (`Client/nginx.conf`).
+
+Because the browser only talks to the client's own address, the API needs no CORS settings. If your API runs on another address, start the client with `API_URL`, for example `API_URL=http://localhost:5174 npm run dev` (PowerShell: `$env:API_URL = "http://localhost:5174"; npm run dev`). Do not set `VITE_API_URL`: it makes the browser call the API directly, which bypasses the proxy and fails on CORS. The end-to-end tests and the CI set `API_URL` themselves.
 
 Other useful commands:
 

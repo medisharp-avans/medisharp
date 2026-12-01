@@ -114,17 +114,6 @@ namespace Server
                 options.KnownProxies.Clear();
             });
 
-            builder.Services.AddCors(options =>
-            {
-                options.AddPolicy("Client", policy =>
-                {
-                    policy.WithOrigins("http://localhost:5173")
-                          .AllowAnyHeader()
-                          .AllowAnyMethod()
-                          .AllowCredentials();
-                });
-            });
-
             builder.Services.AddControllers()
                 .AddJsonOptions(options =>
                 {
@@ -175,9 +164,6 @@ namespace Server
                 app.UseSwaggerUI();
             }
 
-            app.UseCors("Client");
-
-            // After CORS, so the browser can also read a 429 response.
             app.UseRateLimiter();
 
             app.UseAuthentication();
