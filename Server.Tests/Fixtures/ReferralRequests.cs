@@ -10,7 +10,9 @@ namespace Server.Tests.Fixtures
         public CreateReferralRequest Valid() => new()
         {
             Bsn = "000000000", // Synthetic; this phase tests presence, not the BSN checksum.
-            PatientName = "Testpatient",
+            PatientFirstName = "Sam",
+            PatientNamePrefix = "van",
+            PatientLastName = "Dalen",
             PatientPostalCode = "1234 AB",
             PatientHouseNumber = "12A",
             PatientPhoneNumber = "0000000000",

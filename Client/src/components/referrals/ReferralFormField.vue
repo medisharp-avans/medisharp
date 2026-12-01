@@ -7,7 +7,7 @@ const props = withDefaults(
     id: string
     label: string
     hint?: string
-    type?: 'text' | 'email' | 'tel'
+    type?: 'text' | 'email' | 'tel' | 'search'
     inputmode?: 'text' | 'numeric' | 'email' | 'tel'
     maxlength?: number
     multiline?: boolean

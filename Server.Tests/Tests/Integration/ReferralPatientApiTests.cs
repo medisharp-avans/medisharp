@@ -14,6 +14,7 @@ using Server.Models.DTO.Responses;
 using Server.Models.Enums;
 using Server.Services.InterFaces;
 using Server.Tests.Fixtures;
+using IntakePatient = Server.Models.Intake.Patient;
 
 namespace Server.Tests.Tests.Integration;
 
@@ -48,9 +49,84 @@ public class ReferralPatientApiTests
         Assert.HasCount(2, referrals);
         Assert.IsTrue(referrals.All(referral => referral.PatientId == patient.Id));
         Assert.AreEqual(first.Bsn, patient.Bsn);
+        Assert.AreEqual(first.PatientLastName, patient.LastName);
         Assert.AreEqual(first.PatientPostalCode, patient.PostalCode);
         Assert.IsNull(patient.PhoneNumber);
         Assert.AreEqual(second.PatientPostalCode, referrals.Single(referral => referral.Id == secondResult.Id).PatientPostalCode);
+    }
+
+    [TestMethod]
+    public async Task MorePatientsWithTheSameSurnameCanBeRetrieved()
+    {
+        using var factory = new ReferralApiFactory();
+        using var gp = ReferralApiFactory.CreateClientAs(factory);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ReferralDbContext>();
+            db.Patients.AddRange(Enumerable.Range(1, 11).Select(number => new IntakePatient
+            {
+                Bsn = number.ToString("D9"),
+                FirstName = $"Fictief {number:D2}",
+                LastName = "Dalen",
+                FullName = $"Fictief {number:D2} Dalen",
+                PostalCode = "1234 AB",
+                HouseNumber = number.ToString(),
+                Email = "patient@example.test"
+            }));
+            await db.SaveChangesAsync();
+        }
+
+        using var first = await gp.PostAsJsonAsync(LookupUrl, new { lastName = "Dalen" });
+        Assert.AreEqual(HttpStatusCode.OK, first.StatusCode);
+        var firstPage = await first.Content.ReadFromJsonAsync<ReferralPatientResponse[]>();
+        Assert.IsNotNull(firstPage);
+        Assert.HasCount(10, firstPage);
+        using var next = await gp.PostAsJsonAsync(LookupUrl, new { lastName = "Dalen", offset = 10 });
+        Assert.AreEqual(HttpStatusCode.OK, next.StatusCode);
+        var secondPage = await next.Content.ReadFromJsonAsync<ReferralPatientResponse[]>();
+        Assert.IsNotNull(secondPage);
+        Assert.AreEqual("000000011", secondPage.Single().Bsn);
+    }
+
+    [TestMethod]
+    public async Task LegacyPatientCanBeFoundAfterTheGpEntersTheNameParts()
+    {
+        using var factory = new ReferralApiFactory();
+        using var gp = ReferralApiFactory.CreateClientAs(factory);
+        var referral = new ReferralRequests().Valid();
+        var previous = new IntakePatient
+        {
+            Bsn = referral.Bsn!,
+            FullName = "Fictieve oude naam",
+            PostalCode = referral.PatientPostalCode!,
+            HouseNumber = referral.PatientHouseNumber!,
+            Email = referral.PatientEmailAddress!
+        };
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ReferralDbContext>();
+            db.Patients.Add(previous);
+            await db.SaveChangesAsync();
+        }
+
+        var query = new { lastName = referral.PatientLastName };
+        using var before = await gp.PostAsJsonAsync(LookupUrl, query);
+        Assert.AreEqual(HttpStatusCode.OK, before.StatusCode);
+        CollectionAssert.AreEqual(Array.Empty<ReferralPatientResponse>(),
+            await before.Content.ReadFromJsonAsync<ReferralPatientResponse[]>());
+
+        using var created = await gp.PostAsJsonAsync("/api/referrals", referral);
+        Assert.AreEqual(HttpStatusCode.Created, created.StatusCode);
+        using var after = await gp.PostAsJsonAsync(LookupUrl, query);
+        Assert.AreEqual(HttpStatusCode.OK, after.StatusCode);
+        var patients = await after.Content.ReadFromJsonAsync<ReferralPatientResponse[]>();
+        Assert.IsNotNull(patients);
+        Assert.AreEqual(previous.Bsn, patients.Single().Bsn);
+
+        using var verification = factory.Services.CreateScope();
+        var context = verification.ServiceProvider.GetRequiredService<ReferralDbContext>();
+        Assert.AreEqual(previous.Id, (await context.Referrals.SingleAsync()).PatientId);
+        Assert.AreEqual(previous.FullName, (await context.Patients.SingleAsync()).FullName);
     }
 
     [TestMethod]
@@ -103,26 +179,35 @@ public class ReferralPatientApiTests
         Assert.IsNotNull(refreshedSession);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", refreshedSession.Token);
 
-        using var denied = await otherRole.PostAsJsonAsync(LookupUrl, new { bsn = referral.Bsn });
+        using var denied = await otherRole.PostAsJsonAsync(LookupUrl, new { lastName = referral.PatientLastName });
         Assert.AreEqual(HttpStatusCode.Forbidden, denied.StatusCode);
 
-        using var match = await client.PostAsJsonAsync(LookupUrl, new { bsn = referral.Bsn });
+        using var match = await client.PostAsJsonAsync(LookupUrl, new { lastName = referral.PatientLastName![..3] });
         Assert.AreEqual(HttpStatusCode.OK, match.StatusCode);
         Assert.IsTrue(match.Headers.CacheControl?.NoStore);
         using var json = JsonDocument.Parse(await match.Content.ReadAsStringAsync());
-        var patient = json.RootElement;
-        CollectionAssert.AreEquivalent(new[] { "patientName", "patientPostalCode", "patientHouseNumber", "patientPhoneNumber", "patientEmailAddress" },
+        var patient = json.RootElement.EnumerateArray().Single();
+        CollectionAssert.AreEquivalent(new[] { "bsn", "patientFirstName", "patientNamePrefix", "patientLastName",
+                "patientPostalCode", "patientHouseNumber", "patientPhoneNumber", "patientEmailAddress" },
             patient.EnumerateObject().Select(field => field.Name).ToArray());
-        Assert.AreEqual(referral.PatientName, patient.GetProperty("patientName").GetString());
+        Assert.AreEqual(referral.Bsn, patient.GetProperty("bsn").GetString());
+        Assert.AreEqual(referral.PatientFirstName, patient.GetProperty("patientFirstName").GetString());
+        Assert.AreEqual(referral.PatientNamePrefix, patient.GetProperty("patientNamePrefix").GetString());
+        Assert.AreEqual(referral.PatientLastName, patient.GetProperty("patientLastName").GetString());
         Assert.AreEqual(referral.PatientPostalCode, patient.GetProperty("patientPostalCode").GetString());
         Assert.AreEqual(referral.PatientHouseNumber, patient.GetProperty("patientHouseNumber").GetString());
         Assert.AreEqual(referral.PatientPhoneNumber, patient.GetProperty("patientPhoneNumber").GetString());
         Assert.AreEqual(referral.PatientEmailAddress, patient.GetProperty("patientEmailAddress").GetString());
 
-        using var absent = await client.PostAsJsonAsync(LookupUrl, new { bsn = "012345679" });
-        Assert.AreEqual(HttpStatusCode.NoContent, absent.StatusCode);
-        using var partial = await client.PostAsJsonAsync(LookupUrl, new { bsn = "01234" });
-        Assert.AreEqual(HttpStatusCode.BadRequest, partial.StatusCode);
+        using var byFirstName = await client.PostAsJsonAsync(LookupUrl, new { lastName = referral.PatientFirstName });
+        Assert.AreEqual(HttpStatusCode.OK, byFirstName.StatusCode);
+        var matches = await byFirstName.Content.ReadFromJsonAsync<List<ReferralPatientResponse>>();
+        Assert.IsNotNull(matches);
+        Assert.IsEmpty(matches);
+        using var byBsn = await client.PostAsJsonAsync(LookupUrl, new { bsn = referral.Bsn });
+        Assert.AreEqual(HttpStatusCode.BadRequest, byBsn.StatusCode);
+        using var blank = await client.PostAsJsonAsync(LookupUrl, new { lastName = "   " });
+        Assert.AreEqual(HttpStatusCode.BadRequest, blank.StatusCode);
     }
 
     private class TestMailbox : IEmailService

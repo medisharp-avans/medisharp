@@ -78,7 +78,8 @@ namespace Server.Tests.Tests.Unit
         }
 
         [TestMethod]
-        [DataRow(nameof(CreateReferralRequest.PatientName), "patientName")]
+        [DataRow(nameof(CreateReferralRequest.PatientFirstName), "patientFirstName")]
+        [DataRow(nameof(CreateReferralRequest.PatientLastName), "patientLastName")]
         [DataRow(nameof(CreateReferralRequest.PatientPostalCode), "patientPostalCode")]
         [DataRow(nameof(CreateReferralRequest.PatientHouseNumber), "patientHouseNumber")]
         [DataRow(nameof(CreateReferralRequest.PatientEmailAddress), "patientEmailAddress")]
@@ -100,7 +101,6 @@ namespace Server.Tests.Tests.Unit
 
         [TestMethod]
         [DataRow(nameof(CreateReferralRequest.Bsn), "bsn", 9)]
-        [DataRow(nameof(CreateReferralRequest.PatientName), "patientName", 200)]
         [DataRow(nameof(CreateReferralRequest.PatientPostalCode), "patientPostalCode", 12)]
         [DataRow(nameof(CreateReferralRequest.PatientHouseNumber), "patientHouseNumber", 20)]
         [DataRow(nameof(CreateReferralRequest.PatientPhoneNumber), "patientPhoneNumber", 32)]
@@ -143,6 +143,28 @@ namespace Server.Tests.Tests.Unit
 
             Assert.IsTrue(result.Errors.ContainsKey("urgency"));
             Assert.IsEmpty(repository.Saved);
+        }
+
+        [TestMethod]
+        public async Task CombinedNameLengthIsValidatedAndPrefixIsOptional()
+        {
+            var repository = new RecordingReferralIntakeRepository();
+            var service = new ReferralIntakeService(repository, new StubTreatmentCatalogRepository());
+            var request = new ReferralRequests().Valid();
+            request.PatientFirstName = new string('A', 100);
+            request.PatientNamePrefix = "   ";
+            request.PatientLastName = new string('B', 100);
+
+            var rejected = await service.CreateAsync(request);
+            Assert.IsTrue(rejected.Errors.ContainsKey("patientLastName"));
+            Assert.IsEmpty(repository.Saved);
+
+            request.PatientLastName = new string('B', 99);
+            var accepted = await service.CreateAsync(request);
+            Assert.IsEmpty(accepted.Errors);
+            var saved = repository.Saved.Single();
+            Assert.AreEqual($"{request.PatientFirstName} {request.PatientLastName}", saved.PatientName);
+            Assert.IsNull(saved.PatientNamePrefix);
         }
 
         [TestMethod]
@@ -210,7 +232,8 @@ namespace Server.Tests.Tests.Unit
 
         private class RecordingReferralIntakeRepository : IReferralIntakeRepository
         {
-            public Task<ReferralPatientResponse?> FindPatientByBsnAsync(string bsn, CancellationToken cancellationToken) =>
+            public Task<IReadOnlyList<ReferralPatientResponse>> FindPatientsByLastNameAsync(
+                string lastName, int offset, CancellationToken cancellationToken) =>
                 throw new NotSupportedException();
 
             public Task<IReadOnlyList<OpenReferralResponse>> GetOpenPageAsync(int page, CancellationToken cancellationToken) =>

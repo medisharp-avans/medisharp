@@ -76,7 +76,8 @@ public class ReferralMigrationTests
             Assert.AreEqual(firstPatient.FullName, patient.FullName);
             var referral = await database.Referrals.SingleAsync();
             Assert.AreEqual(patient.Id, referral.PatientId);
-            Assert.AreEqual(request.PatientName, referral.PatientName);
+            Assert.AreEqual(request.FormatPatientName(), referral.PatientName);
+            Assert.AreEqual(request.PatientLastName, patient.LastName);
         }
         finally
         {

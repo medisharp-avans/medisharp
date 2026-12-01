@@ -12,12 +12,20 @@ namespace Server.Repositories
     public class ReferralIntakeRepository(ReferralDbContext context) : IReferralIntakeRepository
     {
         /// <inheritdoc />
-        public Task<ReferralPatientResponse?> FindPatientByBsnAsync(string bsn, CancellationToken cancellationToken) =>
-            context.Patients.AsNoTracking()
-                .Where(patient => patient.Bsn == bsn)
-                .Select(patient => new ReferralPatientResponse(patient.FullName, patient.PostalCode,
-                    patient.HouseNumber, patient.PhoneNumber, patient.Email))
-                .SingleOrDefaultAsync(cancellationToken);
+        public async Task<IReadOnlyList<ReferralPatientResponse>> FindPatientsByLastNameAsync(
+            string lastName, int offset, CancellationToken cancellationToken) =>
+            await context.Patients.AsNoTracking()
+                .Where(patient => patient.LastName != null && patient.FirstName != null &&
+                    patient.LastName.StartsWith(lastName))
+                .OrderBy(patient => patient.LastName)
+                .ThenBy(patient => patient.FirstName)
+                .ThenBy(patient => patient.Id)
+                .Skip(offset)
+                .Take(PatientLookupRequest.PageSize)
+                .Select(patient => new ReferralPatientResponse(patient.Bsn, patient.FirstName!,
+                    patient.NamePrefix, patient.LastName!, patient.PostalCode, patient.HouseNumber,
+                    patient.PhoneNumber, patient.Email))
+                .ToListAsync(cancellationToken);
 
         /// <inheritdoc />
         public async Task<IReadOnlyList<OpenReferralResponse>> GetOpenPageAsync(int page, CancellationToken cancellationToken)
@@ -36,10 +44,11 @@ namespace Server.Repositories
         /// <inheritdoc />
         public async Task AddAsync(Referral referral, CancellationToken cancellationToken)
         {
-            var existingId = await FindPatientIdAsync(referral.Bsn, cancellationToken);
-            if (existingId is not null)
+            var existingPatient = await FindPatientAsync(referral.Bsn, cancellationToken);
+            if (existingPatient is not null)
             {
-                referral.PatientId = existingId;
+                CompleteLegacyName(existingPatient, referral);
+                referral.PatientId = existingPatient.Id;
                 context.Referrals.Add(referral);
                 await context.SaveChangesAsync(cancellationToken);
                 return;
@@ -49,6 +58,9 @@ namespace Server.Repositories
             {
                 Bsn = referral.Bsn,
                 FullName = referral.PatientName,
+                FirstName = referral.PatientFirstName,
+                NamePrefix = referral.PatientNamePrefix,
+                LastName = referral.PatientLastName,
                 PostalCode = referral.PatientPostalCode!,
                 HouseNumber = referral.PatientHouseNumber!,
                 PhoneNumber = referral.PatientPhoneNumber,
@@ -66,19 +78,26 @@ namespace Server.Repositories
             {
                 // Another request may have inserted this BSN while this request was saving.
                 // Retry only if that patient exists. Otherwise propagate the original failure.
-                var concurrentlyCreatedPatient = await context.Patients
-                    .SingleOrDefaultAsync(patient => patient.Bsn == referral.Bsn, cancellationToken);
+                var concurrentlyCreatedPatient = await FindPatientAsync(referral.Bsn, cancellationToken);
                 if (concurrentlyCreatedPatient is null) throw;
 
-                context.Entry(newPatient).State = EntityState.Detached;
+                CompleteLegacyName(concurrentlyCreatedPatient, referral);
                 context.Entry(referral).Reference(entity => entity.Patient).CurrentValue = concurrentlyCreatedPatient;
+                context.Entry(newPatient).State = EntityState.Detached;
                 await context.SaveChangesAsync(cancellationToken);
             }
         }
 
-        private Task<int?> FindPatientIdAsync(string bsn, CancellationToken cancellationToken) =>
-            context.Patients.Where(patient => patient.Bsn == bsn)
-                .Select(patient => (int?)patient.Id)
-                .SingleOrDefaultAsync(cancellationToken);
+        private Task<Models.Intake.Patient?> FindPatientAsync(string bsn, CancellationToken cancellationToken) =>
+            context.Patients.SingleOrDefaultAsync(patient => patient.Bsn == bsn, cancellationToken);
+
+        private static void CompleteLegacyName(Models.Intake.Patient patient, Referral referral)
+        {
+            if (patient.LastName is not null || referral.PatientLastName is null) return;
+
+            patient.FirstName = referral.PatientFirstName;
+            patient.NamePrefix = referral.PatientNamePrefix;
+            patient.LastName = referral.PatientLastName;
+        }
     }
 }

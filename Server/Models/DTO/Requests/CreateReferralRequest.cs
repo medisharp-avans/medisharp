@@ -13,9 +13,16 @@ namespace Server.Models.DTO.Requests
         [StringLength(9, ErrorMessage = "Het BSN mag maximaal 9 tekens bevatten")]
         public string? Bsn { get; set; }
 
-        [Required(ErrorMessage = "Vul de naam in")]
-        [StringLength(200, ErrorMessage = "De naam mag maximaal 200 tekens bevatten")]
-        public string? PatientName { get; set; }
+        [Required(ErrorMessage = "Vul de voornaam in")]
+        [StringLength(200, ErrorMessage = "De voornaam mag maximaal 200 tekens bevatten")]
+        public string? PatientFirstName { get; set; }
+
+        [StringLength(200, ErrorMessage = "Het tussenvoegsel mag maximaal 200 tekens bevatten")]
+        public string? PatientNamePrefix { get; set; }
+
+        [Required(ErrorMessage = "Vul de achternaam in")]
+        [StringLength(200, ErrorMessage = "De achternaam mag maximaal 200 tekens bevatten")]
+        public string? PatientLastName { get; set; }
 
         [Required(ErrorMessage = "Vul de postcode in")]
         [StringLength(12, ErrorMessage = "De postcode mag maximaal 12 tekens bevatten")]
@@ -62,11 +69,19 @@ namespace Server.Models.DTO.Requests
         [EnumDataType(typeof(ReferralUrgency), ErrorMessage = "Kies een geldige urgentie")]
         public ReferralUrgency? Urgency { get; set; }
 
-        /// <summary>Checks the exact BSN format after the required fields are validated.</summary>
+        /// <summary>Checks the BSN and the combined length of the name.</summary>
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
             if (Bsn is not { Length: 9 } || !Bsn.All(char.IsAsciiDigit))
                 yield return new ValidationResult("Vul een BSN van 9 cijfers in", [nameof(Bsn)]);
+
+            if (FormatPatientName().Length > 200)
+                yield return new ValidationResult("De volledige naam mag maximaal 200 tekens bevatten", [nameof(PatientLastName)]);
         }
+
+        /// <summary>Combines the name parts for the referral overview.</summary>
+        public string FormatPatientName() =>
+            string.Join(" ", new[] { PatientFirstName?.Trim(), PatientNamePrefix?.Trim(), PatientLastName?.Trim() }
+                .Where(part => !string.IsNullOrEmpty(part)));
     }
 }

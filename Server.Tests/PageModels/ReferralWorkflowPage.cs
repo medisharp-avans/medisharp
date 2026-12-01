@@ -7,11 +7,14 @@ namespace Server.Tests.PageModels;
 /// <summary>Exercises the referral form and the hospital's open-referral list.</summary>
 public class ReferralWorkflowPage(IWebDriver driver) : BasePage(driver)
 {
-    public void CreateReferral(string bsn, string name, string specialty, string treatmentCode)
+    public void CreateReferral(string bsn, string firstName, string namePrefix, string lastName,
+        string specialty, string treatmentCode)
     {
         Click(By.LinkText("Nieuwe verwijzing"));
         Type(By.Id("patient-bsn"), bsn);
-        Type(By.Id("patient-name"), name);
+        Type(By.Id("patient-first-name"), firstName);
+        Type(By.Id("patient-name-prefix"), namePrefix);
+        Type(By.Id("patient-last-name"), lastName);
         Type(By.Id("patient-postal-code"), "1234 AB");
         Type(By.Id("patient-house-number"), "12A");
         Type(By.Id("patient-email"), "patient-afs01a@example.test");

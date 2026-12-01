@@ -15,7 +15,10 @@ public class ReferralWorkflowTests : EndToEndTestBase
     public async Task GpCreatesOpenReferralAndHospitalStaffCanSeeIt()
     {
         const string bsn = "000000001";
-        const string name = "Fictieve AFS-01a-patiënt";
+        const string firstName = "Fictieve";
+        const string namePrefix = "van";
+        const string lastName = "Voorbeeld";
+        const string name = $"{firstName} {namePrefix} {lastName}";
         const string specialty = "KNO";
         const string treatment = "Z0005";
         var login = new LoginPage(Driver);
@@ -31,12 +34,15 @@ public class ReferralWorkflowTests : EndToEndTestBase
         {
             login.LoginAs(TestDbInitializer.GpEmail);
             navigation.GoToReferrals();
-            referrals.CreateReferral(bsn, name, specialty, treatment);
+            referrals.CreateReferral(bsn, firstName, namePrefix, lastName, specialty, treatment);
 
             var saved = await intake.Referrals.AsNoTracking().SingleAsync(referral => referral.Bsn == bsn);
             Assert.AreEqual(ReferralStatus.Open, saved.Status);
             Assert.IsNotNull(saved.PatientId);
             Assert.IsNull(saved.PatientPhoneNumber);
+            Assert.AreEqual(firstName, saved.PatientFirstName);
+            Assert.AreEqual(namePrefix, saved.PatientNamePrefix);
+            Assert.AreEqual(lastName, saved.PatientLastName);
 
             referrals.Logout();
             login.LoginAs(TestDbInitializer.StaffEmail);

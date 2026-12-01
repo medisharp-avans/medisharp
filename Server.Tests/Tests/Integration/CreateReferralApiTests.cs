@@ -53,7 +53,10 @@ namespace Server.Tests.Tests.Integration
             Assert.AreEqual(ReferralStatus.Open, saved.Status);
             Assert.AreEqual(result.CreatedAtUtc, saved.CreatedAtUtc);
             Assert.AreEqual(request.Bsn, saved.Bsn);
-            Assert.AreEqual(request.PatientName, saved.PatientName);
+            Assert.AreEqual(request.FormatPatientName(), saved.PatientName);
+            Assert.AreEqual(request.PatientFirstName, saved.PatientFirstName);
+            Assert.AreEqual(request.PatientNamePrefix, saved.PatientNamePrefix);
+            Assert.AreEqual(request.PatientLastName, saved.PatientLastName);
             Assert.AreEqual(request.PatientPostalCode, saved.PatientPostalCode);
             Assert.AreEqual(request.PatientHouseNumber, saved.PatientHouseNumber);
             Assert.AreEqual(request.PatientPhoneNumber, saved.PatientPhoneNumber);
@@ -193,7 +196,7 @@ namespace Server.Tests.Tests.Integration
             using var client = ReferralApiFactory.CreateClientAs(factory);
             var request = new ReferralRequests().Valid();
             request.Bsn = new string('1', 10);
-            request.PatientName = new string('x', 201);
+            request.PatientLastName = new string('x', 201);
             request.TreatmentCode = new string('x', 51);
 
             using var response = await client.PostAsJsonAsync("/api/referrals", request);
@@ -201,7 +204,7 @@ namespace Server.Tests.Tests.Integration
             Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
             var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
             Assert.IsNotNull(problem);
-            CollectionAssert.AreEquivalent(new[] { "bsn", "patientName", "treatmentCode" }, problem.Errors.Keys.ToArray());
+            CollectionAssert.AreEquivalent(new[] { "bsn", "patientLastName", "treatmentCode" }, problem.Errors.Keys.ToArray());
             Assert.AreEqual(0, await CountReferralsAsync(factory));
         }
 
@@ -237,7 +240,7 @@ namespace Server.Tests.Tests.Integration
             Assert.AreEqual("De aanvraag kon niet worden verwerkt. Probeer het later opnieuw.", problem.Detail);
             Assert.IsTrue(problem.Extensions.ContainsKey("traceId"));
             Assert.IsTrue(logs.Messages.Any(message => message.Contains("An unexpected API error occurred.")));
-            foreach (var excluded in new[] { request.Bsn!, request.PatientName!, request.MedicalInformation!,
+            foreach (var excluded in new[] { request.Bsn!, request.FormatPatientName(), request.MedicalInformation!,
                 "FICTIEVE-INTERNE-DATABASEFOUT", nameof(DbUpdateException) })
             {
                 Assert.IsFalse(body.Contains(excluded), "The response must not contain patient or exception details.");
@@ -296,7 +299,8 @@ namespace Server.Tests.Tests.Integration
         // Deliberately include fictional patient values in an exception to exercise the privacy boundary.
         private class FailingReferralIntakeRepository : IReferralIntakeRepository
         {
-            public Task<ReferralPatientResponse?> FindPatientByBsnAsync(string bsn, CancellationToken cancellationToken) =>
+            public Task<IReadOnlyList<ReferralPatientResponse>> FindPatientsByLastNameAsync(
+                string lastName, int offset, CancellationToken cancellationToken) =>
                 throw new NotSupportedException();
 
             public Task<IReadOnlyList<OpenReferralResponse>> GetOpenPageAsync(int page, CancellationToken cancellationToken) =>

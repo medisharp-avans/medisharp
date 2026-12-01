@@ -52,67 +52,126 @@ async function setup(status = 201, delayed = false) {
   )) {
     const values: Record<string, string> = {
       'patient-bsn': '000000000',
+      'patient-name-prefix': '',
       'patient-postal-code': '1234 AB',
       'patient-email': 'test@example.invalid',
     }
     await input.setValue(values[input.attributes('id') ?? ''] ?? 'Fictief')
   }
   await wrapper.get('#referral-medication').setValue('Geen medicatie')
-  await wrapper.get('#referral-allergies').setValue('Onbekend')
+  await wrapper.get('#referral-allergies').setValue('Geen bekende allergieën')
   return { wrapper, post, finish: () => finish?.() }
 }
 
-it('vult de contactgegevens in op exact BSN en wist ze bij een ander BSN', async () => {
+it('zoekt alleen op achternaam en vult de gekozen patiënt in', async () => {
   const { wrapper } = await setup()
   const fetchMock = vi.mocked(fetch)
+  const patient = {
+    bsn: '012345678',
+    patientFirstName: 'Sam',
+    patientNamePrefix: 'van',
+    patientLastName: 'Dalen',
+    patientPostalCode: '1234 AB',
+    patientHouseNumber: '12A',
+    patientPhoneNumber: null,
+    patientEmailAddress: 'patient@example.test',
+  }
   fetchMock.mockResolvedValueOnce(
     new Response(
-      JSON.stringify({
-        patientName: 'Testpatiënt',
-        patientPostalCode: '1234 AB',
-        patientHouseNumber: '12A',
-        patientPhoneNumber: null,
-        patientEmailAddress: 'patient@example.test',
-      }),
+      JSON.stringify([patient, { ...patient, bsn: '022345678', patientPostalCode: '5678 CD' }]),
     ),
   )
 
-  await wrapper.get('#patient-bsn').setValue('012345678')
-  await wrapper.get('#patient-lookup').trigger('click')
+  const search = wrapper.get('#patient-last-name-search')
+  await search.setValue('Dal')
+  await search.trigger('keydown', { key: 'Enter' })
   await flushPromises()
 
   expect(fetchMock).toHaveBeenLastCalledWith(
     '/api/referrals/patient-lookup',
     expect.objectContaining({
-      body: JSON.stringify({ bsn: '012345678' }),
+      body: JSON.stringify({ lastName: 'Dal', offset: 0 }),
       method: 'POST',
       cache: 'no-store',
     }),
   )
   const value = (id: string) => wrapper.get<HTMLInputElement>(id).element.value
-  expect(value('#patient-name')).toBe('Testpatiënt')
-  expect(value('#patient-postal-code')).toBe('1234 AB')
+  const matches = wrapper
+    .findAll('button')
+    .filter((button) => button.text().includes('Sam van Dalen'))
+  expect(matches).toHaveLength(2)
+  await matches[1]!.trigger('click')
+  expect(value('#patient-bsn')).toBe('022345678')
+  expect(value('#patient-first-name')).toBe('Sam')
+  expect(value('#patient-name-prefix')).toBe('van')
+  expect(value('#patient-last-name')).toBe('Dalen')
+  expect(value('#patient-postal-code')).toBe('5678 CD')
   expect(value('#patient-house-number')).toBe('12A')
   expect(value('#patient-phone')).toBe('')
   expect(value('#patient-email')).toBe('patient@example.test')
   await wrapper.get('#patient-bsn').setValue('012345679')
-  expect(value('#patient-name')).toBe('')
+  expect(value('#patient-first-name')).toBe('')
+  expect(value('#patient-last-name')).toBe('')
   expect(value('#patient-email')).toBe('')
   wrapper.unmount()
 })
 
-it('laat een huisarts bij een onbekend BSN handmatig doorgaan', async () => {
+it('laat een huisarts zonder zoekresultaten handmatig doorgaan', async () => {
   const { wrapper, post } = await setup()
-  vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 204 }))
+  vi.mocked(fetch).mockResolvedValueOnce(new Response('[]'))
 
+  await wrapper.get('#patient-last-name-search').setValue('Onbekend')
   await wrapper.get('#patient-lookup').trigger('click')
   await flushPromises()
 
   expect(wrapper.get('[role="status"]').text()).toContain('Geen patiënt gevonden')
-  await wrapper.get('#patient-name').setValue('Nieuwe testpatiënt')
+  await wrapper.get('#patient-last-name').setValue('Nieuwe testpatiënt')
   await wrapper.get('form').trigger('submit')
   await flushPromises()
   expect(post).toHaveBeenCalledOnce()
+  wrapper.unmount()
+})
+
+it('toont volgende patiënten met dezelfde achternaam', async () => {
+  const { wrapper } = await setup()
+  const requests = vi.mocked(fetch)
+  const patient = {
+    patientNamePrefix: null,
+    patientLastName: 'Dalen',
+    patientPostalCode: '1234 AB',
+    patientHouseNumber: '12',
+    patientPhoneNumber: null,
+    patientEmailAddress: 'patient@example.test',
+  }
+  requests.mockResolvedValueOnce(
+    new Response(
+      JSON.stringify(
+        Array.from({ length: 10 }, (_, index) => ({
+          ...patient,
+          bsn: String(index + 1).padStart(9, '0'),
+          patientFirstName: 'Sam',
+        })),
+      ),
+    ),
+  )
+  requests.mockResolvedValueOnce(
+    new Response(JSON.stringify([{ ...patient, bsn: '000000011', patientFirstName: 'Noor' }])),
+  )
+
+  await wrapper.get('#patient-last-name-search').setValue('Dalen')
+  await wrapper.get('#patient-lookup').trigger('click')
+  await flushPromises()
+  const more = wrapper.findAll('button').find((button) => button.text() === 'Meer resultaten')
+  expect(more).toBeDefined()
+  await more!.trigger('click')
+  await flushPromises()
+
+  expect(requests).toHaveBeenLastCalledWith(
+    '/api/referrals/patient-lookup',
+    expect.objectContaining({ body: JSON.stringify({ lastName: 'Dalen', offset: 10 }) }),
+  )
+  expect(wrapper.text()).toContain('Noor Dalen')
+  expect(wrapper.text()).not.toContain('Meer resultaten')
   wrapper.unmount()
 })
 
@@ -161,6 +220,13 @@ it('verstuurt meerdere medicijnen en een zelf toegevoegd allergeen met één ver
   const { wrapper } = await setup()
   const fetchMock = vi.mocked(fetch)
   const medication = wrapper.get('#referral-medication')
+  const allergyChoices = wrapper
+    .get('#referral-allergies')
+    .findAll('option')
+    .map((option) => option.text())
+  expect(allergyChoices).toContain('Geen bekende allergieën')
+  expect(allergyChoices).not.toContain('Onbekend')
+  expect(medication.findAll('option').map((option) => option.text())).toContain('Onbekend')
   await wrapper.get('#referral-medication-search').setValue('para')
   const result = wrapper.findAll('button').find((button) => button.text() === 'Paracetamol')
   expect(result).toBeDefined()
@@ -189,30 +255,30 @@ it.each([400, 500])('behoudt invoer bij status %s en toont een fout', async (sta
   await wrapper.get('form').trigger('submit')
   await flushPromises()
   expect(wrapper.get('[role="alert"]').text()).toBeTruthy()
-  expect((wrapper.get('#patient-name').element as HTMLInputElement).value).toBe('Fictief')
+  expect((wrapper.get('#patient-first-name').element as HTMLInputElement).value).toBe('Fictief')
   expect(wrapper.get('fieldset').attributes('disabled')).toBeUndefined()
   wrapper.unmount()
 })
 
 it('weigert witruimte en wist de behandeling bij een ander specialisme', async () => {
   const { wrapper, post } = await setup()
-  await wrapper.get('#patient-name').setValue('   ')
+  await wrapper.get('#patient-first-name').setValue('   ')
   await wrapper.get('form').trigger('submit')
   expect(post).not.toHaveBeenCalled()
-  expect(wrapper.get('[role="alert"]').text()).toContain('Naam patiënt')
+  expect(wrapper.get('[role="alert"]').text()).toContain('Voornaam')
   await wrapper.get('#referral-specialty').setValue('Oogheelkunde')
   await flushPromises()
   expect((wrapper.get('#referral-treatment').element as HTMLSelectElement).value).toBe('')
   wrapper.unmount()
 })
 
-it('zoekt en bewaart geen BSN met een onjuist formaat', async () => {
+it('zoekt alleen met een achternaam en bewaart geen ongeldig BSN', async () => {
   const { wrapper, post } = await setup()
   const requests = vi.mocked(fetch)
   requests.mockClear()
   await wrapper.get('#patient-bsn').setValue('1234')
   await wrapper.get('#patient-lookup').trigger('click')
-  expect(wrapper.text()).toContain('Vul een BSN van 9 cijfers in.')
+  expect(wrapper.text()).toContain('Vul de achternaam in.')
   await wrapper.get('form').trigger('submit')
   expect(wrapper.get('[role="alert"]').text()).toContain('Vul een BSN van 9 cijfers in.')
   expect(post).not.toHaveBeenCalled()
@@ -220,7 +286,7 @@ it('zoekt en bewaart geen BSN met een onjuist formaat', async () => {
   wrapper.unmount()
 })
 
-it('annuleert een zoekopdracht bij een gewijzigd BSN en laat een oude respons weg', async () => {
+it('annuleert een zoekopdracht bij een gewijzigde achternaam en laat een oude respons weg', async () => {
   const { wrapper } = await setup()
   const requests = vi.mocked(fetch)
   let complete: ((value: Response) => void) | undefined
@@ -231,32 +297,39 @@ it('annuleert een zoekopdracht bij een gewijzigd BSN en laat een oude respons we
       }),
   )
 
+  await wrapper.get('#patient-last-name-search').setValue('Dalen')
   await wrapper.get('#patient-lookup').trigger('click')
   await flushPromises()
   expect(wrapper.text()).toContain('Patiëntgegevens ophalen')
   const options = requests.mock.lastCall?.[1]
-  await wrapper.get('#patient-bsn').setValue('012345679')
+  await wrapper.get('#patient-last-name-search').setValue('Bos')
   expect(options?.signal?.aborted).toBe(true)
   complete?.(
     new Response(
-      JSON.stringify({
-        patientName: 'Verouderde patiënt',
-        patientPostalCode: '1234 AB',
-        patientHouseNumber: '12A',
-        patientPhoneNumber: '0000000000',
-        patientEmailAddress: 'patiënt@example.test',
-      }),
+      JSON.stringify([
+        {
+          bsn: '012345679',
+          patientFirstName: 'Verouderde',
+          patientNamePrefix: null,
+          patientLastName: 'Dalen',
+          patientPostalCode: '1234 AB',
+          patientHouseNumber: '12A',
+          patientPhoneNumber: '0000000000',
+          patientEmailAddress: 'patiënt@example.test',
+        },
+      ]),
     ),
   )
   await flushPromises()
-  expect(wrapper.get<HTMLInputElement>('#patient-name').element.value).toBe('Fictief')
-  expect(wrapper.text()).not.toContain('Patiënt gevonden')
+  expect(wrapper.get<HTMLInputElement>('#patient-first-name').element.value).toBe('Fictief')
+  expect(wrapper.text()).not.toContain('Verouderde')
   wrapper.unmount()
 })
 
-it('meldt een mislukte BSN-zoekactie en biedt opnieuw zoeken aan', async () => {
+it('meldt een mislukte zoekactie op achternaam en biedt opnieuw zoeken aan', async () => {
   const { wrapper } = await setup()
   vi.mocked(fetch).mockRejectedValueOnce(new Error('interne netwerkdetails'))
+  await wrapper.get('#patient-last-name-search').setValue('Dalen')
   await wrapper.get('#patient-lookup').trigger('click')
   await flushPromises()
   expect(wrapper.text()).toContain('De patiëntgegevens konden niet worden opgehaald.')

@@ -26,7 +26,11 @@ it('verstuurt bijlagen als multipart zonder een eigen boundary-header', async ()
   expect(form.get('referral')).toBe(JSON.stringify(draft))
   expect(form.getAll('attachments')).toHaveLength(1)
 })
-const draft = { bsn: '000000001', patientName: 'Fictieve patiënt' } as ReferralDraft
+const draft = {
+  bsn: '000000001',
+  patientFirstName: 'Fictieve',
+  patientLastName: 'Patiënt',
+} as ReferralDraft
 
 it('verstuurt invoer in de body en accepteert uitsluitend 201 als bevestiging', async () => {
   const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 201 }))

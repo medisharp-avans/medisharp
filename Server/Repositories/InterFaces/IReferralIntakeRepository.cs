@@ -9,8 +9,9 @@ namespace Server.Repositories.InterFaces
         /// <summary>Saves a new referral and completes only after the database operation succeeds.</summary>
         Task AddAsync(Referral referral, CancellationToken cancellationToken);
 
-        /// <summary>Finds the contact details for an exact BSN, or returns null.</summary>
-        Task<ReferralPatientResponse?> FindPatientByBsnAsync(string bsn, CancellationToken cancellationToken);
+        /// <summary>Returns up to ten matches by surname.</summary>
+        Task<IReadOnlyList<ReferralPatientResponse>> FindPatientsByLastNameAsync(
+            string lastName, int offset, CancellationToken cancellationToken);
 
         /// <summary>Returns a page of open referrals in creation order.</summary>
         Task<IReadOnlyList<OpenReferralResponse>> GetOpenPageAsync(int page, CancellationToken cancellationToken);

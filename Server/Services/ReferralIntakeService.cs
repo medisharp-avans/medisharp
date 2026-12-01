@@ -65,7 +65,10 @@ namespace Server.Services
             var referral = new Referral
             {
                 Bsn = request.Bsn!,
-                PatientName = request.PatientName!,
+                PatientName = request.FormatPatientName(),
+                PatientFirstName = request.PatientFirstName!.Trim(),
+                PatientNamePrefix = string.IsNullOrWhiteSpace(request.PatientNamePrefix) ? null : request.PatientNamePrefix.Trim(),
+                PatientLastName = request.PatientLastName!.Trim(),
                 PatientPostalCode = $"{postalCode[..4]} {postalCode[^2..].ToUpperInvariant()}",
                 PatientHouseNumber = request.PatientHouseNumber!.Trim(),
                 PatientPhoneNumber = string.IsNullOrWhiteSpace(request.PatientPhoneNumber)
@@ -97,8 +100,9 @@ namespace Server.Services
         }
 
         /// <inheritdoc />
-        public Task<ReferralPatientResponse?> FindPatientByBsnAsync(string bsn, CancellationToken cancellationToken) =>
-            repository.FindPatientByBsnAsync(bsn, cancellationToken);
+        public Task<IReadOnlyList<ReferralPatientResponse>> FindPatientsByLastNameAsync(
+            string lastName, int offset, CancellationToken cancellationToken) =>
+            repository.FindPatientsByLastNameAsync(lastName.Trim(), offset, cancellationToken);
 
         /// <inheritdoc />
         public Task<IReadOnlyList<OpenReferralResponse>> GetOpenReferralsAsync(int page, CancellationToken cancellationToken) =>

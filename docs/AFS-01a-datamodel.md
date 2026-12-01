@@ -10,9 +10,12 @@ wordt afgestemd wanneer de branches samenkomen.
   medische informatie die de huisarts voor deze verwijzing selecteert. Het model
   bevat geen volledig huisartsendossier, afspraak of tijdslot.
 - Een nieuwe verwijzing krijgt een `PatientId`. Eén patiëntrecord per BSN bevat
-  naam, postcode, huisnummer, optioneel telefoonnummer en e-mailadres. Het
-  bestaande patiëntrecord blijft bij een volgende verwijzing ongewijzigd. Elke
-  verwijzing behoudt de gegevens zoals opgegeven bij die aanvraag.
+  voornaam, optioneel tussenvoegsel, achternaam, postcode, huisnummer, optioneel
+  telefoonnummer en e-mailadres. Elke verwijzing bewaart de gegevens zoals
+  opgegeven bij die aanvraag.
+- De migratie bewaart eerder opgeslagen volledige namen. Zodra de huisarts bij
+  een bestaande patiënt de afzonderlijke naamvelden invult en de verwijzing
+  opslaat, kan die patiënt ook op achternaam worden gevonden.
 - De migratie behoudt historische verwijzingen. Hun `PatientId` blijft leeg
   totdat een koppeling met bestaande patiëntgegevens kan worden vastgesteld.
 - Een nieuwe verwijzing krijgt `Status = Open` en een aanmaaktijd in UTC.
@@ -30,7 +33,7 @@ verwijzingen in de bestaande kolommen. Bij nieuwe verwijzingen worden die
 kolommen leeggelaten. De nieuwe velden blijven voor oudere verwijzingen leeg
 totdat de gegevens uit een betrouwbare bron beschikbaar zijn.
 
-Telefoonnummer en bijlagen zijn optioneel. De andere inhoudelijke velden
+Tussenvoegsel, telefoonnummer en bijlagen zijn optioneel. De andere inhoudelijke velden
 zijn verplicht. De maximale lengtes zijn technische ontwerpkeuzes,
 geen aanvullende eisen uit het interview. Medische tekstvelden krijgen
 `nvarchar(max)` om inhoud niet tot een korte omschrijving te beperken.
@@ -39,7 +42,8 @@ geen aanvullende eisen uit het interview. Medische tekstvelden krijgen
 | --- | --- | --- |
 | Identificatie verwijzing | `Id` | `uniqueidentifier`, primaire sleutel |
 | BSN | `Bsn` | `varchar(9)`, bewaart voorloopnullen; geen unieke sleutel |
-| Naam | `PatientName` | 200 tekens |
+| Voornaam, tussenvoegsel en achternaam | `PatientFirstName`, `PatientNamePrefix`, `PatientLastName` | Samen maximaal 200 tekens, met spaties |
+| Volledige naam voor het overzicht | `PatientName` | 200 tekens |
 | Postcode | `PatientPostalCode` | Verplicht voor nieuwe verwijzingen, maximaal 12 tekens |
 | Huisnummer | `PatientHouseNumber` | Verplicht voor nieuwe verwijzingen, maximaal 20 tekens inclusief toevoeging |
 | Telefoonnummer | `PatientPhoneNumber` | Optioneel, maximaal 32 tekens |
@@ -139,14 +143,14 @@ bevat geen patiëntgegevens. Voor een verwijzing met bijlagen gebruikt het formu
 
 Na PRI-03/04 bevestigt een huisarts de login met een e-mailcode. De API vereist
 een geldig PRI-toegangstoken met de rol `Huisarts` voor aanmaken, uploaden en
-zoeken op BSN. Het overzicht `GET /api/referrals/open` vereist de rol
+zoeken op achternaam. Het overzicht `GET /api/referrals/open` vereist de rol
 `Ziekenhuismedewerker`. Deze toegangsregels gelden in alle omgevingen.
 
 | Endpoint | Rol | Gedrag |
 | --- | --- | --- |
 | `POST /api/referrals` | Huisarts | Slaat een open verwijzing op en koppelt deze aan het bestaande of nieuw aangemaakte patiëntrecord. |
 | `POST /api/referrals/with-attachments` | Huisarts | Accepteert de verwijzing als JSON in een multipart-formulier en valideert de optionele bijlagen. |
-| `POST /api/referrals/patient-lookup` | Huisarts | Zoekt op exact BSN uit de requestbody. Geeft de afgesproken contactvelden terug of HTTP 204 als de patiënt onbekend is. |
+| `POST /api/referrals/patient-lookup` | Huisarts | Zoekt op het begin van de achternaam uit de requestbody. Geeft per aanvraag maximaal tien patiënten terug met de gegevens om het formulier in te vullen. |
 | `GET /api/referrals/open?page=1` | Ziekenhuismedewerker | Geeft maximaal 25 open verwijzingen per pagina, gesorteerd op aanmaaktijd en ID. Een ongeldig paginanummer geeft HTTP 400. |
 
 De controllers verwerken de HTTP-invoer en roepen de service aan. De
@@ -207,13 +211,12 @@ Via **Verwijsbrieven > Nieuwe verwijzing** opent het formulier binnen het dashbo
 Specialismen en behandelingen komen uit de API. Wisselen van specialisme wist de
 behandelkeuze; oudere aanvragen worden geannuleerd. Behandelingen tonen hun code.
 
-Met **Zoek patiënt** kunnen ingelogde huisartsen ieder bekend BSN van negen cijfers
-exact opzoeken via `POST /api/referrals/patient-lookup`. Het BSN staat in de body.
-Het antwoord bevat alleen contactgegevens en wordt niet gecachet. Bij een
-onbekend BSN vult de huisarts de gegevens zelf in en worden bij opslaan de patiënt
-en de verwijzing samen opgeslagen. De API weigert anonieme aanvragen en andere
-rollen. De frontend gebruikt het geldige toegangstoken uit de PRI-sessie en
-vernieuwt dit via de PRI-store als het bijna verloopt.
+Met **Zoek op achternaam** kiest de huisarts de juiste patiënt uit de resultaten.
+Bij gelijke namen helpen postcode en huisnummer om de patiënt te herkennen.
+De gegevens van de gekozen patiënt worden ingevuld in het formulier. Bij een
+nieuwe patiënt vult de huisarts de gegevens handmatig in. Bij het opslaan koppelt
+de server de verwijzing via het verplichte BSN aan het juiste patiëntrecord.
+De zoekaanvraag gebruikt een POST-body en het antwoord wordt niet gecachet.
 
 Het formulier verstuurt de invoer met POST naar /api/referrals. Tijdens het opslaan
 zijn de invoervelden en verzendknop uitgeschakeld. Alleen HTTP 201 geldt als
@@ -232,7 +235,7 @@ Nginx stuurt het volledige pad door naar de API-container.
 
 `DefaultConnection` is de database voor PRI-accounts en de planning uit AFS-03.
 `ReferralConnection` bevat de AFS-01a-verwijzingen, bijlagenmetadata, catalogus en
-het patiëntregister voor de BSN-zoekactie. Zonder expliciete `ReferralConnection`
+het patiëntregister voor de zoekactie op achternaam. Zonder expliciete `ReferralConnection`
 gebruikt de server dezelfde SQL Server met het achtervoegsel `_AFS01a` in de
 databasenaam. De server werkt beide migratiereeksen bij bij het opstarten.
 
@@ -282,7 +285,7 @@ tot het Windows-systeemlogboek.
 
 `ReferralPatientApiTests` doorloopt de e-maillogin, verificatie en sessievernieuwing
 via de PRI-API en gebruikt het ontvangen toegangstoken voor een verwijzing en
-BSN-zoekactie. `OpenReferralAccessTests` controleert het overzicht met dezelfde
+zoekactie op achternaam. `OpenReferralAccessTests` controleert het overzicht met dezelfde
 rolcontrole als de applicatie.
 
 `TreatmentCatalogApiTests` controleert alle 100 codes via de 12 specialismen,

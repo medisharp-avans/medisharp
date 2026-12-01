@@ -7,6 +7,7 @@ const props = defineProps<{
   label: string
   options: readonly string[]
   noneLabel: string
+  unknownLabel?: string
 }>()
 
 const items = ref<string[]>([])
@@ -33,7 +34,7 @@ function add(value: string) {
 
 function choose(event: Event) {
   const select = event.target as HTMLSelectElement
-  if (select.value === props.noneLabel || select.value === 'Onbekend') {
+  if (select.value === props.noneLabel || select.value === props.unknownLabel) {
     status.value = select.value
     updateValue()
   } else {
@@ -96,7 +97,7 @@ const controlClasses =
     <select :id="id" :class="controlClasses" @change="choose">
       <option value="">Kies uit de lijst</option>
       <option :disabled="items.length > 0">{{ noneLabel }}</option>
-      <option :disabled="items.length > 0">Onbekend</option>
+      <option v-if="unknownLabel" :disabled="items.length > 0">{{ unknownLabel }}</option>
       <option v-for="option in options" :key="option" :disabled="items.includes(option)">
         {{ option }}
       </option>

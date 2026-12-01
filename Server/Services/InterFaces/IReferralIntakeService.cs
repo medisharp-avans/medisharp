@@ -15,8 +15,9 @@ namespace Server.Services.InterFaces
         Task<CreateReferralResult> CreateWithAttachmentsAsync(CreateReferralRequest request,
             IReadOnlyList<ReferralAttachment> attachments, CancellationToken cancellationToken);
 
-        /// <summary>Finds the patient details needed to prefill a referral, or returns null.</summary>
-        Task<ReferralPatientResponse?> FindPatientByBsnAsync(string bsn, CancellationToken cancellationToken);
+        /// <summary>Finds patients by surname to prefill a referral.</summary>
+        Task<IReadOnlyList<ReferralPatientResponse>> FindPatientsByLastNameAsync(
+            string lastName, int offset, CancellationToken cancellationToken);
 
         /// <summary>Returns one page of open referrals, starting at page one.</summary>
         Task<IReadOnlyList<OpenReferralResponse>> GetOpenReferralsAsync(int page, CancellationToken cancellationToken);

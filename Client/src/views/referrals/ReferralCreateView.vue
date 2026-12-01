@@ -4,7 +4,7 @@
 import { reactive, ref, watch, onMounted, onUnmounted } from 'vue'
 import { getSpecialties, getTreatments, type TreatmentChoice } from '@/services/treatmentCatalog'
 import { createReferral } from '@/services/referrals'
-import { findReferralPatient } from '@/services/referralPatients'
+import { findReferralPatients, type ReferralPatient } from '@/services/referralPatients'
 import { RouterLink } from 'vue-router'
 import BaseButton from '@/components/elements/BaseButton.vue'
 import ReferralFormField from '@/components/referrals/ReferralFormField.vue'
@@ -15,7 +15,9 @@ const draft = reactive({
   specialty: '',
   treatmentCode: '',
   bsn: '',
-  patientName: '',
+  patientFirstName: '',
+  patientNamePrefix: '',
+  patientLastName: '',
   patientPostalCode: '',
   patientHouseNumber: '',
   patientPhoneNumber: '',
@@ -30,50 +32,66 @@ const draft = reactive({
 const attachments = ref<File[]>([])
 const lookingUpPatient = ref(false)
 const lookupMessage = ref('')
+const lastNameQuery = ref('')
+const patients = ref<ReferralPatient[]>([])
+const morePatients = ref(false)
 let patientLookup: AbortController | undefined
 let matchedBsn: string | undefined
 
 watch(
-  () => draft.bsn,
-  (bsn) => {
+  lastNameQuery,
+  () => {
     patientLookup?.abort()
     lookingUpPatient.value = false
     lookupMessage.value = ''
+    patients.value = []
+    morePatients.value = false
+  },
+  { flush: 'sync' },
+)
+
+watch(
+  () => draft.bsn,
+  (bsn) => {
     if (matchedBsn && matchedBsn !== bsn) {
-      draft.patientName = ''
+      draft.patientFirstName = ''
+      draft.patientNamePrefix = ''
+      draft.patientLastName = ''
       draft.patientPostalCode = ''
       draft.patientHouseNumber = ''
       draft.patientPhoneNumber = ''
       draft.patientEmailAddress = ''
       matchedBsn = undefined
+      lookupMessage.value = ''
     }
   },
   { flush: 'sync' },
 )
 
-/** Past de zoekrespons alleen toe zolang die nog bij het ingevulde BSN hoort. */
-async function lookupPatient() {
-  const bsn = draft.bsn
-  if (!/^[0-9]{9}$/.test(bsn)) {
-    lookupMessage.value = 'Vul een BSN van 9 cijfers in.'
+/** Past de zoekrespons alleen toe zolang die nog bij de ingevoerde achternaam hoort. */
+async function lookupPatient(offset = 0) {
+  const lastName = lastNameQuery.value.trim()
+  if (!lastName) {
+    lookupMessage.value = 'Vul de achternaam in.'
     return
   }
   patientLookup?.abort()
   const request = new AbortController()
   patientLookup = request
   lookingUpPatient.value = true
+  if (offset === 0) {
+    patients.value = []
+    morePatients.value = false
+  }
   lookupMessage.value = 'Patiëntgegevens ophalen…'
   try {
-    const patient = await findReferralPatient(bsn, request.signal)
+    const matches = await findReferralPatients(lastName, request.signal, offset)
     if (request.signal.aborted) return
-    matchedBsn = bsn
-    if (patient) {
-      Object.assign(draft, patient, { patientPhoneNumber: patient.patientPhoneNumber ?? '' })
-      lookupMessage.value = 'Patiënt gevonden. Controleer de ingevulde gegevens.'
-    } else {
-      lookupMessage.value =
-        'Geen patiënt gevonden. Vul de gegevens in om een patiënt aan te maken bij opslaan.'
-    }
+    patients.value.push(...matches)
+    morePatients.value = matches.length === 10
+    lookupMessage.value = patients.value.length
+      ? 'Kies de juiste patiënt uit de resultaten.'
+      : 'Geen patiënt gevonden. Vul de gegevens in om een patiënt aan te maken bij opslaan.'
   } catch (error) {
     if (!request.signal.aborted) {
       lookupMessage.value = error instanceof Error ? error.message : 'Zoeken is mislukt.'
@@ -81,6 +99,20 @@ async function lookupPatient() {
   } finally {
     if (!request.signal.aborted) lookingUpPatient.value = false
   }
+}
+
+function selectPatient(patient: ReferralPatient) {
+  draft.bsn = patient.bsn
+  matchedBsn = patient.bsn
+  draft.patientFirstName = patient.patientFirstName
+  draft.patientNamePrefix = patient.patientNamePrefix ?? ''
+  draft.patientLastName = patient.patientLastName
+  draft.patientPostalCode = patient.patientPostalCode
+  draft.patientHouseNumber = patient.patientHouseNumber
+  draft.patientPhoneNumber = patient.patientPhoneNumber ?? ''
+  draft.patientEmailAddress = patient.patientEmailAddress
+  lastNameQuery.value = ''
+  lookupMessage.value = 'Patiënt gekozen. Controleer de ingevulde gegevens.'
 }
 onUnmounted(() => patientLookup?.abort())
 
@@ -112,7 +144,9 @@ const saveMessage = ref('')
 const invalidFields = ref<string[]>([])
 const fieldLabels: Record<string, string> = {
   bsn: 'BSN',
-  patientName: 'Naam patiënt',
+  patientFirstName: 'Voornaam',
+  patientNamePrefix: 'Tussenvoegsel',
+  patientLastName: 'Achternaam',
   patientPostalCode: 'Postcode',
   patientHouseNumber: 'Huisnummer',
   patientPhoneNumber: 'Telefoonnummer',
@@ -132,7 +166,9 @@ async function saveReferral() {
   saveMessage.value = ''
   invalidFields.value = []
   const blank = Object.entries(draft)
-    .filter(([key, value]) => key !== 'patientPhoneNumber' && !value.trim())
+    .filter(
+      ([key, value]) => !['patientPhoneNumber', 'patientNamePrefix'].includes(key) && !value.trim(),
+    )
     .map(([key]) => key)
   if (blank.length) {
     invalidFields.value = blank
@@ -155,6 +191,7 @@ async function saveReferral() {
     if (result.saved) {
       saved.value = true
       attachments.value = []
+      lastNameQuery.value = ''
       Object.keys(draft).forEach((key) => {
         draft[key as keyof typeof draft] = ''
       })
@@ -272,37 +309,83 @@ const selectClasses =
       </div>
       <fieldset :disabled="saving" :aria-busy="saving" class="min-w-0 space-y-6">
         <p class="text-sm text-gray-600">
-          Vul alle velden in die als verplicht gelden. Het telefoonnummer en bijlagen zijn
+          Voornaam, achternaam en BSN zijn verplicht. Tussenvoegsel, telefoonnummer en bijlagen zijn
           optioneel.
         </p>
 
         <fieldset :class="fieldsetClasses">
           <legend class="px-2 text-lg font-semibold">Patiëntgegevens</legend>
-          <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
-            <div class="space-y-2">
-              <ReferralFormField
-                id="patient-bsn"
-                v-model="draft.bsn"
-                label="BSN"
-                inputmode="numeric"
-                :maxlength="9"
-                hint="Neem alle cijfers over, inclusief eventuele nullen aan het begin."
-              />
-              <BaseButton
-                id="patient-lookup"
-                variant="secondary"
-                :disabled="lookingUpPatient"
-                @click="lookupPatient"
-              >
-                Zoek patiënt
-              </BaseButton>
-              <p role="status" class="text-sm text-gray-700">{{ lookupMessage }}</p>
-            </div>
+          <div class="space-y-2">
             <ReferralFormField
-              id="patient-name"
-              v-model="draft.patientName"
-              label="Naam patiënt"
+              id="patient-last-name-search"
+              v-model="lastNameQuery"
+              label="Bestaande patiënt zoeken op achternaam"
+              type="search"
               :maxlength="200"
+              :required="false"
+              @keydown.enter.prevent="lookupPatient()"
+            />
+            <BaseButton
+              id="patient-lookup"
+              variant="secondary"
+              :disabled="lookingUpPatient"
+              @click="lookupPatient()"
+            >
+              Zoek op achternaam
+            </BaseButton>
+            <p role="status" class="text-sm text-gray-700">{{ lookupMessage }}</p>
+            <ul v-if="patients.length" class="space-y-1">
+              <li v-for="patient in patients" :key="patient.bsn">
+                <BaseButton variant="secondary" @click="selectPatient(patient)">
+                  {{
+                    [patient.patientFirstName, patient.patientNamePrefix, patient.patientLastName]
+                      .filter(Boolean)
+                      .join(' ')
+                  }}
+                  {{ patient.patientPostalCode }} {{ patient.patientHouseNumber }}
+                </BaseButton>
+              </li>
+            </ul>
+            <BaseButton
+              v-if="morePatients"
+              variant="secondary"
+              :disabled="lookingUpPatient"
+              @click="lookupPatient(patients.length)"
+            >
+              Meer resultaten
+            </BaseButton>
+          </div>
+          <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+            <ReferralFormField
+              id="patient-first-name"
+              v-model="draft.patientFirstName"
+              label="Voornaam"
+              :invalid="invalidFields.includes('patientFirstName')"
+              :maxlength="200"
+            />
+            <ReferralFormField
+              id="patient-name-prefix"
+              v-model="draft.patientNamePrefix"
+              label="Tussenvoegsel (optioneel)"
+              :invalid="invalidFields.includes('patientNamePrefix')"
+              :maxlength="200"
+              :required="false"
+            />
+            <ReferralFormField
+              id="patient-last-name"
+              v-model="draft.patientLastName"
+              label="Achternaam"
+              :invalid="invalidFields.includes('patientLastName')"
+              :maxlength="200"
+            />
+            <ReferralFormField
+              id="patient-bsn"
+              v-model="draft.bsn"
+              label="BSN"
+              inputmode="numeric"
+              :maxlength="9"
+              hint="Neem alle cijfers over, inclusief eventuele nullen aan het begin."
+              :invalid="invalidFields.includes('bsn')"
             />
             <ReferralFormField
               id="patient-postal-code"
@@ -453,6 +536,7 @@ const selectClasses =
               label="Medicatie"
               :options="medicationOptions"
               none-label="Geen medicatie"
+              unknown-label="Onbekend"
             />
             <ReferralMedicalList
               id="referral-allergies"

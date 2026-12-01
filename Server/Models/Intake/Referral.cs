@@ -14,6 +14,9 @@ namespace Server.Models.Intake
 
         public required string Bsn { get; set; }
         public required string PatientName { get; set; }
+        public string? PatientFirstName { get; set; }
+        public string? PatientNamePrefix { get; set; }
+        public string? PatientLastName { get; set; }
         // Null is possible only for referrals saved before postcode and house number were collected.
         public string? PatientPostalCode { get; set; }
         public string? PatientHouseNumber { get; set; }

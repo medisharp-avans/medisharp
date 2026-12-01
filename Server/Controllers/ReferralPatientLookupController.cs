@@ -14,19 +14,17 @@ namespace Server.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class ReferralPatientLookupController(IReferralIntakeService referrals) : ControllerBase
 {
-    /// <summary>Finds one patient by exact BSN.</summary>
-    /// <remarks>The BSN is supplied in the POST body. A missing record returns HTTP 204 so the GP can enter a new patient.</remarks>
+    /// <summary>Returns a page of patients whose surname starts with the submitted text.</summary>
+    /// <remarks>The surname is supplied in the POST body. An empty list lets the GP enter a new patient.</remarks>
     [HttpPost]
-    [ProducesResponseType<ReferralPatientResponse>(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<IReadOnlyList<ReferralPatientResponse>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
-    public async Task<ActionResult<ReferralPatientResponse>> Find(
+    public async Task<ActionResult<IReadOnlyList<ReferralPatientResponse>>> Find(
         PatientLookupRequest request, CancellationToken cancellationToken)
     {
-        var patient = await referrals.FindPatientByBsnAsync(request.Bsn, cancellationToken);
-        return patient is null ? NoContent() : Ok(patient);
+        return Ok(await referrals.FindPatientsByLastNameAsync(request.LastName, request.Offset, cancellationToken));
     }
 }

@@ -22,6 +22,9 @@ namespace Server.Data.Configurations
             // Keep the BSN as text so leading zeroes are preserved.
             builder.Property(referral => referral.Bsn).HasMaxLength(9).IsUnicode(false).IsRequired();
             builder.Property(referral => referral.PatientName).HasMaxLength(200).IsRequired();
+            builder.Property(referral => referral.PatientFirstName).HasMaxLength(200);
+            builder.Property(referral => referral.PatientNamePrefix).HasMaxLength(200);
+            builder.Property(referral => referral.PatientLastName).HasMaxLength(200);
             builder.Property(referral => referral.PatientPostalCode).HasMaxLength(12);
             builder.Property(referral => referral.PatientHouseNumber).HasMaxLength(20);
             // Existing snapshots keep their original address data. New requests do not populate these columns.
