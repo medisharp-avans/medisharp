@@ -310,6 +310,42 @@ A rollback does not undo database migrations.
 - **Swagger** is enabled on test and staging (`ASPNETCORE_ENVIRONMENT=Test` / `Staging`) and disabled on production.
 - **HTTPS** ends at the Nginx Proxy Manager. The server only speaks HTTP on port 8080 inside Docker and reads the original scheme and client IP from the `X-Forwarded-*` headers.
 
+### 2.8 Acceptance accounts (staging only)
+
+With `ASPNETCORE_ENVIRONMENT=Staging`, `AcceptanceAccountSeeder` (`Server/Data/AcceptanceAccountSeeder.cs`) creates one account per role on every start. It never runs in Test or Production and never deletes data. Set on the staging service in Dokploy (**Environment** tab), then redeploy:
+
+```env
+ACCEPTANCE_EMAIL_TEMPLATE=mailbox+{role}@example.com   # {role} is required
+ACCEPTANCE_PASSWORD=<at least 12 characters, not used anywhere else>
+```
+
+All accounts share the password. `{role}` becomes:
+
+| Role                | `{role}`              |
+| ------------------- | --------------------- |
+| Patiënt             | `patient`             |
+| Specialist          | `specialist`          |
+| Huisarts            | `huisarts`            |
+| Administratiebeheer | `administratiebeheer` |
+| Systeembeheerder    | `systeembeheerder`    |
+
+Use a real mailbox that the testers can read (plus-addressing delivers every account to the same inbox): once two-step login is active, every login sends a code to that address. Changing `ACCEPTANCE_PASSWORD` changes the passwords on the next start. If a value is missing or wrong, the server starts without the accounts and logs an error. Do not change the template later: the old accounts stay in the database.
+
+### 2.9 Read-only database login
+
+`Database/create-readonly-login.sql` creates a login with only `db_datareader` on the MediSharp database; password hashes and refresh tokens are hidden. Run it on the server that hosts Dokploy, after the server container has started once (find the name of the `db` container with `docker ps`):
+
+```sh
+read -rs READONLY_DB_PASSWORD && export READONLY_DB_PASSWORD
+docker exec -i -e READONLY_DB_PASSWORD -e READONLY_DB_USER=medisharp_readonly -e MSSQL_DB_NAME=Medisharp <db container> \
+  sh -c '/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -i /dev/stdin' \
+  < Database/create-readonly-login.sql
+```
+
+Run it again to change the password. The password follows the rules in section 3.3 and may not contain a single quote. Never hand out `sa`.
+
+The `db` service publishes no port, so SQL Server cannot be reached from outside Docker. Give access to it only on staging, and only after the team agreed how: over an SSH tunnel, or on a published port limited to the reviewer's IP address (ports published by Docker can bypass ufw).
+
 ---
 
 ## 3. Environment variables (`.env`)
@@ -346,6 +382,8 @@ Used for test, staging and production on Dokploy, and locally to test the produc
 | `MSSQL_DB_NAME`          | No       | `Medisharp`                                  | Name of the database the server connects to.                                                          |
 | `MSSQL_IMAGE`            | No       | `mcr.microsoft.com/mssql/server:2022-latest` | SQL Server Docker image.                                                                              |
 | `MSSQL_PRODUCT_ID`       | No       | `Express`                                    | SQL Server edition. Express is free for production. Other editions need a license.                    |
+| `ACCEPTANCE_EMAIL_TEMPLATE` | No    | empty                                        | Staging only: email address of the acceptance accounts, with `{role}` (section 2.8).                   |
+| `ACCEPTANCE_PASSWORD`    | No       | empty                                        | Staging only: password of the acceptance accounts (section 2.8).                                      |
 | `CLIENT_PORT`            | **Yes**  | none, the deploy stops if it is missing      | Port on the host for the website: `8092` on test, `8091` on staging, `8090` on production, `8080` locally.            |
 
 Example `.env.prod` for running locally:

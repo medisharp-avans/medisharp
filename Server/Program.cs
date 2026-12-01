@@ -35,6 +35,11 @@ namespace Server
             {
                 builder.Services.AddHostedService<DevelopmentDataSeeder>();
             }
+            else if (builder.Environment.IsStaging())
+            {
+                // Acceptance: one login per role. Never in Test or Production.
+                builder.Services.AddHostedService<AcceptanceAccountSeeder>();
+            }
 
             // JWT login. The key comes from Jwt:Key (appsettings.Development.json locally,
             // Jwt__Key environment variable in production). Startup fails when it is missing or too short.
