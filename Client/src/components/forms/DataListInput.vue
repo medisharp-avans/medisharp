@@ -42,7 +42,7 @@ function onInput(event: Event) {
       :required="required"
       type="text"
       autocomplete="off"
-      class="mt-1 w-full rounded-md border px-3 py-2 disabled:bg-gray-100 disabled:text-gray-500"
+      class="mt-1 w-full rounded-md border bg-white px-3 py-2 disabled:bg-gray-100 disabled:text-gray-500"
       @input="onInput"
     />
 

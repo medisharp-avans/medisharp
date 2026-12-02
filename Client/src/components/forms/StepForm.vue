@@ -80,7 +80,7 @@ watch(
           v-if="!isFirst"
           type="button"
           data-testid="step-previous"
-          class="rounded-md border px-5 py-2 font-medium hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+          class="cursor-pointer rounded-md border bg-white px-5 py-2 font-medium hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
           @click="go(modelValue - 1)"
         >
           Vorige
