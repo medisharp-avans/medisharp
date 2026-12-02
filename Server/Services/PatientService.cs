@@ -13,9 +13,9 @@ namespace Server.Services
             _repository = repository;
         }
 
-        public async Task<List<Patient>> GetPatientsAsync()
+        public async Task<List<Patient>> GetPatientsAsync(bool includePatientsWithoutAccount = false)
         {
-            return await _repository.GetAllPatientsAsync();
+            return await _repository.GetAllPatientsAsync(includePatientsWithoutAccount);
         }
     }
 }

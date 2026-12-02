@@ -4,7 +4,7 @@ using Server.Services.InterFaces;
 
 namespace Server.Services
 {
-    /// <summary>Dependency injection registrations for the RevaliNow services.</summary>
+    /// <summary>Dependency injection registrations for the MediSharp services.</summary>
     public static class ServiceRegistration
     {
         /// <summary>
@@ -17,15 +17,14 @@ namespace Server.Services
         {
             services.AddSingleton(TimeProvider.System);
             services.AddScoped<ICalculateService, CalculateService>();
-
             services.AddScoped<IAppointmentService, AppointmentService>();
             services.AddScoped<IReferralService, ReferralService>();
             services.AddScoped<IPatientService, PatientService>();
-
             services.AddMemoryCache();
             services.AddScoped<IEmailService, EmailService>();
             services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
             services.AddScoped<IAuthService, AuthService>();
+            services.AddScoped<IReferralIntakeService, ReferralIntakeService>();
             return services;
         }
     }

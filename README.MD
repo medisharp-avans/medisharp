@@ -80,6 +80,8 @@ cd Server
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost,1433;Database=Medisharp;User Id=sa;Password=Medisharp@123;TrustServerCertificate=True;"
 ```
 
+`DefaultConnection` holds accounts, patients, referrals and appointments in the same database.
+
 Trust the ASP.NET development certificate once, then start the API with the `https` profile:
 
 ```sh
@@ -92,7 +94,7 @@ The API runs at <https://localhost:7004> (and <http://localhost:5174>). The clie
 What happens on startup:
 
 - **Migrations:** pending EF Core migrations are applied to the database, so a fresh database gets all tables automatically.
-- **Test data (Development only):** `DevelopmentDataSeeder` (`Server/Data/DevelepmontDataSeeder.cs`) fills the database with fictitious users, patients, referrals and an appointment, and removes them again when the server stops. You can log in as `dev-seed-huisarts`; the password is the constant `DevPassword` in that file.
+- **Test data (Development only):** `DevelopmentDataSeeder` (`Server/Data/DevelepmontDataSeeder.cs`) creates fictitious users, patients, referrals and an appointment. Demo accounts and data are kept when a submitted referral depends on them. You can log in as `dev-huisarts@example.test` with the `DevPassword` from that file.
 - **JWT:** in Development the signing key comes from `appsettings.Development.json`. That key is for local use only.
 
 New migration after changing a model (needs the `dotnet-ef` tool: `dotnet tool install --global dotnet-ef`):
@@ -134,10 +136,10 @@ npm run dev
 
 The app runs at <http://localhost:5173>.
 
-The client sends its API calls to `VITE_API_URL`, with `https://localhost:7004` as the default (see `Client/src/services/api.ts`). To use another address, put it in `Client/.env.local` (ignored by Git):
+By default the client calls `/api/...` on the same origin. Vite forwards those requests to `https://localhost:7004`. Set `API_URL` in the shell before starting Vite to use a different backend:
 
-```env
-VITE_API_URL=https://localhost:5071
+```sh
+API_URL=https://localhost:5071 npm run dev
 ```
 
 The server only accepts browser requests (CORS) from <http://localhost:5173>, so keep the client on that port. In the Docker image `VITE_API_URL` is `/` (set in `Client/Dockerfile`), so the browser calls `/api/...` on the same site and nginx forwards those requests to the server unchanged (see `Client/nginx.conf`). API paths in the client therefore always start with `/api/`, matching the `api/...` routes of the controllers.
@@ -189,7 +191,7 @@ dotnet test Server/Server.slnx --filter "FullyQualifiedName!~Server.Tests.EndToE
 dotnet test Server/Server.slnx --filter "FullyQualifiedName~Server.Tests.EndToEnd"
 ```
 
-The end-to-end tests use the API on <https://localhost:5071> (launch profile `Tests`) and the client on <http://localhost:5173>. They start both themselves when they are not running yet. If you start the client yourself, set `VITE_API_URL=https://localhost:5071`. Set `Headless` to `true` in `appsettings.test.json` to run Chrome without a window.
+The end-to-end tests use the API on <https://localhost:5071> (launch profile `Tests`) and the client on <http://localhost:5173>. They start both themselves when they are not running yet. If you start the client yourself, set `API_URL=https://localhost:5071` in its shell. Set `Headless` to `true` in `appsettings.test.json` to run Chrome without a window.
 
 ### 1.8 Optional: test the production setup locally
 

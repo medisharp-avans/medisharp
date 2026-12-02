@@ -1,8 +1,8 @@
 ﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Server.Models;
+using Server.Models.Enums;
 using Server.Services.InterFaces;
-using static Server.Controllers.PlanningController;
 
 namespace Server.Controllers
 {
@@ -19,7 +19,7 @@ namespace Server.Controllers
         [HttpGet("search/patients")]
         public async Task<ActionResult<List<Patient>>> SearchPatients()
         {
-            var patients = await _service.GetPatientsAsync();
+            var patients = await _service.GetPatientsAsync(User.IsInRole(nameof(UserRole.Ziekenhuismedewerker)));
 
             if (!patients.Any()) return NotFound();
 

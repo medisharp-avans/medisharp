@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using Server.Data;
 using Server.Models.Enums;
+using Server.Models.DTO.Responses;
 
 namespace Server.Controllers
 {
@@ -14,8 +15,6 @@ namespace Server.Controllers
     public class PlanningController(AppDbContext db) : ControllerBase
     {
         // Geneste records, zodat er geen losse DTO-bestanden nodig zijn
-        public record PatientDto(int Id, string Name, int? GeneralPractitionerId);
-        public record TreatmentCodeDto(string Code, string Description, int DurationInQuarters);
         public record TimeSlotDto(int SpecialistId, string SpecialistName, DateTime StartTime);
 
         // GET /api/patients?search=jan
@@ -23,11 +22,14 @@ namespace Server.Controllers
 
         // GET /api/patients/1
         [HttpGet("api/patients/{id:int}")]
-        public async Task<ActionResult<PatientDto>> GetPatient(int id)
+        public async Task<ActionResult<PatientDetailDTO>> GetPatient(int id)
         {
+            var includePatientsWithoutAccount = User.IsInRole(nameof(UserRole.Ziekenhuismedewerker));
             var patient = await db.Patients.AsNoTracking()
-                .Where(p => p.Id == id)
-                .Select(p => new PatientDto(p.Id, p.User.FullName, p.GeneralPractitionerId))
+                .Where(p => p.Id == id && (includePatientsWithoutAccount || p.UserId != null))
+                .Select(p => new PatientDetailDTO(p.Id, p.FirstName != null && p.LastName != null
+                    ? p.FirstName + " " + (p.NamePrefix == null ? "" : p.NamePrefix + " ") + p.LastName
+                    : (p.User == null ? "" : p.User.FullName), p.GeneralPractitionerId))
                 .FirstOrDefaultAsync();
 
             return patient is null ? NotFound() : Ok(patient);
@@ -35,7 +37,7 @@ namespace Server.Controllers
 
         // GET /api/treatmentcodes?specialism=KNO
         [HttpGet("api/treatmentcodes")]
-        public async Task<ActionResult<List<TreatmentCodeDto>>> GetTreatmentCodes([FromQuery] Specialism specialism)
+        public async Task<ActionResult<List<TreatmentCodeDTO>>> GetTreatmentCodes([FromQuery] Specialism specialism)
         {
             // TreatmentCode.Specialism is een string met de naam van de enum
             var name = specialism.ToString();
@@ -43,7 +45,7 @@ namespace Server.Controllers
             var codes = await db.TreatmentCodes.AsNoTracking()
                 .Where(t => t.Specialism == name)
                 .OrderBy(t => t.Code)
-                .Select(t => new TreatmentCodeDto(t.Code, t.Description, t.DurationInQuarters))
+                .Select(t => new TreatmentCodeDTO(t.Code, t.Description, t.DurationInQuarters))
                 .ToListAsync();
 
             return Ok(codes);

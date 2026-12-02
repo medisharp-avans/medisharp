@@ -6,7 +6,7 @@ using Server.Repositories;
 using Server.Repositories.InterFaces;
 using Server.Tests.TestDb;
 
-namespace Server.Tests.Integration
+namespace Server.Tests.Tests.Integration
 {
     [TestClass]
     public class ReferralRepositoryTests : DatabaseTestBase

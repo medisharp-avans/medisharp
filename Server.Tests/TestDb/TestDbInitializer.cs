@@ -12,6 +12,8 @@ namespace Server.Tests.TestDb
     {
         /// <summary>The password of every test user.</summary>
         public const string Password = "Test123!";
+        public const string GpEmail = "visser@test.nl";
+        public const string StaffEmail = "medewerker.a@test.nl";
 
         // Hashing is slow on purpose, so the hash is made once for the whole test run.
         private static readonly Lazy<string> _passwordHash = new(() => new PasswordHasher<User>().HashPassword(new User(), Password));
