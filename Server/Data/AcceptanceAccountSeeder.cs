@@ -23,6 +23,7 @@ public sealed class AcceptanceAccountSeeder(
         (UserRole.Huisarts, "huisarts", "Huisarts"),
         (UserRole.Specialist, "specialist", "Specialist"),
         (UserRole.Patient, "patient", "Patiënt"),
+        (UserRole.Ziekenhuismedewerker, "ziekenhuismedewerker", "Ziekenhuismedewerker"),
         (UserRole.Administratiemedewerker, "administratiebeheer", "Administratiebeheer"),
         (UserRole.Systeembeheerder, "systeembeheerder", "Systeembeheerder")
     ];
