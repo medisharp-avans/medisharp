@@ -2,7 +2,7 @@ name: CI
 
 on:
   pull_request:
-    branches: [development, main]
+    branches: [development, main, master]
 
 # The workflow only reads the code; it never needs to write to the repository.
 permissions:
