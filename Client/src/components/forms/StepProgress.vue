@@ -15,8 +15,8 @@ function stateOf(index: number) {
 function circleClass(index: number) {
   const state = stateOf(index)
   if (state === 'complete') return 'border-blue-600 bg-blue-600 text-white'
-  if (state === 'current') return 'border-blue-600 text-blue-700'
-  return 'border-gray-300 text-gray-600'
+  if (state === 'current') return 'border-blue-600 bg-white text-blue-700'
+  return 'border-gray-300 bg-white text-gray-600'
 }
 </script>
 
@@ -44,7 +44,7 @@ function circleClass(index: number) {
       >
         <component
           :is="index < current ? 'button' : 'span'"
-          v-bind="index < current ? { type: 'button', onClick: () => emit('select', index) } : {}"
+          v-bind="index < current ? { type: 'button', class: 'cursor-pointer', onClick: () => emit('select', index) } : {}"
           class="flex items-center gap-2 rounded-md text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
         >
           <span
