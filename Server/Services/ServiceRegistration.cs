@@ -1,7 +1,6 @@
 ﻿using Microsoft.AspNetCore.DataProtection;
-using Microsoft.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.Identity;
 using Server.Data;
-﻿using Microsoft.AspNetCore.Identity;
 using Server.Models;
 using Server.Services.InterFaces;
 
@@ -20,10 +19,24 @@ namespace Server.Services
         /// <returns>The same service collection instance, enabling method chaining.</returns>
         public static IServiceCollection AddRegisteredServices(this IServiceCollection services)
         {
-            services.AddHttpClient();
-            services.AddDataProtection();
+            services.AddHttpClient("Ical", client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(10);
+                client.MaxResponseContentBufferSize = 2 * 1024 * 1024;
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false
+            });
+
+            services.AddDataProtection()
+                .SetApplicationName("Medisharp")
+                .PersistKeysToDbContext<AppDbContext>();
+
             services.AddSingleton(TimeProvider.System);
+
             services.AddHostedService<CalendarBackgroundWorker>();
+
             services.AddScoped<ICalculateService, CalculateService>();
             services.AddScoped<IAgendaService, CalendarSyncService>();
             services.AddScoped<IAppointmentService, AppointmentService>();

@@ -1,4 +1,4 @@
-
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Server.Models;
 
@@ -8,7 +8,7 @@ namespace Server.Data
     /// EF Core database context for MediSharp.
     /// </summary>
     public class AppDbContext(DbContextOptions<AppDbContext> options)
-        : DbContext(options)
+        : DbContext(options), IDataProtectionKeyContext
     {
         public DbSet<User> Users { get; set; }
         public DbSet<Patient> Patients { get; set; }
@@ -19,6 +19,8 @@ namespace Server.Data
         public DbSet<TreatmentCode> TreatmentCodes { get; set; }
         public DbSet<ExternalCalendarEvent> ExternalCalendarEvents { get; set; }
         public DbSet<RefreshToken> RefreshTokens { get; set; }
+        public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
+
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
