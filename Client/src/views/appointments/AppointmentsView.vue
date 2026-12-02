@@ -5,7 +5,9 @@ import FormMessage from '@/components/forms/FormMessage.vue'
 import ConfirmDialog from '@/components/elements/ConfirmDialog.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useFormMessage } from '@/composables/forms/useFormMessage'
+import SelectField from '@/components/forms/SelectField.vue'
 import { useCancelAppointment } from '@/composables/appointments/useCancelAppointment'
+import { useRescheduleAppointment } from '@/composables/appointments/useRescheduleAppointment'
 import { getAppointments } from '@/services/appointmentService'
 import { messageOf } from '@/composables/api/types'
 import {
@@ -13,10 +15,15 @@ import {
   counterpartColumns,
   formatAppointmentDate,
   formatAppointmentTime,
+  slotLabel,
   statusBadgeClass,
   statusLabel,
 } from '@/utils/appointmentFormat'
-import type { AppointmentOverviewItem, CancelAppointmentResult } from '@/types/appointmentOverview'
+import type {
+  AppointmentOverviewItem,
+  CancelAppointmentResult,
+  RescheduleAppointmentResult,
+} from '@/types/appointmentOverview'
 
 // Afsprakenoverzicht (AFS-04a): patiënt en specialist zien hun eigen afspraken, een
 // ziekenhuismedewerker ziet alle afspraken. Geplande afspraken in de toekomst kunnen hier worden geannuleerd.
@@ -59,6 +66,14 @@ async function onCancelled(result: CancelAppointmentResult) {
 }
 
 const cancellation = useCancelAppointment(onCancelled)
+
+async function onRescheduled(result: RescheduleAppointmentResult) {
+  success(`De afspraak is verzet naar ${slotLabel(result)}.`)
+  await loadAppointments()
+}
+
+// AFS-04b: een ziekenhuismedewerker (alle afspraken) of specialist (eigen afspraken) verzet een afspraak.
+const reschedule = useRescheduleAppointment(onRescheduled)
 
 onMounted(loadAppointments)
 </script>
@@ -152,7 +167,19 @@ onMounted(loadAppointments)
                   >
                     Annuleren
                   </button>
-                  <span v-if="!item.canCancel" class="sr-only">Geen acties mogelijk</span>
+                  <button
+                    v-if="item.canReschedule"
+                    type="button"
+                    :data-testid="`appointment-reschedule-${item.id}`"
+                    :aria-label="`Afspraak op ${appointmentDescription(item)} verzetten`"
+                    class="inline-flex min-h-11 items-center rounded-md border border-blue-700 px-3 py-2 text-sm font-medium text-blue-800 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                    @click="reschedule.start(item)"
+                  >
+                    Verzetten
+                  </button>
+                  <span v-if="!item.canCancel && !item.canReschedule" class="sr-only">
+                    Geen acties mogelijk
+                  </span>
                 </div>
               </td>
             </tr>
@@ -193,6 +220,48 @@ onMounted(loadAppointments)
       class="rounded-md bg-red-50 p-3 text-red-800"
     >
       {{ cancellation.error.value }}
+    </p>
+  </ConfirmDialog>
+
+  <ConfirmDialog
+    :open="reschedule.isOpen.value"
+    title="Afspraak verzetten"
+    confirm-label="Afspraak verzetten"
+    cancel-label="Terug"
+    :loading="reschedule.saving.value"
+    testid="reschedule-dialog"
+    @confirm="reschedule.confirm"
+    @cancel="reschedule.close"
+  >
+    <p v-if="reschedule.target.value">
+      Kies een nieuw tijdslot voor de afspraak op
+      <strong>{{ appointmentDescription(reschedule.target.value) }}</strong
+      >. Alleen vrije tijdsloten van dezelfde specialist worden getoond.
+    </p>
+    <p v-if="reschedule.loadingSlots.value" role="status">Vrije tijdsloten worden geladen...</p>
+    <p
+      v-else-if="reschedule.slotOptions.value.length === 0 && !reschedule.error.value"
+      data-testid="reschedule-dialog-no-slots"
+    >
+      Er zijn de komende twee weken geen vrije tijdsloten bij deze specialist.
+    </p>
+    <SelectField
+      v-else-if="reschedule.slotOptions.value.length > 0"
+      id="reschedule-slot"
+      v-model="reschedule.selectedStart.value"
+      label="Nieuw tijdslot"
+      placeholder="Kies een tijdslot"
+      :options="reschedule.slotOptions.value"
+      data-testid="reschedule-slot"
+      required
+    />
+    <p
+      v-if="reschedule.error.value"
+      role="alert"
+      data-testid="reschedule-dialog-error"
+      class="rounded-md bg-red-50 p-3 text-red-800"
+    >
+      {{ reschedule.error.value }}
     </p>
   </ConfirmDialog>
 </template>
