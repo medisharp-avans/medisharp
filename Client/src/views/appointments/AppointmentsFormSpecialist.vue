@@ -10,7 +10,7 @@ import { useCreate } from '@/composables/api/useCreate'
 import { useFetch } from '@/composables/api/useFetch'
 import { useLookup } from '@/composables/forms/useLookup'
 import { useFormMessage } from '@/composables/forms/useFormMessage'
-import { enumOptions } from '@/utils/enumOptions'
+import { enumToOptions } from '@/utils/enumToOptions'
 import { ReferralUrgency, type Patient, type TreatmentCode } from '@/types/appointment'
 import ContentCard from '@/components/Layout/ContentCard.vue'
 
@@ -50,16 +50,16 @@ const form = ref(emptyForm())
 
 const { message, clear: clearMessage, success, error: showError, fail } = useFormMessage()
 
-const urgencyOptions = enumOptions(ReferralUrgency)
+const urgencyOptions = enumToOptions(ReferralUrgency)
 
 // Haal de behandelcodes op.
 // Het backend bepaalt het specialisme aan de hand van de ingelogde specialist.
-const { data: treatmentCodes } = useFetch<TreatmentCode[]>('api/Planning/treatmentcodes')
+const { data: treatmentCodes } = useFetch<TreatmentCode[]>('Planning/treatmentcodes')
 
-const { data: patients } = useFetch<Patient[]>('api/Planning/search/patients')
+const { data: patients } = useFetch<Patient[]>('Planning/search/patients')
 
 // Handmatig afspraak-endpoint
-const { create, loading } = useCreate('api/appointments/manual', { skipErrorRedirect: true })
+const { create, loading } = useCreate('appointments/manual', { skipErrorRedirect: true })
 
 const {
   text: patientText,

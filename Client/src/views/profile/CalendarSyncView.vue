@@ -7,7 +7,7 @@ import type { ConnectIcalRequest, ConnectIcalResponse, CalendarStatus } from '@/
 import PrimaryButton from '@/components/elements/PrimaryButton.vue'
 
 // Bestaat er al een koppeling?
-const { data: status, loading: isLoadingStatus } = useFetch<CalendarStatus>('api/calendar/status')
+const { data: status, loading: isLoadingStatus } = useFetch<CalendarStatus>('calendar/status')
 
 const isConnected = ref(false)
 
@@ -23,7 +23,7 @@ const {
   create: connectIcal,
   loading: isSubmitting,
   error: submitError,
-} = useCreate<ConnectIcalResponse, ConnectIcalRequest>('api/calendar/connect', {
+} = useCreate<ConnectIcalResponse, ConnectIcalRequest>('calendar/connect', {
   skipErrorRedirect: true,
 })
 
@@ -31,7 +31,7 @@ const {
   deleteItem: disconnectIcal,
   loading: isDisconnecting,
   error: disconnectError,
-} = useDelete('api/calendar/disconnect', {
+} = useDelete('calendar/disconnect', {
   skipErrorRedirect: true,
 })
 

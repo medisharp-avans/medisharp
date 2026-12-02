@@ -158,10 +158,16 @@ namespace Server.Services
                     // 2. Candidate starts while free, but its end time spills over into the start of a later event.
                     // 3. Candidate completely envelops a shorter existing event.
                     // Back-to-back events (e.g., busy ends at 10:30 and candidate starts at 10:30) do NOT conflict.
+                    bool isValidTime = IsValidAppointmentTime(
+                        candidateStart,
+                        candidateEnd,
+                        windowStart,
+                        windowEnd);
+
                     bool hasConflict = busyIntervals.Any(busy =>
                         busy.Start < candidateEnd && busy.End > candidateStart);
 
-                    if (!hasConflict)
+                    if (isValidTime && !hasConflict)
                     {
                         return new SpecialistAppointmentDTO
                         {
@@ -178,6 +184,62 @@ namespace Server.Services
 
             // No free slot found for this specialist within the 3-week window.
             return null;
+        }
+
+        /// <inheritdoc />
+        public async Task<bool> IsSlotAvailableAsync(
+            int specialistId,
+            DateTime startTime,
+            DateTime endTime)
+        {
+            var dutchNow = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, DutchTimeZone);
+            var windowStart = dutchNow.Date.AddDays(1);
+            var windowEnd = windowStart.AddDays(21);
+
+            if (!IsValidAppointmentTime(startTime, endTime, windowStart, windowEnd))
+                return false;
+
+            return !await _repository.HasOverlapAsync(
+                specialistId,
+                startTime,
+                endTime);
+        }
+
+        /// <summary>
+        /// Checks whether an appointment fits within the allowed planning period and working hours.
+        /// </summary>
+        /// <param name="startTime">The requested appointment start time.</param>
+        /// <param name="endTime">The requested appointment end time.</param>
+        /// <param name="windowStart">The beginning of the planning period.</param>
+        /// <param name="windowEnd">The end of the planning period.</param>
+        /// <returns><c>true</c> if the appointment follows all time restrictions; otherwise, <c>false</c>.</returns>
+        private static bool IsValidAppointmentTime(
+            DateTime startTime,
+            DateTime endTime,
+            DateTime windowStart,
+            DateTime windowEnd)
+        {
+            // The appointment must be at least one day in the future
+            // and within the three-week planning period.
+            if (startTime < windowStart || startTime >= windowEnd)
+                return false;
+
+            // The appointment must have a valid duration and end on the same day.
+            if (endTime <= startTime || startTime.Date != endTime.Date)
+                return false;
+
+            // Appointments can only be scheduled Monday through Friday.
+            if (startTime.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+                return false;
+
+            // The appointment must start between 09:00 and 17:00.
+            var workStart = startTime.Date.AddHours(9);
+            var workEnd = startTime.Date.AddHours(17);
+
+            if (startTime < workStart || startTime >= workEnd || endTime > workEnd)
+                return false;
+
+            return true;
         }
     }
 }

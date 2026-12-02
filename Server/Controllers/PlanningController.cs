@@ -11,20 +11,11 @@ namespace Server.Controllers
     /// <summary>
     /// Manages planning, schedules, and search endpoints for patients, specialists, and treatment codes.
     /// </summary>
+    /// <param name="service">The planning service used for business logic operations.</param>
     [Route("api/[controller]")]
     [ApiController]
-    public class PlanningController : ControllerBase
+    public class PlanningController(IPlanningService service) : ControllerBase
     {
-        private readonly IPlanningService _service;
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="PlanningController"/> class.
-        /// </summary>
-        /// <param name="service">The planning service used for business logic operations.</param>
-        public PlanningController(IPlanningService service)
-        {
-            _service = service;
-        }
 
         /// <summary>
         /// Retrieves a list of all patients formatted for planning purposes.
@@ -38,7 +29,7 @@ namespace Server.Controllers
             if (!User.TryGetUserId(out var userId))
                 return Unauthorized();
 
-            return Ok(await _service.GetPatientsAsync());
+            return Ok(await service.GetPatientsAsync());
         }
 
         /// <summary>
@@ -56,7 +47,7 @@ namespace Server.Controllers
 
             if (User.IsInRole(UserRoles.Specialist))
             {
-                var specialist = await _service.GetSpecialismByUserId(userId);
+                var specialist = await service.GetSpecialismByUserId(userId);
 
                 if (specialist == null)
                     return NotFound("Geen specialist gevonden voor deze gebruiker.");
@@ -70,7 +61,7 @@ namespace Server.Controllers
                     return BadRequest("Een specialisme is verplicht.");
             }
 
-            return Ok(await _service.GetCodesBySpecialist(specialism));
+            return Ok(await service.GetCodesBySpecialist(specialism));
         }
 
         /// <summary>
@@ -86,7 +77,7 @@ namespace Server.Controllers
             if (!User.TryGetUserId(out var userId))
                 return Unauthorized();
 
-            return Ok(await _service.GetSpecialistsBySpecialism(specialism));
+            return Ok(await service.GetSpecialistsBySpecialism(specialism));
         }
     }
 }

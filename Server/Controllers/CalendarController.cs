@@ -10,21 +10,12 @@ namespace Server.Controllers
     /// <summary>
     /// Manages external iCal/ICS calendar integration endpoints for specialists.
     /// </summary>
+    /// <param name="service">The agenda service responsible for calendar synchronization and connection management.</param>
     [ApiController]
     [Route("api/calendar")]
     [Authorize]
-    public class CalendarController : ControllerBase
+    public class CalendarController(IAgendaService service) : ControllerBase
     {
-        private readonly IAgendaService _service;
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="CalendarController"/> class.
-        /// </summary>
-        /// <param name="service">The agenda service responsible for calendar synchronization and connection management.</param>
-        public CalendarController(IAgendaService service)
-        {
-            _service = service;
-        }
 
         /// <summary>
         /// Connects an external iCal/ICS calendar feed to a specialist and performs an initial synchronization.
@@ -44,7 +35,7 @@ namespace Server.Controllers
 
             try
             {
-                await _service.SaveAndSyncUrlAsync(userId, request.IcalUrl);
+                await service.SaveAndSyncUrlAsync(userId, request.IcalUrl);
                 return Ok(new { message = "Agenda gekoppeld en gesynchroniseerd." });
             }
             catch (ArgumentException)
@@ -65,7 +56,7 @@ namespace Server.Controllers
             if (!User.TryGetUserId(out var userId))
                 return Unauthorized();
 
-            return Ok(new { connected = await _service.IsConnectedAsync(userId) });
+            return Ok(new { connected = await service.IsConnectedAsync(userId) });
         }
 
         /// <summary>
@@ -80,7 +71,7 @@ namespace Server.Controllers
             if (!User.TryGetUserId(out var userId))
                 return Unauthorized();
 
-            await _service.DisconnectAsync(userId);
+            await service.DisconnectAsync(userId);
 
             return NoContent();
         }

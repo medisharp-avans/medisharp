@@ -13,21 +13,12 @@ namespace Server.Controllers
     /// <summary>
     /// Provides HTTP endpoints for creating and managing appointments.
     /// </summary>
+    /// <param name="service">The appointment service used to handle appointment-related business logic.</param>
     [Route("api/[controller]")]
     [ApiController]
     [Authorize]
-    public class AppointmentsController : ControllerBase
+    public class AppointmentsController(IAppointmentService service) : ControllerBase
     {
-        private readonly IAppointmentService _service;
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="AppointmentsController"/> class.
-        /// </summary>
-        /// <param name="service">The appointment service used to handle appointment-related business logic.</param>
-        public AppointmentsController(IAppointmentService service)
-        {
-            _service = service;
-        }
 
         /// <summary>
         /// Creates an appointment automatically by finding an available specialist and time slot.
@@ -42,7 +33,7 @@ namespace Server.Controllers
         /// <response code="404">The requested patient or specialist could not be found.</response>
         /// <response code="409">No suitable appointment time slot is available.</response>
         [HttpPost("automatic")]
-        [Authorize(Roles = UserRoles.Specialist)]
+        [Authorize(Roles = UserRoles.Huisarts)]
         public async Task<ActionResult<AppointmentResponseDTO>> PostAutomaticAppointment(AppointmentManualRequestDTO dto)
         {
             if (!User.TryGetUserId(out var userId))
@@ -52,22 +43,7 @@ namespace Server.Controllers
 
             try
             {
-                if (User.IsInRole(UserRoles.Specialist))
-                {
-                    var specialist = await _service.GetSpecialistByUserIdAsync(userId);
-
-                    if (specialist == null)
-                        return NotFound("De specialist bestaat niet.");
-
-                    dto.PreferredSpecialistId = specialist.Id;
-                    dto.Specialism = specialist.Specialism;
-                }
-                else if (!dto.Specialism.HasValue)
-                {
-                    return BadRequest("Een specialisme is verplicht.");
-                }
-
-                var a = await _service.CreateAutomaticAppointment(dto);
+                var a = await service.CreateAutomaticAppointment(dto);
                 return Ok(new AppointmentResponseDTO(
                     a.Id, a.PatientId, a.SpecialistId, a.ReferralId, a.StartTime, a.EndTime, a.Status));
             }
@@ -104,7 +80,7 @@ namespace Server.Controllers
 
             try
             {
-                var specialist = await _service.GetSpecialistByUserIdAsync(userId);
+                var specialist = await service.GetSpecialistByUserIdAsync(userId);
 
                 if (specialist == null)
                     return NotFound("De specialist bestaat niet.");
@@ -112,7 +88,7 @@ namespace Server.Controllers
                 dto.SpecialistId = specialist.Id;
                 dto.Specialism = specialist.Specialism;
 
-                var a = await _service.CreateManualAppointment(dto);
+                var a = await service.CreateManualAppointment(dto);
                 return Ok(new AppointmentResponseDTO(
                     a.Id, a.PatientId, a.SpecialistId, a.ReferralId, a.StartTime, a.EndTime, a.Status));
             }

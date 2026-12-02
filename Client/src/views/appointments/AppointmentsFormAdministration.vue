@@ -10,7 +10,7 @@ import { useCreate } from '@/composables/api/useCreate'
 import { useFetch } from '@/composables/api/useFetch'
 import { useLookup } from '@/composables/forms/useLookup'
 import { useFormMessage } from '@/composables/forms/useFormMessage'
-import { enumOptions } from '@/utils/enumOptions'
+import { enumToOptions } from '@/utils/enumToOptions'
 import {
   Specialism,
   ReferralUrgency,
@@ -51,8 +51,8 @@ const emptyForm = () => ({
 const form = ref(emptyForm())
 const { message, clear: clearMessage, success, error: showError, fail } = useFormMessage()
 
-const specialismOptions = enumOptions(Specialism)
-const urgencyOptions = enumOptions(ReferralUrgency)
+const specialismOptions = enumToOptions(Specialism)
+const urgencyOptions = enumToOptions(ReferralUrgency)
 
 const specialismName = computed(() =>
   form.value.specialism === '' ? undefined : Specialism[form.value.specialism],
@@ -62,17 +62,17 @@ const params = () => ({ specialism: specialismName.value })
 const hasSpecialism = () => specialismName.value !== undefined
 
 const { data: specialists } = useFetch<Specialist[]>(
-  'api/Planning/search/specialists',
+  'Planning/search/specialists',
   params,
   hasSpecialism,
 )
 const { data: treatmentCodes } = useFetch<TreatmentCode[]>(
-  'api/Planning/treatmentcodes',
+  'Planning/treatmentcodes',
   params,
   hasSpecialism,
 )
-const { data: patients } = useFetch<Patient[]>('api/Planning/search/patients')
-const { create, loading } = useCreate('api/appointments', { skipErrorRedirect: true })
+const { data: patients } = useFetch<Patient[]>('Planning/search/patients')
+const { create, loading } = useCreate('appointments', { skipErrorRedirect: true })
 
 // Zoekvelden: getypte tekst, opties voor de lijst en het gekozen item (voor het ID)
 const {

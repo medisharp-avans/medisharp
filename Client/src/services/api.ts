@@ -12,11 +12,14 @@ declare module 'axios' {
   }
 }
 
+const rawBaseUrl = (import.meta.env.VITE_API_URL || 'https://localhost:7004').replace(/\/+$/, '')
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'https://localhost:7004',
+  baseURL: `${rawBaseUrl}/api`,
   timeout: 10000,
   headers: { 'Content-Type': 'application/json' },
 })
+
 
 // Stuur een geldig JWT mee met elke request.
 api.interceptors.request.use(async (config) => {

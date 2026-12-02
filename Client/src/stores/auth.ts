@@ -94,7 +94,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function login(email: string, password: string): Promise<LoginChallenge> {
     // skipErrorRedirect: een 401 betekent hier "verkeerde gegevens", geen redirect naar /401.
     const { data } = await api.post<LoginChallenge>(
-      '/api/login',
+      'login',
       { email, password },
       { skipErrorRedirect: true, skipAuthRefresh: true },
     )
@@ -104,7 +104,7 @@ export const useAuthStore = defineStore('auth', () => {
   /** Stap 2: controleert de code uit de e-mail en slaat het JWT en de refresh token op. */
   async function verifyCode(challengeId: string, code: string): Promise<void> {
     const { data } = await api.post<LoginResponse>(
-      '/api/login/verify',
+      'login/verify',
       { challengeId, code },
       { skipErrorRedirect: true, skipAuthRefresh: true },
     )
@@ -126,7 +126,7 @@ export const useAuthStore = defineStore('auth', () => {
 
     pendingRefresh = api
       .post<LoginResponse>(
-        '/api/login/refresh',
+        'login/refresh',
         { refreshToken: current },
         { skipErrorRedirect: true, skipAuthRefresh: true },
       )
@@ -158,7 +158,7 @@ export const useAuthStore = defineStore('auth', () => {
     if (!current) return
     try {
       await api.post(
-        '/api/logout',
+        'logout',
         { refreshToken: current },
         { skipErrorRedirect: true, skipAuthRefresh: true },
       )

@@ -75,12 +75,12 @@ namespace Server.Tests.Tests.Unit
                     It.IsAny<string>()))
                 .ReturnsAsync(End);
 
-            _planningRepositoryMock
-                .Setup(r => r.HasOverlapAsync(
+            _planningServiceMock
+                .Setup(p => p.IsSlotAvailableAsync(
                     It.IsAny<int>(),
                     It.IsAny<DateTime>(),
                     It.IsAny<DateTime>()))
-                .ReturnsAsync(false);
+                .ReturnsAsync(true);
         }
 
         private static AppointmentManualRequestDTO CreateValidDto() => new()
