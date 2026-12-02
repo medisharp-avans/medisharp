@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { getOpenReferrals, type OpenReferral } from '@/services/openReferrals'
+import { getOpenReferrals } from '@/services/referrals'
+import type { OpenReferral } from '@/types/referrals'
 
 const rows = ref<OpenReferral[]>([])
 const page = ref(1)
@@ -47,8 +48,8 @@ onMounted(() => load(1))
             </tr>
           </thead>
           <tbody>
-            <tr v-for="(row, index) in rows" :key="index" class="border-b">
-              <td class="px-1.5 py-2 sm:p-3">{{ row.specialty }}</td>
+            <tr v-for="row in rows" :key="row.id" class="border-b">
+              <td class="px-1.5 py-2 sm:p-3">{{ row.specialism }}</td>
               <td class="px-1.5 py-2 sm:p-3">{{ row.treatmentCode }}</td>
               <td class="px-1.5 py-2 sm:p-3">{{ row.patientName }}</td>
               <td class="px-1.5 py-2 sm:p-3">{{ row.bsn }}</td>

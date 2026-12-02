@@ -7,10 +7,10 @@ import routes from '@/router/routes'
 import { useAuthStore, type UserRole } from '@/stores/auth'
 
 it.each([
-  ['Huisarts', true, 'Nieuwe verwijzing'],
-  ['Ziekenhuismedewerker', true, 'Open verwijzingen'],
-  ['Patient', false, ''],
-  [undefined, false, ''],
+  ['Huisarts', true, ['Nieuwe verwijzing', 'Open verwijzingen']],
+  ['Ziekenhuismedewerker', true, ['Open verwijzingen']],
+  ['Patient', false, []],
+  [undefined, false, []],
 ] as const)(
   'toont verwijsacties die bij de sessie passen',
   async (role: UserRole | undefined, visible, action) => {
@@ -31,7 +31,7 @@ it.each([
         .get('main')
         .findAll('a')
         .map((link) => link.text())
-      expect(links).toEqual(action ? [action] : [])
+      expect(links).toEqual(action)
     } finally {
       wrapper.unmount()
     }

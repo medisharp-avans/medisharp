@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
@@ -22,8 +21,13 @@ namespace Server
         /// <summary>Applies pending migrations when enabled and starts the HTTP server.</summary>
         public static async Task Main(string[] args)
         {
-            var builder = WebApplication.CreateBuilder(args);
+            var app = await BuildApplicationAsync(WebApplication.CreateBuilder(args));
+            await app.RunAsync();
+        }
 
+        /// <summary>Builds the configured application for the server and its integration tests.</summary>
+        public static async Task<WebApplication> BuildApplicationAsync(WebApplicationBuilder builder)
+        {
             // Locally via dotnet user-secrets, in Docker via ConnectionStrings__DefaultConnection (see README).
             var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
                 ?? throw new InvalidOperationException(
@@ -33,10 +37,6 @@ namespace Server
             builder.Services.AddDbContext<AppDbContext>(options =>
                 options.UseSqlServer(connectionString));
             var applyMigrations = builder.Configuration.GetValue("Database:ApplyMigrationsOnStartup", true);
-            var referralConnection = builder.Configuration.GetConnectionString("ReferralConnection")
-                ?? BuildReferralConnection(connectionString);
-            if (applyMigrations) ValidateSeparateDatabases(connectionString, referralConnection);
-            builder.Services.AddDbContext<ReferralDbContext>(options => options.UseSqlServer(referralConnection));
             builder.Services.AddRegisteredRepositories();
             builder.Services.AddRegisteredServices();
             if (builder.Environment.IsDevelopment() && applyMigrations &&
@@ -175,7 +175,6 @@ namespace Server
                 await using var scope = app.Services.CreateAsyncScope();
                 var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
                 await db.Database.MigrateAsync();
-                await scope.ServiceProvider.GetRequiredService<ReferralDbContext>().Database.MigrateAsync();
             }
 
             app.UseForwardedHeaders();
@@ -206,27 +205,9 @@ namespace Server
 
             app.MapControllers();
 
-            await app.RunAsync();
+            return app;
         }
 
-        private static string BuildReferralConnection(string connectionString)
-        {
-            var referral = new SqlConnectionStringBuilder(connectionString);
-            if (string.IsNullOrWhiteSpace(referral.InitialCatalog))
-                throw new InvalidOperationException("Set a database name in ConnectionStrings:DefaultConnection or configure ReferralConnection.");
-
-            referral.InitialCatalog += "_AFS01a";
-            return referral.ConnectionString;
-        }
-
-        private static void ValidateSeparateDatabases(string connectionString, string referralConnection)
-        {
-            var accounts = new SqlConnectionStringBuilder(connectionString);
-            var referral = new SqlConnectionStringBuilder(referralConnection);
-            if (string.Equals(accounts.DataSource, referral.DataSource, StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(accounts.InitialCatalog, referral.InitialCatalog, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("Accounts and referral intake require separate databases.");
-        }
 
         /// <summary>Returns a consistent error without copying exception or request details into the response or log.</summary>
         private static async Task HandleUnexpectedErrorAsync(HttpContext context)

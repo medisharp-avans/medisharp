@@ -23,7 +23,7 @@ const auth = useAuthStore()
         Nieuwe verwijzing
       </RouterLink>
       <RouterLink
-        v-else-if="auth.user?.role === 'Ziekenhuismedewerker'"
+        v-if="auth.user?.role === 'Huisarts' || auth.user?.role === 'Ziekenhuismedewerker'"
         :to="{ name: 'OpenReferrals' }"
         class="inline-flex min-h-11 items-center justify-center rounded-xl bg-blue-600 px-5 py-3 text-sm font-medium text-white shadow-sm hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
       >

@@ -20,8 +20,6 @@ namespace Server.Repositories
             repositories.AddScoped<IPatientRepository, PatientRepository>();
             repositories.AddScoped<IUserRepository, UserRepository>();
             repositories.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
-            repositories.AddScoped<IReferralIntakeRepository, ReferralIntakeRepository>();
-            repositories.AddScoped<ITreatmentCatalogRepository, TreatmentCatalogRepository>();
             return repositories;
         }
     }

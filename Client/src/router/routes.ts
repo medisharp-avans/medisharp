@@ -50,7 +50,7 @@ const routes: RouteRecordRaw[] = [
         path: 'open',
         name: 'OpenReferrals',
         component: () => import('@/views/referrals/OpenReferralsView.vue'),
-        meta: { referralRoles: ['Ziekenhuismedewerker'] },
+        meta: { referralRoles: ['Huisarts', 'Ziekenhuismedewerker'] },
       },
       {
         path: 'nieuw',

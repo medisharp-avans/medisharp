@@ -74,12 +74,12 @@ Stop the database with `docker compose down`. Your data is kept in the `mssqlsys
 ```sh
 cd Server
 dotnet restore
-dotnet run --launch-profile http
+dotnet run --launch-profile https
 ```
 
-The API runs at <http://localhost:5174>. In Development, Swagger is at <http://localhost:5174/swagger>.
+The API runs at <https://localhost:7004>, the default target of the Vite proxy. In Development, Swagger is at <https://localhost:7004/swagger>.
 
-`DefaultConnection` holds PRI login and AFS-03 scheduling data. Referral intake uses `ReferralConnection`, which defaults to the database name from `DefaultConnection` with `_AFS01a` appended. To keep an existing AFS-01a database, set `ConnectionStrings:ReferralConnection` to that database and use a separate database for `DefaultConnection`. See [the AFS-01a data model](docs/AFS-01a-datamodel.md#databases-voor-pri-en-afs-01a).
+`DefaultConnection` holds accounts, patients, referrals and appointments. The server applies the shared database migrations on startup.
 
 To point the server at the dev database, add a connection string to `Server/appsettings.Development.json` (or use `dotnet user-secrets` so the password stays out of Git):
 

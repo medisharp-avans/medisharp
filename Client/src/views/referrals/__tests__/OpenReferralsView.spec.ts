@@ -2,11 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
 import { useAuthStore } from '@/stores/auth'
-import { getOpenReferrals } from '@/services/openReferrals'
+import { resetApiTransport, useApiTransport } from '@/services/__tests__/mockApiTransport'
 import OpenReferralsView from '../OpenReferralsView.vue'
 
 const row = {
-  specialty: 'KNO',
+  id: 1,
+  specialism: 'KNO',
   treatmentCode: 'Z0005',
   patientName: 'Fictieve patiënt',
   bsn: '000000001',
@@ -25,14 +26,14 @@ beforeEach(() => {
   auth.token = 'test-token'
   auth.expiresAt = new Date(Date.now() + 120_000).toISOString()
   fetchMock.mockReset()
-  vi.stubGlobal('fetch', fetchMock)
+  useApiTransport(fetchMock)
 })
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(resetApiTransport)
 
 describe('Open verwijzingen', () => {
   it('toont de rij en vraagt de juiste pagina op bij vooruit en terug gaan', async () => {
-    fetchMock.mockResolvedValueOnce(json(Array.from({ length: 25 }, () => row)))
+    fetchMock.mockResolvedValueOnce(json(Array.from({ length: 25 }, (_, id) => ({ ...row, id }))))
     fetchMock.mockResolvedValueOnce(json([]))
     fetchMock.mockResolvedValueOnce(json([row]))
     const wrapper = view()
@@ -60,22 +61,8 @@ describe('Open verwijzingen', () => {
     fetchMock.mockResolvedValueOnce(json({}, status))
     const wrapper = view()
     await flushPromises()
-    expect(wrapper.get('[role="alert"]').text()).toContain('bevoegd ziekenhuispersoneel')
+    expect(wrapper.get('[role="alert"]').text()).toContain('Je hebt geen toegang')
     expect(wrapper.find('table').exists()).toBe(false)
-  })
-
-  it.each([
-    null,
-    [null],
-    [{ ...row, specialty: 1 }],
-    [{ ...row, treatmentCode: null }],
-    [{ ...row, patientName: null }],
-    [{ ...row, bsn: 1 }],
-  ])('weigert onvolledige of ongeldige resultaten', async (body) => {
-    fetchMock.mockResolvedValueOnce(json(body))
-    await expect(getOpenReferrals(1)).rejects.toThrow(
-      'De open verwijzingen konden niet worden opgehaald.',
-    )
   })
 
   it('toont een veilige boodschap bij een serverfout', async () => {

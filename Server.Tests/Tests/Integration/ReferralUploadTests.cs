@@ -1,48 +1,74 @@
 using System.Net;
-using System.Text;
-using System.Text.Json;
+using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Server.Data;
-using Server.Tests.Fixtures;
+using Server.Models.Enums;
+using Server.Tests.TestDb;
+using Server.Tests.Utils;
 
 namespace Server.Tests.Tests.Integration;
 
 [TestClass]
 [TestCategory("Integration")]
-public class ReferralUploadTests
+public class ReferralUploadTests : DatabaseTestBase
 {
-    [TestMethod]
-    [DataRow(true)]
-    [DataRow(false)]
-    public async Task UploadPersistsBothOrNeither(bool valid)
+    private const string UploadUrl = "/api/referrals/with-attachments";
+    private readonly string _directory = Path.Combine(Path.GetTempPath(), "MediSharp-referral-upload-" + Guid.NewGuid().ToString("N"));
+
+    [TestCleanup]
+    public void CleanAttachments()
     {
-        var directory = Path.Combine(Path.GetTempPath(), "MediSharp-upload-test-" + Guid.NewGuid().ToString("N"));
-        using var factory = new ReferralApiFactory().WithWebHostBuilder(builder =>
-            builder.UseSetting("Attachments:StoragePath", directory));
-        try
-        {
-            using var client = ReferralApiFactory.CreateClientAs(factory);
-            using var form = new MultipartFormDataContent();
-            form.Add(new StringContent(JsonSerializer.Serialize(new ReferralRequests().Valid(),
-                new JsonSerializerOptions(JsonSerializerDefaults.Web))), "referral");
-            var bytes = Encoding.ASCII.GetBytes(valid ? "%PDF-1.4\nFictieve test\n%%EOF" : "not a PDF");
-            if (!valid) form.Add(new ByteArrayContent(Encoding.ASCII.GetBytes("%PDF-1.4\n%%EOF")), "attachments", "other.pdf");
-            form.Add(new ByteArrayContent(bytes), "attachments", "test.pdf");
-            using var response = await client.PostAsync("/api/referrals/with-attachments", form);
-            Assert.AreEqual(valid ? HttpStatusCode.Created : HttpStatusCode.BadRequest, response.StatusCode);
-            using var scope = factory.Services.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<ReferralDbContext>();
-            Assert.AreEqual(valid ? 1 : 0, await db.Referrals.CountAsync());
-            Assert.AreEqual(valid ? 1 : 0, await db.ReferralAttachments.CountAsync());
-            if (valid)
-            {
-                var metadata = await db.ReferralAttachments.SingleAsync();
-                CollectionAssert.AreEqual(bytes, await File.ReadAllBytesAsync(Path.Combine(directory, metadata.StorageKey)));
-            }
-            else Assert.IsFalse(Directory.Exists(directory) && Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories).Any());
-        }
-        finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
+        if (Directory.Exists(_directory)) Directory.Delete(_directory, recursive: true);
+    }
+
+    [TestMethod]
+    [DataRow("pdf", "application/pdf")]
+    [DataRow("jpg", "image/jpeg")]
+    [DataRow("jpeg", "image/jpeg")]
+    [DataRow("png", "image/png")]
+    public async Task ValidFileIsLinkedToTheReferral(string format, string mediaType)
+    {
+        await using var api = await ReferralTestApi.StartAsync(attachmentPath: _directory);
+        using var gp = api.CreateClient(UserRole.Huisarts);
+        var bytes = ReferralTestData.FileBytes(format);
+        using var form = ReferralTestData.Upload($"test.{format}", bytes);
+        using var response = await gp.PostAsync(UploadUrl, form);
+        Assert.AreEqual(HttpStatusCode.Created, response.StatusCode);
+
+        var stored = await DbContext.Attachments.Include(attachment => attachment.Referral).SingleAsync();
+        Assert.AreEqual("Z0005", stored.Referral.TreatmentCode);
+        Assert.AreEqual(mediaType, stored.ContentType);
+        CollectionAssert.AreEqual(bytes, await File.ReadAllBytesAsync(Path.Combine(_directory, stored.StorageKey)));
+    }
+
+    [TestMethod]
+    [DataRow("root/test.pdf", "pdf")]
+    [DataRow("root\\test.pdf", "pdf")]
+    [DataRow("root:test.pdf", "pdf")]
+    [DataRow("test.pdf", "invalid")]
+    public async Task InvalidFileRollsBackTheWholeSubmission(string fileName, string format)
+    {
+        await using var api = await ReferralTestApi.StartAsync(attachmentPath: _directory);
+        using var gp = api.CreateClient(UserRole.Huisarts);
+        using var form = ReferralTestData.Upload(fileName, ReferralTestData.FileBytes(format));
+        form.Add(new ByteArrayContent(ReferralTestData.FileBytes("pdf")), "attachments", "valid.pdf");
+        using var response = await gp.PostAsync(UploadUrl, form);
+        Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
+        await VerifyNothingSavedAsync(expectedReferrals: 2);
+    }
+
+    [TestMethod]
+    public async Task ConflictingBsnAlsoDiscardsUploadedFiles()
+    {
+        await using var api = await ReferralTestApi.StartAsync(attachmentPath: _directory);
+        using var gp = api.CreateClient(UserRole.Huisarts);
+        var patient = ReferralTestData.Valid();
+        using var first = await gp.PostAsJsonAsync("/api/referrals", patient);
+        Assert.AreEqual(HttpStatusCode.Created, first.StatusCode);
+        using var form = ReferralTestData.Upload("test.png", ReferralTestData.FileBytes("png"),
+            patient with { PatientLastName = "FictieveAndereNaam" });
+        using var response = await gp.PostAsync(UploadUrl, form);
+        Assert.AreEqual(HttpStatusCode.Conflict, response.StatusCode);
+        await VerifyNothingSavedAsync(expectedReferrals: 3);
     }
 
     [TestMethod]
@@ -51,15 +77,25 @@ public class ReferralUploadTests
     [DataRow(3, 9)]
     public async Task LimitsRejectWithoutSaving(int count, int megabytes)
     {
-        using var factory = new ReferralApiFactory();
-        using var client = ReferralApiFactory.CreateClientAs(factory);
+        await using var api = await ReferralTestApi.StartAsync(attachmentPath: _directory);
+        using var gp = api.CreateClient(UserRole.Huisarts);
         using var form = new MultipartFormDataContent();
-        form.Add(new StringContent(JsonSerializer.Serialize(new ReferralRequests().Valid(),
-            new JsonSerializerOptions(JsonSerializerDefaults.Web))), "referral");
-        for (var i = 0; i < count; i++) form.Add(new ByteArrayContent(new byte[megabytes * 1024 * 1024]), "attachments", "test.pdf");
-        using var response = await client.PostAsync("/api/referrals/with-attachments", form);
+        form.Add(JsonContent.Create(ReferralTestData.Valid()), "referral");
+        var data = new byte[megabytes * 1024 * 1024];
+        "%PDF-"u8.CopyTo(data);
+        "%%EOF"u8.CopyTo(data.AsSpan(data.Length - 5));
+        for (var index = 0; index < count; index++)
+            form.Add(new ByteArrayContent(data), "attachments", $"test-{index}.pdf");
+        using var response = await gp.PostAsync(UploadUrl, form);
         Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
-        using var scope = factory.Services.CreateScope();
-        Assert.AreEqual(0, await scope.ServiceProvider.GetRequiredService<ReferralDbContext>().Referrals.CountAsync());
+        await VerifyNothingSavedAsync(expectedReferrals: 2);
+    }
+
+    private async Task VerifyNothingSavedAsync(int expectedReferrals)
+    {
+        Assert.AreEqual(expectedReferrals, await DbContext.Referrals.CountAsync());
+        Assert.IsFalse(await DbContext.Attachments.AnyAsync());
+        Assert.IsFalse(Directory.Exists(_directory) && Directory.EnumerateFiles(_directory, "*",
+            SearchOption.AllDirectories).Any());
     }
 }

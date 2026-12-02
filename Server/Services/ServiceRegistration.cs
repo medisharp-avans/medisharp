@@ -25,8 +25,6 @@ namespace Server.Services
             services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
             services.AddScoped<IAuthService, AuthService>();
             services.AddScoped<IReferralIntakeService, ReferralIntakeService>();
-            services.AddScoped<ReferralUploadService>();
-            services.AddScoped<ITreatmentCatalogService, TreatmentCatalogService>();
             return services;
         }
     }

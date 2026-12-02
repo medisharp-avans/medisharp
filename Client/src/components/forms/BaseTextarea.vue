@@ -20,6 +20,7 @@ const props = defineProps<{
   id?: string
   /** Validation message shown below the field. */
   error?: string
+  hint?: string
   /** Maximum number of characters. Also turns on the character counter. */
   maxlength?: number
 }>()
@@ -31,6 +32,7 @@ const model = defineModel<string>({ required: true })
 const characterCount = computed(() =>
   props.maxlength ? `${model.value.length} / ${props.maxlength} tekens` : undefined,
 )
+const fieldHint = computed(() => [props.hint, characterCount.value].filter(Boolean).join(' · '))
 </script>
 
 <template>
@@ -39,7 +41,7 @@ const characterCount = computed(() =>
     v-slot="{ controlAttrs, controlClass }"
     :label="label"
     :error="error"
-    :hint="characterCount"
+    :hint="fieldHint"
   >
     <!-- $attrs comes last, so the parent can override defaults such as rows. -->
     <textarea

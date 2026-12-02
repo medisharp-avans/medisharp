@@ -2,9 +2,13 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { useAuthStore } from '@/stores/auth'
+import { resetApiTransport, useApiTransport } from '@/services/__tests__/mockApiTransport'
 import ReferralCreateView from '../ReferralCreateView.vue'
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  resetApiTransport()
+  vi.unstubAllGlobals()
+})
 
 async function setup(status = 201, delayed = false) {
   let finish: (() => void) | undefined
@@ -19,6 +23,16 @@ async function setup(status = 201, delayed = false) {
     'fetch',
     vi.fn((url: string, options?: RequestInit) => {
       if (options?.method === 'POST') return post()
+      if (url === '/api/referrals/options') {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              medication: ['Paracetamol', 'Metformine'],
+              allergies: ['Pinda'],
+            }),
+          ),
+        )
+      }
       return Promise.resolve(
         new Response(
           JSON.stringify(
@@ -28,7 +42,7 @@ async function setup(status = 201, delayed = false) {
                   {
                     code: 'Z0005',
                     description: 'Consult',
-                    specialty: new URL(url, 'http://localhost').searchParams.get('specialty'),
+                    durationInQuarters: 3,
                   },
                 ],
           ),
@@ -36,6 +50,7 @@ async function setup(status = 201, delayed = false) {
       )
     }),
   )
+  useApiTransport(fetch)
   const pinia = createPinia()
   const auth = useAuthStore(pinia)
   auth.token = 'test-access-token'
@@ -92,7 +107,6 @@ it('zoekt alleen op achternaam en vult de gekozen patiënt in', async () => {
     expect.objectContaining({
       body: JSON.stringify({ lastName: 'Dal', offset: 0 }),
       method: 'POST',
-      cache: 'no-store',
     }),
   )
   const value = (id: string) => wrapper.get<HTMLInputElement>(id).element.value
@@ -250,7 +264,7 @@ it('verstuurt meerdere medicijnen en een zelf toegevoegd allergeen met één ver
   wrapper.unmount()
 })
 
-it.each([400, 500])('behoudt invoer bij status %s en toont een fout', async (status) => {
+it.each([400, 409, 500])('behoudt invoer bij status %s en toont een fout', async (status) => {
   const { wrapper } = await setup(status)
   await wrapper.get('form').trigger('submit')
   await flushPromises()

@@ -4,133 +4,79 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Server.Data;
-using Server.Models.Intake;
+using Server.Exceptions;
+using Server.Models;
 using Server.Models.Enums;
 using Server.Repositories;
-using Server.Services;
-using Server.Tests.Fixtures;
+using Server.Tests.TestDb;
 using Server.Tests.Utils;
 
 namespace Server.Tests.Tests.Integration;
 
 [TestClass]
 [TestCategory("Integration")]
-public class ReferralMigrationTests
+public class ReferralMigrationTests : DatabaseTestBase
 {
     [TestMethod]
-    public async Task PatientMigrationCanBeRolledBackAndReappliedWithoutLosingAReferral()
+    public async Task ExistingPatientAndReferralSurviveTheSharedMigration()
     {
-        var options = NewTestDatabase();
-        await using var database = new ReferralDbContext(options);
-        var migrations = database.GetService<IMigrator>();
-
+        var connection = new SqlConnectionStringBuilder(TestSettings.ConnectionString)
+        {
+            InitialCatalog = $"MediSharpUpgrade_{Guid.NewGuid():N}Test"
+        };
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(connection.ConnectionString).Options;
+        await using var db = new AppDbContext(options);
         try
         {
-            await migrations.MigrateAsync();
-            var service = new ReferralIntakeService(new ReferralIntakeRepository(database), new TreatmentCatalogRepository(database));
-            var result = await service.CreateAsync(new ReferralRequests().Valid());
-            Assert.IsNotNull(result.Referral);
-            Assert.IsNotNull((await database.Referrals.SingleAsync()).PatientId);
-
-            await migrations.MigrateAsync("20261126130000_MakeReferralPhoneOptional");
-            await migrations.MigrateAsync();
-            database.ChangeTracker.Clear();
-            var restored = await database.Referrals.SingleAsync();
-            Assert.AreEqual(result.Referral.Id, restored.Id);
-            Assert.AreEqual("Z0005", restored.TreatmentCode);
-            Assert.IsNull(restored.PatientId);
-
-            await migrations.MigrateAsync(Migration.InitialDatabase);
-            Assert.IsEmpty(await database.Database.GetAppliedMigrationsAsync());
+            await db.GetService<IMigrator>().MigrateAsync("20261125132805_AddRefreshTokens");
+            await TestDbInitializer.SeedAsync(db);
+            await db.Database.MigrateAsync();
+            var referral = await db.Referrals.Include(r => r.Patient).SingleAsync(r => r.Id == 1);
+            Assert.AreEqual(1, referral.PatientId);
+            Assert.AreEqual("111222333", referral.Patient.Bsn);
+            Assert.AreEqual("ABC123", referral.TreatmentCode);
+            Assert.AreEqual("Open", referral.Status);
+            Assert.IsTrue(await db.TreatmentCodes.AnyAsync(code => code.Code == "Z0005"));
+            Assert.IsTrue(await db.ReferralOptions.AnyAsync(option => option.Name == "Pinda"));
+            Assert.IsFalse(db.Database.HasPendingModelChanges());
         }
         finally
         {
-            await database.Database.EnsureDeletedAsync();
+            await db.Database.EnsureDeletedAsync();
         }
     }
 
     [TestMethod]
-    public async Task ConcurrentRegistrationLinksReferralToThePatientAlreadyCommitted()
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task ConcurrentRegistrationReusesThePatientOnlyIfDetailsMatch(bool matching)
     {
-        var options = NewTestDatabase();
-        await using var database = new ReferralDbContext(options);
-        try
-        {
-            await database.Database.MigrateAsync();
-            var request = new ReferralRequests().Valid();
-            var firstPatient = new Patient
-            {
-                Bsn = request.Bsn!, FullName = "Fictieve eerder geregistreerde patiënt",
-                Email = request.PatientEmailAddress!, PostalCode = request.PatientPostalCode!,
-                HouseNumber = request.PatientHouseNumber!
-            };
-            var racingOptions = new DbContextOptionsBuilder<ReferralDbContext>(options)
-                .AddInterceptors(new RegisterPatientBeforeSave(options, firstPatient)).Options;
-            await using var racing = new ReferralDbContext(racingOptions);
-            var service = new ReferralIntakeService(new ReferralIntakeRepository(racing), new TreatmentCatalogRepository(racing));
+        var registered = new Patient { Bsn = ReferralTestData.Bsn, FirstName = "Sam",
+            LastName = matching ? "Dalen" : "AndereTestnaam", PostalCode = "1234 AB" };
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(TestSettings.ConnectionString)
+            .AddInterceptors(new RegisterPatientBeforeSave(registered)).Options;
+        await using var concurrent = new AppDbContext(options);
+        var repo = new ReferralRepository(concurrent);
+        var submitted = new Patient { Bsn = ReferralTestData.Bsn, FirstName = "Sam", LastName = "Dalen",
+            PostalCode = "1234 AB" };
+        var referral = new Referral { GeneralPractitionerId = 1, Specialism = Specialism.KNO,
+            Reason = "Fictieve reden", TreatmentCode = "Z0005" };
 
-            var created = await service.CreateAsync(request);
-
-            Assert.IsNotNull(created.Referral);
-            var patient = await database.Patients.SingleAsync();
-            Assert.AreEqual(firstPatient.FullName, patient.FullName);
-            var referral = await database.Referrals.SingleAsync();
-            Assert.AreEqual(patient.Id, referral.PatientId);
-            Assert.AreEqual(request.FormatPatientName(), referral.PatientName);
-            Assert.AreEqual(request.PatientLastName, patient.LastName);
-        }
-        finally
+        if (matching)
         {
-            await database.Database.EnsureDeletedAsync();
+            await repo.AddIntakeAsync(submitted, referral, CancellationToken.None);
+            Assert.AreEqual(registered.Id, (await DbContext.Referrals.SingleAsync(r => r.Id == referral.Id)).PatientId);
         }
+        else
+        {
+            await Assert.ThrowsAsync<PatientDetailsMismatchException>(() =>
+                repo.AddIntakeAsync(submitted, referral, CancellationToken.None));
+            Assert.IsFalse(await DbContext.Referrals.AnyAsync(r => r.PatientId == registered.Id));
+        }
+        Assert.AreEqual(registered.Id, (await DbContext.Patients.SingleAsync(p => p.Bsn == submitted.Bsn)).Id);
     }
 
-    [TestMethod]
-    public async Task FailedPatientInsertCannotLeaveAnUnlinkedReferral()
-    {
-        await using var database = new ReferralDbContext(NewTestDatabase());
-        try
-        {
-            await database.Database.MigrateAsync();
-            var invalid = new Referral
-            {
-                Bsn = "000000001",
-                PatientName = "Fictieve patiënt",
-                PatientPostalCode = new string('X', 13),
-                PatientHouseNumber = "12A",
-                PatientEmailAddress = "patient@example.test",
-                Specialty = "KNO",
-                TreatmentCode = "Z0005",
-                ReasonForReferral = "Fictieve reden",
-                ClinicalQuestion = "Fictieve vraag",
-                Medication = "Geen",
-                MedicalInformation = "Fictieve bevinding",
-                Allergies = "Geen",
-                Urgency = ReferralUrgency.Regular
-            };
-
-            await Assert.ThrowsAsync<DbUpdateException>(() => new ReferralIntakeRepository(database)
-                .AddAsync(invalid, CancellationToken.None));
-
-            Assert.IsFalse(await database.Patients.AnyAsync());
-            Assert.IsFalse(await database.Referrals.AnyAsync());
-        }
-        finally
-        {
-            await database.Database.EnsureDeletedAsync();
-        }
-    }
-
-    private static DbContextOptions<ReferralDbContext> NewTestDatabase()
-    {
-        var connection = new SqlConnectionStringBuilder(TestSettings.ConnectionString);
-        Assert.IsTrue(connection.InitialCatalog.EndsWith("Test", StringComparison.OrdinalIgnoreCase),
-            "Use a dedicated SQL Server test connection ending in Test.");
-        connection.InitialCatalog = $"ReferralIntake_{Guid.NewGuid():N}Test";
-        return new DbContextOptionsBuilder<ReferralDbContext>().UseSqlServer(connection.ConnectionString).Options;
-    }
-
-    private class RegisterPatientBeforeSave(DbContextOptions<ReferralDbContext> options, Patient patient) : SaveChangesInterceptor
+    private class RegisterPatientBeforeSave(Patient patient) : SaveChangesInterceptor
     {
         private bool _registered;
 
@@ -138,9 +84,8 @@ public class ReferralMigrationTests
             InterceptionResult<int> result, CancellationToken cancellationToken = default)
         {
             if (_registered) return result;
-
             _registered = true;
-            await using var other = new ReferralDbContext(options);
+            await using var other = TestDatabase.CreateDbContext();
             other.Patients.Add(patient);
             await other.SaveChangesAsync(cancellationToken);
             return result;

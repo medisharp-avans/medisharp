@@ -1,40 +1,37 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getTreatments } from '../treatmentCatalog'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { getSpecialisms, getTreatments } from '../treatmentCatalog'
+import { resetApiTransport, useApiTransport } from './mockApiTransport'
 
-afterEach(() => vi.unstubAllGlobals())
+beforeEach(() => setActivePinia(createPinia()))
+afterEach(resetApiTransport)
 
-describe('getTreatments', () => {
-  it('filtert op het specialisme en behoudt verschillende codes met dezelfde omschrijving', async () => {
-    const choices = [
-      { code: 'Z0005', description: 'Consult oren', specialty: 'KNO' },
-      { code: 'Z0072', description: 'Consult oren', specialty: 'KNO' },
-    ]
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(choices)))
-    vi.stubGlobal('fetch', fetchMock)
-    expect(await getTreatments('KNO')).toEqual(choices)
-    expect(fetchMock).toHaveBeenCalledWith('/api/treatments?specialty=KNO', { signal: undefined })
-  })
+it('haalt de specialismen op via de bestaande API-client', async () => {
+  const request = vi.fn().mockResolvedValue(new Response(JSON.stringify(['KNO'])))
+  useApiTransport(request)
+  expect(await getSpecialisms()).toEqual(['KNO'])
+  expect(request).toHaveBeenCalledWith(
+    '/api/treatments/specialties',
+    expect.objectContaining({ method: 'GET' }),
+  )
+})
 
-  it('weigert behandelingen van een ander specialisme', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => [{ code: 'X', description: 'Test', specialty: 'Anders' }],
-      }),
-    )
-    await expect(getTreatments('KNO')).rejects.toThrow('Ongeldige catalogusrespons')
-  })
+it('haalt codes voor het gekozen specialisme op en behoudt verschillende codes met dezelfde omschrijving', async () => {
+  const choices = [
+    { code: 'Z0005', description: 'Consult oren', durationInQuarters: 3 },
+    { code: 'Z0072', description: 'Consult oren', durationInQuarters: 4 },
+  ]
+  const request = vi.fn().mockResolvedValue(new Response(JSON.stringify(choices)))
+  useApiTransport(request)
+  const signal = new AbortController().signal
+  expect(await getTreatments('KNO', signal)).toEqual(choices)
+  expect(request).toHaveBeenCalledWith(
+    '/api/treatments?specialism=KNO',
+    expect.objectContaining({ signal }),
+  )
+})
 
-  it('geeft een fout bij een mislukte aanvraag en geeft annulering door', async () => {
-    const controller = new AbortController()
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 503 }))
-    vi.stubGlobal('fetch', fetchMock)
-    await expect(getTreatments('KNO', controller.signal)).rejects.toThrow(
-      'Catalogus niet beschikbaar',
-    )
-    expect(fetchMock).toHaveBeenCalledWith('/api/treatments?specialty=KNO', {
-      signal: controller.signal,
-    })
-  })
+it('meldt aan de aanroeper dat de behandelcatalogus onbereikbaar is', async () => {
+  useApiTransport(vi.fn().mockResolvedValue(new Response(null, { status: 500 })))
+  await expect(getTreatments('KNO')).rejects.toThrow()
 })

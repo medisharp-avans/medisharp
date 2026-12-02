@@ -13,16 +13,20 @@ namespace Server.Repositories
         {
         }
 
-        public async Task<List<Patient>> GetAllPatientsAsync()
+        public async Task<List<Patient>> GetAllPatientsAsync(bool includePatientsWithoutAccount = false)
         {
-            return await _context.Patients.Select(p => new Patient
-            {
-                Id = p.Id,
-                User = new User
+            return await _context.Patients.AsNoTracking()
+                .Where(p => includePatientsWithoutAccount || p.UserId != null)
+                .Select(p => new Patient
                 {
-                    FullName = p.User.FullName
-                }
-            }).ToListAsync();
+                    Id = p.Id,
+                    User = new User
+                    {
+                        FullName = p.FirstName != null && p.LastName != null
+                            ? p.FirstName + " " + (p.NamePrefix == null ? "" : p.NamePrefix + " ") + p.LastName
+                            : (p.User == null ? "" : p.User.FullName)
+                    }
+                }).ToListAsync();
         }
     }
 }

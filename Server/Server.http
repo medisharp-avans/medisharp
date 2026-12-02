@@ -10,15 +10,16 @@ Accept: application/json
 
 {
   "bsn": "000000000",
-  "patientName": "Testpatient",
+  "patientFirstName": "Sam",
+  "patientNamePrefix": "van",
+  "patientLastName": "Dalen",
   "patientPostalCode": "1234 AB",
   "patientHouseNumber": "12A",
   "patientPhoneNumber": "0000000000",
   "patientEmailAddress": "patient@example.test",
-  "specialty": "KNO",
+  "specialism": "KNO",
   "treatmentCode": "Z0005",
-  "reasonForReferral": "Aanhoudende oorpijn",
-  "clinicalQuestion": "Wat is de oorzaak?",
+  "reasonForReferral": "Aanhoudende oorpijn. Wat is de oorzaak?",
   "medication": "Geen",
   "medicalInformation": "Alleen geselecteerde relevante gegevens",
   "allergies": "Geen bekend",
@@ -31,7 +32,7 @@ POST {{Server_HostAddress}}/api/referrals/patient-lookup
 Authorization: Bearer {{HuisartsToken}}
 Content-Type: application/json
 
-{ "bsn": "000000000" }
+{ "lastName": "Dalen" }
 
 ###
 
@@ -47,7 +48,7 @@ Accept: application/json
 
 ###
 
-GET {{Server_HostAddress}}/api/treatments?specialty=KNO
+GET {{Server_HostAddress}}/api/treatments?specialism=KNO
 Accept: application/json
 
 ###

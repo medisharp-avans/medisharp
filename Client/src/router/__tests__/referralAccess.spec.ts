@@ -1,7 +1,9 @@
-import { beforeEach, expect, it } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useAuthStore, type UserRole } from '@/stores/auth'
 import router from '..'
+
+vi.mock('@/views/referrals/ReferralCreateView.vue', () => ({ default: { template: '<div />' } }))
 
 beforeEach(async () => {
   sessionStorage.clear()
@@ -24,10 +26,11 @@ it('gaat naar PRI-login en onthoudt het verwijsscherm', async () => {
 
 it.each([
   ['Huisarts', '/verwijsbrieven/nieuw', 'ReferralCreate'],
-  ['Huisarts', '/verwijsbrieven/open', '403'],
+  ['Huisarts', '/verwijsbrieven/open', 'OpenReferrals'],
   ['Ziekenhuismedewerker', '/verwijsbrieven/open', 'OpenReferrals'],
   ['Ziekenhuismedewerker', '/verwijsbrieven/nieuw', '403'],
   ['Patient', '/verwijsbrieven/nieuw', '403'],
+  ['Patient', '/verwijsbrieven/open', '403'],
 ] as const)('controleert de route voor %s op %s', async (role, path, expected) => {
   signIn(role)
   await router.push(path)

@@ -8,20 +8,37 @@ namespace Server.Models
         [Key]
         public int Id { get; set; }
 
-        [Required]
-        public int UserId { get; set; }
+        public int? UserId { get; set; }
 
-        public User User { get; set; } = null!;
+        public User? User { get; set; }
 
         [Required]
         [StringLength(9, MinimumLength = 9)]
         [RegularExpression(@"^\d{9}$")]
         public string Bsn { get; set; } = string.Empty;
 
-        [Required]
         [Phone]
+        [StringLength(32)]
+        public string? PhoneNumber { get; set; }
+
+        [StringLength(200)]
+        public string? FirstName { get; set; }
+
+        [StringLength(200)]
+        public string? NamePrefix { get; set; }
+
+        [StringLength(200)]
+        public string? LastName { get; set; }
+
+        [StringLength(12)]
+        public string? PostalCode { get; set; }
+
         [StringLength(20)]
-        public string PhoneNumber { get; set; } = string.Empty;
+        public string? HouseNumber { get; set; }
+
+        [EmailAddress]
+        [StringLength(254)]
+        public string? Email { get; set; }
 
         [Required]
         [StringLength(100)]

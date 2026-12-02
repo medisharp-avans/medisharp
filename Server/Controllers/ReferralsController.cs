@@ -3,38 +3,123 @@ using Microsoft.AspNetCore.Mvc;
 using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
 using Server.Models.Enums;
+using Server.Services;
 using Server.Services.InterFaces;
+using System.ComponentModel.DataAnnotations;
+using System.Security.Claims;
+using System.Text.Json;
 
-namespace Server.Controllers
+namespace Server.Controllers;
+
+/// <summary>Handles referral intake, lookups and the open referral queue.</summary>
+[ApiController]
+[Route("api/referrals")]
+public class ReferralsController(IReferralIntakeService service) : ControllerBase
 {
-    /// <summary>Accepts referral requests from authenticated general practitioners.</summary>
-    [ApiController]
-    [Route("api/referrals")]
+    /// <summary>Creates an open referral and uses the patient registered under the same BSN.</summary>
+    [HttpPost]
     [Authorize(Roles = nameof(UserRole.Huisarts))]
-    public class ReferralsController(IReferralIntakeService service) : ControllerBase
+    [ProducesResponseType<CreatedReferralDTO>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<CreatedReferralDTO>> Create(CreateReferralIntakeDTO request, CancellationToken cancellationToken)
     {
-        /// <summary>Creates a referral with status Open.</summary>
-        /// <remarks>Links the referral to an existing patient by BSN, or creates the patient with the referral.</remarks>
-        [HttpPost]
-        [ProducesResponseType<CreatedReferralResponse>(StatusCodes.Status201Created)]
-        [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        [ProducesResponseType(StatusCodes.Status403Forbidden)]
-        [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
-        public async Task<ActionResult<CreatedReferralResponse>> Create(
-            CreateReferralRequest request, CancellationToken cancellationToken)
-        {
-            var result = await service.CreateAsync(request, cancellationToken);
-            if (result.Errors.Count > 0)
-            {
-                return BadRequest(new ValidationProblemDetails(result.Errors)
-                {
-                    Status = StatusCodes.Status400BadRequest,
-                    Title = "Controleer de ingevulde gegevens"
-                });
-            }
+        if (UserId is not int userId) return Forbid();
+        return CreateResponse(await service.CreateAsync(request, userId, cancellationToken));
+    }
 
-            return StatusCode(StatusCodes.Status201Created, result.Referral);
+    /// <summary>Creates an open referral with optional PDF, JPEG or PNG files.</summary>
+    [HttpPost("with-attachments")]
+    [Authorize(Roles = nameof(UserRole.Huisarts))]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(28 * 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 28 * 1024 * 1024)]
+    [ProducesResponseType<CreatedReferralDTO>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
+    public async Task<ActionResult<CreatedReferralDTO>> CreateWithAttachments([FromForm] string referral,
+        [FromForm] List<IFormFile> attachments, CancellationToken cancellationToken)
+    {
+        if (UserId is not int userId) return Forbid();
+
+        CreateReferralIntakeDTO? request;
+        try { request = JsonSerializer.Deserialize<CreateReferralIntakeDTO>(referral, JsonSerializerOptions.Web); }
+        catch (JsonException) { request = null; }
+        if (request is null)
+        {
+            ModelState.AddModelError(nameof(referral), "Ongeldige verwijzingsgegevens.");
+            return ValidationProblem(ModelState);
         }
+
+        return CreateResponse(await service.CreateWithAttachmentsAsync(request, userId, attachments, cancellationToken));
+    }
+
+    /// <summary>Returns a page of open referrals. GPs see their own referrals.</summary>
+    [HttpGet("open")]
+    [Authorize(Roles = nameof(UserRole.Huisarts) + "," + nameof(UserRole.Ziekenhuismedewerker))]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [ProducesResponseType<IReadOnlyList<ReferralListItemDTO>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<IReadOnlyList<ReferralListItemDTO>>> GetOpen(
+        CancellationToken cancellationToken, [FromQuery, Range(1, int.MaxValue / 25)] int page = 1)
+    {
+        var ownerUserId = User.IsInRole(nameof(UserRole.Ziekenhuismedewerker)) ? null : UserId;
+        if (!User.IsInRole(nameof(UserRole.Ziekenhuismedewerker)) && ownerUserId is null) return Forbid();
+        return Ok(await service.GetOpenReferralsAsync(page, ownerUserId, cancellationToken));
+    }
+
+    /// <summary>Finds patients by surname. The search term stays in the request body.</summary>
+    [HttpPost("patient-lookup")]
+    [Authorize(Roles = nameof(UserRole.Huisarts))]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [ProducesResponseType<IReadOnlyList<ReferralPatientDTO>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<IReadOnlyList<ReferralPatientDTO>>> FindPatients(PatientLookupDTO request,
+        CancellationToken cancellationToken) =>
+        Ok(await service.FindPatientsByLastNameAsync(request.LastName, request.Offset, cancellationToken));
+
+    /// <summary>Returns the medication and allergy choices stored in the catalogue.</summary>
+    [HttpGet("options")]
+    [Authorize(Roles = nameof(UserRole.Huisarts))]
+    public async Task<ActionResult<ReferralOptionsDTO>> GetOptions(CancellationToken cancellationToken) =>
+        Ok(await service.GetOptionsAsync(cancellationToken));
+
+    /// <summary>Lists the specialisms in the treatment catalogue.</summary>
+    [HttpGet("/api/treatments/specialties")]
+    public async Task<ActionResult<IReadOnlyList<string>>> GetSpecialisms(CancellationToken cancellationToken) =>
+        Ok(await service.GetSpecialismsAsync(cancellationToken));
+
+    /// <summary>Lists treatment codes for the selected specialism.</summary>
+    [HttpGet("/api/treatments")]
+    public async Task<ActionResult<IReadOnlyList<TreatmentCodeDTO>>> GetTreatments(
+        [FromQuery, Required(ErrorMessage = "Kies een specialisme"), StringLength(100)] string specialism,
+        CancellationToken cancellationToken) =>
+        Ok(await service.GetTreatmentsAsync(specialism, cancellationToken));
+
+    private int? UserId => int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+
+    private ActionResult<CreatedReferralDTO> CreateResponse(CreateReferralResult result)
+    {
+        if (result.MissingGeneralPractitioner) return Forbid();
+        if (result.PatientDetailsMismatch)
+            return Problem(statusCode: StatusCodes.Status409Conflict,
+                title: "Het BSN hoort bij een patiënt met andere gegevens.");
+        if (result.Errors.Count > 0)
+            return BadRequest(new ValidationProblemDetails(result.Errors)
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Title = "Controleer de ingevulde gegevens"
+            });
+
+        return StatusCode(StatusCodes.Status201Created, result.Referral);
     }
 }

@@ -1,70 +1,121 @@
-import { referralRequest } from './referralRequest'
+import { isAxiosError } from 'axios'
+import api from './api'
+import type {
+  OpenReferral,
+  ReferralDraft,
+  ReferralOptions,
+  ReferralPatient,
+  ReferralSaveResult,
+} from '@/types/referrals'
 
-export type ReferralDraft = Record<
-  | 'specialty'
-  | 'treatmentCode'
-  | 'bsn'
-  | 'patientFirstName'
-  | 'patientNamePrefix'
-  | 'patientLastName'
-  | 'patientPostalCode'
-  | 'patientHouseNumber'
-  | 'patientPhoneNumber'
-  | 'patientEmailAddress'
-  | 'reasonForReferral'
-  | 'medicalInformation'
-  | 'medication'
-  | 'allergies'
-  | 'urgency',
-  string
->
+const requestOptions = { skipErrorRedirect: true, requiresAuth: true }
 
-export type SaveResult = { saved: true } | { saved: false; message: string; fields: string[] }
+function statusOf(error: unknown) {
+  if (!isAxiosError(error)) return undefined
+  return error.code === 'ERR_AUTH_REQUIRED' ? 401 : error.response?.status
+}
 
-/** Verstuurt patiëntgegevens uitsluitend in de POST-body. Geeft geen serverdetails door. */
+/** Verstuurt persoonsgegevens in de body en geeft alleen bekende foutmeldingen terug. */
 export async function createReferral(
   draft: ReferralDraft,
   attachments: File[] = [],
-): Promise<SaveResult> {
+): Promise<ReferralSaveResult> {
+  const fail = (message: string, fields: string[] = []): ReferralSaveResult => ({
+    saved: false,
+    message,
+    fields,
+  })
+
   try {
-    const form = new FormData()
-    form.append('referral', JSON.stringify(draft))
-    attachments.forEach((file) => form.append('attachments', file))
-    const response = await referralRequest(
-      attachments.length ? '/api/referrals/with-attachments' : '/api/referrals',
-      {
-        method: 'POST',
-        headers: attachments.length ? undefined : { 'Content-Type': 'application/json' },
-        body: attachments.length ? form : JSON.stringify(draft),
-      },
-    )
-    if (response.status === 201) return { saved: true }
-    if (response.status === 401)
-      return { saved: false, fields: [], message: 'Je sessie is verlopen. Log opnieuw in.' }
-    if (response.status === 403)
-      return { saved: false, fields: [], message: 'Alleen huisartsen mogen verwijzingen aanmaken.' }
-    if (response.status === 413)
-      return { saved: false, fields: ['attachments'], message: 'De bestanden zijn samen te groot.' }
-    if (response.status === 400) {
-      const data: unknown = await response.json()
-      const errors = data && typeof data === 'object' && 'errors' in data ? data.errors : null
-      const fields = errors && typeof errors === 'object' ? Object.keys(errors) : []
-      return { saved: false, message: 'Controleer de ingevulde gegevens.', fields }
+    let status: number
+    if (attachments.length) {
+      const form = new FormData()
+      form.append('referral', JSON.stringify(draft))
+      attachments.forEach((file) => form.append('attachments', file))
+      const response = await api.post('/api/referrals/with-attachments', form, {
+        ...requestOptions,
+        headers: { 'Content-Type': false },
+      })
+      status = response.status
+    } else {
+      const response = await api.post('/api/referrals', draft, requestOptions)
+      status = response.status
     }
-    return {
-      saved: false,
-      fields: [],
-      message:
-        response.status === 404
-          ? 'Verwijzingen aanmaken is in deze omgeving niet beschikbaar.'
-          : 'Opslaan is niet gelukt. Je invoer blijft in het formulier staan.',
-    }
-  } catch {
-    return {
-      saved: false,
-      fields: [],
-      message:
-        'Er kon geen bevestiging worden ontvangen. Controleer of de verwijzing is opgeslagen voordat je opnieuw verstuurt.',
+    return status === 201
+      ? { saved: true }
+      : fail('Opslaan is niet gelukt. Je invoer blijft in het formulier staan.')
+  } catch (error) {
+    switch (statusOf(error)) {
+      case 400: {
+        const errors = isAxiosError<{ errors?: Record<string, string[]> }>(error)
+          ? error.response?.data?.errors
+          : undefined
+        return fail('Controleer de ingevulde gegevens.', Object.keys(errors ?? {}))
+      }
+      case 401:
+        return fail('Je sessie is verlopen. Log opnieuw in.')
+      case 403:
+        return fail('Alleen huisartsen met een huisartsprofiel mogen verwijzingen aanmaken.')
+      case 404:
+        return fail('Verwijzingen aanmaken is in deze omgeving niet beschikbaar.')
+      case 409:
+        return fail(
+          'Dit BSN hoort al bij een patiënt met andere gegevens. Zoek de patiënt op achternaam en controleer de gegevens.',
+          ['bsn'],
+        )
+      case 413:
+        return fail('De bestanden zijn samen te groot.', ['attachments'])
+      case undefined:
+        return fail(
+          'Er kon geen bevestiging worden ontvangen. Controleer of de verwijzing is opgeslagen voordat je opnieuw verstuurt.',
+        )
+      default:
+        return fail('Opslaan is niet gelukt. Je invoer blijft in het formulier staan.')
     }
   }
+}
+
+/** Haalt een pagina op van de open verwijzingen die de ingelogde rol mag zien. */
+export async function getOpenReferrals(page: number): Promise<OpenReferral[]> {
+  try {
+    return (
+      await api.get<OpenReferral[]>('/api/referrals/open', {
+        ...requestOptions,
+        params: { page },
+      })
+    ).data
+  } catch (error) {
+    if (statusOf(error) === 401 || statusOf(error) === 403) {
+      throw new Error('Je hebt geen toegang tot de open verwijzingen.')
+    }
+    throw new Error('De open verwijzingen konden niet worden opgehaald.')
+  }
+}
+
+/** Houdt de zoekterm buiten de URL. */
+export async function findReferralPatients(
+  lastName: string,
+  signal: AbortSignal,
+  offset: number,
+): Promise<ReferralPatient[]> {
+  try {
+    return (
+      await api.post<ReferralPatient[]>(
+        '/api/referrals/patient-lookup',
+        { lastName, offset },
+        { ...requestOptions, signal },
+      )
+    ).data
+  } catch (error) {
+    if (statusOf(error) === 401 || statusOf(error) === 403) {
+      throw new Error('Patiënten zoeken is alleen beschikbaar voor ingelogde huisartsen.')
+    }
+    throw new Error('De patiëntgegevens konden niet worden opgehaald.')
+  }
+}
+
+/** Haalt de referentielijsten voor medicatie en allergieën uit de database. */
+export async function getReferralOptions(signal: AbortSignal): Promise<ReferralOptions> {
+  return (await api.get<ReferralOptions>('/api/referrals/options', { ...requestOptions, signal }))
+    .data
 }

@@ -7,14 +7,21 @@ namespace Server.Data.SeedData
     internal class TreatmentSeedData
     {
         /// <summary>Loads deterministic reference data so migrations track additions, corrections and removals.</summary>
-        public Treatment[] Read()
+        public static TreatmentCode[] Read()
         {
             using var stream = typeof(TreatmentSeedData).Assembly
                 .GetManifestResourceStream("Server.Data.SeedData.treatments.json")
                 ?? throw new InvalidOperationException("The embedded treatment catalogue is missing.");
 
-            return JsonSerializer.Deserialize<Treatment[]>(stream)
+            var catalogue = JsonSerializer.Deserialize<CatalogueRow[]>(stream)
                 ?? throw new InvalidOperationException("The embedded treatment catalogue is empty.");
+            return catalogue.Select(row => new TreatmentCode
+            {
+                Code = row.Code, Description = row.Description, Specialism = row.Specialty,
+                DurationInQuarters = row.DurationInQuarters, Cost = row.CostEuro
+            }).ToArray();
         }
+
+        private record CatalogueRow(string Code, string Description, string Specialty, int DurationInQuarters, decimal CostEuro);
     }
 }

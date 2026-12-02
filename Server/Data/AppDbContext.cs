@@ -1,6 +1,7 @@
 
 using Microsoft.EntityFrameworkCore;
 using Server.Data.Configurations;
+using Server.Data.SeedData;
 using Server.Models;
 
 namespace Server.Data
@@ -20,12 +21,15 @@ namespace Server.Data
         public DbSet<TreatmentCode> TreatmentCodes { get; set; }
         public DbSet<Availability> Availabilities { get; set; }
         public DbSet<RefreshToken> RefreshTokens { get; set; }
+        public DbSet<Attachment> Attachments { get; set; }
+        public DbSet<ReferralOption> ReferralOptions { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
 
             modelBuilder.ApplyConfiguration(new RefreshTokenConfiguration());
+            modelBuilder.ApplyConfiguration(new AttachmentConfiguration());
 
             // User configuratie: inloggen gaat op e-mailadres, dus die moet uniek zijn
             modelBuilder.Entity<User>(e =>
@@ -38,11 +42,37 @@ namespace Server.Data
             {
                 e.Property(t => t.Cost)
                     .HasPrecision(10, 2);
+                e.HasData(TreatmentSeedData.Read());
+            });
+
+            modelBuilder.Entity<ReferralOption>(e =>
+            {
+                e.HasKey(option => new { option.Category, option.Name });
+                e.Property(option => option.Category).HasMaxLength(20);
+                e.Property(option => option.Name).HasMaxLength(100);
+                e.HasData(
+                    new ReferralOption("Medication", "Amoxicilline"), new ReferralOption("Medication", "Ibuprofen"),
+                    new ReferralOption("Medication", "Metformine"), new ReferralOption("Medication", "Omeprazol"),
+                    new ReferralOption("Medication", "Paracetamol"), new ReferralOption("Allergy", "Amoxicilline"),
+                    new ReferralOption("Allergy", "Huisstofmijt"), new ReferralOption("Allergy", "Kippenei"),
+                    new ReferralOption("Allergy", "Koemelk"), new ReferralOption("Allergy", "Latex"),
+                    new ReferralOption("Allergy", "Pinda"), new ReferralOption("Allergy", "Sesamzaad"),
+                    new ReferralOption("Allergy", "Soja"));
             });
 
             // Patient relaties
             modelBuilder.Entity<Patient>(e =>
             {
+                e.HasIndex(p => p.Bsn).IsUnique();
+                e.HasIndex(p => p.LastName);
+                e.Property(p => p.Bsn).IsUnicode(false);
+                e.Property(p => p.FirstName).IsConcurrencyToken();
+                e.Property(p => p.NamePrefix).IsConcurrencyToken();
+                e.Property(p => p.LastName).IsConcurrencyToken();
+                e.Property(p => p.PostalCode).IsConcurrencyToken();
+                e.Property(p => p.HouseNumber).IsConcurrencyToken();
+                e.Property(p => p.PhoneNumber).IsConcurrencyToken();
+                e.Property(p => p.Email).IsConcurrencyToken();
                 // User - Patient (1-op-1)
                 e.HasOne(p => p.User)
                     .WithOne(u => u.PatientDetails)
@@ -84,6 +114,7 @@ namespace Server.Data
             // Referral relaties
             modelBuilder.Entity<Referral>(e =>
             {
+                e.HasIndex(r => new { r.Status, r.CreatedAt });
                 // Patient - Referral (1-op-veel)
                 e.HasOne(r => r.Patient)
                     .WithMany(p => p.Referrals)

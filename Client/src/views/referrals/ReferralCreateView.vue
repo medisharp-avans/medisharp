@@ -2,17 +2,18 @@
 // Formulierbasis voor AFS-01a. Invoer bestaat alleen zolang deze pagina geopend is.
 // Catalogus en opslaan gebruiken afzonderlijke API-services.
 import { reactive, ref, watch, onMounted, onUnmounted } from 'vue'
-import { getSpecialties, getTreatments, type TreatmentChoice } from '@/services/treatmentCatalog'
-import { createReferral } from '@/services/referrals'
-import { findReferralPatients, type ReferralPatient } from '@/services/referralPatients'
+import { getSpecialisms, getTreatments } from '@/services/treatmentCatalog'
+import { createReferral, findReferralPatients, getReferralOptions } from '@/services/referrals'
+import { referralFieldLabels, type ReferralPatient, type TreatmentCodeDTO } from '@/types/referrals'
 import { RouterLink } from 'vue-router'
 import BaseButton from '@/components/elements/BaseButton.vue'
-import ReferralFormField from '@/components/referrals/ReferralFormField.vue'
-import ReferralMedicalList from '@/components/referrals/ReferralMedicalList.vue'
-import { allergyOptions, medicationOptions } from '@/services/referralReferenceOptions'
+import BaseInput from '@/components/forms/BaseInput.vue'
+import BaseSelect from '@/components/forms/BaseSelect.vue'
+import BaseTextarea from '@/components/forms/BaseTextarea.vue'
+import SearchableMultiSelect from '@/components/forms/SearchableMultiSelect.vue'
 
 const draft = reactive({
-  specialty: '',
+  specialism: '',
   treatmentCode: '',
   bsn: '',
   patientFirstName: '',
@@ -142,23 +143,10 @@ const saving = ref(false)
 const saved = ref(false)
 const saveMessage = ref('')
 const invalidFields = ref<string[]>([])
-const fieldLabels: Record<string, string> = {
-  bsn: 'BSN',
-  patientFirstName: 'Voornaam',
-  patientNamePrefix: 'Tussenvoegsel',
-  patientLastName: 'Achternaam',
-  patientPostalCode: 'Postcode',
-  patientHouseNumber: 'Huisnummer',
-  patientPhoneNumber: 'Telefoonnummer',
-  patientEmailAddress: 'E-mailadres',
-  specialty: 'Specialisme',
-  treatmentCode: 'Behandeling',
-  reasonForReferral: 'Reden van verwijzing en vraagstelling aan de specialist',
-  medicalInformation: 'Relevante medische gegevens',
-  medication: 'Medicatie',
-  allergies: 'Allergieën',
-  urgency: 'Urgentie',
-  attachments: 'Bijlagen: controleer bestandstype, aantal en grootte',
+function fieldError(field: string) {
+  return invalidFields.value.includes(field)
+    ? `Controleer het veld ${referralFieldLabels[field]}.`
+    : undefined
 }
 /** Bewaart de invoer bij een fout en wist de patiëntgegevens na bevestigde opslag. */
 async function saveReferral() {
@@ -197,7 +185,7 @@ async function saveReferral() {
       })
     } else {
       saveMessage.value = result.message
-      invalidFields.value = result.fields.filter((key) => key in fieldLabels)
+      invalidFields.value = result.fields.filter((key) => key in referralFieldLabels)
     }
   } finally {
     saving.value = false
@@ -213,7 +201,7 @@ async function loadSpecialties() {
   loadingSpecialties.value = true
   specialtyError.value = ''
   try {
-    specialties.value = await getSpecialties(controller.signal)
+    specialties.value = await getSpecialisms(controller.signal)
   } catch {
     if (!controller.signal.aborted) {
       specialtyError.value = 'De specialismen konden niet worden geladen. Probeer het opnieuw.'
@@ -222,8 +210,26 @@ async function loadSpecialties() {
     loadingSpecialties.value = false
   }
 }
-onMounted(loadSpecialties)
-const treatments = ref<TreatmentChoice[]>([])
+const medicationOptions = ref<string[]>([])
+const allergyOptions = ref<string[]>([])
+const optionsError = ref('')
+async function loadOptions() {
+  optionsError.value = ''
+  try {
+    const options = await getReferralOptions(controller.signal)
+    medicationOptions.value = options.medication
+    allergyOptions.value = options.allergies
+  } catch {
+    if (!controller.signal.aborted) {
+      optionsError.value = 'De medicatie en allergieën konden niet worden geladen.'
+    }
+  }
+}
+onMounted(() => {
+  void loadSpecialties()
+  void loadOptions()
+})
+const treatments = ref<TreatmentCodeDTO[]>([])
 const loadingTreatments = ref(false)
 const treatmentError = ref('')
 let treatmentController: AbortController | undefined
@@ -235,12 +241,12 @@ async function loadTreatments() {
   treatments.value = []
   treatmentError.value = ''
   loadingTreatments.value = false
-  if (!draft.specialty) return
+  if (!draft.specialism) return
   const request = new AbortController()
   treatmentController = request
   loadingTreatments.value = true
   try {
-    const result = await getTreatments(draft.specialty, request.signal)
+    const result = await getTreatments(draft.specialism, request.signal)
     if (!request.signal.aborted) treatments.value = result
   } catch {
     if (!request.signal.aborted) {
@@ -250,15 +256,13 @@ async function loadTreatments() {
     if (!request.signal.aborted) loadingTreatments.value = false
   }
 }
-watch(() => draft.specialty, loadTreatments, { flush: 'sync' })
+watch(() => draft.specialism, loadTreatments, { flush: 'sync' })
 onUnmounted(() => {
   controller.abort()
   treatmentController?.abort()
 })
 
 const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4 sm:p-6'
-const selectClasses =
-  'block w-full min-w-0 rounded-xl border border-gray-500 bg-white px-3 py-2.5 text-base leading-6 text-gray-900 shadow-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-gray-100 disabled:text-gray-600'
 </script>
 
 <template>
@@ -304,7 +308,9 @@ const selectClasses =
       >
         <p>{{ saveMessage }}</p>
         <ul v-if="invalidFields.length" class="mt-2 list-disc pl-5">
-          <li v-for="field in invalidFields" :key="field">Controleer: {{ fieldLabels[field] }}</li>
+          <li v-for="field in invalidFields" :key="field">
+            Controleer: {{ referralFieldLabels[field] }}
+          </li>
         </ul>
       </div>
       <fieldset :disabled="saving" :aria-busy="saving" class="min-w-0 space-y-6">
@@ -316,14 +322,14 @@ const selectClasses =
         <fieldset :class="fieldsetClasses">
           <legend class="px-2 text-lg font-semibold">Patiëntgegevens</legend>
           <div class="space-y-2">
-            <ReferralFormField
+            <BaseInput
               id="patient-last-name-search"
               v-model="lastNameQuery"
               label="Bestaande patiënt zoeken op achternaam"
               type="search"
               :maxlength="200"
-              :required="false"
               @keydown.enter.prevent="lookupPatient()"
+              autocomplete="off"
             />
             <BaseButton
               id="patient-lookup"
@@ -356,66 +362,81 @@ const selectClasses =
             </BaseButton>
           </div>
           <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
-            <ReferralFormField
+            <BaseInput
               id="patient-first-name"
               v-model="draft.patientFirstName"
               label="Voornaam"
-              :invalid="invalidFields.includes('patientFirstName')"
+              :error="fieldError('patientFirstName')"
               :maxlength="200"
+              autocomplete="off"
+              required
             />
-            <ReferralFormField
+            <BaseInput
               id="patient-name-prefix"
               v-model="draft.patientNamePrefix"
               label="Tussenvoegsel (optioneel)"
-              :invalid="invalidFields.includes('patientNamePrefix')"
+              :error="fieldError('patientNamePrefix')"
               :maxlength="200"
-              :required="false"
+              autocomplete="off"
             />
-            <ReferralFormField
+            <BaseInput
               id="patient-last-name"
               v-model="draft.patientLastName"
               label="Achternaam"
-              :invalid="invalidFields.includes('patientLastName')"
+              :error="fieldError('patientLastName')"
               :maxlength="200"
+              autocomplete="off"
+              required
             />
-            <ReferralFormField
+            <BaseInput
               id="patient-bsn"
               v-model="draft.bsn"
               label="BSN"
               inputmode="numeric"
               :maxlength="9"
               hint="Neem alle cijfers over, inclusief eventuele nullen aan het begin."
-              :invalid="invalidFields.includes('bsn')"
+              :error="fieldError('bsn')"
+              autocomplete="off"
+              required
             />
-            <ReferralFormField
+            <BaseInput
               id="patient-postal-code"
               v-model="draft.patientPostalCode"
               label="Postcode"
               hint="Bijvoorbeeld 1234 AB."
-              :invalid="invalidFields.includes('patientPostalCode')"
+              :error="fieldError('patientPostalCode')"
               :maxlength="12"
+              autocomplete="off"
+              required
             />
-            <ReferralFormField
+            <BaseInput
               id="patient-house-number"
               v-model="draft.patientHouseNumber"
               label="Huisnummer"
               hint="Voeg een eventuele toevoeging toe, bijvoorbeeld 12A."
               :maxlength="20"
+              :error="fieldError('patientHouseNumber')"
+              autocomplete="off"
+              required
             />
-            <ReferralFormField
+            <BaseInput
               id="patient-phone"
               v-model="draft.patientPhoneNumber"
               label="Telefoonnummer (optioneel)"
               type="tel"
               :maxlength="32"
-              :required="false"
+              :error="fieldError('patientPhoneNumber')"
+              autocomplete="off"
             />
-            <ReferralFormField
+            <BaseInput
               id="patient-email"
               v-model="draft.patientEmailAddress"
               label="E-mailadres"
               type="email"
               :maxlength="254"
+              :error="fieldError('patientEmailAddress')"
+              autocomplete="off"
+              required
             />
           </div>
         </fieldset>
@@ -424,46 +445,31 @@ const selectClasses =
           <legend class="px-2 text-lg font-semibold">Verwijzing</legend>
           <div class="space-y-5">
             <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
-              <div class="min-w-0">
-                <label for="referral-specialty" class="mb-2 block text-sm font-medium"
-                  >Specialisme</label
-                >
-                <select
-                  id="referral-specialty"
-                  v-model="draft.specialty"
-                  :class="selectClasses"
-                  aria-describedby="specialty-status"
-                  :disabled="loadingSpecialties || specialties.length === 0"
-                  required
-                >
-                  <option value="" disabled>Specialisme kiezen</option>
-                  <option v-for="specialty in specialties" :key="specialty" :value="specialty">
-                    {{ specialty }}
-                  </option>
-                </select>
-              </div>
-              <div class="min-w-0">
-                <label for="referral-treatment" class="mb-2 block text-sm font-medium">
-                  Behandeling en behandelcode
-                </label>
-                <select
-                  id="referral-treatment"
-                  v-model="draft.treatmentCode"
-                  :class="selectClasses"
-                  aria-describedby="treatment-choice-hint"
-                  :disabled="loadingTreatments || treatments.length === 0"
-                  required
-                >
-                  <option value="" disabled>Behandeling kiezen</option>
-                  <option
-                    v-for="treatment in treatments"
-                    :key="treatment.code"
-                    :value="treatment.code"
-                  >
-                    {{ treatment.description }} — {{ treatment.code }}
-                  </option>
-                </select>
-              </div>
+              <BaseSelect
+                id="referral-specialty"
+                v-model="draft.specialism"
+                label="Specialisme"
+                placeholder="Specialisme kiezen"
+                :options="specialties"
+                :disabled="loadingSpecialties || specialties.length === 0"
+                :error="fieldError('specialism')"
+                required
+              />
+              <BaseSelect
+                id="referral-treatment"
+                v-model="draft.treatmentCode"
+                label="Behandeling en behandelcode"
+                placeholder="Behandeling kiezen"
+                :options="
+                  treatments.map((treatment) => ({
+                    value: treatment.code,
+                    label: `${treatment.description} — ${treatment.code}`,
+                  }))
+                "
+                :disabled="loadingTreatments || treatments.length === 0"
+                :error="fieldError('treatmentCode')"
+                required
+              />
             </div>
             <div id="specialty-status" role="status" class="text-sm text-gray-700">
               <p v-if="loadingSpecialties">Specialismen laden…</p>
@@ -478,7 +484,7 @@ const selectClasses =
               </p>
             </div>
             <div id="treatment-choice-hint" role="status" class="text-sm text-gray-600">
-              <p v-if="!draft.specialty">Kies eerst een specialisme.</p>
+              <p v-if="!draft.specialism">Kies eerst een specialisme.</p>
               <p v-else-if="loadingTreatments">Behandelingen laden…</p>
               <template v-else-if="treatmentError">
                 <p>{{ treatmentError }}</p>
@@ -491,46 +497,48 @@ const selectClasses =
               </p>
             </div>
             <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
-              <ReferralFormField
+              <BaseTextarea
                 id="referral-reason"
                 v-model="draft.reasonForReferral"
                 class="sm:col-span-2"
                 label="Reden van verwijzing en vraagstelling aan de specialist"
                 hint="Beschrijf waarom je verwijst en welke vraag je aan de specialist stelt."
-                multiline
                 :rows="5"
+                :error="fieldError('reasonForReferral')"
+                autocomplete="off"
+                required
               />
-              <div>
-                <label for="referral-urgency" class="mb-2 block text-sm font-medium"
-                  >Urgentie</label
-                >
-                <select
-                  id="referral-urgency"
-                  v-model="draft.urgency"
-                  name="urgency"
-                  :class="selectClasses"
-                  required
-                >
-                  <option value="Regular">Regulier</option>
-                </select>
-              </div>
+              <BaseSelect
+                id="referral-urgency"
+                v-model="draft.urgency"
+                label="Urgentie"
+                :options="[{ value: 'Regular', label: 'Regulier' }]"
+                :error="fieldError('urgency')"
+                required
+              />
             </div>
           </div>
         </fieldset>
 
         <fieldset :class="fieldsetClasses">
           <legend class="px-2 text-lg font-semibold">Medische informatie</legend>
+          <div v-if="optionsError" class="mb-3 space-y-2" role="status">
+            <p>{{ optionsError }}</p>
+            <BaseButton variant="secondary" @click="loadOptions">Opnieuw proberen</BaseButton>
+          </div>
           <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
-            <ReferralFormField
+            <BaseTextarea
               id="referral-medical-information"
               v-model="draft.medicalInformation"
               class="sm:col-span-2"
               label="Relevante medische gegevens"
               hint="Neem alleen gegevens op die voor deze verwijzing relevant zijn."
-              multiline
               :rows="4"
+              :error="fieldError('medicalInformation')"
+              autocomplete="off"
+              required
             />
-            <ReferralMedicalList
+            <SearchableMultiSelect
               id="referral-medication"
               v-model="draft.medication"
               label="Medicatie"
@@ -538,7 +546,7 @@ const selectClasses =
               none-label="Geen medicatie"
               unknown-label="Onbekend"
             />
-            <ReferralMedicalList
+            <SearchableMultiSelect
               id="referral-allergies"
               v-model="draft.allergies"
               label="Allergieën"
@@ -583,11 +591,9 @@ const selectClasses =
           >
             Annuleren
           </RouterLink>
-          <BaseButton
-            type="submit"
-            :disabled="saving || lookingUpPatient || loadingTreatments || !draft.treatmentCode"
-            >{{ saving ? 'Bezig met opslaan…' : 'Verwijzing opslaan' }}</BaseButton
-          >
+          <BaseButton type="submit" :disabled="saving || lookingUpPatient || loadingTreatments">{{
+            saving ? 'Bezig met opslaan…' : 'Verwijzing opslaan'
+          }}</BaseButton>
         </div>
       </fieldset>
     </form>

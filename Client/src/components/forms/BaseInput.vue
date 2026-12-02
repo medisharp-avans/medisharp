@@ -20,6 +20,7 @@ defineProps<{
   id?: string
   /** Validation message shown below the input. */
   error?: string
+  hint?: string
 }>()
 
 // The value of the input, connected to the parent through v-model.
@@ -27,7 +28,13 @@ const model = defineModel<T>({ required: true })
 </script>
 
 <template>
-  <BaseField :id="id" v-slot="{ controlAttrs, controlClass }" :label="label" :error="error">
+  <BaseField
+    :id="id"
+    v-slot="{ controlAttrs, controlClass }"
+    :label="label"
+    :error="error"
+    :hint="hint"
+  >
     <!-- $attrs comes last, so the parent can override the default attributes. -->
     <input
       v-model="model"

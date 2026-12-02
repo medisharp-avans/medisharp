@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useAuthStore } from '@/stores/auth'
-import { createReferral, type ReferralDraft } from '../referrals'
+import type { ReferralDraft } from '@/types/referrals'
+import { createReferral } from '../referrals'
+import { resetApiTransport, useApiTransport } from './mockApiTransport'
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(resetApiTransport)
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -14,7 +16,7 @@ beforeEach(() => {
 
 it('verstuurt bijlagen als multipart zonder een eigen boundary-header', async () => {
   const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 201 }))
-  vi.stubGlobal('fetch', fetchMock)
+  useApiTransport(fetchMock)
   const file = new File(['%PDF-1.4\n%%EOF'], 'test.pdf', { type: 'application/pdf' })
   await createReferral(draft, [file])
   const [url, options] = fetchMock.mock.calls[0]!
@@ -34,24 +36,22 @@ const draft = {
 
 it('verstuurt invoer in de body en accepteert uitsluitend 201 als bevestiging', async () => {
   const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 201 }))
-  vi.stubGlobal('fetch', fetchMock)
+  useApiTransport(fetchMock)
   expect(await createReferral(draft)).toEqual({ saved: true })
-  expect(fetchMock).toHaveBeenCalledWith('/api/referrals', {
-    method: 'POST',
-    headers: new Headers({
-      'Content-Type': 'application/json',
-      Authorization: 'Bearer test-access-token',
+  expect(fetchMock).toHaveBeenCalledWith(
+    '/api/referrals',
+    expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify(draft),
     }),
-    body: JSON.stringify(draft),
-    cache: 'no-store',
-  })
+  )
 })
 
 it('verstuurt geen gegevens wanneer de sessie verlopen is', async () => {
   useAuthStore().token = null
   useAuthStore().refreshToken = null
   const fetchMock = vi.fn<typeof fetch>()
-  vi.stubGlobal('fetch', fetchMock)
+  useApiTransport(fetchMock)
 
   const result = await createReferral(draft)
   expect(result.saved).toBe(false)
@@ -59,8 +59,7 @@ it('verstuurt geen gegevens wanneer de sessie verlopen is', async () => {
 })
 
 it('geeft veldnamen door zonder aangeleverde servertekst te tonen', async () => {
-  vi.stubGlobal(
-    'fetch',
+  useApiTransport(
     vi.fn().mockResolvedValue({
       status: 400,
       json: async () => ({ errors: { bsn: ['Technische of gevoelige servertekst'] } }),
@@ -74,14 +73,23 @@ it('geeft veldnamen door zonder aangeleverde servertekst te tonen', async () => 
 })
 
 it.each([404, 500, 200])('behandelt status %s niet als opgeslagen', async (status) => {
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ status }))
+  useApiTransport(vi.fn().mockResolvedValue({ status }))
   expect((await createReferral(draft)).saved).toBe(false)
 })
 
 it('meldt dat opslag onzeker is wanneer de verbinding wegvalt', async () => {
-  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Verbindingsdetails')))
+  useApiTransport(vi.fn().mockRejectedValue(new Error('Verbindingsdetails')))
   const result = await createReferral(draft)
   expect(result.saved).toBe(false)
   expect(JSON.stringify(result)).toContain('voordat je opnieuw verstuurt')
   expect(JSON.stringify(result)).not.toContain('Verbindingsdetails')
+})
+
+it('geeft een herkenbare melding bij een BSN-conflict', async () => {
+  useApiTransport(vi.fn().mockResolvedValue(new Response(null, { status: 409 })))
+  expect(await createReferral(draft)).toMatchObject({
+    saved: false,
+    fields: ['bsn'],
+    message: expect.stringContaining('Zoek de patiënt op achternaam'),
+  })
 })

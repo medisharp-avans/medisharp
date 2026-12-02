@@ -28,7 +28,6 @@ namespace Server.Models
         public Specialist? PreferredSpecialist { get; set; }
 
         [Required]
-        [StringLength(500)]
         public string Reason { get; set; } = string.Empty;
 
         [StringLength(1000)]
@@ -49,5 +48,10 @@ namespace Server.Models
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
         public Appointment? Appointment { get; set; }
+
+        public string? Medication { get; set; }
+        public string? MedicalInformation { get; set; }
+        public string? Allergies { get; set; }
+        public ICollection<Attachment> Attachments { get; } = new List<Attachment>();
     }
 }
