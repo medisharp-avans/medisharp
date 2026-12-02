@@ -197,7 +197,7 @@ The end-to-end tests use the API on <https://localhost:5071> (launch profile `Te
 You can build and run the full production stack on your machine before you deploy:
 
 ```sh
-# create .env.prod first, see section 3.2
+# copy .env.prod.example to .env.prod and fill it in first, see section 3.2
 docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 ```
 
@@ -358,13 +358,14 @@ ACCEPTANCE_PASSWORD=<at least 12 characters, not used anywhere else>
 
 All accounts share the password. `{role}` becomes:
 
-| Role                | `{role}`              |
-| ------------------- | --------------------- |
-| Patiënt             | `patient`             |
-| Specialist          | `specialist`          |
-| Huisarts            | `huisarts`            |
-| Administratiebeheer | `administratiebeheer` |
-| Systeembeheerder    | `systeembeheerder`    |
+| Role                 | `{role}`               |
+| -------------------- | ---------------------- |
+| Patiënt              | `patient`              |
+| Specialist           | `specialist`           |
+| Huisarts             | `huisarts`             |
+| Ziekenhuismedewerker | `ziekenhuismedewerker` |
+| Administratiebeheer  | `administratiebeheer`  |
+| Systeembeheerder     | `systeembeheerder`     |
 
 Use a real mailbox that the testers can read (plus-addressing delivers every account to the same inbox): once two-step login is active, every login sends a code to that address. Changing `ACCEPTANCE_PASSWORD` changes the passwords on the next start. If a value is missing or wrong, the server starts without the accounts and logs an error. Do not change the template later: the old accounts stay in the database.
 
@@ -422,16 +423,10 @@ Used for test, staging and production on Dokploy, and locally to test the produc
 | `ACCEPTANCE_EMAIL_TEMPLATE` | No    | empty                                        | Staging only: email address of the acceptance accounts, with `{role}` (section 2.8).                   |
 | `ACCEPTANCE_PASSWORD`    | No       | empty                                        | Staging only: password of the acceptance accounts (section 2.8).                                      |
 | `CLIENT_PORT`            | **Yes**  | none, the deploy stops if it is missing      | Port on the host for the website: `8092` on test, `8091` on staging, `8090` on production, `8080` locally.            |
+| `SMTP_USERNAME`          | **Yes**  | none, the deploy stops if it is missing      | Full email address of the mailbox that sends the login codes (also the sender).                       |
+| `SMTP_PASSWORD`          | **Yes**  | none, the deploy stops if it is missing      | Password of that mailbox.                                                                             |
 
-Example `.env.prod` for running locally:
-
-```env
-MSSQL_SA_PASSWORD=ChangeMe-Use-A-Long-Random-Password-123!
-MSSQL_DB_NAME=Medisharp
-JWT_KEY=<output of: openssl rand -base64 48>
-ASPNETCORE_ENVIRONMENT=Production
-CLIENT_PORT=8080
-```
+For running locally, copy `.env.prod.example` to `.env.prod` and fill in the values. It runs as `Staging`, so the acceptance accounts are created and you can log in (see 1.8).
 
 ### 3.3 Password rules
 
