@@ -1,6 +1,8 @@
 ﻿using Server.Exceptions;
 using Server.Models;
 using Server.Models.DTO.Requests;
+using Server.Models.DTO.Responses;
+using Server.Models.Enums;
 using Server.Repositories.InterFaces;
 using Server.Services.InterFaces;
 
@@ -15,6 +17,18 @@ namespace Server.Services
         private readonly IPlanningRepository _planningRepository;
         private readonly IPlanningService _planningService;
         private readonly ICalculateService _calculateService;
+        private readonly TimeProvider _timeProvider;
+
+        private static readonly TimeZoneInfo DutchTimeZone =
+            TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam");
+
+        /// <summary>A patient who cancels less than this before the start pays the costs (interview 2, 14:45).</summary>
+        private static readonly TimeSpan FreeCancellationPeriod = TimeSpan.FromHours(24);
+
+        /// <summary>Default period of the overview: from 30 days ago until 90 days from today.</summary>
+        private const int OverviewDaysBack = 30;
+        private const int OverviewDaysAhead = 90;
+        private const int MaxOverviewDays = 366;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="AppointmentService"/> class.
@@ -23,16 +37,135 @@ namespace Server.Services
         /// <param name="planningService">The service responsible for finding an available specialist and time slot.</param>
         /// <param name="planningRepository">The repository used to retrieve patients and check specialist availability.</param>
         /// <param name="calculateService">The service used to calculate appointment end times.</param>
+        /// <param name="timeProvider">The clock; <see cref="TimeProvider.System"/> when omitted. Tests pass a fixed clock.</param>
         public AppointmentService(
             IAppointmentRepository repository,
             IPlanningService planningService,
             IPlanningRepository planningRepository,
-            ICalculateService calculateService)
+            ICalculateService calculateService,
+            TimeProvider? timeProvider = null)
         {
             _repository = repository;
             _planningService = planningService;
             _planningRepository = planningRepository;
             _calculateService = calculateService;
+            _timeProvider = timeProvider ?? TimeProvider.System;
+        }
+
+        /// <summary>The current time in Dutch local time, the same time zone as the appointment times.</summary>
+        private DateTime DutchNow =>
+            TimeZoneInfo.ConvertTimeFromUtc(_timeProvider.GetUtcNow().UtcDateTime, DutchTimeZone);
+
+        /// <inheritdoc />
+        public async Task<List<AppointmentOverviewItemDTO>> GetAppointmentsAsync(int userId, UserRole role, DateTime? from, DateTime? to)
+        {
+            var now = DutchNow;
+            var periodStart = from ?? now.Date.AddDays(-OverviewDaysBack);
+            var periodEnd = to ?? now.Date.AddDays(OverviewDaysAhead + 1);
+
+            if (periodEnd <= periodStart)
+                throw new ArgumentException("De einddatum moet na de begindatum liggen.");
+            if ((periodEnd - periodStart).TotalDays > MaxOverviewDays)
+                throw new ArgumentException("Kies een periode van maximaal een jaar.");
+
+            var (patientId, specialistId) = await GetOwnerFilterAsync(userId, role);
+            var items = await _repository.GetOverviewAsync(patientId, specialistId, periodStart, periodEnd);
+
+            return items
+                .Select(item =>
+                {
+                    var canChange = item.Status == nameof(AppointmentStatus.Ingepland) && item.StartTime > now;
+                    return item with
+                    {
+                        CanCancel = canChange,
+                        CanReschedule = canChange && role != UserRole.Patient,
+                        CancellationIsLate = canChange && IsLateCancellation(role, item.StartTime, now)
+                    };
+                })
+                .ToList();
+        }
+
+        /// <inheritdoc />
+        public async Task<CancelAppointmentResultDTO> CancelAppointmentAsync(int appointmentId, int userId, UserRole role, bool confirmLateCancellation)
+        {
+            EnsureRoleMayManageAppointments(role, "U mag geen afspraken annuleren.");
+
+            var appointment = await _repository.GetForChangeAsync(appointmentId)
+                ?? throw new KeyNotFoundException("De afspraak bestaat niet.");
+
+            // Ownership is checked before the state, so a patient cannot find out anything about someone else's appointment.
+            await EnsureUserOwnsAppointmentAsync(appointment, userId, role, "U mag deze afspraak niet annuleren.");
+
+            var now = DutchNow;
+            EnsureAppointmentCanBeChanged(appointment, now, "geannuleerd");
+
+            var isLate = IsLateCancellation(role, appointment.StartTime, now);
+            if (isLate && !confirmLateCancellation)
+                throw new LateCancellationConfirmationRequiredException(
+                    "Deze afspraak begint binnen 24 uur. Als u nu annuleert, komen de kosten van de afspraak voor uw eigen rekening. " +
+                    "Bevestig de annulering om door te gaan.");
+
+            // "TeLaatGeannuleerd" is the label DEC-04 uses to send the bill to the patient instead of the insurer (AC-DEC-04_3).
+            appointment.Status = isLate ? AppointmentStatus.TeLaatGeannuleerd : AppointmentStatus.Geannuleerd;
+
+            await _repository.SaveCancellationAsync(appointment);
+
+            return new CancelAppointmentResultDTO(appointment.Id, appointment.Status.ToString(), isLate);
+        }
+
+        /// <summary>A cancellation is late when a patient cancels less than 24 hours before the start. Others never pay.</summary>
+        private static bool IsLateCancellation(UserRole role, DateTime start, DateTime now) =>
+            role == UserRole.Patient && start - now < FreeCancellationPeriod;
+
+        /// <summary>Only patients, specialists and hospital employees manage appointments; GPs and system administrators do not.</summary>
+        private static void EnsureRoleMayManageAppointments(UserRole role, string message)
+        {
+            if (role is not (UserRole.Patient or UserRole.Specialist or UserRole.Ziekenhuismedewerker))
+                throw new UnauthorizedAccessException(message);
+        }
+
+        /// <summary>
+        /// Which appointments the user may see: a patient their own, a specialist their own, an employee all of them.
+        /// </summary>
+        private async Task<(int? PatientId, int? SpecialistId)> GetOwnerFilterAsync(int userId, UserRole role)
+        {
+            EnsureRoleMayManageAppointments(role, "U mag geen afspraken inzien.");
+
+            return role switch
+            {
+                UserRole.Patient => (await _repository.GetPatientIdByUserIdAsync(userId)
+                    ?? throw new UnauthorizedAccessException("Er is geen patiënt gekoppeld aan dit account."), null),
+                UserRole.Specialist => (null, (await _planningRepository.GetSpecialistAsync(userId))?.Id
+                    ?? throw new UnauthorizedAccessException("Er is geen specialist gekoppeld aan dit account.")),
+                _ => (null, null)
+            };
+        }
+
+        /// <summary>A patient and a specialist may only change their own appointments; a hospital employee every appointment.</summary>
+        private async Task EnsureUserOwnsAppointmentAsync(Appointment appointment, int userId, UserRole role, string message)
+        {
+            var isOwner = role switch
+            {
+                UserRole.Patient => await _repository.GetPatientIdByUserIdAsync(userId) == appointment.PatientId,
+                UserRole.Specialist => (await _planningRepository.GetSpecialistAsync(userId))?.Id == appointment.SpecialistId,
+                _ => true
+            };
+
+            if (!isOwner)
+                throw new UnauthorizedAccessException(message);
+        }
+
+        /// <summary>Only planned appointments that have not started yet can be cancelled or rescheduled.</summary>
+        private static void EnsureAppointmentCanBeChanged(Appointment appointment, DateTime now, string action)
+        {
+            if (appointment.Status is AppointmentStatus.Geannuleerd or AppointmentStatus.TeLaatGeannuleerd)
+                throw new AppointmentNotChangeableException("Deze afspraak is al geannuleerd.");
+
+            if (appointment.Status != AppointmentStatus.Ingepland)
+                throw new AppointmentNotChangeableException($"Deze afspraak kan niet meer worden {action}.");
+
+            if (appointment.StartTime <= now)
+                throw new AppointmentNotChangeableException($"Een afspraak die al begonnen of geweest is, kan niet worden {action}.");
         }
 
         /// <inheritdoc />

@@ -1,6 +1,8 @@
 ﻿
 using Server.Models;
 using Server.Models.DTO.Requests;
+using Server.Models.DTO.Responses;
+using Server.Models.Enums;
 
 namespace Server.Services.InterFaces
 {
@@ -29,5 +31,35 @@ namespace Server.Services.InterFaces
         /// <param name="dto">The request containing the patient, specialist, appointment time and referral details.</param>
         /// <returns>The newly created <see cref="Appointment"/> entity.</returns>
         Task<Appointment> CreateManualAppointment(CreateAppointmentWithReferralRequestDTO dto);
+
+        /// <summary>
+        /// Retrieves the appointments the user may see: a patient their own, a specialist their own,
+        /// a hospital employee all of them. Each row says whether the user may cancel or reschedule it now.
+        /// </summary>
+        /// <param name="userId">The id of the logged-in user.</param>
+        /// <param name="role">The role of the logged-in user.</param>
+        /// <param name="from">Start of the period (Dutch local time); default 30 days ago.</param>
+        /// <param name="to">End of the period (Dutch local time, exclusive); default 90 days from today.</param>
+        /// <returns>The appointments in the period, sorted by start time.</returns>
+        /// <exception cref="UnauthorizedAccessException">The role may not see appointments (huisarts, systeembeheerder).</exception>
+        /// <exception cref="ArgumentException">The period ends before it starts or is longer than one year.</exception>
+        Task<List<AppointmentOverviewItemDTO>> GetAppointmentsAsync(int userId, UserRole role, DateTime? from, DateTime? to);
+
+        /// <summary>
+        /// Cancels an appointment (AFS-04a). A hospital employee may cancel every appointment, a specialist and a patient only their own.
+        /// Appointments that already started or are no longer planned cannot be cancelled.
+        /// When a patient cancels less than 24 hours before the start, they have to confirm first;
+        /// the appointment then becomes "TeLaatGeannuleerd" and the costs are invoiced to the patient.
+        /// </summary>
+        /// <param name="appointmentId">The appointment to cancel.</param>
+        /// <param name="userId">The id of the logged-in user.</param>
+        /// <param name="role">The role of the logged-in user.</param>
+        /// <param name="confirmLateCancellation">The patient confirmed that a late cancellation costs them money.</param>
+        /// <returns>The new status and whether an invoice was created.</returns>
+        /// <exception cref="KeyNotFoundException">The appointment does not exist.</exception>
+        /// <exception cref="UnauthorizedAccessException">The user may not cancel this appointment.</exception>
+        /// <exception cref="Exceptions.AppointmentNotChangeableException">The appointment already started or is not planned any more.</exception>
+        /// <exception cref="Exceptions.LateCancellationConfirmationRequiredException">A patient cancels within 24 hours without confirming.</exception>
+        Task<CancelAppointmentResultDTO> CancelAppointmentAsync(int appointmentId, int userId, UserRole role, bool confirmLateCancellation);
     }
 }

@@ -4,6 +4,7 @@ using Server.Data;
 using Server.Exceptions;
 using Server.Models;
 using Server.Models.DTO.Requests;
+using Server.Models.DTO.Responses;
 using Server.Models.Enums;
 using Server.Repositories.InterFaces;
 
@@ -74,6 +75,64 @@ namespace Server.Repositories
             }
 
             return appointment;
+        }
+
+        /// <inheritdoc />
+        public Task<Appointment?> GetForChangeAsync(int id) =>
+            _context.Appointments
+                .Include(a => a.Referral)
+                    .ThenInclude(r => r!.TreatmentCodeDetails)
+                .FirstOrDefaultAsync(a => a.Id == id);
+
+        /// <inheritdoc />
+        public Task<int?> GetPatientIdByUserIdAsync(int userId) =>
+            _context.Patients
+                .Where(p => p.UserId == userId)
+                .Select(p => (int?)p.Id)
+                .FirstOrDefaultAsync();
+
+        /// <inheritdoc />
+        public Task<List<AppointmentOverviewItemDTO>> GetOverviewAsync(int? patientId, int? specialistId, DateTime from, DateTime to)
+        {
+            var query = _context.Appointments.AsNoTracking()
+                .Where(a => a.StartTime >= from && a.StartTime < to);
+
+            if (patientId.HasValue)
+                query = query.Where(a => a.PatientId == patientId.Value);
+
+            if (specialistId.HasValue)
+                query = query.Where(a => a.SpecialistId == specialistId.Value);
+
+            return query
+                .OrderBy(a => a.StartTime)
+                .ThenBy(a => a.Id)
+                .Select(a => new AppointmentOverviewItemDTO
+                {
+                    Id = a.Id,
+                    StartTime = a.StartTime,
+                    EndTime = a.EndTime,
+                    Status = a.Status.ToString(),
+                    PatientName = a.Patient.User.FullName,
+                    SpecialistName = a.Specialist.User.FullName,
+                    Specialism = a.Specialist.Specialism.ToString(),
+                    Treatment = a.Referral != null ? a.Referral.TreatmentCodeDetails.Description : null
+                })
+                .ToListAsync();
+        }
+
+        /// <inheritdoc />
+        public async Task SaveCancellationAsync(Appointment appointment)
+        {
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch
+            {
+                // Nothing was saved; forget the half-done changes, so the context can be used again.
+                _context.ChangeTracker.Clear();
+                throw;
+            }
         }
 
         private static bool IsUniqueViolation(DbUpdateException ex) =>

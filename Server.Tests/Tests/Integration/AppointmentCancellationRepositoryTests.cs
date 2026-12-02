@@ -166,7 +166,7 @@ namespace Server.Tests.Tests.Integration
         public async Task GetPatientIdByUserId_UserWithoutPatient_ReturnsNull()
         {
             var userId = Convert.ToInt32((await TestDatabase.QueryAsync(
-                "SELECT Id FROM Users WHERE Email = 'medewerker.a@test.nl'")).Rows[0][0]);
+                "SELECT Id FROM Users WHERE Email = 'devries@test.nl'")).Rows[0][0]);
 
             Assert.IsNull(await _sut.GetPatientIdByUserIdAsync(userId));
         }

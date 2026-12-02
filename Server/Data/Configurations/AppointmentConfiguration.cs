@@ -42,11 +42,16 @@ namespace Server.Data.Configurations
                 "CK_Appointments_EndTime",
                 "[EndTime] > [StartTime]"));
 
+            // Two planned appointments can never start at the same time with the same specialist.
+            // Cancelled appointments are left out, so their time slot can be booked again (AC-AFS-04a_1).
             builder.HasIndex(a => new { a.SpecialistId, a.StartTime })
-                .IsUnique();
+                .IsUnique()
+                .HasFilter("[Status] <> N'Geannuleerd' AND [Status] <> N'TeLaatGeannuleerd'");
 
+            // A fixed length instead of nvarchar(max), because the filtered unique index above reads this column.
             builder.Property(a => a.Status)
                 .IsRequired()
+                .HasMaxLength(30)
                 .HasConversion<string>();
         }
     }
