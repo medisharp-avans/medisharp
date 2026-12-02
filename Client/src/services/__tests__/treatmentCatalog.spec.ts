@@ -7,7 +7,7 @@ beforeEach(() => setActivePinia(createPinia()))
 afterEach(resetApiTransport)
 
 it('haalt de specialismen op via de bestaande API-client', async () => {
-  const request = vi.fn().mockResolvedValue(new Response(JSON.stringify(['KNO'])))
+  const request = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(['KNO'])))
   useApiTransport(request)
   expect(await getSpecialisms()).toEqual(['KNO'])
   expect(request).toHaveBeenCalledWith(
@@ -21,7 +21,7 @@ it('haalt codes voor het gekozen specialisme op en behoudt verschillende codes m
     { code: 'Z0005', description: 'Consult oren', durationInQuarters: 3 },
     { code: 'Z0072', description: 'Consult oren', durationInQuarters: 4 },
   ]
-  const request = vi.fn().mockResolvedValue(new Response(JSON.stringify(choices)))
+  const request = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(choices)))
   useApiTransport(request)
   const signal = new AbortController().signal
   expect(await getTreatments('KNO', signal)).toEqual(choices)
@@ -32,6 +32,6 @@ it('haalt codes voor het gekozen specialisme op en behoudt verschillende codes m
 })
 
 it('meldt aan de aanroeper dat de behandelcatalogus onbereikbaar is', async () => {
-  useApiTransport(vi.fn().mockResolvedValue(new Response(null, { status: 500 })))
-  await expect(getTreatments('KNO')).rejects.toThrow()
+  useApiTransport(vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 500 })))
+  await expect(getTreatments('KNO')).rejects.toMatchObject({ response: { status: 500 } })
 })
