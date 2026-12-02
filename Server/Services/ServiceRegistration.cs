@@ -19,6 +19,7 @@ namespace Server.Services
             services.AddScoped<ICalculateService, CalculateService>();
 
             services.AddScoped<IAppointmentService, AppointmentService>();
+            services.AddScoped<IAppointmentNotificationService, AppointmentNotificationService>();
             services.AddScoped<IReferralService, ReferralService>();
             services.AddScoped<IPatientService, PatientService>();
 

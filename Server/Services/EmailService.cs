@@ -51,7 +51,7 @@ namespace Server.Services
                 if (!env.IsDevelopment())
                     throw new InvalidOperationException("SMTP is not configured. Set SMTP:Username and SMTP:Password.");
 
-                logger.LogWarning("SMTP not configured, email to {To} not sent. {Subject}: {Body}", to, subject, body);
+                logger.LogWarning("SMTP not configured, email not sent. Subject: {Subject}", subject);
                 return;
             }
 
@@ -77,7 +77,7 @@ namespace Server.Services
                 PickupDirectoryLocation = directory
             };
             await client.SendMailAsync(message);
-            logger.LogInformation("Email to {To} written to {Directory}", to, directory);
+            logger.LogInformation("Email written to {Directory}", directory);
         }
 
         // Quoted-printable keeps the text (and the login code) readable in the .eml file.

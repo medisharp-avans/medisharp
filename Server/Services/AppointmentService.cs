@@ -10,11 +10,13 @@ namespace Server.Services
     {
         private readonly IAppointmentRepository _repository;
         private readonly ICalculateService _calculateService;
+        private readonly IAppointmentNotificationService _notificationService;
 
-        public AppointmentService(IAppointmentRepository repository, ICalculateService calculateService)
+        public AppointmentService(IAppointmentRepository repository, ICalculateService calculateService, IAppointmentNotificationService notificationService)
         {
             _repository = repository;
             _calculateService = calculateService;
+            _notificationService = notificationService;
         }
 
         public async Task<List<Appointment>> GetAppointmentAsync()
@@ -36,7 +38,7 @@ namespace Server.Services
 
             // De verwijzing en de afspraak worden samen opgeslagen. Een gelijktijdige boeking van
             // hetzelfde tijdslot wordt door de unique index tegengehouden (SlotUnavailableException).
-            return await _repository.CreateWithReferralAsync(
+            var appointment = await _repository.CreateWithReferralAsync(
                 new CreateAppointmentDTO
                 {
                     PatientId = dto.PatientId,
@@ -55,6 +57,9 @@ namespace Server.Services
                     Urgency = dto.Urgency,
                     TreatmentCode = dto.TreatmentCode
                 });
+
+            await _notificationService.SendCreatedAsync(appointment);
+            return appointment;
         }
     }
 }

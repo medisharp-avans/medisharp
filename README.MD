@@ -107,7 +107,9 @@ SMTP__PickupDirectory=bin/test-mails dotnet run --launch-profile https
 
 After a login, open the newest `.eml` file in `Server/bin/test-mails/` (any text editor works) and look for `Uw verificatiecode is: ######`. The code is valid for 10 minutes. The path is relative to `Server/`, and the folder is created automatically. The `Tests` launch profile already sets it.
 
-When `PickupDirectory` is set, it takes priority over the real SMTP settings. Without it and without SMTP credentials, Development writes the code to the server console log instead (look for `SMTP not configured`).
+When `PickupDirectory` is set, it takes priority over the real SMTP settings. Without it and without SMTP credentials, Development logs only the email subject; it does not log the recipient, message, or verification code.
+
+New appointments send a confirmation email with their date, time, specialist, and the shared location configured as `AppointmentNotifications:Location` in `Server/appsettings.json`. Override it per environment with `AppointmentNotifications__Location` when needed.
 
 ### 1.6 Run the client (frontend)
 
@@ -337,7 +339,8 @@ You do not set these in `.env`. `docker-compose.prod.yml` builds them for the se
 | `JWT__Token`                           | `${JWT_KEY}`                                                                                                     |
 | `SMTP__Username`                       | `${SMTP_USERNAME}` (the Purelymail address that sends the login codes)                                           |
 | `SMTP__Password`                       | `${SMTP_PASSWORD}`                                                                                               |
+| `AppointmentNotifications__Location`   | `Onderwijsboulevard 215, 5223 DE 's-Hertogenbosch`                                                              |
 
-Locally: `dotnet user-secrets set "SMTP:Username" "..."` and `dotnet user-secrets set "SMTP:Password" "..."` in `Server/`. Without them, Development logs the login code to the console instead of mailing it.
+Locally: `dotnet user-secrets set "SMTP:Username" "..."` and `dotnet user-secrets set "SMTP:Password" "..."` in `Server/`. Without them, Development does not send emails; use `SMTP:PickupDirectory` to inspect them locally.
 
 In code you read the connection string with `builder.Configuration.GetConnectionString("DefaultConnection")`.

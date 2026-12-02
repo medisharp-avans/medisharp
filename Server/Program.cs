@@ -46,6 +46,11 @@ namespace Server
 
             builder.Services.Configure<SMTPOptions>(builder.Configuration.GetSection(SMTPOptions.SectionName));
 
+            builder.Services.AddOptions<AppointmentNotificationOptions>()
+                .Bind(builder.Configuration.GetSection(AppointmentNotificationOptions.SectionName))
+                .ValidateDataAnnotations()
+                .ValidateOnStart();
+
             // Rate limit on the login endpoints against brute force and mass sending of verification emails.
             builder.Services.AddOptions<RateLimitOptions>()
                 .Bind(builder.Configuration.GetSection(RateLimitOptions.SectionName))

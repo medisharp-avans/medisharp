@@ -14,6 +14,7 @@ namespace Server.Tests.Unit
     {
         private Mock<IAppointmentRepository> _repositoryMock = null!;
         private Mock<ICalculateService> _calculateServiceMock = null!;
+        private Mock<IAppointmentNotificationService> _notificationServiceMock = null!;
         private AppointmentService _sut = null!;
 
         private static readonly DateTime Start = new(2027, 1, 12, 10, 0, 0);
@@ -24,7 +25,11 @@ namespace Server.Tests.Unit
         {
             _repositoryMock = new Mock<IAppointmentRepository>();
             _calculateServiceMock = new Mock<ICalculateService>();
-            _sut = new AppointmentService(_repositoryMock.Object, _calculateServiceMock.Object);
+            _notificationServiceMock = new Mock<IAppointmentNotificationService>();
+            _sut = new AppointmentService(
+                _repositoryMock.Object,
+                _calculateServiceMock.Object,
+                _notificationServiceMock.Object);
 
             // Standaard succespad; individuele tests overschrijven wat nodig is
             _calculateServiceMock
@@ -61,6 +66,19 @@ namespace Server.Tests.Unit
             var result = await _sut.CreateAppointment(CreateValidDto());
 
             Assert.AreEqual(7, result.Id);
+        }
+
+        [TestMethod]
+        public async Task CreateAppointment_ValidDto_SendsAppointmentNotification()
+        {
+            var appointment = new Appointment { Id = 7 };
+            _repositoryMock
+                .Setup(r => r.CreateWithReferralAsync(It.IsAny<CreateAppointmentDTO>(), It.IsAny<CreateReferralRequestDTO>()))
+                .ReturnsAsync(appointment);
+
+            await _sut.CreateAppointment(CreateValidDto());
+
+            _notificationServiceMock.Verify(n => n.SendCreatedAsync(appointment), Times.Once);
         }
 
         [TestMethod]
@@ -105,6 +123,7 @@ namespace Server.Tests.Unit
 
             _repositoryMock.Verify(r => r.CreateWithReferralAsync(
                 It.IsAny<CreateAppointmentDTO>(), It.IsAny<CreateReferralRequestDTO>()), Times.Never);
+            _notificationServiceMock.Verify(n => n.SendCreatedAsync(It.IsAny<Appointment>()), Times.Never);
         }
 
         [TestMethod]

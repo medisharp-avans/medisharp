@@ -83,7 +83,12 @@ namespace Server.Repositories
                 throw new SlotUnavailableException("Dit tijdslot is niet meer beschikbaar.", ex);
             }
 
-            return appointment;
+            return await _context.Appointments
+                .Include(a => a.Patient)
+                    .ThenInclude(p => p.User)
+                .Include(a => a.Specialist)
+                    .ThenInclude(s => s.User)
+                .SingleAsync(a => a.Id == appointment.Id);
         }
 
         public Task<bool> HasOverlapAsync(int specialistId, DateTime start, DateTime end) =>
