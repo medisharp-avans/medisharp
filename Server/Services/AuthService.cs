@@ -8,6 +8,7 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Server.Configuration;
+using Server.Exceptions;
 using Server.Models;
 using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
@@ -60,12 +61,21 @@ namespace Server.Services
             var expiresAt = timeProvider.GetUtcNow().UtcDateTime.Add(CodeLifetime);
             cache.Set(CacheKey(challengeId), new PendingLogin(user.Id, Hash(code), expiresAt), CodeLifetime);
 
-            await emailService.SendAsync(
-                user.Email,
-                "Uw MediSharp verificatiecode",
-                $"Beste {user.FullName},\n\nUw verificatiecode is: {code}\n\n" +
-                $"De code is {CodeLifetime.TotalMinutes} minuten geldig. Heeft u niet geprobeerd in te loggen? " +
-                "Wijzig dan uw wachtwoord.\n\nMediSharp");
+            try
+            {
+                await emailService.SendAsync(
+                    user.Email,
+                    "Uw MediSharp verificatiecode",
+                    $"Beste {user.FullName},\n\nUw verificatiecode is: {code}\n\n" +
+                    $"De code is {CodeLifetime.TotalMinutes} minuten geldig. Heeft u niet geprobeerd in te loggen? " +
+                    "Wijzig dan uw wachtwoord.\n\nMediSharp");
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // Wrong or missing SMTP settings, or the mail server is down: the code never arrives, so drop the challenge.
+                cache.Remove(CacheKey(challengeId));
+                throw new EmailDeliveryException("The verification code could not be sent.", ex);
+            }
 
             return new LoginChallengeDTO
             {

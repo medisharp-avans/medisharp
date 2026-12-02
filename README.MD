@@ -203,6 +203,21 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 
 The site is served at `http://localhost:${CLIENT_PORT}`.
 
+To log in on this local stack:
+
+- **Use real SMTP settings.** `SMTP_USERNAME` is also the sender of the login code, so it must be a full email address (the Purelymail mailbox) and `SMTP_PASSWORD` its password. Outside Development the server does not fall back to the console log: with wrong or missing SMTP settings, `/api/login` answers 503 and the server log shows why.
+- **Create accounts with Staging.** Production has no seed data, so there is no account to log in with. Run the stack as staging and let it create the acceptance accounts (see 2.8):
+
+  ```env
+  ASPNETCORE_ENVIRONMENT=Staging
+  ACCEPTANCE_EMAIL_TEMPLATE=yourmailbox+{role}@example.com
+  ACCEPTANCE_PASSWORD=<at least 12 characters>
+  ```
+
+  Log in as, for example, `yourmailbox+specialist@example.com`; the code arrives in that mailbox.
+
+When something fails, `docker compose -f docker-compose.prod.yml logs server` shows the error.
+
 ---
 
 ## 2. Test, staging and production (Dokploy)
