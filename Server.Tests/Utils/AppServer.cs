@@ -44,10 +44,10 @@ namespace Server.Tests.Utils
             // Vite is started with node directly (like 'npm run dev'), because npm.cmd cannot be started reliably
             // without a shell on Windows. Run 'npm install' in Client once before the first test run.
             var port = new Uri(TestSettings.ClientUrl).Port.ToString();
+            // API_URL is read by the dev proxy in vite.config.ts, so /api goes to the API started above.
             await StartAsync("Client", TestSettings.ClientUrl, Path.Combine(root, "Client"),
                 "node", [Path.Combine("node_modules", "vite", "bin", "vite.js"), "--mode", "test", "--port", port, "--strictPort"],
-                // The client must call the test API, not the development API it uses by default
-                new() { ["VITE_API_URL"] = TestSettings.ApiUrl });
+                new() { ["API_URL"] = TestSettings.ApiUrl });
 
             _isStarted = true;
         }
@@ -100,8 +100,6 @@ namespace Server.Tests.Utils
             // The output must be read, otherwise the app blocks once the output buffer is full
             process.OutputDataReceived += (_, e) => KeepLast(lastOutput, e.Data);
             process.ErrorDataReceived += (_, e) => KeepLast(lastOutput, e.Data);
-            // Vite passes this on to the client, so the client calls the test API instead of its default API URL
-            process.StartInfo.Environment["VITE_API_URL"] = TestSettings.ApiUrl;
             process.Start();
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
