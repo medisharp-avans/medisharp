@@ -168,7 +168,7 @@ namespace Server.Tests.TestDb.QueryHelpers
                 new System.Text.Json.JsonSerializerOptions(
                     System.Text.Json.JsonSerializerDefaults.Web));
 
-            var url = $"{TestSettings.ApiUrl.TrimEnd('/')}/{endpoint.TrimStart('/')}";
+            var url = $"{driver.Url.TrimEnd('/')}/{endpoint.TrimStart('/')}";
 
             var result = js.ExecuteAsyncScript(@"
                 const done = arguments[arguments.length - 1];

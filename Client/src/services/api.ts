@@ -12,10 +12,8 @@ declare module 'axios' {
   }
 }
 
-const rawBaseUrl = import.meta.env.VITE_API_URL || '/'
-
 const api = axios.create({
-  baseURL: `${rawBaseUrl}/api`,
+  baseURL: `/api`,
   timeout: 10000,
   headers: { 'Content-Type': 'application/json' },
 })
