@@ -168,7 +168,8 @@ namespace Server.Tests.TestDb.QueryHelpers
                 new System.Text.Json.JsonSerializerOptions(
                     System.Text.Json.JsonSerializerDefaults.Web));
 
-            var url = $"{TestSettings.ApiUrl.TrimEnd('/')}/{endpoint.TrimStart('/')}";
+            // Relative URL: the browser is on the client, so the Vite proxy forwards it to the test API (same origin, no CORS).
+            var url = "/" + endpoint.TrimStart('/');
 
             var result = js.ExecuteAsyncScript(@"
                 const done = arguments[arguments.length - 1];
