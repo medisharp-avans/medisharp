@@ -18,17 +18,22 @@ namespace Server.Services
         private readonly ICalendarEventRepository _eventRepository;
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly IDataProtector _protector;
+        private readonly bool _allowLocalTargets;
+
 
         public CalendarSyncService(
             IHttpClientFactory httpClientFactory,
             IDataProtectionProvider protector,
             ICalendarConnectionRepository connectionRepository,
-            ICalendarEventRepository eventRepository)
+            ICalendarEventRepository eventRepository,
+            IHostEnvironment environment)
         {
             _connectionRepository = connectionRepository;
             _eventRepository = eventRepository;
             _httpClientFactory = httpClientFactory;
             _protector = protector.CreateProtector("UserIcalUrls");
+
+            _allowLocalTargets = environment.IsDevelopment() || environment.IsEnvironment("Testing");
         }
 
         public async Task SaveAndSyncUrlAsync(int userId, string rawUrl)
@@ -189,16 +194,21 @@ namespace Server.Services
         private async Task<string> DownloadCalendarAsync(string rawUrl)
         {
             if (!Uri.TryCreate(rawUrl, UriKind.Absolute, out var uri) ||
-                uri.Scheme != Uri.UriSchemeHttps ||
-                !string.IsNullOrEmpty(uri.UserInfo))
+                !string.IsNullOrEmpty(uri.UserInfo) ||
+                    !(uri.Scheme == Uri.UriSchemeHttps ||
+                        (_allowLocalTargets && uri.Scheme == Uri.UriSchemeHttp)))
             {
                 throw new ArgumentException("Ongeldige iCal-link.");
             }
 
             var addresses = await Dns.GetHostAddressesAsync(uri.Host);
 
-            if (addresses.Length == 0 || addresses.Any(IsUnsafeAddress))
+            if (addresses.Length == 0 ||
+                addresses.Any(a => IsUnsafeAddress(a) && !(_allowLocalTargets && IPAddress.IsLoopback(a))))
+            {
                 throw new ArgumentException("Ongeldige iCal-link.");
+            }
+
 
             var client = _httpClientFactory.CreateClient("Ical");
 

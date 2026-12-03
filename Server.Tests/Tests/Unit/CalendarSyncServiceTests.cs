@@ -1,5 +1,5 @@
-﻿
-using Microsoft.AspNetCore.DataProtection;
+﻿using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Hosting;
 using Moq;
 using Server.Models;
 using Server.Repositories.InterFaces;
@@ -32,7 +32,9 @@ namespace Server.Tests.Tests.Unit
     public class CalendarSyncServiceTests
     {
         private const int SpecialistId = 7;
-        private const string FeedUrl = "https://example.com/feed.ics";
+
+        // IP-literal (TEST-NET-3): geen DNS-lookup nodig, dus de tests werken ook zonder internet.
+        private const string FeedUrl = "https://203.0.113.10/feed.ics";
 
         private Mock<ICalendarConnectionRepository> _connections = null!;
         private Mock<ICalendarEventRepository> _events = null!;
@@ -47,6 +49,12 @@ namespace Server.Tests.Tests.Unit
         private Dictionary<string, ExternalCalendarEvent>? _syncedEvents;
         private DateTime _syncedFrom;
         private DateTime _syncedTo;
+
+        private static IHostEnvironment Env(string name) =>
+            Mock.Of<IHostEnvironment>(e => e.EnvironmentName == name);
+
+        private CalendarSyncService CreateService(string environment = "Production") =>
+            new(_httpFactory.Object, _provider, _connections.Object, _events.Object, Env(environment));
 
         [TestInitialize]
         public void Setup()
@@ -96,7 +104,7 @@ namespace Server.Tests.Tests.Unit
                     })
                 .Returns(Task.CompletedTask);
 
-            _service = new CalendarSyncService(_httpFactory.Object, _provider, _connections.Object, _events.Object);
+            _service = CreateService();
         }
 
         // =========================================================
@@ -192,10 +200,10 @@ namespace Server.Tests.Tests.Unit
             ServeIcs(Ics(VEvent("abc", InTwoDays)));
 
             // Act
-            await _service.SaveAndSyncUrlAsync(SpecialistId, "  webcal://example.com/feed.ics  ");
+            await _service.SaveAndSyncUrlAsync(SpecialistId, "  webcal://203.0.113.10/feed.ics  ");
 
             // Assert
-            Assert.AreEqual(new Uri("https://example.com/feed.ics"), _http.Requests.Single());
+            Assert.AreEqual(new Uri(FeedUrl), _http.Requests.Single());
 
             Assert.IsNotNull(_savedEncryptedUrl);
             Assert.AreNotEqual(FeedUrl, _savedEncryptedUrl, "De URL mag niet leesbaar worden opgeslagen.");
@@ -230,6 +238,81 @@ namespace Server.Tests.Tests.Unit
             Assert.AreEqual(1, _http.Requests.Count, "De agenda moet maar één keer opgehaald worden.");
             Assert.IsNotNull(_syncedEvents);
             Assert.AreEqual(1, _syncedEvents.Count);
+        }
+
+        // =========================================================
+        // Omgeving: lokale doelen alleen in Development/Testing
+        // =========================================================
+
+        [TestMethod]
+        [DataRow("http://127.0.0.1/feed.ics", DisplayName = "http loopback")]
+        [DataRow("https://127.0.0.1/feed.ics", DisplayName = "https loopback")]
+        [DataRow("http://[::1]/feed.ics", DisplayName = "http IPv6 loopback")]
+        [DataRow("https://10.0.0.1/feed.ics", DisplayName = "privé 10.x")]
+        [DataRow("https://192.168.1.1/feed.ics", DisplayName = "privé 192.168.x")]
+        [DataRow("https://169.254.169.254/latest/meta-data", DisplayName = "cloud metadata")]
+        [DataRow("http://203.0.113.10/feed.ics", DisplayName = "http naar publiek IP")]
+        [DataRow("https://gebruiker:wachtwoord@203.0.113.10/feed.ics", DisplayName = "userinfo")]
+        public async Task SaveAndSyncUrlAsync_InProductie_WeigertLokaleEnOnveiligeDoelen(string url)
+        {
+            // Arrange
+            var service = CreateService("Production");
+
+            // Act
+            await Assert.ThrowsExactlyAsync<ArgumentException>(() => service.SaveAndSyncUrlAsync(SpecialistId, url));
+
+            // Assert
+            Assert.AreEqual(0, _http.Requests.Count, "Er mag niets opgehaald worden.");
+            _connections.Verify(c => c.UpdateUserCalendarConnection(It.IsAny<Specialist>(), It.IsAny<string>()), Times.Never);
+        }
+
+        [TestMethod]
+        [DataRow("Development")]
+        [DataRow("Testing")]
+        public async Task SaveAndSyncUrlAsync_InDevelopmentOfTesting_StaatHttpLoopbackToe(string environment)
+        {
+            // Arrange
+            ServeIcs(Ics(VEvent("abc", InTwoDays)));
+            var service = CreateService(environment);
+
+            // Act
+            await service.SaveAndSyncUrlAsync(SpecialistId, "http://127.0.0.1:5000/feed.ics");
+
+            // Assert
+            Assert.AreEqual(new Uri("http://127.0.0.1:5000/feed.ics"), _http.Requests.Single());
+            _connections.Verify(c => c.UpdateUserCalendarConnection(It.IsAny<Specialist>(), It.IsAny<string>()), Times.Once);
+        }
+
+        [TestMethod]
+        [DataRow("https://10.0.0.1/feed.ics")]
+        [DataRow("https://192.168.1.1/feed.ics")]
+        [DataRow("https://169.254.169.254/latest/meta-data")]
+        public async Task SaveAndSyncUrlAsync_InDevelopment_WeigertNogSteedsPriveRanges(string url)
+        {
+            // Arrange
+            var service = CreateService("Development");
+
+            // Act
+            await Assert.ThrowsExactlyAsync<ArgumentException>(() => service.SaveAndSyncUrlAsync(SpecialistId, url));
+
+            // Assert
+            Assert.AreEqual(0, _http.Requests.Count);
+        }
+
+        [TestMethod]
+        [DataRow("Staging")]
+        [DataRow("Production")]
+        public async Task SaveAndSyncUrlAsync_InStagingOfProductie_WeigertHttpLoopback(string environment)
+        {
+            // Arrange
+            var service = CreateService(environment);
+
+            // Act
+            await Assert.ThrowsExactlyAsync<ArgumentException>(
+                () => service.SaveAndSyncUrlAsync(SpecialistId, "http://127.0.0.1/feed.ics"));
+
+            // Assert
+            Assert.AreEqual(0, _http.Requests.Count);
         }
 
         // =========================================================
