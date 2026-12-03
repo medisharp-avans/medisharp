@@ -1,0 +1,39 @@
+name: Docker build
+
+# Checks that both Docker images build before a pull request is merged into main or master.
+# Nothing is pushed or deployed here: Dokploy builds and deploys the branch itself
+# (development = test, main = staging, master = production).
+on:
+  pull_request:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+# A new push to the same pull request cancels the run that is still busy.
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - name: server
+            context: ./Server
+          - name: client
+            context: ./Client
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          target: final
+          push: false
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}

@@ -2,8 +2,10 @@
 FROM node:24-alpine AS build
 WORKDIR /app
 COPY package*.json ./
-RUN npm install
+RUN npm ci
 COPY . .
+# API calls go to the same site (/api/...); nginx forwards them to the server.
+ENV VITE_API_URL=/
 RUN npm run build
 
 # Runtime stage: serve the static files with nginx
