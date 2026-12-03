@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Identity;
+﻿
 using Microsoft.EntityFrameworkCore;
 using Server.Models;
 using Server.Models.Enums;
@@ -6,12 +6,28 @@ using Server.Models.Enums;
 namespace Server.Tests.TestDb.DataInitializers
 {
     /// <summary>
-    /// Fills the empty test database with the fixed test data of the test cases.
-    /// Runs before every database and end-to-end test, right after the tables were emptied.
+    /// Provides shared test data for the different test data initializers.
     /// </summary>
-    public static class TestAFSDataInitializer
+    public class BaseTestDataInitializer
     {
-        public static async Task SeedAsync(DbContext context)
+        /// <summary>
+        /// Seeds the shared test data and then allows derived initializers to add extra data.
+        /// </summary>
+        public async Task SeedAsync(DbContext context)
+        {
+            var data = await SeedBaseDataAsync(context);
+
+            await SeedExtraDataAsync(context, data);
+
+            context.ChangeTracker.Clear();
+        }
+
+        /// <summary>
+        /// Creates and saves the shared users, patients, specialists,
+        /// treatment codes and referrals.
+        /// </summary>
+        protected async Task<TestSeedData> SeedBaseDataAsync(
+            DbContext context)
         {
             // Users
             var patientUser1 = TestDbInitializer.CreateUser(
@@ -54,7 +70,18 @@ namespace Server.Tests.TestDb.DataInitializers
                 "Beheerder", "Een", "Beheerder Een",
                 "beheerder1@test.nl", UserRole.Systeembeheerder);
 
-            await context.SaveChangesAsync();
+            context.Set<User>().AddRange(
+                patientUser1,
+                gpUser,
+                specialistUser1,
+                patientUser2,
+                patientUser3,
+                specialistUser2,
+                specialistUser3,
+                employeeUser1,
+                employeeUser2,
+                adminUser
+            );
 
             // General practitioner
             var generalPractitioner = new GeneralPractitioner
@@ -88,8 +115,6 @@ namespace Server.Tests.TestDb.DataInitializers
                 specialist2,
                 specialist3
             );
-
-            await context.SaveChangesAsync();
 
             // Patients
             var patient1 = new Patient
@@ -125,7 +150,11 @@ namespace Server.Tests.TestDb.DataInitializers
                 HasInsurance = true
             };
 
-            context.Set<Patient>().AddRange(patient1, patient2, patient3);
+            context.Set<Patient>().AddRange(
+                patient1,
+                patient2,
+                patient3
+            );
 
             // Treatment codes
             var cardiologyCode = new TreatmentCode
@@ -164,8 +193,6 @@ namespace Server.Tests.TestDb.DataInitializers
                 knoCode
             );
 
-            await context.SaveChangesAsync();
-
             // Referrals
             var referral1 = new Referral
             {
@@ -199,7 +226,49 @@ namespace Server.Tests.TestDb.DataInitializers
 
             await context.SaveChangesAsync();
 
-            context.ChangeTracker.Clear();
+            return new TestSeedData
+            {
+                PatientUser1 = patientUser1,
+                PatientUser2 = patientUser2,
+                PatientUser3 = patientUser3,
+
+                GeneralPractitionerUser = gpUser,
+
+                SpecialistUser1 = specialistUser1,
+                SpecialistUser2 = specialistUser2,
+                SpecialistUser3 = specialistUser3,
+
+                EmployeeUser1 = employeeUser1,
+                EmployeeUser2 = employeeUser2,
+                AdminUser = adminUser,
+
+                GeneralPractitioner = generalPractitioner,
+
+                Specialist1 = specialist1,
+                Specialist2 = specialist2,
+                Specialist3 = specialist3,
+
+                Patient1 = patient1,
+                Patient2 = patient2,
+                Patient3 = patient3,
+
+                CardiologyCode = cardiologyCode,
+                DermatologyCode = dermatologyCode,
+                KnoCode = knoCode,
+
+                Referral1 = referral1,
+                Referral2 = referral2
+            };
+        }
+
+        /// <summary>
+        /// Allows derived initializers to add test-specific data.
+        /// </summary>
+        protected virtual Task SeedExtraDataAsync(
+            DbContext context,
+            TestSeedData data)
+        {
+            return Task.CompletedTask;
         }
     }
 }

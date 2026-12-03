@@ -33,7 +33,7 @@ namespace Server.Controllers
         /// <response code="404">The requested patient or specialist could not be found.</response>
         /// <response code="409">No suitable appointment time slot is available.</response>
         [HttpPost("automatic")]
-        [Authorize(Roles = UserRoles.Huisarts)]
+        [Authorize(Roles = nameof(UserRole.Huisarts))]
         public async Task<ActionResult<AppointmentResponseDTO>> PostAutomaticAppointment(AppointmentManualRequestDTO dto)
         {
             if (!User.TryGetUserId(out var userId))
@@ -70,7 +70,7 @@ namespace Server.Controllers
         /// <response code="404">The patient or specialist could not be found.</response>
         /// <response code="409">The requested time slot is unavailable.</response>
         [HttpPost("manual")]
-        [Authorize(Roles = UserRoles.Specialist)]
+        [Authorize(Roles = nameof(UserRole.Specialist))]
         public async Task<ActionResult<AppointmentResponseDTO>> PostManualAppointment(CreateAppointmentWithReferralRequestDTO dto)
         {
             if (!User.TryGetUserId(out var userId))

@@ -283,7 +283,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
 
     private static User CreateUser(string name, UserRole role, int number, string surName, string lastName) => new()
     {
-        SurName = surName,
+        FirstName = surName,
         LastName = lastName,
         FullName = $"{surName} {lastName}",
         Email = $"{UserEmailPrefix}{name}{UserEmailDomain}",

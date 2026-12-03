@@ -14,7 +14,9 @@ namespace Server.Tests.Tests.EndToEnd
     public class HomePageTests : EndToEndTestBase
     {
         protected override Func<DbContext, Task>? GetTestDataInitializer()
-            => TestAFSDataInitializer.SeedAsync;
+        {
+            return new BaseTestDataInitializer().SeedAsync;
+        }
 
         private const string DeVriesEmail = "devries@test.nl";
 

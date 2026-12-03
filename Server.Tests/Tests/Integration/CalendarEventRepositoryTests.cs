@@ -22,8 +22,10 @@ namespace Server.Tests.Tests.Integration
         private static readonly DateTime To = new(2027, 7, 1, 0, 0, 0, DateTimeKind.Utc);
         private static readonly DateTime Inside = new(2027, 3, 10, 9, 0, 0, DateTimeKind.Utc);
 
-        protected override Func<DbContext, Task>? GetTestDataInitializer() => TestAFSDataInitializer.SeedAsync;
-
+        protected override Func<DbContext, Task>? GetTestDataInitializer()
+        {
+            return new BaseTestDataInitializer().SeedAsync;
+        }
         // =========================================================
         // Helpers
         // =========================================================

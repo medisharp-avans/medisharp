@@ -17,7 +17,7 @@ namespace Server.Tests.Tests.Integration
 
         protected override Func<DbContext, Task>? GetTestDataInitializer()
         {
-            return TestAFSDataInitializer.SeedAsync;
+            return new BaseTestDataInitializer().SeedAsync;
         }
 
         [TestInitialize]

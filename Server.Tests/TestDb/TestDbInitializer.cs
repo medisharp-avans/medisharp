@@ -28,7 +28,7 @@ namespace Server.Tests.TestDb
         {
             var user = new User
             {
-                SurName = surName,
+                FirstName = surName,
                 LastName = lastName,
                 FullName = fullName,
                 Email = email,

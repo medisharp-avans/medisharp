@@ -23,7 +23,7 @@ namespace Server.Controllers
         /// <returns>A list of <see cref="PlanningResponseDTO"/> representing the patients.</returns>
         /// <response code="200">Returns the list of patients.</response>
         [HttpGet("search/patients")]
-        [Authorize(Roles = UserRoles.Specialist)]
+        [Authorize(Roles = nameof(UserRole.Specialist))]
         public async Task<ActionResult<List<PlanningResponseDTO>>> SearchPatients()
         {
             if (!User.TryGetUserId(out var userId))
@@ -39,13 +39,13 @@ namespace Server.Controllers
         /// <returns>A list of matching <see cref="TreatmentCode"/> entities.</returns>
         /// <response code="200">Returns the list of treatment codes.</response>
         [HttpGet("treatmentcodes")]
-        [Authorize(Roles = UserRoles.Specialist)]
+        [Authorize(Roles = nameof(UserRole.Specialist))]
         public async Task<ActionResult<List<TreatmentCode>>> GetTreatmentCodesBySpecialist([FromQuery] string? specialism)
         {
             if (!User.TryGetUserId(out var userId))
                 return Unauthorized();
 
-            if (User.IsInRole(UserRoles.Specialist))
+            if (User.IsInRole(UserRole.Specialist.ToString()))
             {
                 var specialist = await service.GetSpecialismByUserId(userId);
 
@@ -71,7 +71,7 @@ namespace Server.Controllers
         /// <returns>A list of <see cref="PlanningResponseDTO"/> representing the specialists.</returns>
         /// <response code="200">Returns the list of specialists.</response>
         [HttpGet("search/specialists")]
-        [Authorize(Roles = UserRoles.Specialist)]
+        [Authorize(Roles = nameof(UserRole.Specialist))]
         public async Task<ActionResult<List<PlanningResponseDTO>>> GetSpecialistsBySpecialism([FromQuery] string specialism)
         {
             if (!User.TryGetUserId(out var userId))

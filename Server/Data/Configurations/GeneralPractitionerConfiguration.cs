@@ -1,5 +1,4 @@
-﻿
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Server.Models;
 
@@ -11,11 +10,7 @@ namespace Server.Data.Configurations
         {
             builder.HasKey(g => g.Id);
 
-            builder.Property(g => g.UserId)
-                .IsRequired();
-
-            builder.HasIndex(g => g.UserId)
-                .IsUnique();
+            builder.HasIndex(g => g.UserId).IsUnique();
 
             builder.HasOne(g => g.User)
                 .WithOne(u => u.GeneralPractitionerDetails)
