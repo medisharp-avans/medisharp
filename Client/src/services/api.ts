@@ -20,7 +20,6 @@ const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 })
 
-
 // Stuur een geldig JWT mee met elke request.
 api.interceptors.request.use(async (config) => {
   if (config.skipAuthRefresh) return config

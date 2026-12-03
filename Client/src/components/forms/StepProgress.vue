@@ -44,7 +44,11 @@ function circleClass(index: number) {
       >
         <component
           :is="index < current ? 'button' : 'span'"
-          v-bind="index < current ? { type: 'button', class: 'cursor-pointer', onClick: () => emit('select', index) } : {}"
+          v-bind="
+            index < current
+              ? { type: 'button', class: 'cursor-pointer', onClick: () => emit('select', index) }
+              : {}
+          "
           class="flex items-center gap-2 rounded-md text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
         >
           <span
