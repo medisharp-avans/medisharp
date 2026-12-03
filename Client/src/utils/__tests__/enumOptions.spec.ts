@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { enumOptions } from '@/utils/enumOptions'
+import { enumToOptions } from '@/utils/enumToOptions'
 
 describe('enumOptions', () => {
   it('converts a numeric enum into select options', () => {
@@ -12,7 +12,7 @@ describe('enumOptions', () => {
     }
 
     // Act
-    const result = enumOptions(specialism)
+    const result = enumToOptions(specialism)
 
     // Assert
     expect(result).toEqual([
@@ -32,7 +32,7 @@ describe('enumOptions', () => {
     }
 
     // Act
-    const result = enumOptions(exampleEnum)
+    const result = enumToOptions(exampleEnum)
 
     // Assert
     expect(result).toHaveLength(2)
@@ -47,7 +47,7 @@ describe('enumOptions', () => {
     }
 
     // Act
-    const result = enumOptions(exampleEnum)
+    const result = enumToOptions(exampleEnum)
 
     // Assert
     expect(result).toEqual([])
@@ -58,7 +58,7 @@ describe('enumOptions', () => {
     const exampleEnum = {}
 
     // Act
-    const result = enumOptions(exampleEnum)
+    const result = enumToOptions(exampleEnum)
 
     // Assert
     expect(result).toEqual([])
