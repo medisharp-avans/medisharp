@@ -12,7 +12,7 @@ declare module 'axios' {
   }
 }
 
-const rawBaseUrl = (import.meta.env.VITE_API_URL || 'https://localhost:7004').replace(/\/+$/, '')
+const rawBaseUrl = (import.meta.env.VITE_API_URL || '/')
 
 const api = axios.create({
   baseURL: `${rawBaseUrl}/api`,
