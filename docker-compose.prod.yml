@@ -55,6 +55,9 @@ services:
       context: ./Client
       dockerfile: Dockerfile
       target: final
+      args:
+        # Shows "Testing" (Test) or "Acceptance" (Staging) in the header.
+        APP_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
     depends_on:
       - server
     # Nginx Proxy Manager on the server forwards the domain to CLIENT_PORT on the host
