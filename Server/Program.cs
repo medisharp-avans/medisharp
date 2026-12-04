@@ -5,6 +5,7 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Server.Configuration;
 using Server.Data;
+using Server.Middleware;
 using Server.Repositories;
 using Server.Services;
 using System.Reflection;
@@ -46,6 +47,11 @@ namespace Server
             // JWT__Token environment variable in production). Startup fails when it is missing or too short.
             builder.Services.AddOptions<JwtOptions>()
                 .Bind(builder.Configuration.GetSection(JwtOptions.SectionName))
+                .ValidateDataAnnotations()
+                .ValidateOnStart();
+
+            builder.Services.AddOptions<PasswordResetOptions>()
+                .Bind(builder.Configuration.GetSection(PasswordResetOptions.SectionName))
                 .ValidateDataAnnotations()
                 .ValidateOnStart();
 
@@ -172,6 +178,7 @@ namespace Server
             app.UseRateLimiter();
 
             app.UseAuthentication();
+            app.UseMiddleware<AccountLockMiddleware>();
             app.UseAuthorization();
 
 

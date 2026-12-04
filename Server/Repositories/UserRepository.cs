@@ -24,5 +24,52 @@ namespace Server.Repositories
             user.LastLoginAt = loggedInAt;
             await _context.SaveChangesAsync();
         }
+
+        public async Task RegisterFailedLoginAsync(User user, int maxAttempts)
+        {
+            // Counted in the database, so two wrong passwords at the same moment both count.
+            await _dbSet.Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s
+                .SetProperty(u => u.FailedLoginAttempts, u => u.FailedLoginAttempts + 1)
+                .SetProperty(u => u.IsLockedOut, u => u.IsLockedOut || u.FailedLoginAttempts + 1 >= maxAttempts));
+
+            // ExecuteUpdate bypasses the change tracker; reload so the caller sees the new values.
+            await _context.Entry(user).ReloadAsync();
+        }
+
+        public async Task ResetFailedLoginsAsync(User user)
+        {
+            if (user.FailedLoginAttempts == 0)
+                return;
+
+            user.FailedLoginAttempts = 0;
+            await _context.SaveChangesAsync();
+        }
+
+        public async Task SetPasswordResetTokenAsync(User user, string tokenHash, DateTime expiresAt)
+        {
+            user.PasswordResetTokenHash = tokenHash;
+            user.PasswordResetTokenExpiresAt = expiresAt;
+            await _context.SaveChangesAsync();
+        }
+
+        public async Task<User?> GetByPasswordResetTokenHashAsync(string tokenHash)
+        {
+            return await _dbSet.FirstOrDefaultAsync(u => u.PasswordResetTokenHash == tokenHash);
+        }
+
+        public async Task ResetPasswordAsync(User user, string passwordHash)
+        {
+            user.PasswordHash = passwordHash;
+            user.IsLockedOut = false;
+            user.FailedLoginAttempts = 0;
+            user.PasswordResetTokenHash = null;
+            user.PasswordResetTokenExpiresAt = null;
+            await _context.SaveChangesAsync();
+        }
+
+        public async Task<bool> IsLockedOutAsync(int userId)
+        {
+            return await _dbSet.AnyAsync(u => u.Id == userId && u.IsLockedOut);
+        }
     }
 }

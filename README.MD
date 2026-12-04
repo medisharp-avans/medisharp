@@ -291,6 +291,7 @@ The Dokploy project `Medisharp` has three environments, `testing`, `staging` and
    MSSQL_DB_NAME=Medisharp
    JWT_KEY=<at least 32 random characters, different per environment>
    CLIENT_PORT=8091             # test: CLIENT_PORT=8092, production: CLIENT_PORT=8090
+   CLIENT_URL=https://<the domain of this environment>
    ```
 
    Use a different `JWT_KEY` and SA password on every environment. With the same key, a login token from test or staging would also be accepted by production.
@@ -425,6 +426,7 @@ Used for test, staging and production on Dokploy, and locally to test the produc
 | `CLIENT_PORT`            | **Yes**  | none, the deploy stops if it is missing      | Port on the host for the website: `8092` on test, `8091` on staging, `8090` on production, `8080` locally.            |
 | `SMTP_USERNAME`          | **Yes**  | none, the deploy stops if it is missing      | Full email address of the mailbox that sends the login codes (also the sender).                       |
 | `SMTP_PASSWORD`          | **Yes**  | none, the deploy stops if it is missing      | Password of that mailbox.                                                                             |
+| `CLIENT_URL`             | **Yes**  | none, the deploy stops if it is missing      | Public address of the website, e.g. `https://medisharp.nl`. Used for the link in the password reset email. `http://localhost:8080` locally. |
 
 For running locally, copy `.env.prod.example` to `.env.prod` and fill in the values. It runs as `Staging`, so the acceptance accounts are created and you can log in (see 1.8).
 
@@ -449,6 +451,7 @@ Apart from `ASPNETCORE_ENVIRONMENT`, you do not set these in `.env`. `docker-com
 | `JWT__Token`                           | `${JWT_KEY}`                                                                                                     |
 | `SMTP__Username`                       | `${SMTP_USERNAME}` (the Purelymail address that sends the login codes)                                           |
 | `SMTP__Password`                       | `${SMTP_PASSWORD}`                                                                                               |
+| `PasswordReset__ClientUrl`             | `${CLIENT_URL}` (start of the link in the password reset email)                                                  |
 
 Locally: `dotnet user-secrets set "SMTP:Username" "..."` and `dotnet user-secrets set "SMTP:Password" "..."` in `Server/`. Without them, Development logs the login code to the console instead of mailing it.
 
