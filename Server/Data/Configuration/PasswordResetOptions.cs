@@ -12,6 +12,6 @@ namespace Server.Configuration
 
         /// <summary>How long the link in the email works.</summary>
         [Range(5, 1440)]
-        public int TokenMinutes { get; set; } = 15;
+        public int TokenMinutes { get; set; } = 10;
     }
 }
