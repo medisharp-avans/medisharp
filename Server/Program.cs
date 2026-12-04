@@ -36,6 +36,11 @@ namespace Server
             {
                 builder.Services.AddHostedService<DevelopmentDataSeeder>();
             }
+            else if (builder.Environment.IsStaging())
+            {
+                // Acceptance: one login per role. Never in Test or Production.
+                builder.Services.AddHostedService<AcceptanceAccountSeeder>();
+            }
 
             // JWT login. The key comes from JWT:Token (appsettings.Development.json locally,
             // JWT__Token environment variable in production). Startup fails when it is missing or too short.
@@ -119,17 +124,6 @@ namespace Server
                 options.KnownProxies.Clear();
             });
 
-            builder.Services.AddCors(options =>
-            {
-                options.AddPolicy("Client", policy =>
-                {
-                    policy.WithOrigins("http://localhost:5173")
-                          .AllowAnyHeader()
-                          .AllowAnyMethod()
-                          .AllowCredentials();
-                });
-            });
-
             builder.Services.AddControllers()
                 .AddJsonOptions(options =>
                 {
@@ -180,9 +174,6 @@ namespace Server
                 app.UseSwaggerUI();
             }
 
-            app.UseCors("Client");
-
-            // After CORS, so the browser can also read a 429 response.
             app.UseRateLimiter();
 
             app.UseAuthentication();

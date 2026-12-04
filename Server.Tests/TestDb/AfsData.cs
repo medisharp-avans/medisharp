@@ -144,7 +144,8 @@ namespace Server.Tests.Helpers
             var result = js.ExecuteAsyncScript(@"
                 const done = arguments[arguments.length - 1];
 
-                fetch(arguments[1] + '/api/appointments', {
+                // Relative URL: the browser is on the client, so the Vite proxy forwards it to the test API (same origin, no CORS).
+                fetch('/api/appointments', {
                     method: 'POST',
                     credentials: 'include',
                     headers: { 'Content-Type': 'application/json' },
@@ -164,9 +165,11 @@ namespace Server.Tests.Helpers
                         error: error.message
                     }));
                 });
-            ", body, TestSettings.ApiUrl);
+            ", body);
 
-            using var document = System.Text.Json.JsonDocument.Parse(result.ToString()!);
+            var json = result as string
+                ?? throw new InvalidOperationException("The browser returned no result for the appointment request.");
+            using var document = System.Text.Json.JsonDocument.Parse(json);
 
             var root = document.RootElement;
             var status = root.GetProperty("status").GetInt64();

@@ -2,7 +2,7 @@ name: CI
 
 on:
   pull_request:
-    branches: [development, main]
+    branches: [development, main, master]
 
 # The workflow only reads the code; it never needs to write to the repository.
 permissions:
@@ -121,6 +121,7 @@ jobs:
       ConnectionStrings__DefaultConnection: ${{ vars.CI_DB_CONNECTION }};Password=${{ secrets.CI_MSSQL_SA_PASSWORD }}
       # Read by TestSettings: Chrome without a window, because the runner has no screen.
       Headless: "true"
+      API_URL: https://localhost:5071
     services:
       mssql:
         image: mcr.microsoft.com/mssql/server:2022-latest
@@ -157,8 +158,6 @@ jobs:
       # which does not exist on Linux; '--no-launch-profile' keeps the connection string from 'env' above.
       - name: Start API and client
         env:
-          # Read by Vite. Without it the client calls its default API URL (port 7004), which does not run here.
-          VITE_API_URL: https://localhost:5071
           # Read by the API. Saves the login codes as files, so the tests can read them (TestMailbox).
           # The 'Tests' launch profile sets this too, but that profile is not used here.
           SMTP__PickupDirectory: bin/test-mails

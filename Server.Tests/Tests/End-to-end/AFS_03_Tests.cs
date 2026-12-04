@@ -556,7 +556,7 @@ namespace Server.Tests.EndToEnd
 
             using var driverB = ExtraBrowser.Start();
 
-            // Beide browsers moeten de toegestane origin hebben.
+            // Both browsers must be on the client page, so their /api calls go through the Vite proxy.
             Driver.Navigate().GoToUrl(TestSettings.ClientUrl);
             driverB.Navigate().GoToUrl(TestSettings.ClientUrl);
 

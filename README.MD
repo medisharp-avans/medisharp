@@ -2,18 +2,20 @@
 
 Medisharp is made of three parts:
 
-| Folder      | What it is   | Tech                      |
-| ----------- | ------------ | ------------------------- |
-| `Client/`   | Web frontend | Vue 3, Vite, TypeScript   |
-| `Server/`   | REST API     | ASP.NET Core (.NET 10)    |
-| `Database/` | SQL scripts  | Microsoft SQL Server 2022 |
+| Folder          | What it is                                         | Tech                                             |
+| --------------- | -------------------------------------------------- | ------------------------------------------------ |
+| `Client/`       | Web frontend                                       | Vue 3, Vite, TypeScript                          |
+| `Server/`       | REST API and database model                        | ASP.NET Core (.NET 10), EF Core, SQL Server 2022 |
+| `Server.Tests/` | Unit, integration and end-to-end tests for the API | MSTest, Selenium                                 |
+
+The database schema lives in the EF Core migrations in `Server/Migrations`. The server applies new migrations itself when it starts, so you never run SQL scripts by hand.
 
 There are two compose files:
 
 | File                      | Used for                                                                                    |
 | ------------------------- | ------------------------------------------------------------------------------------------- |
 | `docker-compose.yml`      | **Development.** Starts only SQL Server. You run the client and server on your own machine. |
-| `docker-compose.prod.yml` | **Production (Dokploy).** Builds and runs the database, server and client together.         |
+| `docker-compose.prod.yml` | **Test, staging and production (Dokploy).** Runs the database, server and client together.       |
 
 ---
 
@@ -37,7 +39,7 @@ cd medisharp
 git checkout development
 ```
 
-Work on a branch from `development` and open pull requests into `development`. `production` is what gets deployed.
+Work on a branch from `development` and open pull requests into `development`. The test environment runs `development` and is deployed by hand in Dokploy. A merge from `development` into `main` is deployed to staging, and after approval to production (see section 2).
 
 ### 1.3 Create the `.env` file
 
@@ -67,26 +69,39 @@ docker compose logs -f mssql_db
 
 SQL Server is now reachable at `localhost,1433` with user `sa` and the password from `.env` (default `Medisharp@123`).
 
-Stop the database with `docker compose down`. Your data is kept in the `mssqlsystem` and `mssqluser` volumes. Use `docker compose down -v` to wipe it.
+Stop the database with `docker compose down`. Your data is kept in the `mssqlsystem` volume. Use `docker compose down -v` to wipe it.
 
 ### 1.5 Run the server (API)
 
+The server needs a connection string and refuses to start without one. Store it with `dotnet user-secrets`, so the password stays out of Git (`Server.csproj` already has a `UserSecretsId`). Use the password from your `.env`:
+
 ```sh
 cd Server
-dotnet restore
-dotnet run --launch-profile http
-```
-
-The API runs at <http://localhost:5174>. Try <http://localhost:5174/weatherforecast>. In Development mode the OpenAPI document is at <http://localhost:5174/openapi/v1.json>.
-
-To point the server at the dev database, add a connection string to `Server/appsettings.Development.json` (or use `dotnet user-secrets` so the password stays out of Git):
-
-```sh
-dotnet user-secrets init
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost,1433;Database=Medisharp;User Id=sa;Password=Medisharp@123;TrustServerCertificate=True;"
 ```
 
-You can also open `Server/Server.slnx` in Visual Studio and press F5.
+Trust the ASP.NET development certificate once, then start the API with the `https` profile:
+
+```sh
+dotnet dev-certs https --trust
+dotnet run --launch-profile https
+```
+
+The API runs at <https://localhost:7004> (and <http://localhost:5174>). The client forwards its API calls to port 7004 (see 1.6), so use the `https` profile. Swagger UI is at <https://localhost:7004/swagger>.
+
+What happens on startup:
+
+- **Migrations:** pending EF Core migrations are applied to the database, so a fresh database gets all tables automatically.
+- **Test data (Development only):** `DevelopmentDataSeeder` (`Server/Data/DevelepmontDataSeeder.cs`) fills the database with fictitious users, patients, referrals and an appointment, and removes them again when the server stops. You can log in as `dev-huisarts@example.test` with password `DevWachtwoord123!` (the constant `DevPassword` in that file).
+- **JWT:** in Development the signing key comes from `appsettings.Development.json`. That key is for local use only.
+
+New migration after changing a model (needs the `dotnet-ef` tool: `dotnet tool install --global dotnet-ef`):
+
+```sh
+dotnet ef migrations add <DescriptiveName>
+```
+
+You can also open `Server/Server.slnx` in Visual Studio, pick the `https` profile and press F5.
 
 #### Logging in during development (verification code)
 
@@ -121,25 +136,23 @@ npm run dev
 
 The app runs at <http://localhost:5173>.
 
-In production nginx sends every `/api/...` request to the server (see `Client/nginx.conf`). To get the same behaviour in development, add a proxy to `Client/vite.config.ts`:
+The client needs no `.env` file. It always calls `/api/...` on its own address, and something in front of it forwards that to the API with the `/api` prefix kept:
 
-```ts
-server: {
-  proxy: {
-    '/api': {
-      target: 'http://localhost:5174',
-      rewrite: (path) => path.replace(/^\/api/, ''),
-    },
-  },
-},
-```
+- In development, Vite forwards `/api` to `https://localhost:7004` (the `proxy` in `Client/vite.config.ts`).
+- In production, nginx forwards `/api` to the server container (`Client/nginx.conf`).
+
+Because the browser only talks to the client's own address, the API needs no CORS settings. If your API runs on another address, start the client with `API_URL`, for example `API_URL=http://localhost:5174 npm run dev` (PowerShell: `$env:API_URL = "http://localhost:5174"; npm run dev`). Do not set `VITE_API_URL`: it makes the browser call the API directly, which bypasses the proxy and fails on CORS. The end-to-end tests and the CI set `API_URL` themselves.
+
+API paths in the client always start with `/api/`, matching the `api/...` routes of the controllers. See `Client/README.md` for the folder structure and every npm script.
 
 Other useful commands:
 
 | Command                   | What it does                                                    |
 | ------------------------- | --------------------------------------------------------------- |
 | `npm run build`           | Type-check and build for production                             |
+| `npm run type-check`      | Type-check only, with `vue-tsc`                                 |
 | `npm run test:unit`       | Run unit tests with Vitest (watch mode)                         |
+| `npm run test:ci`         | Run unit tests once, without watch mode                         |
 | `npm run test:coverage`   | Run unit tests once with a coverage report in `coverage/`       |
 | `npm run test:lighthouse` | Run Lighthouse CI on every route (needs `npm run build` first)  |
 | `npm run test:a11y`       | Run axe accessibility checks on every route (needs a build too) |
@@ -162,109 +175,216 @@ Both commands start their own preview server on <http://localhost:4173>, so that
 
 Both checks use your installed Google Chrome. The Lighthouse thresholds live in `lighthouserc.cjs`; the coverage settings live in `vitest.config.ts`. In CI the same checks run in the `client` and `client-quality` jobs, and the reports are uploaded as artifacts on the workflow run.
 
-### 1.7 Optional: test the production setup locally
+### 1.7 Run the server tests
 
-You can run the full production stack on your machine before you deploy:
+`Server.Tests` holds three kinds of tests: `Tests/Unit`, `Tests/Integration` (against a real database) and `Tests/End-to-end` (Selenium in Chrome).
+
+The tests read their database from `Server.Tests/appsettings.test.json`: SQL Server LocalDB on Windows. Without LocalDB, point them at the Docker database with an environment variable. The database name must end with `Test`, because the tests wipe it.
 
 ```sh
-# create .env.prod first, see section 3.2
+# PowerShell, only without LocalDB:
+$env:ConnectionStrings__DefaultConnection = "Server=localhost,1433;Database=Medisharp_Test;User Id=sa;Password=Medisharp@123;TrustServerCertificate=True;"
+
+# Unit and integration tests (the same as the server job in CI)
+dotnet test Server/Server.slnx --filter "FullyQualifiedName!~Server.Tests.EndToEnd"
+
+# End-to-end tests
+dotnet test Server/Server.slnx --filter "FullyQualifiedName~Server.Tests.EndToEnd"
+```
+
+The end-to-end tests use the API on <https://localhost:5071> (launch profile `Tests`) and the client on <http://localhost:5173>. They start both themselves when they are not running yet. If you start the client yourself, start it with `API_URL=https://localhost:5071`. Set `Headless` to `true` in `appsettings.test.json` to run Chrome without a window.
+
+### 1.8 Optional: test the production setup locally
+
+You can build and run the full production stack on your machine before you deploy:
+
+```sh
+# copy .env.prod.example to .env.prod and fill it in first, see section 3.2
 docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 ```
 
-The site is served at `http://localhost:${CLIENT_PORT}` (default port 80).
+The site is served at `http://localhost:${CLIENT_PORT}`.
+
+To log in on this local stack:
+
+- **Use real SMTP settings.** `SMTP_USERNAME` is also the sender of the login code, so it must be a full email address (the Purelymail mailbox) and `SMTP_PASSWORD` its password. Outside Development the server does not fall back to the console log: with wrong or missing SMTP settings, `/api/login` answers 503 and the server log shows why.
+- **Create accounts with Staging.** Production has no seed data, so there is no account to log in with. Run the stack as staging and let it create the acceptance accounts (see 2.8):
+
+  ```env
+  ASPNETCORE_ENVIRONMENT=Staging
+  ACCEPTANCE_EMAIL_TEMPLATE=yourmailbox+{role}@example.com
+  ACCEPTANCE_PASSWORD=<at least 12 characters>
+  ```
+
+  Log in as, for example, `yourmailbox+specialist@example.com`; the code arrives in that mailbox.
+
+When something fails, `docker compose -f docker-compose.prod.yml logs server` shows the error.
 
 ---
 
-## 2. Production on Dokploy
+## 2. Test, staging and production (Dokploy)
 
-Production uses `docker-compose.prod.yml`. It starts three services:
+### 2.1 How a change reaches production
+
+Dokploy watches three branches and builds the images itself: `development` is test, `main` is staging, `master` is production. GitHub Actions only checks pull requests. It does not deploy.
 
 ```text
-Internet ──► Dokploy (Traefik) ──► client (nginx :80) ──/api/──► server (:8080) ──► db (SQL Server :1433)
-                                   network: frontend            networks: frontend + backend   network: backend
+PR into development ──► CI (.github/workflows/ci.yml): lint, unit tests, Lighthouse/axe, server tests, end-to-end tests
+merge into development  (no automatic deploy: click Deploy in Dokploy (testing) to build and deploy development)
+
+PR into main        ──► CI + Docker build (.github/workflows/docker.yml)
+merge into main     ──► Dokploy (staging) builds and deploys main
+
+PR main → master    ──► CI + Docker build, and at least 1 approval from another team member
+merge into master   ──► Dokploy (production) builds and deploys master
+```
+
+The reviewer checks the change on staging before approving the PR to `master`. That approval is the acceptance step.
+
+| OTAP        | Where                            | Branch / trigger                           |
+| ----------- | -------------------------------- | ------------------------------------------ |
+| Development | your own machine (section 1)     | feature branches                           |
+| Test        | GitHub Actions CI                | every pull request                         |
+| Test        | Dokploy environment `testing`    | **Deploy** button, builds `development`    |
+| Acceptance  | Dokploy environment `staging`    | every merge into `main`                    |
+| Production  | Dokploy environment `production` | every merge into `master`, after approval  |
+
+Rules that keep production equal to what was tested:
+
+- `master` only changes through a PR from `main`. Never commit directly on `master`. Use a merge commit, not squash or rebase, so the two branches keep the same history.
+- Production builds again from the same code. It is **not** the identical image that ran on staging: base images can have changed in between.
+- Check that staging really runs the newest `main` before approving. Nothing checks this automatically.
+
+### 2.2 What runs on Dokploy
+
+All three environments use `docker-compose.prod.yml`. It starts three services:
+
+```text
+Internet ──► Nginx Proxy Manager ──:CLIENT_PORT──► client (nginx :80) ──/api/──► server (:8080) ──► db (SQL Server :1433)
+                                                   network: frontend            networks: frontend + backend   network: backend
 ```
 
 - **db** runs SQL Server 2022 (Express edition by default). Data is stored in the `mssql_data` volume. It has a health check.
-- **server** is built from `Server/Dockerfile` (target `final`) and listens on port 8080 inside Docker. It is not exposed to the internet.
-- **client** is built from `Client/Dockerfile`. nginx serves the Vue app and proxies `/api/*` to the server.
+- **server** is built from `Server/Dockerfile`. It listens on port 8080 inside Docker and is not exposed to the internet.
+- **client** is built from `Client/Dockerfile`. nginx serves the Vue app and proxies `/api/*` to the server, keeping the `/api` prefix. The app is built with `VITE_API_URL=/`, so it calls the API on its own domain.
 
-Only the client needs a public domain.
+Only the client publishes a port (`CLIENT_PORT`) and needs a public domain.
 
-### 2.1 Requirements
+### 2.3 Requirements
 
-- A server (VPS) with Dokploy installed: `curl -sSL https://dokploy.com/install.sh | sh`
-- At least **2 GB RAM** free for SQL Server
-- A domain name with an `A` record pointing to the server's IP
-- Dokploy connected to GitHub (Settings → Git → GitHub) so it can read this repository
+- A server (VPS) with Dokploy installed. Three SQL Servers (test, staging and production) need about **6 GB RAM** together, and Dokploy needs extra RAM and CPU while it builds the images.
+- A domain name with DNS records for the test, staging and production hosts pointing to the Nginx Proxy Manager.
+- Access to the Nginx Proxy Manager that forwards traffic to the Dokploy server. Dokploy's Traefik is not used.
 
-### 2.2 Create the Compose service
+### 2.4 Dokploy: one Compose service per environment
 
-1. In Dokploy, open (or create) a **Project**, then click **Create Service → Compose**.
-2. Give it a name, for example `medisharp`. Choose **Compose type: Docker Compose**.
-3. Open the **General** tab and set the source:
-   - **Provider:** GitHub
-   - **Repository:** `medisharp-avans/medisharp`
-   - **Branch:** `production`
+The Dokploy project `Medisharp` has three environments, `testing`, `staging` and `production`, each with one Compose service. Set all three the same way, with the values below:
+
+1. **General** tab:
+   - **Provider:** GitHub, **Repository:** `medisharp-avans/medisharp`
+   - **Branch:** `development` for test, `main` for staging, `master` for production
    - **Compose Path:** `./docker-compose.prod.yml`
-4. Click **Save**.
+   - **Autodeploy:** on for staging and production, off for test (click **Deploy** when you want to test). **Trigger:** On Push
+2. **Environment** tab (see [section 3.2](#32-production-docker-composeprodyml)):
 
-### 2.3 Set the environment variables
+   ```env
+   ASPNETCORE_ENVIRONMENT=Staging   # test: Test, production: Production
+   MSSQL_SA_PASSWORD=<a long, strong password, different per environment>
+   MSSQL_DB_NAME=Medisharp
+   JWT_KEY=<at least 32 random characters, different per environment>
+   CLIENT_PORT=8091             # test: CLIENT_PORT=8092, production: CLIENT_PORT=8090
+   ```
 
-Open the **Environment** tab and paste the production variables (see [section 3](#3-environment-variables-env)):
+   Use a different `JWT_KEY` and SA password on every environment. With the same key, a login token from test or staging would also be accepted by production.
 
-```env
-MSSQL_SA_PASSWORD=<a long, strong password>
-MSSQL_DB_NAME=Medisharp
-CLIENT_PORT=8085
-```
+3. **Domains** tab: leave it empty. Add a **Proxy Host** in the Nginx Proxy Manager for each environment instead:
 
-Click **Save**. Dokploy writes these into a `.env` file next to the compose file, and Docker Compose reads it when it deploys.
+   |                       | Test                              | Staging                           | Production                      |
+   | --------------------- | --------------------------------- | --------------------------------- | ------------------------------- |
+   | Domain Names          | `test.medisharp.itsmichal.dev`    | `staging.medisharp.itsmichal.dev` | `medisharp.itsmichal.dev`       |
+   | Scheme                | `http`                            | `http`                            | `http`                          |
+   | Forward Hostname / IP | IP of the Dokploy server          | IP of the Dokploy server          | IP of the Dokploy server        |
+   | Forward Port          | `8092`                            | `8091`                            | `8090`                          |
+   | SSL                   | Let's Encrypt, **Force SSL** on   | Let's Encrypt, **Force SSL** on   | Let's Encrypt, **Force SSL** on |
 
-> **Important:** Dokploy's Traefik proxy already uses ports 80 and 443 on the host. If `CLIENT_PORT` stays at its default of `80`, the deploy fails with _"port is already allocated"_. Set `CLIENT_PORT` to a free port (for example `8085`) and use a Dokploy domain for public traffic (next step).
+   The Forward Port must equal `CLIENT_PORT` of that environment. If the proxy manager runs in Docker, do not use `localhost` as forward host: that is the proxy's own container. Let only the proxy manager reach ports 8090, 8091 and 8092; ports published by Docker can bypass ufw.
+4. **Advanced** tab: leave **Run Command** empty.
 
-### 2.4 Add a domain
+Dokploy reads the compose file from the branch it watches. A change to it only works on production after it has reached `master`.
 
-1. Open the **Domains** tab and click **Add Domain**.
-2. Fill in:
-   - **Service Name:** `client`
-   - **Host:** `medisharp.yourdomain.com`
-   - **Path:** `/`
-   - **Container Port:** `80`
-   - **HTTPS:** on, **Certificate:** Let's Encrypt
-3. Save.
+### 2.5 GitHub: protecting `main` and `master`
 
-Dokploy adds the Traefik labels and the `dokploy-network` to the `client` service for you. You do not have to change the compose file.
+Settings → Rules → Rulesets. The ruleset on `master` is what protects production, because every push to `master` is deployed:
 
-### 2.5 Deploy
+- A pull request is required, with at least **1 approval**. The author cannot approve their own PR.
+- Direct pushes and force pushes are blocked.
+- The bypass list is empty, so the rules also apply to admins.
+- Required status checks: the jobs of **CI** on PRs to `development`, `main` and `master`, and the jobs of **Docker build** on PRs to `main` and `master`.
 
-Click **Deploy**. Follow the progress in the **Deployments** tab. The order is:
+A ruleset cannot require that the PR comes from `main`. The reviewer checks that.
 
-1. `db` starts and waits until its health check passes.
-2. `server` starts.
-3. `client` starts.
+The deploy needs no GitHub secrets. The database password, the JWT key and other runtime settings live only in Dokploy. (CI does use its own secret `CI_MSSQL_SA_PASSWORD` and variable `CI_DB_CONNECTION`.)
 
-When it is done, open `https://medisharp.yourdomain.com`. The API is at `https://medisharp.yourdomain.com/api/...`.
+### 2.6 Rolling back
 
-To deploy on every push to `production`, turn on **Autodeploy** in the General tab (or copy the webhook URL from the Deployments tab into GitHub).
+Revert the change on `main` with a PR, check it on staging, then merge `main` into `master`. Dokploy builds and deploys the older code.
 
-### 2.6 Things to check before the first deploy
+In an emergency you can revert the PR on `master` directly (GitHub: **Revert** on the merged PR, also with an approval). Then revert the same change on `main` too. Otherwise git sees the change as already merged and a later PR from `main` does not bring it back.
 
-- **`db-init` service is missing.** In `docker-compose.prod.yml`, `server` has `depends_on: db-init` with `condition: service_completed_successfully`, but there is no `db-init` service in the file. Compose refuses to start until you either add a `db-init` service (for example a container based on the same SQL Server image that runs `Database/*.sql` against `db` with `/opt/mssql-tools18/bin/sqlcmd` and then exits) or change the dependency to `db: condition: service_healthy`.
-- **`container_name` is set** on every service. Dokploy recommends removing `container_name` because it can break logs, metrics and running more than one copy of the app on the same server. It works for a single deployment.
-- **HTTPS redirect.** `Program.cs` calls `UseHttpsRedirection()`, but the server container only listens on HTTP 8080 behind nginx and Traefik. That is fine, but ASP.NET logs a warning that it cannot find the HTTPS port.
+A rollback does not undo database migrations.
 
 ### 2.7 Maintenance
 
 - **Logs:** the **Logs** tab, pick `db`, `server` or `client`.
-- **Backups:** the database lives in the `mssql_data` volume. Make a backup on the server with:
+- **Backups:** the database lives in the `mssql_data` volume. Use the **Backups** or **Volume Backups** tab in Dokploy, or make a backup by hand: open the `db` container in the **Containers** tab (or `docker exec` into it on the server) and run
 
   ```sh
-  docker exec medisharp_db /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C \
+  /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C \
     -Q "BACKUP DATABASE [Medisharp] TO DISK = N'/var/opt/mssql/data/medisharp.bak'"
-  docker cp medisharp_db:/var/opt/mssql/data/medisharp.bak ./medisharp.bak
   ```
 
 - **Changing the SA password:** the password is saved inside the database the first time the volume is created. Changing `MSSQL_SA_PASSWORD` later does **not** change the real password. Change it in SQL Server first (`ALTER LOGIN sa WITH PASSWORD = '...'`), then update the variable in Dokploy and redeploy.
+- **Changing the JWT key:** update `JWT_KEY` in Dokploy and redeploy. Every token signed with the old key stops working, so all users have to log in again.
+- **Database migrations:** the server applies new EF Core migrations every time it starts, so a deploy updates the schema automatically. Check a migration carefully before it reaches `development` (test data), `main` (staging data) and `master` (production data).
+- **Swagger** is enabled on test and staging (`ASPNETCORE_ENVIRONMENT=Test` / `Staging`) and disabled on production.
+- **HTTPS** ends at the Nginx Proxy Manager. The server only speaks HTTP on port 8080 inside Docker and reads the original scheme and client IP from the `X-Forwarded-*` headers.
+
+### 2.8 Acceptance accounts (staging only)
+
+With `ASPNETCORE_ENVIRONMENT=Staging`, `AcceptanceAccountSeeder` (`Server/Data/AcceptanceAccountSeeder.cs`) creates one account per role on every start. It never runs in Test or Production and never deletes data. Set on the staging service in Dokploy (**Environment** tab), then redeploy:
+
+```env
+ACCEPTANCE_EMAIL_TEMPLATE=mailbox+{role}@example.com   # {role} is required
+ACCEPTANCE_PASSWORD=<at least 12 characters, not used anywhere else>
+```
+
+All accounts share the password. `{role}` becomes:
+
+| Role                 | `{role}`               |
+| -------------------- | ---------------------- |
+| Patiënt              | `patient`              |
+| Specialist           | `specialist`           |
+| Huisarts             | `huisarts`             |
+| Ziekenhuismedewerker | `ziekenhuismedewerker` |
+| Administratiebeheer  | `administratiebeheer`  |
+| Systeembeheerder     | `systeembeheerder`     |
+
+Use a real mailbox that the testers can read (plus-addressing delivers every account to the same inbox): once two-step login is active, every login sends a code to that address. Changing `ACCEPTANCE_PASSWORD` changes the passwords on the next start. If a value is missing or wrong, the server starts without the accounts and logs an error. Do not change the template later: the old accounts stay in the database.
+
+### 2.9 Read-only database login
+
+`Database/create-readonly-login.sql` creates a login with only `db_datareader` on the MediSharp database; password hashes and refresh tokens are hidden. Run it on the server that hosts Dokploy, after the server container has started once (find the name of the `db` container with `docker ps`):
+
+```sh
+read -rs READONLY_DB_PASSWORD && export READONLY_DB_PASSWORD
+docker exec -i -e READONLY_DB_PASSWORD -e READONLY_DB_USER=medisharp_readonly -e MSSQL_DB_NAME=Medisharp <db container> \
+  sh -c '/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -i /dev/stdin' \
+  < Database/create-readonly-login.sql
+```
+
+Run it again to change the password. The password follows the rules in section 3.3 and may not contain a single quote. Never hand out `sa`.
+
+The `db` service publishes no port, so SQL Server cannot be reached from outside Docker. Give access to it only on staging, and only after the team agreed how: over an SSH tunnel, or on a published port limited to the reviewer's IP address (ports published by Docker can bypass ufw).
 
 ---
 
@@ -280,9 +400,8 @@ All variables are optional.
 | ------------------- | --------------------------------------- | ------------------------------------------------------------------------- |
 | `MSSQL_SA_PASSWORD` | `Medisharp@123`                         | Password of the `sa` user.                                                |
 | `MSSQL_PORT`        | `1433`                                  | Port on your machine for SQL Server. Change it if 1433 is already in use. |
-| `MSSQL_IMAGE`       | `mcr.microsoft.com/mssql/server:latest` | SQL Server Docker image.                                                  |
+| `MSSQL_IMAGE`       | `mcr.microsoft.com/mssql/server:2022-latest` | SQL Server Docker image.                                             |
 | `MSSQL_PRODUCT_ID`  | `Developer`                             | SQL Server edition (`Developer`, `Express`, ...).                         |
-| `MSSQL_CONFIG_DIR`  | `./config/mssql`                        | Folder with `entrypoint.sh` and the `sql/` init scripts.                  |
 
 Example `.env`:
 
@@ -293,30 +412,23 @@ MSSQL_PORT=1433
 
 ### 3.2 Production (`docker-compose.prod.yml`)
 
-| Variable            | Required | Default                                      | Description                                                                                                 |
-| ------------------- | -------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `MSSQL_SA_PASSWORD` | **Yes**  | none, the deploy stops if it is missing      | Password of the `sa` user. Also used in the server's connection string.                                     |
-| `JWT_KEY`           | **Yes**  | none, the deploy stops if it is missing      | Secret key that signs the login tokens (JWT). At least 32 characters, e.g. `openssl rand -base64 48`.       |
-| `MSSQL_DB_NAME`     | No       | `Medisharp`                                  | Name of the database the server connects to.                                                                |
-| `CLIENT_PORT`       | No       | `80`                                         | Host port for the website. **On Dokploy, set this to a free port such as `8085`**, because Traefik uses 80. |
-| `MSSQL_IMAGE`       | No       | `mcr.microsoft.com/mssql/server:2022-latest` | SQL Server Docker image.                                                                                    |
-| `MSSQL_PRODUCT_ID`  | No       | `Express`                                    | SQL Server edition. Express is free for production. Other editions need a license.                          |
+Used for test, staging and production on Dokploy, and locally to test the production setup (section 1.8).
 
-Example:
+| Variable                 | Required | Default                                      | Description                                                                                           |
+| ------------------------ | -------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `MSSQL_SA_PASSWORD`      | **Yes**  | none, the deploy stops if it is missing      | Password of the `sa` user. Also used in the server's connection string.                               |
+| `JWT_KEY`                | **Yes**  | none, the deploy stops if it is missing      | Secret key that signs the login tokens (JWT). At least 32 characters, e.g. `openssl rand -base64 48`. |
+| `ASPNETCORE_ENVIRONMENT` | No       | `Production`                                 | `Test` on test, `Staging` on staging, `Production` on production.                                                     |
+| `MSSQL_DB_NAME`          | No       | `Medisharp`                                  | Name of the database the server connects to.                                                          |
+| `MSSQL_IMAGE`            | No       | `mcr.microsoft.com/mssql/server:2022-latest` | SQL Server Docker image.                                                                              |
+| `MSSQL_PRODUCT_ID`       | No       | `Express`                                    | SQL Server edition. Express is free for production. Other editions need a license.                    |
+| `ACCEPTANCE_EMAIL_TEMPLATE` | No    | empty                                        | Staging only: email address of the acceptance accounts, with `{role}` (section 2.8).                   |
+| `ACCEPTANCE_PASSWORD`    | No       | empty                                        | Staging only: password of the acceptance accounts (section 2.8).                                      |
+| `CLIENT_PORT`            | **Yes**  | none, the deploy stops if it is missing      | Port on the host for the website: `8092` on test, `8091` on staging, `8090` on production, `8080` locally.            |
+| `SMTP_USERNAME`          | **Yes**  | none, the deploy stops if it is missing      | Full email address of the mailbox that sends the login codes (also the sender).                       |
+| `SMTP_PASSWORD`          | **Yes**  | none, the deploy stops if it is missing      | Password of that mailbox.                                                                             |
 
-```env
-# =========================================
-# DATABASE
-# =========================================
-MSSQL_SA_PASSWORD=ChangeMe-Use-A-Long-Random-Password-123!
-MSSQL_DB_NAME=Medisharp
-
-# =========================================
-# CLIENT
-# =========================================
-# Host port the website is served on. Use a free port on Dokploy (Traefik owns 80/443).
-CLIENT_PORT=8085
-```
+For running locally, copy `.env.prod.example` to `.env.prod` and fill in the values. It runs as `Staging`, so the acceptance accounts are created and you can log in (see 1.8).
 
 ### 3.3 Password rules
 
@@ -325,15 +437,15 @@ SQL Server will not start if the `sa` password is too weak. It must:
 - be at least **8 characters** long, and
 - contain characters from at least **three** of these four groups: uppercase letters, lowercase letters, digits, symbols.
 
-Avoid `;` in the password, because it breaks the connection string. Avoid `$`, because Compose reads it as the start of a variable (write `$$` if you really need one).
+Avoid `;` in the password, because it breaks the connection string. Avoid `$`, because Compose reads it as the start of a variable (write `$$` if you really need one). The `$` rule applies to `JWT_KEY` too. `openssl rand -base64` never produces a `$`.
 
 ### 3.4 Variables the server receives
 
-You do not set these in `.env`. `docker-compose.prod.yml` builds them for the server container:
+Apart from `ASPNETCORE_ENVIRONMENT`, you do not set these in `.env`. `docker-compose.prod.yml` builds them for the server container:
 
 | Variable                               | Value                                                                                                            |
 | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `ASPNETCORE_ENVIRONMENT`               | `Production`                                                                                                     |
+| `ASPNETCORE_ENVIRONMENT`               | `${ASPNETCORE_ENVIRONMENT}` (default `Production`)                                                               |
 | `ASPNETCORE_HTTP_PORTS`                | `8080`                                                                                                           |
 | `ConnectionStrings__DefaultConnection` | `Server=db,1433;Database=${MSSQL_DB_NAME};User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;` |
 | `JWT__Token`                           | `${JWT_KEY}`                                                                                                     |
@@ -343,4 +455,4 @@ You do not set these in `.env`. `docker-compose.prod.yml` builds them for the se
 
 Locally: `dotnet user-secrets set "SMTP:Username" "..."` and `dotnet user-secrets set "SMTP:Password" "..."` in `Server/`. Without them, Development does not send emails; use `SMTP:PickupDirectory` to inspect them locally.
 
-In code you read the connection string with `builder.Configuration.GetConnectionString("DefaultConnection")`.
+In code you read the connection string with `builder.Configuration.GetConnectionString("DefaultConnection")` and the JWT settings through `JwtOptions` (section `Jwt`).
