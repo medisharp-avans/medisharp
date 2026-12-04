@@ -7,8 +7,7 @@ import BaseInput from '@/components/elements/BaseInput.vue'
 import BaseButton from '@/components/elements/BaseButton.vue'
 import { useAuthStore } from '@/stores/auth'
 
-// oxlint-disable-next-line vue/no-export-in-script-setup
-export const PASSWORD_MIN_LENGTH = 8
+const PASSWORD_MIN_LENGTH = 8
 const MAX_LENGTH = 128
 
 const auth = useAuthStore()
