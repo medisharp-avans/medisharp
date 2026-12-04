@@ -1,5 +1,4 @@
-﻿
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Server.Models;
 using Server.Repositories;
 using Server.Tests.TestDb;
@@ -25,10 +24,14 @@ namespace Server.Tests.Tests.Integration
         // Helpers
         // =========================================================
 
-        private async Task<Specialist> SpecialistAsync(string fullName) =>
-            await DbContext.Set<Specialist>()
-                .Where(s => s.User.FullName == fullName)
-                .SingleAsync();
+        private async Task<Specialist> SpecialistAsync(string fullName)
+        {
+            var specialists = await DbContext.Set<Specialist>()
+                .Include(s => s.User)
+                .ToListAsync();
+
+            return specialists.Single(s => s.User.FullName == fullName);
+        }
 
         private async Task SeedAsync(int specialistId, string encryptedUrl, int eventCount)
         {

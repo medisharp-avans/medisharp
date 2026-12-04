@@ -30,11 +30,16 @@ namespace Server.Tests.Tests.Integration
         // Helpers
         // =========================================================
 
-        private async Task<int> SpecialistIdAsync(string fullName) =>
-            await DbContext.Set<Specialist>()
-                .Where(s => s.User.FullName == fullName)
-                .Select(s => s.Id)
-                .SingleAsync();
+        private async Task<int> SpecialistIdAsync(string fullName)
+        {
+            var specialists = await DbContext.Set<Specialist>()
+                .Include(s => s.User)
+                .ToListAsync();
+
+            return specialists.Single(s =>
+                $"{s.User.FirstName} {s.User.LastName}" == fullName ||
+                s.User.FirstName == fullName).Id;
+        }
 
         private static ExternalCalendarEvent Ev(int specialistId, string uid, DateTime start, string title = "Bezet") => new()
         {

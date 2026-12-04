@@ -31,43 +31,43 @@ namespace Server.Tests.TestDb.DataInitializers
         {
             // Users
             var patientUser1 = TestDbInitializer.CreateUser(
-                "Jan", "Jansen", "Jan Jansen",
+                "Jan", "Jansen",
                 "jan.jansen@test.nl", UserRole.Patient);
 
             var gpUser = TestDbInitializer.CreateUser(
-                "Dr.", "Visser", "Dr. Visser",
+                "Dr.", "Visser",
                 "visser@test.nl", UserRole.Huisarts);
 
             var specialistUser1 = TestDbInitializer.CreateUser(
-                "Dr.", "De Vries", "Dr. De Vries",
+                "Dr.", "De Vries",
                 "devries@test.nl", UserRole.Specialist);
 
             var patientUser2 = TestDbInitializer.CreateUser(
-                "Piet", "Pietersen", "Piet Pietersen",
+                "Piet", "Pietersen",
                 "piet.pietersen@test.nl", UserRole.Patient);
 
             var patientUser3 = TestDbInitializer.CreateUser(
-                "Anna", "de Boer", "Anna de Boer",
+                "Anna", "de Boer",
                 "anna.deboer@test.nl", UserRole.Patient);
 
             var specialistUser2 = TestDbInitializer.CreateUser(
-                "Dr.", "Bakker", "Dr. Bakker",
+                "Dr.", "Bakker",
                 "bakker@test.nl", UserRole.Specialist);
 
             var specialistUser3 = TestDbInitializer.CreateUser(
-                "Dr.", "Smit", "Dr. Smit",
+                "Dr.", "Smit",
                 "smit@test.nl", UserRole.Specialist);
 
             var employeeUser1 = TestDbInitializer.CreateUser(
-                "Medewerker", "A", "Medewerker A",
+                "Medewerker", "A",
                 "medewerker.a@test.nl", UserRole.Ziekenhuismedewerker);
 
             var employeeUser2 = TestDbInitializer.CreateUser(
-                "Medewerker", "B", "Medewerker B",
+                "Medewerker", "B",
                 "medewerker.b@test.nl", UserRole.Ziekenhuismedewerker);
 
             var adminUser = TestDbInitializer.CreateUser(
-                "Beheerder", "Een", "Beheerder Een",
+                "Beheerder", "Een",
                 "beheerder1@test.nl", UserRole.Systeembeheerder);
 
             context.Set<User>().AddRange(

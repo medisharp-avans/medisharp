@@ -20,17 +20,15 @@ namespace Server.Tests.TestDb
         /// Creates an active test user with the shared test password.
         /// </summary>
         public static User CreateUser(
-            string surName,
+            string firstName,
             string lastName,
-            string fullName,
             string email,
             UserRole role)
         {
             var user = new User
             {
-                FirstName = surName,
+                FirstName = firstName,
                 LastName = lastName,
-                FullName = fullName,
                 Email = email,
                 Role = role,
                 IsActive = true,

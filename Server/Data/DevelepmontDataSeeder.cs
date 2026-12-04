@@ -283,11 +283,10 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             cancellationToken);
 #pragma warning restore EF1002
 
-    private static User CreateUser(string name, UserRole role, int number, string surName, string lastName) => new()
+    private static User CreateUser(string name, UserRole role, int number, string firstName, string lastName) => new()
     {
-        FirstName = surName,
+        FirstName = firstName,
         LastName = lastName,
-        FullName = $"{surName} {lastName}",
         Email = $"{UserEmailPrefix}{name}{UserEmailDomain}",
         PasswordHash = PasswordHasher.HashPassword(null!, DevPassword),
         Role = role,
