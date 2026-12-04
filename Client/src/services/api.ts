@@ -21,7 +21,13 @@ const api = axios.create({
 // Stuur een geldig JWT mee met elke request.
 api.interceptors.request.use(async (config) => {
   if (config.skipAuthRefresh) return config
-  const token = await useAuthStore().getValidToken()
+  const auth = useAuthStore()
+  const token = await auth.getValidToken()
+
+  if (!token && auth.accountLocked) {
+    if (!config.skipErrorRedirect) router.push({ name: 'AccountLocked' })
+    return Promise.reject(new axios.CanceledError('Account geblokkeerd'))
+  }
   if (token) config.headers.Authorization = `Bearer ${token}`
   return config
 })
@@ -50,9 +56,12 @@ api.interceptors.response.use(
       if (await useAuthStore().refresh()) return api(config)
     }
 
-    if (config?.skipErrorRedirect) return Promise.reject(error)
-
     const status = error.response.status
+
+    // Account geblokkeerd: de server weigert alles, ook met een geldig JWT. Sessie wissen.
+    if (status === 423 && !config?.skipAuthRefresh) useAuthStore().markAccountLocked()
+
+    if (config?.skipErrorRedirect) return Promise.reject(error)
 
     switch (status) {
       case 400:
@@ -66,6 +75,9 @@ api.interceptors.response.use(
         break
       case 404:
         router.push({ name: '404' })
+        break
+      case 423:
+        router.push({ name: 'AccountLocked' })
         break
       case 500:
         router.push({ name: '500' })

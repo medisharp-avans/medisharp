@@ -3,13 +3,14 @@ import { createPinia, setActivePinia } from 'pinia'
 
 // De echte api-module importeert de router; vervang hem door een simpele mock.
 vi.mock('@/services/api', () => ({
-  default: { post: vi.fn<() => void>() },
+  default: { post: vi.fn<() => void>(), get: vi.fn<() => void>() },
 }))
 
 import api from '@/services/api'
-import { useAuthStore } from '@/stores/auth'
+import { isAccountLockedError, useAuthStore } from '@/stores/auth'
 
 const post = vi.mocked(api.post)
+const get = vi.mocked(api.get)
 
 const user = {
   id: 5,
@@ -47,6 +48,7 @@ describe('useAuthStore', () => {
   beforeEach(() => {
     sessionStorage.clear()
     post.mockReset()
+    get.mockReset()
     setActivePinia(createPinia())
   })
 
@@ -269,6 +271,110 @@ describe('useAuthStore', () => {
 
       expect(await auth.getValidToken()).toBeNull()
       expect(post).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('account geblokkeerd en wachtwoord herstellen (BEH-03)', () => {
+    /** Een axios-fout met deze status, zoals isAccountLockedError die herkent. */
+    function httpError(status: number) {
+      return Object.assign(new Error(`HTTP ${status}`), {
+        isAxiosError: true,
+        response: { status },
+      })
+    }
+
+    function storeSession() {
+      const data = session()
+      sessionStorage.setItem('jwt_token', data.token)
+      sessionStorage.setItem('auth_expires_at', data.expiresAt)
+      sessionStorage.setItem('refresh_token', data.refreshToken)
+      sessionStorage.setItem('refresh_expires_at', data.refreshTokenExpiresAt)
+      sessionStorage.setItem('auth_user', JSON.stringify(user))
+    }
+
+    it('herkent alleen een 423 als geblokkeerd account', () => {
+      expect(isAccountLockedError(httpError(423))).toBe(true)
+      expect(isAccountLockedError(httpError(401))).toBe(false)
+      expect(isAccountLockedError(new Error('geen http'))).toBe(false)
+    })
+
+    it('wist de sessie als de server meldt dat het account geblokkeerd is (AC-BEH-03_3)', async () => {
+      storeSession()
+      get.mockRejectedValue(httpError(423))
+      const auth = useAuthStore()
+      expect(auth.isAuthenticated).toBe(true)
+
+      expect(await auth.checkAccountAccess()).toBe(false)
+
+      expect(auth.accountLocked).toBe(true)
+      expect(auth.isAuthenticated).toBe(false)
+      expect(sessionStorage.getItem('jwt_token')).toBeNull()
+    })
+
+    it('geeft toegang als het account niet geblokkeerd is', async () => {
+      storeSession()
+      get.mockResolvedValue({ data: user })
+      const auth = useAuthStore()
+
+      expect(await auth.checkAccountAccess()).toBe(true)
+      expect(auth.isAuthenticated).toBe(true)
+    })
+
+    it('markeert het account als geblokkeerd als het verversen met 423 wordt geweigerd', async () => {
+      storeSession()
+      sessionStorage.setItem('auth_expires_at', pastDate())
+      post.mockRejectedValue(httpError(423))
+      const auth = useAuthStore()
+
+      expect(await auth.getValidToken()).toBeNull()
+      expect(auth.accountLocked).toBe(true)
+    })
+
+    it('vraagt een herstellink aan zonder JWT en zonder error-redirect', async () => {
+      post.mockResolvedValue({ data: undefined })
+      const auth = useAuthStore()
+
+      await auth.forgotPassword('jan@example.com')
+
+      expect(post).toHaveBeenCalledWith(
+        '/api/password/forgot',
+        { email: 'jan@example.com' },
+        { skipErrorRedirect: true, skipAuthRefresh: true },
+      )
+    })
+
+    it('stelt een nieuw wachtwoord in en heft de blokkade in de client op (AC-BEH-03_2)', async () => {
+      post.mockResolvedValue({ data: undefined })
+      const auth = useAuthStore()
+      auth.markAccountLocked()
+
+      await auth.resetPassword('token-uit-mail', 'NieuwWachtwoord1!')
+
+      expect(post).toHaveBeenCalledWith(
+        '/api/password/reset',
+        { token: 'token-uit-mail', newPassword: 'NieuwWachtwoord1!' },
+        { skipErrorRedirect: true, skipAuthRefresh: true },
+      )
+      expect(auth.accountLocked).toBe(false)
+    })
+
+    it('blijft geblokkeerd als de herstellink ongeldig is', async () => {
+      post.mockRejectedValue(httpError(400))
+      const auth = useAuthStore()
+      auth.markAccountLocked()
+
+      await expect(auth.resetPassword('verlopen', 'NieuwWachtwoord1!')).rejects.toBeTruthy()
+      expect(auth.accountLocked).toBe(true)
+    })
+
+    it('heft de blokkade op na een nieuwe login', async () => {
+      post.mockResolvedValue({ data: session() })
+      const auth = useAuthStore()
+      auth.markAccountLocked()
+
+      await auth.verifyCode('abc', '123456')
+
+      expect(auth.accountLocked).toBe(false)
     })
   })
 })

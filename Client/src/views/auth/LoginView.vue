@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import axios from 'axios'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AuthLayout from '@/components/Layout/AuthLayout.vue'
 import BaseInput from '@/components/elements/BaseInput.vue'
 import BaseButton from '@/components/elements/BaseButton.vue'
-import { useAuthStore, type LoginChallenge } from '@/stores/auth'
+import { isAccountLockedError, useAuthStore, type LoginChallenge } from '@/stores/auth'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -22,8 +22,11 @@ const fieldErrors = ref<{ email: string | null; password: string | null; code: s
   code: null,
 })
 const error = ref<string | null>(null)
-const success = ref<string | null>(null)
+const success = ref<string | null>(
+  route.query.reset ? 'Uw wachtwoord is gewijzigd. Log in met uw nieuwe wachtwoord.' : null,
+)
 const loading = ref(false)
+const locked = ref(false)
 
 function validate(): boolean {
   fieldErrors.value = {
@@ -42,6 +45,17 @@ function statusOf(err: unknown): number | undefined {
 const TOO_MANY_ATTEMPTS = 'Te veel pogingen. Wacht een minuut en probeer het opnieuw.'
 // 503: de server kon de e-mail met de code niet versturen.
 const CODE_NOT_SENT = 'De verificatiecode kon niet worden verstuurd. Probeer het later opnieuw.'
+// 423: het account is geblokkeerd; alleen een nieuw wachtwoord heft dat op.
+const ACCOUNT_LOCKED =
+  'Uw account is geblokkeerd na 5 mislukte inlogpogingen. Stel een nieuw wachtwoord in om de blokkade op te heffen.'
+
+function showLocked() {
+  challenge.value = null
+  password.value = ''
+  code.value = ''
+  locked.value = true
+  error.value = ACCOUNT_LOCKED
+}
 
 async function submitCredentials() {
   if (!validate()) return
@@ -49,6 +63,7 @@ async function submitCredentials() {
     challenge.value = await auth.login(email.value.trim(), password.value)
     code.value = ''
   } catch (err) {
+    if (isAccountLockedError(err)) return showLocked()
     const status = statusOf(err)
     if (status === 429) {
       error.value = TOO_MANY_ATTEMPTS
@@ -74,6 +89,7 @@ async function submitCode() {
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
     await router.push(redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : '/')
   } catch (err) {
+    if (isAccountLockedError(err)) return showLocked()
     const status = statusOf(err)
     error.value =
       status === 429
@@ -88,6 +104,7 @@ async function submitCode() {
 async function onSubmit() {
   error.value = null
   success.value = null
+  locked.value = false
   loading.value = true
   try {
     await (challenge.value ? submitCode() : submitCredentials())
@@ -96,7 +113,6 @@ async function onSubmit() {
   }
 }
 
-/** Vraagt een nieuwe code aan met de bewaarde gegevens; blijft op de codestap. */
 async function resendCode() {
   error.value = null
   success.value = null
@@ -109,7 +125,9 @@ async function resendCode() {
     success.value = `Er is een nieuwe code gestuurd naar ${next.maskedEmail}.`
   } catch (err) {
     const status = statusOf(err)
-    if (status === 429) {
+    if (isAccountLockedError(err)) {
+      showLocked()
+    } else if (status === 429) {
       error.value = TOO_MANY_ATTEMPTS
     } else if (status === 401) {
       // Gegevens niet meer geldig: terug naar stap 1.
@@ -188,6 +206,24 @@ async function resendCode() {
       >
         Nieuwe code aanvragen
       </button>
+      <RouterLink
+        v-if="locked"
+        :to="{ name: 'ForgotPassword', query: { email: email.trim() || undefined } }"
+        class="inline-flex items-center justify-center px-5 py-3 bg-white hover:bg-gray-100 text-gray-900 border border-gray-200 font-medium text-sm rounded-xl shadow-sm transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-gray-400"
+        data-testid="login-reset-password"
+      >
+        Nieuw wachtwoord instellen
+      </RouterLink>
+    </template>
+
+    <template v-if="!challenge" #footer>
+      <RouterLink
+        :to="{ name: 'ForgotPassword', query: { email: email.trim() || undefined } }"
+        class="font-medium text-blue-600 hover:underline"
+        data-testid="login-forgot-password"
+      >
+        Wachtwoord vergeten?
+      </RouterLink>
     </template>
   </AuthLayout>
 </template>

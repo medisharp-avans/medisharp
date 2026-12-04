@@ -24,12 +24,17 @@ namespace Server.Services
         IOptions<JwtOptions> jwtOptions,
         TimeProvider timeProvider,
         IEmailService emailService,
-        IMemoryCache cache) : IAuthService
+        IMemoryCache cache,
+        IOptions<PasswordResetOptions> passwordResetOptions) : IAuthService
     {
         public static readonly TimeSpan CodeLifetime = TimeSpan.FromMinutes(10);
         public const int MaxCodeAttempts = 5;
 
+        /// <summary>Wrong passwords in a row after which the account is blocked (BEH-03).</summary>
+        public const int MaxFailedLogins = 5;
+
         private readonly JwtOptions _jwt = jwtOptions.Value;
+        private readonly PasswordResetOptions _passwordReset = passwordResetOptions.Value;
 
         /// <summary>A login waiting for its email code. Only the hash of the code is kept.</summary>
         private sealed class PendingLogin(int userId, byte[] codeHash, DateTime expiresAt)
@@ -48,9 +53,24 @@ namespace Server.Services
             if (user is null || !user.IsActive)
                 return null;
 
+            // A blocked account is refused before the password is checked, so guessing on does not help (AC-BEH-03_1).
+            if (user.IsLockedOut)
+                throw new AccountLockedException();
+
             var result = passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);
             if (result == PasswordVerificationResult.Failed)
+            {
+                await users.RegisterFailedLoginAsync(user, MaxFailedLogins);
+                if (user.IsLockedOut)
+                {
+                    // End the sessions that are still open, so a blocked account has no access anywhere.
+                    await refreshTokens.RevokeAllByUserAsync(user.Id, timeProvider.GetUtcNow().UtcDateTime);
+                    throw new AccountLockedException();
+                }
                 return null;
+            }
+
+            await users.ResetFailedLoginsAsync(user);
 
             // The hash was made with older settings; store it again with the current settings.
             if (result == PasswordVerificationResult.SuccessRehashNeeded)
@@ -108,6 +128,10 @@ namespace Server.Services
             if (user is null || !user.IsActive)
                 return null;
 
+            // Blocked between the two steps (for example by wrong passwords on another device).
+            if (user.IsLockedOut)
+                throw new AccountLockedException();
+
             await users.UpdateLastLoginAsync(user, now);
 
             return await CreateSessionAsync(user, now);
@@ -139,8 +163,62 @@ namespace Server.Services
             if (user is null || !user.IsActive)
                 return null;
 
+            if (user.IsLockedOut)
+            {
+                await refreshTokens.RevokeAllByUserAsync(user.Id, now);
+                throw new AccountLockedException();
+            }
+
             return await CreateSessionAsync(user, now);
         }
+
+        public async Task RequestPasswordResetAsync(ForgotPasswordRequestDTO request)
+        {
+            var user = await users.GetByEmailAsync(request.Email.Trim());
+            if (user is null || !user.IsActive)
+                return;
+
+            // Only the hash is stored; the token itself is only in the email. A new request replaces the old link.
+            var token = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
+            var lifetime = TimeSpan.FromMinutes(_passwordReset.TokenMinutes);
+            await users.SetPasswordResetTokenAsync(user, HashHex(token), timeProvider.GetUtcNow().UtcDateTime.Add(lifetime));
+
+            var link = $"{_passwordReset.ClientUrl.TrimEnd('/')}/wachtwoord-herstellen?token={token}";
+            var blocked = user.IsLockedOut
+                ? "Uw account is geblokkeerd na te veel mislukte inlogpogingen. Met een nieuw wachtwoord wordt de blokkade opgeheven.\n\n"
+                : "";
+
+            try
+            {
+                await emailService.SendAsync(
+                    user.Email,
+                    "Nieuw wachtwoord instellen voor MediSharp",
+                    $"Beste {user.FullName},\n\n{blocked}" +
+                    $"Stel een nieuw wachtwoord in via deze link:\n{link}\n\n" +
+                    $"De link is {_passwordReset.TokenMinutes} minuten geldig en werkt één keer. " +
+                    "Heeft u dit niet aangevraagd? Dan kunt u deze e-mail negeren; uw wachtwoord blijft dan hetzelfde.\n\nMediSharp");
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                throw new EmailDeliveryException("The password reset email could not be sent.", ex);
+            }
+        }
+
+        public async Task<bool> ResetPasswordAsync(ResetPasswordRequestDTO request)
+        {
+            var user = await users.GetByPasswordResetTokenHashAsync(HashHex(request.Token.Trim()));
+            var now = timeProvider.GetUtcNow().UtcDateTime;
+            if (user is null || !user.IsActive || user.PasswordResetTokenExpiresAt is null || now >= user.PasswordResetTokenExpiresAt)
+                return false;
+
+            await users.ResetPasswordAsync(user, passwordHasher.HashPassword(user, request.NewPassword));
+
+            // Whoever knew the old password must not stay logged in.
+            await refreshTokens.RevokeAllByUserAsync(user.Id, now);
+            return true;
+        }
+
+        public Task<bool> IsLockedOutAsync(int userId) => users.IsLockedOutAsync(userId);
 
         public async Task LogoutAsync(RefreshTokenRequestDTO request)
         {
