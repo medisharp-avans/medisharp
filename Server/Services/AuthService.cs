@@ -211,7 +211,6 @@ namespace Server.Services
             if (user is null || !user.IsActive || user.PasswordResetTokenExpiresAt is null || now >= user.PasswordResetTokenExpiresAt)
                 return false;
 
-            // Also lifts the block (AC-BEH-03_2) and makes the link unusable.
             await users.ResetPasswordAsync(user, passwordHasher.HashPassword(user, request.NewPassword));
 
             // Whoever knew the old password must not stay logged in.
