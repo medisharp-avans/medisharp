@@ -9,22 +9,13 @@ using Server.Repositories.InterFaces;
 
 namespace Server.Repositories
 {
-    public class AppointmentRepository : Repository<Appointment>, IAppointmentRepository
+    public class AppointmentRepository(AppDbContext context) : Repository<Appointment>(context), IAppointmentRepository
     {
         // SQL Server: 2601 = unique index geschonden, 2627 = unique constraint geschonden
         private const int UniqueIndexViolation = 2601;
         private const int UniqueConstraintViolation = 2627;
 
-        public AppointmentRepository(AppDbContext context)
-            : base(context)
-        {
-        }
-
-        public async Task<List<Appointment>> GetAsync()
-        {
-            return await _context.Appointments.ToListAsync();
-        }
-
+        /// <inheritdoc />
         public async Task<Appointment> CreateAsync(CreateAppointmentDTO dto)
         {
             var appointment = new Appointment
@@ -42,6 +33,7 @@ namespace Server.Repositories
             return appointment;
         }
 
+        /// <inheritdoc />
         public async Task<Appointment> CreateWithReferralAsync(
             CreateAppointmentDTO appointmentDto,
             CreateReferralRequestDTO referralDto)
@@ -70,7 +62,6 @@ namespace Server.Repositories
                 Referral = referral
             };
 
-            // Eén SaveChanges is één transactie: mislukt de afspraak, dan blijft er ook geen verwijzing achter
             _context.Appointments.Add(appointment);
 
             try
@@ -79,7 +70,6 @@ namespace Server.Repositories
             }
             catch (DbUpdateException ex) when (IsUniqueViolation(ex))
             {
-                // Twee gelijktijdige boekingen: de unique index op (SpecialistId, StartTime) laat er maar één door
                 throw new SlotUnavailableException("Dit tijdslot is niet meer beschikbaar.", ex);
             }
 
@@ -90,19 +80,6 @@ namespace Server.Repositories
                     .ThenInclude(s => s.User)
                 .SingleAsync(a => a.Id == appointment.Id);
         }
-
-        public Task<bool> HasOverlapAsync(int specialistId, DateTime start, DateTime end) =>
-            _context.Appointments.AnyAsync(a =>
-                a.SpecialistId == specialistId
-                && a.Status != AppointmentStatus.Geannuleerd
-                && a.StartTime < end
-                && a.EndTime > start);
-
-        public Task<bool> IsWithinAvailabilityAsync(int specialistId, DateTime start, DateTime end) =>
-            _context.Availabilities.AnyAsync(a =>
-                a.SpecialistId == specialistId
-                && a.StartTime <= start
-                && a.EndTime >= end);
 
         private static bool IsUniqueViolation(DbUpdateException ex) =>
             ex.InnerException is SqlException { Number: UniqueIndexViolation or UniqueConstraintViolation };

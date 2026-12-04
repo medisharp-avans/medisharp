@@ -1,20 +1,31 @@
+
 using Moq;
 using Server.Exceptions;
 using Server.Models;
+using Server.Models.DTO;
 using Server.Models.DTO.Requests;
+using Server.Models.DTO.Responses;
 using Server.Models.Enums;
 using Server.Repositories.InterFaces;
 using Server.Services;
 using Server.Services.InterFaces;
 
-namespace Server.Tests.Unit
+namespace Server.Tests.Tests.Unit
 {
+    /// <summary>
+    /// Tests the appointment creation logic.
+    /// Automatic planning is delegated to IPlanningService.
+    /// Availability and overlap checks are tested separately in PlanningServiceTests.
+    /// </summary>
     [TestClass]
     public class AppointmentServiceTests
     {
         private Mock<IAppointmentRepository> _repositoryMock = null!;
+        private Mock<IPlanningService> _planningServiceMock = null!;
+        private Mock<IPlanningRepository> _planningRepositoryMock = null!;
         private Mock<ICalculateService> _calculateServiceMock = null!;
         private Mock<IAppointmentNotificationService> _notificationServiceMock = null!;
+
         private AppointmentService _sut = null!;
 
         private static readonly DateTime Start = new(2027, 1, 12, 10, 0, 0);
@@ -24,46 +35,98 @@ namespace Server.Tests.Unit
         public void Setup()
         {
             _repositoryMock = new Mock<IAppointmentRepository>();
+            _planningServiceMock = new Mock<IPlanningService>();
+            _planningRepositoryMock = new Mock<IPlanningRepository>();
             _calculateServiceMock = new Mock<ICalculateService>();
             _notificationServiceMock = new Mock<IAppointmentNotificationService>();
+
             _sut = new AppointmentService(
                 _repositoryMock.Object,
+                _planningServiceMock.Object,
+                _planningRepositoryMock.Object,
                 _calculateServiceMock.Object,
                 _notificationServiceMock.Object);
 
-            // Standaard succespad; individuele tests overschrijven wat nodig is
-            _calculateServiceMock
-                .Setup(c => c.CalculateAppointmentEndTime(Start, "KNO002"))
-                .ReturnsAsync(End);
-            _repositoryMock
-                .Setup(r => r.IsWithinAvailabilityAsync(2, Start, End))
+            // Standaard succespad voor automatische afspraken.
+            _planningServiceMock
+                .Setup(p => p.SetSpecialistForAppointment(It.IsAny<AppointmentManualRequestDTO>()))
+                .ReturnsAsync(new SpecialistAppointmentDTO
+                {
+                    SpecialistId = 2,
+                    StartTime = Start,
+                    EndTime = End
+                });
+
+            _planningRepositoryMock
+                .Setup(r => r.GetByIdAsync(1))
+                .ReturnsAsync(new Patient
+                {
+                    Id = 1,
+                    GeneralPractitionerId = 3
+                });
+
+            _planningServiceMock
+                .Setup(p => p.IsSlotAvailableAsync(
+                    It.IsAny<int>(),
+                    It.IsAny<DateTime>(),
+                    It.IsAny<DateTime>()))
                 .ReturnsAsync(true);
+
             _repositoryMock
-                .Setup(r => r.HasOverlapAsync(2, Start, End))
-                .ReturnsAsync(false);
-            _repositoryMock
-                .Setup(r => r.CreateWithReferralAsync(It.IsAny<CreateAppointmentDTO>(), It.IsAny<CreateReferralRequestDTO>()))
+                .Setup(r => r.CreateWithReferralAsync(
+                    It.IsAny<CreateAppointmentDTO>(),
+                    It.IsAny<CreateReferralRequestDTO>()))
                 .ReturnsAsync(new Appointment { Id = 7 });
+
+            // Standaard succespad voor handmatige afspraken.
+            _calculateServiceMock
+                .Setup(c => c.CalculateAppointmentEndTime(
+                    It.IsAny<DateTime>(),
+                    It.IsAny<string>()))
+                .ReturnsAsync(End);
+
+            _planningServiceMock
+                .Setup(p => p.IsSlotAvailableAsync(
+                    It.IsAny<int>(),
+                    It.IsAny<DateTime>(),
+                    It.IsAny<DateTime>()))
+                .ReturnsAsync(true);
         }
 
         private static AppointmentManualRequestDTO CreateValidDto() => new()
         {
             PatientId = 1,
-            SpecialistId = 2,
-            StartTime = Start,
-            GeneralPractitionerId = 3,
             Specialism = Specialism.KNO,
             PreferredSpecialistId = 2,
             Reason = "Oorpijn",
             Questionnaire = "Vragenlijst",
-            Urgency = "Regulier",
+            Urgency = ReferralUrgency.Regulier,
             TreatmentCode = "KNO002"
         };
+
+        private static CreateAppointmentWithReferralRequestDTO CreateValidManualDto() => new()
+        {
+            PatientId = 1,
+            SpecialistId = 2,
+            StartTime = Start,
+            Specialism = Specialism.KNO,
+            Reason = "Oorpijn",
+            Questionnaire = "Vragenlijst",
+            Urgency = ReferralUrgency.Regulier,
+            TreatmentCode = "KNO002"
+        };
+
+        private void VerifyNothingCreated() =>
+            _repositoryMock.Verify(r => r.CreateWithReferralAsync(
+                It.IsAny<CreateAppointmentDTO>(),
+                It.IsAny<CreateReferralRequestDTO>()), Times.Never);
+
+        #region Automatic appointment tests
 
         [TestMethod]
         public async Task CreateAppointment_ValidDto_ReturnsAppointmentFromRepository()
         {
-            var result = await _sut.CreateAppointment(CreateValidDto());
+            var result = await _sut.CreateAutomaticAppointment(CreateValidDto());
 
             Assert.AreEqual(7, result.Id);
         }
@@ -76,26 +139,53 @@ namespace Server.Tests.Unit
                 .Setup(r => r.CreateWithReferralAsync(It.IsAny<CreateAppointmentDTO>(), It.IsAny<CreateReferralRequestDTO>()))
                 .ReturnsAsync(appointment);
 
-            await _sut.CreateAppointment(CreateValidDto());
+            await _sut.CreateAutomaticAppointment(CreateValidDto());
 
             _notificationServiceMock.Verify(n => n.SendCreatedAsync(appointment), Times.Once);
         }
 
         [TestMethod]
-        public async Task CreateAppointment_ValidDto_PassesCalculatedEndTimeAndAppointmentFields()
+        public async Task CreateAppointment_ValidDto_AsksPlanningServiceForSpecialistAndTime()
         {
-            await _sut.CreateAppointment(CreateValidDto());
+            var dto = CreateValidDto();
+
+            await _sut.CreateAutomaticAppointment(dto);
+
+            _planningServiceMock.Verify(
+                p => p.SetSpecialistForAppointment(dto),
+                Times.Once);
+        }
+
+        [TestMethod]
+        public async Task CreateAppointment_ValidDto_UsesSpecialistAndTimesChosenByPlanning()
+        {
+            var chosenStart = new DateTime(2027, 1, 13, 14, 0, 0);
+            var chosenEnd = new DateTime(2027, 1, 13, 14, 30, 0);
+
+            _planningServiceMock
+                .Setup(p => p.SetSpecialistForAppointment(It.IsAny<AppointmentManualRequestDTO>()))
+                .ReturnsAsync(new SpecialistAppointmentDTO
+                {
+                    SpecialistId = 5,
+                    StartTime = chosenStart,
+                    EndTime = chosenEnd
+                });
+
+            await _sut.CreateAutomaticAppointment(CreateValidDto());
 
             _repositoryMock.Verify(r => r.CreateWithReferralAsync(
                 It.Is<CreateAppointmentDTO>(a =>
-                    a.PatientId == 1 && a.SpecialistId == 2 && a.StartTime == Start && a.EndTime == End),
+                    a.PatientId == 1
+                    && a.SpecialistId == 5
+                    && a.StartTime == chosenStart
+                    && a.EndTime == chosenEnd),
                 It.IsAny<CreateReferralRequestDTO>()), Times.Once);
         }
 
         [TestMethod]
         public async Task CreateAppointment_ValidDto_CreatesReferralWithMappedFields()
         {
-            await _sut.CreateAppointment(CreateValidDto());
+            await _sut.CreateAutomaticAppointment(CreateValidDto());
 
             _repositoryMock.Verify(r => r.CreateWithReferralAsync(
                 It.IsAny<CreateAppointmentDTO>(),
@@ -106,73 +196,255 @@ namespace Server.Tests.Unit
                     && d.PreferredSpecialistId == 2
                     && d.Reason == "Oorpijn"
                     && d.Questionnaire == "Vragenlijst"
-                    && d.Urgency == "Regulier"
+                    && d.Urgency == ReferralUrgency.Regulier
                     && d.TreatmentCode == "KNO002")), Times.Once);
+        }
+
+        [TestMethod]
+        public async Task CreateAppointment_NoPreferredSpecialist_ReferralKeepsNoPreference()
+        {
+            var dto = CreateValidDto();
+            dto.PreferredSpecialistId = null;
+
+            await _sut.CreateAutomaticAppointment(dto);
+
+            _repositoryMock.Verify(r => r.CreateWithReferralAsync(
+                It.Is<CreateAppointmentDTO>(a => a.SpecialistId == 2),
+                It.Is<CreateReferralRequestDTO>(d => d.PreferredSpecialistId == null)), Times.Once);
+        }
+
+        [TestMethod]
+        public async Task CreateAppointment_UnknownPatient_ThrowsAndCreatesNothing()
+        {
+            _planningRepositoryMock
+                .Setup(r => r.GetByIdAsync(1))
+                .ReturnsAsync((Patient?)null);
+
+            var exception = await Assert.ThrowsAsync<KeyNotFoundException>(
+                () => _sut.CreateAutomaticAppointment(CreateValidDto()));
+
+            Assert.Contains("patiënt", exception.Message);
+            VerifyNothingCreated();
+        }
+
+        [TestMethod]
+        public async Task CreateAppointment_PlanningFindsNoSpecialist_ThrowsAndCreatesNothing()
+        {
+            _planningServiceMock
+                .Setup(p => p.SetSpecialistForAppointment(It.IsAny<AppointmentManualRequestDTO>()))
+                .ThrowsAsync(new SlotUnavailableException("Geen beschikbare specialist gevonden."));
+
+            await Assert.ThrowsAsync<SlotUnavailableException>(
+                () => _sut.CreateAutomaticAppointment(CreateValidDto()));
+
+            VerifyNothingCreated();
         }
 
         [TestMethod]
         public async Task CreateAppointment_UnknownTreatmentCode_ThrowsAndCreatesNothing()
         {
-            _calculateServiceMock
-                .Setup(c => c.CalculateAppointmentEndTime(It.IsAny<DateTime>(), "ONBEKEND"))
+            _planningServiceMock
+                .Setup(p => p.SetSpecialistForAppointment(It.IsAny<AppointmentManualRequestDTO>()))
                 .ThrowsAsync(new KeyNotFoundException("Zorgcode ONBEKEND bestaat niet."));
+
             var dto = CreateValidDto();
             dto.TreatmentCode = "ONBEKEND";
 
-            await Assert.ThrowsAsync<KeyNotFoundException>(() => _sut.CreateAppointment(dto));
+            await Assert.ThrowsAsync<KeyNotFoundException>(
+                () => _sut.CreateAutomaticAppointment(dto));
 
-            _repositoryMock.Verify(r => r.CreateWithReferralAsync(
-                It.IsAny<CreateAppointmentDTO>(), It.IsAny<CreateReferralRequestDTO>()), Times.Never);
-            _notificationServiceMock.Verify(n => n.SendCreatedAsync(It.IsAny<Appointment>()), Times.Never);
-        }
-
-        [TestMethod]
-        public async Task CreateAppointment_SpecialistNotAvailable_ThrowsAndCreatesNothing()
-        {
-            _repositoryMock
-                .Setup(r => r.IsWithinAvailabilityAsync(2, Start, End))
-                .ReturnsAsync(false);
-
-            await Assert.ThrowsAsync<SlotUnavailableException>(() => _sut.CreateAppointment(CreateValidDto()));
-
-            _repositoryMock.Verify(r => r.CreateWithReferralAsync(
-                It.IsAny<CreateAppointmentDTO>(), It.IsAny<CreateReferralRequestDTO>()), Times.Never);
-        }
-
-        [TestMethod]
-        public async Task CreateAppointment_SlotAlreadyTaken_ThrowsAndCreatesNothing()
-        {
-            _repositoryMock
-                .Setup(r => r.HasOverlapAsync(2, Start, End))
-                .ReturnsAsync(true);
-
-            var exception = await Assert.ThrowsAsync<SlotUnavailableException>(() => _sut.CreateAppointment(CreateValidDto()));
-
-            StringAssert.Contains(exception.Message, "Dit tijdslot is niet meer beschikbaar");
-            _repositoryMock.Verify(r => r.CreateWithReferralAsync(
-                It.IsAny<CreateAppointmentDTO>(), It.IsAny<CreateReferralRequestDTO>()), Times.Never);
+            VerifyNothingCreated();
         }
 
         [TestMethod]
         public async Task CreateAppointment_RepositoryReportsRaceCondition_ThrowsSlotUnavailable()
         {
-            // De pre-checks slagen allebei, maar een gelijktijdige boeking was net sneller
             _repositoryMock
-                .Setup(r => r.CreateWithReferralAsync(It.IsAny<CreateAppointmentDTO>(), It.IsAny<CreateReferralRequestDTO>()))
+                .Setup(r => r.CreateWithReferralAsync(
+                    It.IsAny<CreateAppointmentDTO>(),
+                    It.IsAny<CreateReferralRequestDTO>()))
                 .ThrowsAsync(new SlotUnavailableException("Dit tijdslot is niet meer beschikbaar."));
 
-            await Assert.ThrowsAsync<SlotUnavailableException>(() => _sut.CreateAppointment(CreateValidDto()));
+            await Assert.ThrowsAsync<SlotUnavailableException>(
+                () => _sut.CreateAutomaticAppointment(CreateValidDto()));
+        }
+
+        #endregion
+
+        #region Manual appointment tests
+
+        [TestMethod]
+        public async Task CreateManualAppointment_ValidDto_ReturnsAppointmentFromRepository()
+        {
+            var result = await _sut.CreateManualAppointment(CreateValidManualDto());
+
+            Assert.AreEqual(7, result.Id);
         }
 
         [TestMethod]
-        public async Task GetAppointmentAsync_ReturnsRepositoryResult()
+        public async Task CreateManualAppointment_ValidDto_CalculatesEndTime()
         {
-            var appointments = new List<Appointment> { new() { Id = 1 }, new() { Id = 2 } };
-            _repositoryMock.Setup(r => r.GetAsync()).ReturnsAsync(appointments);
+            var dto = CreateValidManualDto();
 
-            var result = await _sut.GetAppointmentAsync();
+            await _sut.CreateManualAppointment(dto);
 
-            CollectionAssert.AreEqual(appointments, result);
+            _calculateServiceMock.Verify(
+                c => c.CalculateAppointmentEndTime(
+                    It.Is<DateTime>(d => d == Start),
+                    "KNO002"),
+                Times.Once);
         }
+
+        [TestMethod]
+        public async Task CreateManualAppointment_ValidDto_ChecksSpecialistAvailability()
+        {
+            var dto = CreateValidManualDto();
+
+            await _sut.CreateManualAppointment(dto);
+
+            _planningServiceMock.Verify(
+                p => p.IsSlotAvailableAsync(2, Start, End),
+                Times.Once);
+        }
+
+        [TestMethod]
+        public async Task CreateManualAppointment_ValidDto_CreatesAppointmentWithCorrectFields()
+        {
+            await _sut.CreateManualAppointment(CreateValidManualDto());
+
+            _repositoryMock.Verify(r => r.CreateWithReferralAsync(
+                It.Is<CreateAppointmentDTO>(a =>
+                    a.PatientId == 1
+                    && a.SpecialistId == 2
+                    && a.StartTime == Start
+                    && a.EndTime == End),
+                It.IsAny<CreateReferralRequestDTO>()), Times.Once);
+        }
+
+        [TestMethod]
+        public async Task CreateManualAppointment_ValidDto_CreatesReferralWithMappedFields()
+        {
+            await _sut.CreateManualAppointment(CreateValidManualDto());
+
+            _repositoryMock.Verify(r => r.CreateWithReferralAsync(
+                It.IsAny<CreateAppointmentDTO>(),
+                It.Is<CreateReferralRequestDTO>(d =>
+                    d.PatientId == 1
+                    && d.GeneralPractitionerId == 3
+                    && d.Specialism == Specialism.KNO
+                    && d.PreferredSpecialistId == 2
+                    && d.Reason == "Oorpijn"
+                    && d.Questionnaire == "Vragenlijst"
+                    && d.Urgency == ReferralUrgency.Regulier
+                    && d.TreatmentCode == "KNO002")), Times.Once);
+        }
+
+        [TestMethod]
+        public async Task CreateManualAppointment_UnknownPatient_ThrowsAndCreatesNothing()
+        {
+            _planningRepositoryMock
+                .Setup(r => r.GetByIdAsync(1))
+                .ReturnsAsync((Patient?)null);
+
+            await Assert.ThrowsAsync<KeyNotFoundException>(
+                () => _sut.CreateManualAppointment(CreateValidManualDto()));
+
+            _calculateServiceMock.Verify(
+                c => c.CalculateAppointmentEndTime(
+                    It.IsAny<DateTime>(),
+                    It.IsAny<string>()),
+                Times.Never);
+
+            VerifyNothingCreated();
+        }
+
+        [TestMethod]
+        public async Task CreateManualAppointment_OverlappingAppointment_ThrowsAndCreatesNothing()
+        {
+            _planningServiceMock
+                .Setup(p => p.IsSlotAvailableAsync(2, Start, End))
+                .ReturnsAsync(false);
+
+            var exception = await Assert.ThrowsAsync<SlotUnavailableException>(
+                () => _sut.CreateManualAppointment(CreateValidManualDto()));
+
+            Assert.AreEqual(
+                "Er is geen beschikbaar tijdslot voor u gevonden op het gegeven tijdstip",
+                exception.Message);
+
+            VerifyNothingCreated();
+        }
+
+        [TestMethod]
+        public async Task CreateManualAppointment_UtcDateTime_StoresDateTimeAsUnspecified()
+        {
+            var dto = CreateValidManualDto();
+            dto.StartTime = DateTime.SpecifyKind(Start, DateTimeKind.Utc);
+
+            await _sut.CreateManualAppointment(dto);
+
+            _planningServiceMock.Verify(
+                p => p.IsSlotAvailableAsync(
+                    2,
+                    It.Is<DateTime>(d =>
+                        d.Ticks == Start.Ticks
+                        && d.Kind == DateTimeKind.Unspecified),
+                    End),
+                Times.Once);
+
+            _repositoryMock.Verify(r => r.CreateWithReferralAsync(
+                It.Is<CreateAppointmentDTO>(a =>
+                    a.StartTime.Ticks == Start.Ticks
+                    && a.StartTime.Kind == DateTimeKind.Unspecified),
+                It.IsAny<CreateReferralRequestDTO>()), Times.Once);
+        }
+
+        #endregion
+
+        #region Specialist lookup tests
+
+        [TestMethod]
+        public async Task GetSpecialistByUserId_ExistingSpecialist_ReturnsSpecialist()
+        {
+            var specialist = new Specialist
+            {
+                Id = 2,
+                UserId = 10
+            };
+
+            _planningRepositoryMock
+                .Setup(r => r.GetSpecialistAsync(10))
+                .ReturnsAsync(specialist);
+
+            var result = await _sut.GetSpecialistByUserIdAsync(10);
+
+            Assert.IsNotNull(result);
+            Assert.AreEqual(2, result.Id);
+            Assert.AreEqual(10, result.UserId);
+        }
+
+        [TestMethod]
+        public async Task GetSpecialistByUserId_UnknownUser_ReturnsNull()
+        {
+            _planningRepositoryMock
+                .Setup(r => r.GetSpecialistAsync(99))
+                .ReturnsAsync((Specialist?)null);
+
+            var result = await _sut.GetSpecialistByUserIdAsync(99);
+
+            Assert.IsNull(result);
+        }
+
+        [TestMethod]
+        public async Task GetSpecialistByUserId_ValidUserId_CallsRepositoryOnce()
+        {
+            await _sut.GetSpecialistByUserIdAsync(10);
+
+            _planningRepositoryMock.Verify(
+                r => r.GetSpecialistAsync(10),
+                Times.Once);
+        }
+
+        #endregion
     }
 }
