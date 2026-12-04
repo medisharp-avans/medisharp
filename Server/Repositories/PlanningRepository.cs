@@ -107,6 +107,7 @@ namespace Server.Repositories
             var appointments = await _context.Appointments
                 .Where(a => a.SpecialistId == specialistId
                     && a.Status != AppointmentStatus.Geannuleerd
+                    && a.Status != AppointmentStatus.TeLaatGeannuleerd
                     && a.StartTime < windowEnd
                     && a.EndTime > windowStart)
                 .Select(a => new

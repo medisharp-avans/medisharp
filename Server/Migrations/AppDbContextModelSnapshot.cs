@@ -66,7 +66,8 @@ namespace Server.Migrations
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
 
                     b.HasKey("Id");
 
@@ -77,7 +78,8 @@ namespace Server.Migrations
                         .HasFilter("[ReferralId] IS NOT NULL");
 
                     b.HasIndex("SpecialistId", "StartTime")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[Status] <> N'Geannuleerd' AND [Status] <> N'TeLaatGeannuleerd'");
 
                     b.ToTable("Appointments", t =>
                         {
