@@ -53,5 +53,14 @@ namespace Server.Repositories.InterFaces
         /// </summary>
         /// <param name="appointment">The tracked appointment with its new status.</param>
         Task SaveCancellationAsync(Appointment appointment);
+
+        /// <summary>
+        /// Saves the new start and end time of a tracked appointment (AFS-04b).
+        /// When another appointment of the same specialist took that start time at the same moment,
+        /// nothing is saved and the original appointment stays as it was.
+        /// </summary>
+        /// <param name="appointment">The tracked appointment with its new times.</param>
+        /// <exception cref="Server.Exceptions.SlotUnavailableException">The time slot was just taken by another appointment.</exception>
+        Task SaveRescheduleAsync(Appointment appointment);
     }
 }

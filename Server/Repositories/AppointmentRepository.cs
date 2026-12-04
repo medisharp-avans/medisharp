@@ -135,6 +135,20 @@ namespace Server.Repositories
             }
         }
 
+        /// <inheritdoc />
+        public async Task SaveRescheduleAsync(Appointment appointment)
+        {
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateException ex) when (IsUniqueViolation(ex))
+            {
+                _context.ChangeTracker.Clear();
+                throw new SlotUnavailableException("Dit tijdslot is niet meer beschikbaar.", ex);
+            }
+        }
+
         private static bool IsUniqueViolation(DbUpdateException ex) =>
             ex.InnerException is SqlException { Number: UniqueIndexViolation or UniqueConstraintViolation };
     }

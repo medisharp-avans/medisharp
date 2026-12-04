@@ -65,6 +65,11 @@ export function appointmentDescription(item: AppointmentOverviewItem): string {
   return `${formatAppointmentDate(item.startTime)} ${formatAppointmentTime(item.startTime, item.endTime)} bij ${item.specialistName}`
 }
 
+/** Tekst van een tijdslot in de keuzelijst, bijvoorbeeld "di 19 jan 2027, 11:00 – 12:00". */
+export function slotLabel(slot: { startTime: string; endTime: string }): string {
+  return `${formatAppointmentDate(slot.startTime)}, ${formatAppointmentTime(slot.startTime, slot.endTime)}`
+}
+
 /** True wanneer de API zegt dat een late annulering eerst bevestigd moet worden (409 met requiresConfirmation). */
 export function isLateCancellationConfirmationRequired(err: unknown): boolean {
   if (!isAxiosError(err) || err.response?.status !== 409) return false
