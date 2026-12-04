@@ -118,12 +118,12 @@ namespace Server.Tests.TestDb.QueryHelpers
 
         public static async Task<int> PatientIdAsync(string name) =>
             Convert.ToInt32((await TestDatabase.QueryAsync(
-                "SELECT p.Id FROM Patients p JOIN Users u ON u.Id = p.UserId WHERE u.FullName = @u",
+                "SELECT p.Id FROM Patients p JOIN Users u ON u.Id = p.UserId WHERE CONCAT(u.FirstName, ' ', u.LastName) = @u",
                 NameParam(name))).Rows[0][0]);
 
         public static async Task<int> SpecialistIdAsync(string name) =>
             Convert.ToInt32((await TestDatabase.QueryAsync(
-                "SELECT s.Id FROM Specialists s JOIN Users u ON u.Id = s.UserId WHERE u.FullName = @u",
+                "SELECT s.Id FROM Specialists s JOIN Users u ON u.Id = s.UserId WHERE CONCAT(u.FirstName, ' ', u.LastName) = @u",
                 NameParam(name))).Rows[0][0]);
 
         // ... in alle Count-methodes:
@@ -168,8 +168,9 @@ namespace Server.Tests.TestDb.QueryHelpers
                 new System.Text.Json.JsonSerializerOptions(
                     System.Text.Json.JsonSerializerDefaults.Web));
 
-            // Relative URL: the browser is on the client, so the Vite proxy forwards it to the test API (same origin, no CORS).
-            var url = "/" + endpoint.TrimStart('/');
+            // Origin of the current page (not the full URL), so the call also works from a page such as /afspraken.
+            var origin = new Uri(driver.Url).GetLeftPart(UriPartial.Authority);
+            var url = $"{origin}/{endpoint.TrimStart('/')}";
 
             var result = js.ExecuteAsyncScript(@"
                 const done = arguments[arguments.length - 1];

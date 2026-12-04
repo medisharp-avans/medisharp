@@ -8,7 +8,7 @@ import type { AppointmentOverviewItem, CancelAppointmentResult } from '@/types/a
 
 /** De afspraken die de ingelogde gebruiker mag zien, gesorteerd op starttijd. */
 export async function getAppointments(): Promise<AppointmentOverviewItem[]> {
-  const { data } = await api.get<AppointmentOverviewItem[]>('/api/appointments')
+  const { data } = await api.get<AppointmentOverviewItem[]>('appointments')
   return data
 }
 
@@ -22,7 +22,7 @@ export async function cancelAppointment(
   confirmLateCancellation: boolean,
 ): Promise<CancelAppointmentResult> {
   const { data } = await api.post<CancelAppointmentResult>(
-    `/api/appointments/${id}/cancel`,
+    `appointments/${id}/cancel`,
     { confirmLateCancellation },
     { skipErrorRedirect: true },
   )

@@ -20,15 +20,5 @@ namespace Server.Extensions
                 out userId
             );
         }
-
-        /// <summary>
-        /// Retrieves the user's role from the role claim.
-        /// </summary>
-        /// <param name="user">The authenticated user whose role is being retrieved.</param>
-        /// <returns>The user's role, or <c>null</c> if no role claim is present.</returns>
-        public static string? GetUserRole(this ClaimsPrincipal user)
-        {
-            return user.FindFirstValue(ClaimTypes.Role);
-        }
     }
 }

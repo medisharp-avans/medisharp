@@ -14,10 +14,6 @@ namespace Server.Migrations
             migrationBuilder.DropTable(
                 name: "UserCalendarConnections");
 
-            migrationBuilder.DropColumn(
-                name: "Username",
-                table: "Users");
-
             migrationBuilder.AlterColumn<bool>(
                 name: "IsLockedOut",
                 table: "Users",
@@ -113,12 +109,6 @@ namespace Server.Migrations
                 oldClrType: typeof(string),
                 oldType: "nvarchar(450)");
 
-            migrationBuilder.CreateIndex(
-                name: "IX_Users_Email",
-                table: "Users",
-                column: "Email",
-                unique: true);
-
             migrationBuilder.AddCheckConstraint(
                 name: "CK_TreatmentCodes_Cost",
                 table: "TreatmentCodes",
@@ -154,10 +144,6 @@ namespace Server.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropIndex(
-                name: "IX_Users_Email",
-                table: "Users");
-
             migrationBuilder.DropCheckConstraint(
                 name: "CK_TreatmentCodes_Cost",
                 table: "TreatmentCodes");
@@ -211,14 +197,6 @@ namespace Server.Migrations
                 oldClrType: typeof(bool),
                 oldType: "bit",
                 oldDefaultValue: true);
-
-            migrationBuilder.AddColumn<string>(
-                name: "Username",
-                table: "Users",
-                type: "nvarchar(50)",
-                maxLength: 50,
-                nullable: false,
-                defaultValue: "");
 
             migrationBuilder.AlterColumn<string>(
                 name: "Urgency",

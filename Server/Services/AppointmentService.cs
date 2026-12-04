@@ -216,9 +216,12 @@ namespace Server.Services
 
             var endtime = await _calculateService.CalculateAppointmentEndTime(startTime, dto.TreatmentCode);
 
-            bool hasOverlap = await _planningRepository.HasOverlapAsync(dto.SpecialistId!.Value, startTime, endtime);
+            bool isAvailable = await _planningService.IsSlotAvailableAsync(
+                dto.SpecialistId!.Value,
+                startTime,
+                endtime);
 
-            if (hasOverlap)
+            if (!isAvailable)
                 throw new SlotUnavailableException(
                     "Er is geen beschikbaar tijdslot voor u gevonden op het gegeven tijdstip");
 

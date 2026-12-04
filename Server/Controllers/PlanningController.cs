@@ -11,20 +11,11 @@ namespace Server.Controllers
     /// <summary>
     /// Manages planning, schedules, and search endpoints for patients, specialists, and treatment codes.
     /// </summary>
+    /// <param name="service">The planning service used for business logic operations.</param>
     [Route("api/[controller]")]
     [ApiController]
-    public class PlanningController : ControllerBase
+    public class PlanningController(IPlanningService service) : ControllerBase
     {
-        private readonly IPlanningService _service;
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="PlanningController"/> class.
-        /// </summary>
-        /// <param name="service">The planning service used for business logic operations.</param>
-        public PlanningController(IPlanningService service)
-        {
-            _service = service;
-        }
 
         /// <summary>
         /// Retrieves a list of all patients formatted for planning purposes.
@@ -32,13 +23,13 @@ namespace Server.Controllers
         /// <returns>A list of <see cref="PlanningResponseDTO"/> representing the patients.</returns>
         /// <response code="200">Returns the list of patients.</response>
         [HttpGet("search/patients")]
-        [Authorize(Roles = UserRoles.Specialist)]
+        [Authorize(Roles = nameof(UserRole.Specialist))]
         public async Task<ActionResult<List<PlanningResponseDTO>>> SearchPatients()
         {
             if (!User.TryGetUserId(out var userId))
                 return Unauthorized();
 
-            return Ok(await _service.GetPatientsAsync());
+            return Ok(await service.GetPatientsAsync());
         }
 
         /// <summary>
@@ -48,15 +39,15 @@ namespace Server.Controllers
         /// <returns>A list of matching <see cref="TreatmentCode"/> entities.</returns>
         /// <response code="200">Returns the list of treatment codes.</response>
         [HttpGet("treatmentcodes")]
-        [Authorize(Roles = UserRoles.Specialist)]
+        [Authorize(Roles = nameof(UserRole.Specialist))]
         public async Task<ActionResult<List<TreatmentCode>>> GetTreatmentCodesBySpecialist([FromQuery] string? specialism)
         {
             if (!User.TryGetUserId(out var userId))
                 return Unauthorized();
 
-            if (User.IsInRole(UserRoles.Specialist))
+            if (User.IsInRole(UserRole.Specialist.ToString()))
             {
-                var specialist = await _service.GetSpecialismByUserId(userId);
+                var specialist = await service.GetSpecialismByUserId(userId);
 
                 if (specialist == null)
                     return NotFound("Geen specialist gevonden voor deze gebruiker.");
@@ -70,7 +61,7 @@ namespace Server.Controllers
                     return BadRequest("Een specialisme is verplicht.");
             }
 
-            return Ok(await _service.GetCodesBySpecialist(specialism));
+            return Ok(await service.GetCodesBySpecialist(specialism));
         }
 
         /// <summary>
@@ -80,13 +71,13 @@ namespace Server.Controllers
         /// <returns>A list of <see cref="PlanningResponseDTO"/> representing the specialists.</returns>
         /// <response code="200">Returns the list of specialists.</response>
         [HttpGet("search/specialists")]
-        [Authorize(Roles = UserRoles.Specialist)]
+        [Authorize(Roles = nameof(UserRole.Specialist))]
         public async Task<ActionResult<List<PlanningResponseDTO>>> GetSpecialistsBySpecialism([FromQuery] string specialism)
         {
             if (!User.TryGetUserId(out var userId))
                 return Unauthorized();
 
-            return Ok(await _service.GetSpecialistsBySpecialism(specialism));
+            return Ok(await service.GetSpecialistsBySpecialism(specialism));
         }
     }
 }

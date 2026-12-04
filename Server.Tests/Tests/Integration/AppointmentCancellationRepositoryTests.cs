@@ -30,7 +30,7 @@ namespace Server.Tests.Tests.Integration
         private AppointmentRepository _sut = null!;
         private PlanningRepository _planning = null!;
 
-        protected override Func<DbContext, Task>? GetTestDataInitializer() => TestAFSDataInitializer.SeedAsync;
+        protected override Func<DbContext, Task>? GetTestDataInitializer() => TestAFS04DataInitializer.SeedAsync;
 
         [TestInitialize]
         public void CreateSut()

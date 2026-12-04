@@ -7,27 +7,19 @@ using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
 using Server.Models.Enums;
 using Server.Services.InterFaces;
+using System.Security.Claims;
 
 namespace Server.Controllers
 {
     /// <summary>
     /// Provides HTTP endpoints for creating and managing appointments.
     /// </summary>
+    /// <param name="service">The appointment service used to handle appointment-related business logic.</param>
     [Route("api/[controller]")]
     [ApiController]
     [Authorize]
-    public class AppointmentsController : ControllerBase
+    public class AppointmentsController(IAppointmentService service) : ControllerBase
     {
-        private readonly IAppointmentService _service;
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="AppointmentsController"/> class.
-        /// </summary>
-        /// <param name="service">The appointment service used to handle appointment-related business logic.</param>
-        public AppointmentsController(IAppointmentService service)
-        {
-            _service = service;
-        }
 
         /// <summary>
         /// Creates an appointment automatically by finding an available specialist and time slot.
@@ -42,7 +34,7 @@ namespace Server.Controllers
         /// <response code="404">The requested patient or specialist could not be found.</response>
         /// <response code="409">No suitable appointment time slot is available.</response>
         [HttpPost("automatic")]
-        [Authorize(Roles = UserRoles.Specialist)]
+        [Authorize(Roles = nameof(UserRole.Huisarts))]
         public async Task<ActionResult<AppointmentResponseDTO>> PostAutomaticAppointment(AppointmentManualRequestDTO dto)
         {
             if (!User.TryGetUserId(out var userId))
@@ -52,22 +44,7 @@ namespace Server.Controllers
 
             try
             {
-                if (User.IsInRole(UserRoles.Specialist))
-                {
-                    var specialist = await _service.GetSpecialistByUserIdAsync(userId);
-
-                    if (specialist == null)
-                        return NotFound("De specialist bestaat niet.");
-
-                    dto.PreferredSpecialistId = specialist.Id;
-                    dto.Specialism = specialist.Specialism;
-                }
-                else if (!dto.Specialism.HasValue)
-                {
-                    return BadRequest("Een specialisme is verplicht.");
-                }
-
-                var a = await _service.CreateAutomaticAppointment(dto);
+                var a = await service.CreateAutomaticAppointment(dto);
                 return Ok(new AppointmentResponseDTO(
                     a.Id, a.PatientId, a.SpecialistId, a.ReferralId, a.StartTime, a.EndTime, a.Status));
             }
@@ -102,7 +79,7 @@ namespace Server.Controllers
 
             try
             {
-                return Ok(await _service.GetAppointmentsAsync(userId, role, from, to));
+                return Ok(await service.GetAppointmentsAsync(userId, role, from, to));
             }
             catch (ArgumentException ex)
             {
@@ -136,7 +113,7 @@ namespace Server.Controllers
 
             try
             {
-                return Ok(await _service.CancelAppointmentAsync(id, userId, role, dto?.ConfirmLateCancellation ?? false));
+                return Ok(await service.CancelAppointmentAsync(id, userId, role, dto?.ConfirmLateCancellation ?? false));
             }
             catch (KeyNotFoundException ex)
             {
@@ -158,14 +135,14 @@ namespace Server.Controllers
 
         /// <summary>Roles that work with the appointments overview: patients, specialists and hospital employees (not GPs).</summary>
         private const string AppointmentRoles =
-            UserRoles.Patient + "," + UserRoles.Specialist + "," + UserRoles.Ziekenhuismedewerker;
+            nameof(UserRole.Patient) + "," + nameof(UserRole.Specialist) + "," + nameof(UserRole.Ziekenhuismedewerker);
 
         /// <summary>Reads the user id and role of the logged-in user from the token.</summary>
         private bool TryGetCaller(out int userId, out UserRole role)
         {
             role = default;
             return User.TryGetUserId(out userId)
-                && Enum.TryParse(User.GetUserRole(), out role);
+                && Enum.TryParse(User.FindFirstValue(ClaimTypes.Role), out role);
         }
 
         /// <summary>
@@ -181,7 +158,7 @@ namespace Server.Controllers
         /// <response code="404">The patient or specialist could not be found.</response>
         /// <response code="409">The requested time slot is unavailable.</response>
         [HttpPost("manual")]
-        [Authorize(Roles = UserRoles.Specialist)]
+        [Authorize(Roles = nameof(UserRole.Specialist))]
         public async Task<ActionResult<AppointmentResponseDTO>> PostManualAppointment(CreateAppointmentWithReferralRequestDTO dto)
         {
             if (!User.TryGetUserId(out var userId))
@@ -191,7 +168,7 @@ namespace Server.Controllers
 
             try
             {
-                var specialist = await _service.GetSpecialistByUserIdAsync(userId);
+                var specialist = await service.GetSpecialistByUserIdAsync(userId);
 
                 if (specialist == null)
                     return NotFound("De specialist bestaat niet.");
@@ -199,7 +176,7 @@ namespace Server.Controllers
                 dto.SpecialistId = specialist.Id;
                 dto.Specialism = specialist.Specialism;
 
-                var a = await _service.CreateManualAppointment(dto);
+                var a = await service.CreateManualAppointment(dto);
                 return Ok(new AppointmentResponseDTO(
                     a.Id, a.PatientId, a.SpecialistId, a.ReferralId, a.StartTime, a.EndTime, a.Status));
             }

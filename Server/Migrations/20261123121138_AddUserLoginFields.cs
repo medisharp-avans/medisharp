@@ -16,11 +16,20 @@ namespace Server.Migrations
                 table: "Users",
                 type: "datetime2",
                 nullable: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Users_Username",
+                table: "Users",
+                column: "Username",
+                unique: true);
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.DropIndex(
+                name: "IX_Users_Username",
+                table: "Users");
 
             migrationBuilder.DropColumn(
                 name: "LastLoginAt",

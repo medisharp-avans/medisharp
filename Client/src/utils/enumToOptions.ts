@@ -8,7 +8,7 @@
  * @param enumObject - The numeric TypeScript enum object to convert.
  * @returns An array of objects containing `label` (string) and `value` (number) properties.
  */
-export function enumOptions(enumObject: Record<string, string | number>) {
+export function enumToOptions(enumObject: Record<string, string | number>) {
   return Object.entries(enumObject)
     .filter((entry): entry is [string, number] => typeof entry[1] === 'number')
     .map(([label, value]) => ({ value, label }))
