@@ -30,7 +30,10 @@ export const appointmentService = {
     urgency: number
     treatmentCode: string
   }) {
-    const response = await api.post('appointments/automatic', data)
+    const response = await api.post('appointments/automatic', data, {
+      skipErrorRedirect: true,
+    })
+
     return response.data
   },
 
@@ -42,7 +45,10 @@ export const appointmentService = {
     urgency: number
     treatmentCode: string
   }) {
-    const response = await api.post('appointments/manual', data)
+    const response = await api.post('appointments/manual', data, {
+      skipErrorRedirect: true,
+    })
+
     return response.data
   },
 }

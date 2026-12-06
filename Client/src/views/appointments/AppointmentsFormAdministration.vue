@@ -5,9 +5,8 @@ import TextAreaField from '@/components/forms/TextAreaField.vue'
 import FormMessage from '@/components/forms/FormMessage.vue'
 import StepForm from '@/components/forms/StepForm.vue'
 import SummaryList from '@/components/forms/SummaryList.vue'
-import { computed, ref, watch } from 'vue'
-import { useCreate } from '@/composables/api/useCreate'
-import { useFetch } from '@/composables/api/useFetch'
+import { computed, onMounted, ref, watch } from 'vue'
+import { appointmentService } from '@/services/appointmentService'
 import { useLookup } from '@/composables/forms/useLookup'
 import { useFormMessage } from '@/composables/forms/useFormMessage'
 import { enumToOptions } from '@/utils/enumToOptions'
@@ -31,7 +30,11 @@ const steps = [
     title: 'Behandeling',
     description: 'Kies de behandelcode en eventuele voorkeurspecialist.',
   },
-  { id: 'details', title: 'Details', description: 'Geef aan waarom de afspraak nodig is.' },
+  {
+    id: 'details',
+    title: 'Details',
+    description: 'Geef aan waarom de afspraak nodig is.',
+  },
   {
     id: 'review',
     title: 'Controleren',
@@ -49,6 +52,14 @@ const emptyForm = () => ({
 })
 
 const form = ref(emptyForm())
+
+const patients = ref<Patient[]>([])
+const specialists = ref<Specialist[]>([])
+const treatmentCodes = ref<TreatmentCode[]>([])
+
+const loading = ref(false)
+const loadingData = ref(false)
+
 const { message, clear: clearMessage, success, error: showError, fail } = useFormMessage()
 
 const specialismOptions = enumToOptions(Specialism)
@@ -58,23 +69,20 @@ const specialismName = computed(() =>
   form.value.specialism === '' ? undefined : Specialism[form.value.specialism],
 )
 
-const params = () => ({ specialism: specialismName.value })
-const hasSpecialism = () => specialismName.value !== undefined
+// Haal patiënten op bij het openen van de view.
+onMounted(async () => {
+  loadingData.value = true
 
-const { data: specialists } = useFetch<Specialist[]>(
-  'Planning/search/specialists',
-  params,
-  hasSpecialism,
-)
-const { data: treatmentCodes } = useFetch<TreatmentCode[]>(
-  'Planning/treatmentcodes',
-  params,
-  hasSpecialism,
-)
-const { data: patients } = useFetch<Patient[]>('Planning/search/patients')
-const { create, loading } = useCreate('appointments/automatic', { skipErrorRedirect: true })
+  try {
+    patients.value = await appointmentService.getPatients()
+  } catch (error: unknown) {
+    fail(error, 'Er is iets misgegaan bij het ophalen van de patiënten.')
+  } finally {
+    loadingData.value = false
+  }
+})
 
-// Zoekvelden: getypte tekst, opties voor de lijst en het gekozen item (voor het ID)
+// Zoekvelden
 const {
   text: patientText,
   options: patientOptions,
@@ -106,18 +114,46 @@ const {
   (c) => c.description,
 )
 
-watch(
-  () => form.value.specialism,
-  () => {
-    specialistText.value = ''
-    codeText.value = ''
-  },
-)
+// Haal specialisten en behandelcodes op zodra het specialisme verandert.
+watch(specialismName, async (specialism) => {
+  specialists.value = []
+  treatmentCodes.value = []
+  specialistText.value = ''
+  codeText.value = ''
+
+  if (!specialism) return
+
+  loadingData.value = true
+
+  try {
+    const [specialistData, treatmentCodeData] = await Promise.all([
+      appointmentService.getSpecialists(specialism),
+      appointmentService.getTreatmentCodes(specialism),
+    ])
+
+    specialists.value = specialistData
+    treatmentCodes.value = treatmentCodeData
+  } catch (error: unknown) {
+    fail(error, 'Er is iets misgegaan bij het ophalen van de behandelgegevens.')
+  } finally {
+    loadingData.value = false
+  }
+})
 
 // Overzicht voor de laatste stap
 const summaryItems = computed(() => [
-  { testid: 'patient', label: 'Patiënt', value: patientText.value, step: 0 },
-  { testid: 'specialism', label: 'Specialisme', value: specialismName.value ?? '', step: 0 },
+  {
+    testid: 'patient',
+    label: 'Patiënt',
+    value: patientText.value,
+    step: 0,
+  },
+  {
+    testid: 'specialism',
+    label: 'Specialisme',
+    value: specialismName.value ?? '',
+    step: 0,
+  },
   {
     testid: 'specialist',
     label: 'Voorkeursspecialist',
@@ -132,7 +168,12 @@ const summaryItems = computed(() => [
       : codeText.value,
     step: 1,
   },
-  { testid: 'reason', label: 'Reden', value: form.value.reason, step: 2 },
+  {
+    testid: 'reason',
+    label: 'Reden',
+    value: form.value.reason,
+    step: 2,
+  },
   {
     testid: 'questionnaire',
     label: 'Vragenlijst',
@@ -150,33 +191,41 @@ const summaryItems = computed(() => [
 async function submit() {
   clearMessage()
 
-  if (!patient.value || !treatmentCode.value || form.value.specialism === '') {
+  if (
+    !patient.value ||
+    patient.value.patientId === null ||
+    !treatmentCode.value ||
+    form.value.specialism === ''
+  ) {
     showError('Kies een patiënt, specialisme en behandelcode uit de lijst.')
     return
   }
 
-  const result = await create({
-    patientId: patient.value.patientId,
-    specialism: Number(form.value.specialism),
-    preferredSpecialistId: specialist.value?.specialistId ?? null,
-    reason: form.value.reason,
-    questionnaire: form.value.questionnaire || null,
-    urgency: form.value.urgency,
-    treatmentCode: treatmentCode.value.code,
-  })
+  loading.value = true
 
-  if (result.error) {
-    fail(result.error, 'Er is iets misgegaan bij het opslaan van de afspraak.')
-    return
+  try {
+    await appointmentService.createAppointment({
+      patientId: patient.value.patientId,
+      specialism: Number(form.value.specialism),
+      preferredSpecialistId: specialist.value?.specialistId ?? null,
+      reason: form.value.reason,
+      questionnaire: form.value.questionnaire || null,
+      urgency: form.value.urgency,
+      treatmentCode: treatmentCode.value.code,
+    })
+
+    success('De afspraak is succesvol aangemaakt.')
+
+    form.value = emptyForm()
+    patientText.value = ''
+    specialistText.value = ''
+    codeText.value = ''
+    step.value = 0
+  } catch (error: unknown) {
+    fail(error, 'Er is iets misgegaan bij het opslaan van de afspraak.')
+  } finally {
+    loading.value = false
   }
-
-  success('De afspraak is succesvol aangemaakt.')
-
-  form.value = emptyForm()
-  patientText.value = ''
-  specialistText.value = ''
-  codeText.value = ''
-  step.value = 0
 }
 </script>
 
@@ -191,7 +240,7 @@ async function submit() {
       <StepForm
         v-model="step"
         :steps="steps"
-        :loading="loading"
+        :loading="loading || loadingData"
         submit-label="Afspraak aanmaken"
         @submit="submit"
       >
@@ -227,7 +276,7 @@ async function submit() {
             label="Voorkeursspecialist"
             hint="Laat leeg als er geen voorkeur is."
             :options="specialistOptions"
-            :disabled="form.specialism === ''"
+            :disabled="form.specialism === '' || loadingData"
             :placeholder="form.specialism === '' ? 'Kies eerst een specialisme' : 'Zoek op naam…'"
             data-testid="specialist-id"
             optional
@@ -238,7 +287,7 @@ async function submit() {
             v-model="codeText"
             label="Behandelcode"
             :options="codeOptions"
-            :disabled="form.specialism === ''"
+            :disabled="form.specialism === '' || loadingData"
             :placeholder="form.specialism === '' ? 'Kies eerst een specialisme' : 'Zoek op code…'"
             data-testid="treatment-code"
             required
