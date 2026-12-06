@@ -118,12 +118,12 @@ namespace Server.Tests.TestDb.QueryHelpers
 
         public static async Task<int> PatientIdAsync(string name) =>
             Convert.ToInt32((await TestDatabase.QueryAsync(
-                "SELECT p.Id FROM Patients p JOIN Users u ON u.Id = p.UserId WHERE u.FullName = @u",
+                "SELECT p.Id FROM Patients p JOIN Users u ON u.Id = p.UserId WHERE CONCAT(u.FirstName, ' ', u.LastName) = @u",
                 NameParam(name))).Rows[0][0]);
 
         public static async Task<int> SpecialistIdAsync(string name) =>
             Convert.ToInt32((await TestDatabase.QueryAsync(
-                "SELECT s.Id FROM Specialists s JOIN Users u ON u.Id = s.UserId WHERE u.FullName = @u",
+                "SELECT s.Id FROM Specialists s JOIN Users u ON u.Id = s.UserId WHERE CONCAT(u.FirstName, ' ', u.LastName) = @u",
                 NameParam(name))).Rows[0][0]);
 
         // ... in alle Count-methodes:
@@ -168,7 +168,7 @@ namespace Server.Tests.TestDb.QueryHelpers
                 new System.Text.Json.JsonSerializerOptions(
                     System.Text.Json.JsonSerializerDefaults.Web));
 
-            var url = $"{TestSettings.ApiUrl.TrimEnd('/')}/{endpoint.TrimStart('/')}";
+            var url = $"{driver.Url.TrimEnd('/')}/{endpoint.TrimStart('/')}";
 
             var result = js.ExecuteAsyncScript(@"
                 const done = arguments[arguments.length - 1];

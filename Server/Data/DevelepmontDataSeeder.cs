@@ -274,18 +274,19 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         AppDbContext db,
         string tableName,
         CancellationToken cancellationToken) =>
+#pragma warning disable EF1002 // A table name cannot be a SQL parameter; tableName is always one of our own constants.
         db.Database.ExecuteSqlRawAsync($@"
             IF NOT EXISTS (SELECT 1 FROM [dbo].[{tableName}])
                AND EXISTS (SELECT 1 FROM sys.identity_columns
                            WHERE object_id = OBJECT_ID('[dbo].[{tableName}]') AND last_value IS NOT NULL)
                 DBCC CHECKIDENT ('[dbo].[{tableName}]', RESEED, 0) WITH NO_INFOMSGS;",
             cancellationToken);
+#pragma warning restore EF1002
 
-    private static User CreateUser(string name, UserRole role, int number, string surName, string lastName) => new()
+    private static User CreateUser(string name, UserRole role, int number, string firstName, string lastName) => new()
     {
-        SurName = surName,
+        FirstName = firstName,
         LastName = lastName,
-        FullName = $"{surName} {lastName}",
         Email = $"{UserEmailPrefix}{name}{UserEmailDomain}",
         PasswordHash = PasswordHasher.HashPassword(null!, DevPassword),
         Role = role,

@@ -61,7 +61,7 @@ namespace Server.Tests.Tests.EndToEnd
 
         protected override Func<DbContext, Task>? GetTestDataInitializer()
         {
-            return TestAFSDataInitializer.SeedAsync;
+            return new BaseTestDataInitializer().SeedAsync;
         }
 
         [TestInitialize]

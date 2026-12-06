@@ -37,7 +37,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
       :maxlength="maxlength"
       :required="required"
       :aria-describedby="describedBy"
-      class="mt-1 w-full rounded-md border px-3 py-2"
+      class="mt-1 w-full rounded-md border bg-white px-3 py-2"
       @input="emit('update:modelValue', ($event.target as HTMLTextAreaElement).value)"
     />
   </FormField>

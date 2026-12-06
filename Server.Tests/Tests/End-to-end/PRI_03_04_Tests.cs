@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using OpenQA.Selenium;
 using Server.Tests.PageModels;
 using Server.Tests.TestDb;
+using Server.Tests.TestDb.DataInitializers;
 using Server.Tests.Utils;
 
 namespace Server.Tests.Tests.EndToEnd
@@ -28,7 +29,7 @@ namespace Server.Tests.Tests.EndToEnd
 
         protected override Func<DbContext, Task>? GetTestDataInitializer()
         {
-            return TestPRIDataInitializer.SeedAsync;
+            return new BaseTestDataInitializer().SeedAsync;
         }
 
         // =========================================================

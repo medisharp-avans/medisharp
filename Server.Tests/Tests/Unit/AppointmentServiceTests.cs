@@ -62,6 +62,13 @@ namespace Server.Tests.Tests.Unit
                     GeneralPractitionerId = 3
                 });
 
+            _planningServiceMock
+                .Setup(p => p.IsSlotAvailableAsync(
+                    It.IsAny<int>(),
+                    It.IsAny<DateTime>(),
+                    It.IsAny<DateTime>()))
+                .ReturnsAsync(true);
+
             _repositoryMock
                 .Setup(r => r.CreateWithReferralAsync(
                     It.IsAny<CreateAppointmentDTO>(),
@@ -75,12 +82,12 @@ namespace Server.Tests.Tests.Unit
                     It.IsAny<string>()))
                 .ReturnsAsync(End);
 
-            _planningRepositoryMock
-                .Setup(r => r.HasOverlapAsync(
+            _planningServiceMock
+                .Setup(p => p.IsSlotAvailableAsync(
                     It.IsAny<int>(),
                     It.IsAny<DateTime>(),
                     It.IsAny<DateTime>()))
-                .ReturnsAsync(false);
+                .ReturnsAsync(true);
         }
 
         private static AppointmentManualRequestDTO CreateValidDto() => new()
@@ -279,8 +286,8 @@ namespace Server.Tests.Tests.Unit
 
             await _sut.CreateManualAppointment(dto);
 
-            _planningRepositoryMock.Verify(
-                r => r.HasOverlapAsync(2, Start, End),
+            _planningServiceMock.Verify(
+                p => p.IsSlotAvailableAsync(2, Start, End),
                 Times.Once);
         }
 
@@ -338,9 +345,9 @@ namespace Server.Tests.Tests.Unit
         [TestMethod]
         public async Task CreateManualAppointment_OverlappingAppointment_ThrowsAndCreatesNothing()
         {
-            _planningRepositoryMock
-                .Setup(r => r.HasOverlapAsync(2, Start, End))
-                .ReturnsAsync(true);
+            _planningServiceMock
+                .Setup(p => p.IsSlotAvailableAsync(2, Start, End))
+                .ReturnsAsync(false);
 
             var exception = await Assert.ThrowsAsync<SlotUnavailableException>(
                 () => _sut.CreateManualAppointment(CreateValidManualDto()));
@@ -360,8 +367,8 @@ namespace Server.Tests.Tests.Unit
 
             await _sut.CreateManualAppointment(dto);
 
-            _planningRepositoryMock.Verify(
-                r => r.HasOverlapAsync(
+            _planningServiceMock.Verify(
+                p => p.IsSlotAvailableAsync(
                     2,
                     It.Is<DateTime>(d =>
                         d.Ticks == Start.Ticks

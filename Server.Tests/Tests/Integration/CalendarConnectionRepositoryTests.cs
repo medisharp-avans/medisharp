@@ -1,5 +1,4 @@
-﻿
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Server.Models;
 using Server.Repositories;
 using Server.Tests.TestDb;
@@ -16,16 +15,23 @@ namespace Server.Tests.Tests.Integration
 
         private static readonly DateTime Start = new(2027, 3, 10, 9, 0, 0, DateTimeKind.Utc);
 
-        protected override Func<DbContext, Task>? GetTestDataInitializer() => TestAFSDataInitializer.SeedAsync;
+        protected override Func<DbContext, Task>? GetTestDataInitializer()
+        {
+            return new BaseTestDataInitializer().SeedAsync;
+        }
 
         // =========================================================
         // Helpers
         // =========================================================
 
-        private async Task<Specialist> SpecialistAsync(string fullName) =>
-            await DbContext.Set<Specialist>()
-                .Where(s => s.User.FullName == fullName)
-                .SingleAsync();
+        private async Task<Specialist> SpecialistAsync(string fullName)
+        {
+            var specialists = await DbContext.Set<Specialist>()
+                .Include(s => s.User)
+                .ToListAsync();
+
+            return specialists.Single(s => s.User.FullName == fullName);
+        }
 
         private async Task SeedAsync(int specialistId, string encryptedUrl, int eventCount)
         {

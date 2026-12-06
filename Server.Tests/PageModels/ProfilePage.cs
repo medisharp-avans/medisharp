@@ -16,6 +16,19 @@ namespace Server.Tests.PageModels
         {
             Navigate("profiel");
             Driver.WaitForElement(TestId("ical-section"));
+            WaitUntilStatusLoaded();
+            return this;
+        }
+
+        /// <summary>
+        /// Waits until the calendar status has been fetched. While it loads, the section shows
+        /// "Status ophalen..." and neither the connect form nor the disconnect button exists yet,
+        /// so checks like IsConnected or HasConnectForm would read a half-loaded page.
+        /// </summary>
+        public ProfilePage WaitUntilStatusLoaded()
+        {
+            Driver.WaitForElement(By.CssSelector(
+                "[data-testid='ical-url'], [data-testid='ical-disconnect']"));
             return this;
         }
 

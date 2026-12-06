@@ -22,17 +22,24 @@ namespace Server.Tests.Tests.Integration
         private static readonly DateTime To = new(2027, 7, 1, 0, 0, 0, DateTimeKind.Utc);
         private static readonly DateTime Inside = new(2027, 3, 10, 9, 0, 0, DateTimeKind.Utc);
 
-        protected override Func<DbContext, Task>? GetTestDataInitializer() => TestAFSDataInitializer.SeedAsync;
-
+        protected override Func<DbContext, Task>? GetTestDataInitializer()
+        {
+            return new BaseTestDataInitializer().SeedAsync;
+        }
         // =========================================================
         // Helpers
         // =========================================================
 
-        private async Task<int> SpecialistIdAsync(string fullName) =>
-            await DbContext.Set<Specialist>()
-                .Where(s => s.User.FullName == fullName)
-                .Select(s => s.Id)
-                .SingleAsync();
+        private async Task<int> SpecialistIdAsync(string fullName)
+        {
+            var specialists = await DbContext.Set<Specialist>()
+                .Include(s => s.User)
+                .ToListAsync();
+
+            return specialists.Single(s =>
+                $"{s.User.FirstName} {s.User.LastName}" == fullName ||
+                s.User.FirstName == fullName).Id;
+        }
 
         private static ExternalCalendarEvent Ev(int specialistId, string uid, DateTime start, string title = "Bezet") => new()
         {

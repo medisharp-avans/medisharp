@@ -49,5 +49,14 @@ namespace Server.Services.InterFaces
         /// <param name="userId">The ID of the user whose specialist record should be retrieved.</param>
         /// <returns>The associated <see cref="Specialist"/> entity, or <see langword="null"/> if no specialist exists.</returns>
         Task<Specialist?> GetSpecialismByUserId(int userId);
+
+        /// <summary>
+        /// Checks whether a requested appointment time is valid and available for a specialist.
+        /// </summary>
+        /// <param name="specialistId">The ID of the specialist.</param>
+        /// <param name="startTime">The requested appointment start time in Dutch local time.</param>
+        /// <param name="endTime">The requested appointment end time in Dutch local time.</param>
+        /// <returns><c>true</c> if the complete appointment fits within the planning rules and no conflicts exist; otherwise, <c>false</c>.</returns>
+        Task<bool> IsSlotAvailableAsync(int specialistId, DateTime startTime, DateTime endTime);
     }
 }
