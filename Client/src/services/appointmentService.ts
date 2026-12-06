@@ -36,7 +36,7 @@ export async function cancelAppointment(
 
 /** De vrije tijdsloten van dezelfde specialist voor het verzetten van een afspraak (AFS-04b). */
 export async function getAvailableSlots(id: number, days = 14): Promise<AvailableSlot[]> {
-  const { data } = await api.get<AvailableSlot[]>(`/api/appointments/${id}/available-slots`, {
+  const { data } = await api.get<AvailableSlot[]>(`appointments/${id}/available-slots`, {
     params: { days },
     skipErrorRedirect: true,
   })
@@ -52,7 +52,7 @@ export async function rescheduleAppointment(
   startTime: string,
 ): Promise<RescheduleAppointmentResult> {
   const { data } = await api.post<RescheduleAppointmentResult>(
-    `/api/appointments/${id}/reschedule`,
+    `appointments/${id}/reschedule`,
     { startTime },
     { skipErrorRedirect: true },
   )
