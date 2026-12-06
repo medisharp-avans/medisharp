@@ -205,6 +205,33 @@ namespace Server.Services
                 endTime);
         }
 
+        public async Task<List<SpecialistScheduleResponseDTO>> GetSpecialistScheduleAsync(
+        int specialistId,
+        DateTime startTime,
+        DateTime endTime)
+        {
+            var intervals = await _repository.GetBusyIntervalsAsync(
+                specialistId,
+                startTime,
+                endTime);
+
+            return intervals
+                .OrderBy(interval => interval.Start)
+                .Select(interval => new SpecialistScheduleResponseDTO(
+                    ToDutchDateTimeOffset(interval.Start),
+                    ToDutchDateTimeOffset(interval.End)))
+                .ToList();
+        }
+
+        private static DateTimeOffset ToDutchDateTimeOffset(DateTime localTime)
+        {
+            var unspecifiedTime = DateTime.SpecifyKind(localTime, DateTimeKind.Unspecified);
+
+            return new DateTimeOffset(
+                unspecifiedTime,
+                DutchTimeZone.GetUtcOffset(unspecifiedTime));
+        }
+
         /// <summary>
         /// Checks whether an appointment fits within the allowed planning period and working hours.
         /// </summary>

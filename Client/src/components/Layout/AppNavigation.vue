@@ -18,6 +18,7 @@ const authStore = useAuthStore()
 const navigationItems = [
   { routeName: 'Home', label: 'Home', icon: Home01Icon },
   { routeName: 'Appointments', label: 'Afspraken', icon: Calendar03Icon },
+  { routeName: 'SpecialistSchedules', label: 'Roosters', icon: Calendar03Icon },
   {
     routeName: 'NewAppointmentSpecialist',
     label: 'Eigen afspraak maken',

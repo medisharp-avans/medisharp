@@ -71,13 +71,45 @@ namespace Server.Controllers
         /// <returns>A list of <see cref="PlanningResponseDTO"/> representing the specialists.</returns>
         /// <response code="200">Returns the list of specialists.</response>
         [HttpGet("search/specialists")]
-        [Authorize(Roles = nameof(UserRole.Specialist))]
+        [Authorize(Roles = nameof(UserRole.Specialist) + "," + nameof(UserRole.Ziekenhuismedewerker))]
         public async Task<ActionResult<List<PlanningResponseDTO>>> GetSpecialistsBySpecialism([FromQuery] string specialism)
         {
             if (!User.TryGetUserId(out var userId))
                 return Unauthorized();
 
             return Ok(await service.GetSpecialistsBySpecialism(specialism));
+        }
+
+        /// <summary>
+        /// Retrieves unavailable time intervals for a specialist within an inclusive date range.
+        /// Private calendar details are not returned.
+        /// </summary>
+        /// <param name="specialistId">The ID of the specialist.</param>
+        /// <param name="startDate">The first date to include.</param>
+        /// <param name="endDate">The last date to include.</param>
+        /// <returns>Unavailable appointment and calendar intervals.</returns>
+        /// <response code="200">Returns the unavailable intervals, or an empty list.</response>
+        /// <response code="400">The specialist ID or date range is invalid.</response>
+        [HttpGet("schedule/specialist/{specialistId:int}")]
+        [Authorize(Roles = nameof(UserRole.Ziekenhuismedewerker))]
+        [ProducesResponseType(typeof(List<SpecialistScheduleResponseDTO>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        public async Task<ActionResult<List<SpecialistScheduleResponseDTO>>> GetSpecialistSchedule(
+            [FromRoute] int specialistId,
+            [FromQuery] DateOnly startDate,
+            [FromQuery] DateOnly endDate)
+        {
+            if (!User.TryGetUserId(out _))
+                return Unauthorized();
+
+            if (specialistId <= 0 || endDate < startDate || endDate == DateOnly.MaxValue)
+                return BadRequest("Een geldige specialist en periode zijn verplicht.");
+
+            var start = startDate.ToDateTime(TimeOnly.MinValue);
+            var end = endDate.AddDays(1).ToDateTime(TimeOnly.MinValue);
+
+            var schedule = await service.GetSpecialistScheduleAsync(specialistId, start, end);
+            return Ok(schedule);
         }
     }
 }

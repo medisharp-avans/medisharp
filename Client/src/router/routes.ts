@@ -29,6 +29,15 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true },
   },
   {
+    path: '/roosters',
+    name: 'SpecialistSchedules',
+    component: () => import('@/views/appointments/SpecialistSchedulesView.vue'),
+    meta: {
+      requiresAuth: true,
+      roles: ['Ziekenhuismedewerker'],
+    },
+  },
+  {
     path: '/afspraken/nieuw-specialist',
     name: 'NewAppointmentSpecialist',
     component: () => import('@/views/appointments/AppointmentsFormSpecialist.vue'),

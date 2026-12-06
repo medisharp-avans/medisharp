@@ -58,5 +58,17 @@ namespace Server.Services.InterFaces
         /// <param name="endTime">The requested appointment end time in Dutch local time.</param>
         /// <returns><c>true</c> if the complete appointment fits within the planning rules and no conflicts exist; otherwise, <c>false</c>.</returns>
         Task<bool> IsSlotAvailableAsync(int specialistId, DateTime startTime, DateTime endTime);
+
+        /// <summary>
+        /// Retrieves unavailable appointment and calendar intervals within a specified time range.
+        /// </summary>
+        /// <param name="specialistId">The ID of the specialist.</param>
+        /// <param name="startTime">The start time of the time range to check.</param>
+        /// <param name="endTime">The end time of the time range to check.</param>
+        /// <returns>Unavailable intervals without private calendar details.</returns>
+        Task<List<SpecialistScheduleResponseDTO>> GetSpecialistScheduleAsync(
+            int specialistId,
+            DateTime startTime,
+            DateTime endTime);
     }
 }

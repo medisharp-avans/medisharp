@@ -29,6 +29,11 @@ export interface Specialist {
   specialistFullName: string | null
 }
 
+export interface SpecialistScheduleInterval {
+  startTime: string
+  endTime: string
+}
+
 export interface TreatmentCode {
   code: string
   description: string

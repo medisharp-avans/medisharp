@@ -1,32 +1,46 @@
 using Microsoft.EntityFrameworkCore;
-using OpenQA.Selenium;
-using Server.Models.Enums;
 using Server.Tests.PageModels;
 using Server.Tests.PageModels.AppointmentPages;
 using Server.Tests.TestDb.DataInitializers;
 using Server.Tests.TestDb.QueryHelpers;
-using Server.Tests.Utils;
 
 namespace Server.Tests.Tests.EndToEnd
 {
     [TestClass]
-
     public class AFS_11_Tests : EndToEndTestBase
     {
         private const string DeVries = "Dr. De Vries";
-        private const string DeVriesEmail = "devries.a@test.nl";
+        private const string AdministrationEmail = "medewerker.a@test.nl";
+        private static readonly DateTime PrivateBlockStart = new(2027, 1, 12, 14, 0, 0);
+
+        protected override Func<DbContext, Task>? GetTestDataInitializer()
+        {
+            return new BaseTestDataInitializer().SeedAsync;
+        }
+
+        [TestInitialize]
+        public async Task ArrangePrivateBlockAsync()
+        {
+            await AfsAppointmentsQueries.BlockSpecialistExternalAsync(
+                DeVries,
+                PrivateBlockStart,
+                PrivateBlockStart.AddHours(1));
+        }
 
         [TestMethod]
-        public void AC_AFS_11_1_Priveblokkade_staat_als_niet_beschikbaar_in_rooster()
+        public async Task AC_AFS_11_1_Priveblokkade_staat_als_niet_beschikbaar_in_rooster()
         {
-            // Given: Dr. De Vries heeft een privéblokkade op een vaste datum en tijd
-            // (zet deze klaar met je data initializer)
+            var specialistId = await AfsAppointmentsQueries.SpecialistIdAsync(DeVries);
 
-            // When: de administratie logt in en opent het rooster van Dr. De Vries
-            // (gebruik je page models)
+            new LoginPage(Driver).LoginAs(AdministrationEmail);
 
-            // Then: het geblokkeerde tijdslot staat als niet beschikbaar
-            Assert.Fail("Nog niet geïmplementeerd");
+            var schedule = new SpecialistSchedulePage(Driver)
+                .Open()
+                .SelectSpecialist(specialistId, PrivateBlockStart);
+
+            Assert.IsTrue(
+                schedule.HasUnavailableIntervalAt("14:00"),
+                "De privéblokkade moet als 'Niet beschikbaar' zichtbaar zijn in het rooster.");
         }
     }
 }
