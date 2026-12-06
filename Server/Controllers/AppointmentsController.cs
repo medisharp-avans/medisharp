@@ -1,3 +1,4 @@
+using System.Security.Claims;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -78,7 +79,7 @@ namespace Server.Controllers
 
             try
             {
-                return Ok(await _service.GetAppointmentsAsync(userId, role, from, to));
+                return Ok(await service.GetAppointmentsAsync(userId, role, from, to));
             }
             catch (ArgumentException ex)
             {
@@ -112,7 +113,7 @@ namespace Server.Controllers
 
             try
             {
-                return Ok(await _service.CancelAppointmentAsync(id, userId, role, dto?.ConfirmLateCancellation ?? false));
+                return Ok(await service.CancelAppointmentAsync(id, userId, role, dto?.ConfirmLateCancellation ?? false));
             }
             catch (KeyNotFoundException ex)
             {
@@ -154,7 +155,7 @@ namespace Server.Controllers
                 return Unauthorized();
 
             return await HandleRescheduleErrorsAsync(async () =>
-                Ok(await _service.GetAvailableSlotsAsync(id, userId, role, from, days)));
+                Ok(await service.GetAvailableSlotsAsync(id, userId, role, from, days)));
         }
 
         /// <summary>
@@ -182,7 +183,7 @@ namespace Server.Controllers
                 return BadRequest("Kies een nieuw tijdslot.");
 
             return await HandleRescheduleErrorsAsync(async () =>
-                Ok(await _service.RescheduleAppointmentAsync(id, userId, role, dto.StartTime.Value)));
+                Ok(await service.RescheduleAppointmentAsync(id, userId, role, dto.StartTime.Value)));
         }
 
         /// <summary>Turns the exceptions of the reschedule service into the matching HTTP status codes.</summary>
@@ -215,18 +216,18 @@ namespace Server.Controllers
         }
 
         /// <summary>Roles that may reschedule: hospital employees and specialists (their own appointments).</summary>
-        private const string RescheduleRoles = UserRoles.Specialist + "," + UserRoles.Ziekenhuismedewerker;
+        private const string RescheduleRoles = nameof(UserRole.Specialist) + "," + nameof(UserRole.Ziekenhuismedewerker);
 
         /// <summary>Roles that work with the appointments overview: patients, specialists and hospital employees (not GPs).</summary>
         private const string AppointmentRoles =
-            UserRoles.Patient + "," + UserRoles.Specialist + "," + UserRoles.Ziekenhuismedewerker;
+            nameof(UserRole.Patient) + "," + nameof(UserRole.Specialist) + "," + nameof(UserRole.Ziekenhuismedewerker);
 
         /// <summary>Reads the user id and role of the logged-in user from the token.</summary>
         private bool TryGetCaller(out int userId, out UserRole role)
         {
             role = default;
             return User.TryGetUserId(out userId)
-                && Enum.TryParse(User.GetUserRole(), out role);
+                && Enum.TryParse(User.FindFirstValue(ClaimTypes.Role), out role);
         }
 
         /// <summary>

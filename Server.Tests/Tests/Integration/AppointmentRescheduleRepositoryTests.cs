@@ -25,7 +25,7 @@ namespace Server.Tests.Tests.Integration
 
         private AppointmentRepository _sut = null!;
 
-        protected override Func<DbContext, Task>? GetTestDataInitializer() => TestAFSDataInitializer.SeedAsync;
+        protected override Func<DbContext, Task>? GetTestDataInitializer() => new BaseTestDataInitializer().SeedAsync;
 
         [TestInitialize]
         public void CreateSut() => _sut = new AppointmentRepository(DbContext);
