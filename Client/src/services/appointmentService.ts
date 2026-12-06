@@ -1,0 +1,48 @@
+import api from '@/services/api'
+import type { Patient, Specialist, TreatmentCode } from '@/types/appointment'
+
+export const appointmentService = {
+  async getPatients(): Promise<Patient[]> {
+    const response = await api.get('Planning/search/patients')
+    return response.data
+  },
+
+  async getSpecialists(specialism: string): Promise<Specialist[]> {
+    const response = await api.get('Planning/search/specialists', {
+      params: { specialism },
+    })
+    return response.data
+  },
+
+  async getTreatmentCodes(specialism?: string): Promise<TreatmentCode[]> {
+    const response = await api.get('Planning/treatmentcodes', {
+      params: specialism ? { specialism } : {},
+    })
+    return response.data
+  },
+
+  async createAppointment(data: {
+    patientId: number
+    specialism: number
+    preferredSpecialistId: number | null
+    reason: string
+    questionnaire: string | null
+    urgency: number
+    treatmentCode: string
+  }) {
+    const response = await api.post('appointments/automatic', data)
+    return response.data
+  },
+
+  async createManualAppointment(data: {
+    patientId: number
+    startTime: string
+    reason: string
+    questionnaire: string | null
+    urgency: number
+    treatmentCode: string
+  }) {
+    const response = await api.post('appointments/manual', data)
+    return response.data
+  },
+}

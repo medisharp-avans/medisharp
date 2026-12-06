@@ -72,7 +72,7 @@ const { data: treatmentCodes } = useFetch<TreatmentCode[]>(
   hasSpecialism,
 )
 const { data: patients } = useFetch<Patient[]>('Planning/search/patients')
-const { create, loading } = useCreate('appointments', { skipErrorRedirect: true })
+const { create, loading } = useCreate('appointments/automatic', { skipErrorRedirect: true })
 
 // Zoekvelden: getypte tekst, opties voor de lijst en het gekozen item (voor het ID)
 const {
