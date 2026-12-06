@@ -10,31 +10,22 @@ using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 
+
 namespace Server.Services
 {
-    public class CalendarSyncService : IAgendaService
+    public class CalendarSyncService(
+        IHttpClientFactory httpClientFactory,
+        IDataProtectionProvider protector,
+        ICalendarConnectionRepository connectionRepository,
+        ICalendarEventRepository eventRepository,
+        IHostEnvironment environment) : IAgendaService
     {
-        private readonly ICalendarConnectionRepository _connectionRepository;
-        private readonly ICalendarEventRepository _eventRepository;
-        private readonly IHttpClientFactory _httpClientFactory;
-        private readonly IDataProtector _protector;
-        private readonly bool _allowLocalTargets;
+        private readonly IDataProtector _protector =
+            protector.CreateProtector("UserIcalUrls");
 
+        private readonly bool _allowLocalTargets =
+            environment.IsDevelopment() || environment.IsEnvironment("Testing");
 
-        public CalendarSyncService(
-            IHttpClientFactory httpClientFactory,
-            IDataProtectionProvider protector,
-            ICalendarConnectionRepository connectionRepository,
-            ICalendarEventRepository eventRepository,
-            IHostEnvironment environment)
-        {
-            _connectionRepository = connectionRepository;
-            _eventRepository = eventRepository;
-            _httpClientFactory = httpClientFactory;
-            _protector = protector.CreateProtector("UserIcalUrls");
-
-            _allowLocalTargets = environment.IsDevelopment() || environment.IsEnvironment("Testing");
-        }
 
         public async Task SaveAndSyncUrlAsync(int userId, string rawUrl)
         {
@@ -65,12 +56,12 @@ namespace Server.Services
             }
 
             var encryptedUrl = _protector.Protect(cleanUrl);
-            var connection = await _connectionRepository.GetConnectionUser(userId);
+            var connection = await connectionRepository.GetConnectionUser(userId);
 
             if (connection == null)
                 throw new InvalidOperationException("Specialist niet gevonden.");
 
-            connection = await _connectionRepository.UpdateUserCalendarConnection(connection, encryptedUrl);
+            connection = await connectionRepository.UpdateUserCalendarConnection(connection, encryptedUrl);
 
             await SyncUserEventsAsync(connection, icsContent);
         }
@@ -88,7 +79,7 @@ namespace Server.Services
             }
             catch (CryptographicException ex)
             {
-                await _connectionRepository.DisconnectAsync(connection.UserId);
+                await connectionRepository.DisconnectAsync(connection.UserId);
                 connection.EncryptedIcalUrl = null;
 
                 throw new InvalidOperationException(
@@ -137,7 +128,7 @@ namespace Server.Services
             }
 
             // Database-afhandeling uitbesteed aan de repository
-            await _eventRepository.SyncEventsAsync(
+            await eventRepository.SyncEventsAsync(
                 connection.Id,
                 fromUtc,
                 toUtc,
@@ -147,14 +138,14 @@ namespace Server.Services
 
         public async Task<bool> IsConnectedAsync(int userId)
         {
-            var specialist = await _connectionRepository.GetConnectionUser(userId);
+            var specialist = await connectionRepository.GetConnectionUser(userId);
 
             return specialist?.EncryptedIcalUrl != null;
         }
 
         public Task DisconnectAsync(int userId)
         {
-            return _connectionRepository.DisconnectAsync(userId);
+            return connectionRepository.DisconnectAsync(userId);
         }
 
         private static DateTime ResolveEndUtc(CalendarEvent ev, DateTime startUtc, DateTime? periodEndUtc)
@@ -210,7 +201,7 @@ namespace Server.Services
             }
 
 
-            var client = _httpClientFactory.CreateClient("Ical");
+            var client = httpClientFactory.CreateClient("Ical");
 
             var content = await client.GetStringAsync(uri);
 
