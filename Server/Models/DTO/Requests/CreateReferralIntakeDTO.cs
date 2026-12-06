@@ -75,6 +75,9 @@ namespace Server.Models.DTO.Requests
             if (Bsn is not { Length: 9 } || !Bsn.All(char.IsAsciiDigit))
                 yield return new ValidationResult("Vul een BSN van 9 cijfers in", [nameof(Bsn)]);
 
+            if (Urgency is not null && Urgency != ReferralUrgency.Regulier)
+                yield return new ValidationResult("Kies een geldige urgentie", [nameof(Urgency)]);
+
             if (FormatPatientName().Length > 200)
                 yield return new ValidationResult("De volledige naam mag maximaal 200 tekens bevatten", [nameof(PatientLastName)]);
         }

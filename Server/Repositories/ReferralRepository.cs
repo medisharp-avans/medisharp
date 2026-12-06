@@ -15,28 +15,6 @@ namespace Server.Repositories
         {
         }
 
-        public async Task<Referral> CreateAsync(CreateReferralRequestDTO dto)
-        {
-            var referral = new Referral
-            {
-                PatientId = dto.PatientId,
-                GeneralPractitionerId = dto.GeneralPractitionerId,
-                Specialism = dto.Specialism,
-                PreferredSpecialistId = dto.PreferredSpecialistId,
-                Reason = dto.Reason,
-                Questionnaire = dto.Questionnaire ?? string.Empty,
-                Urgency = dto.Urgency,
-                TreatmentCode = dto.TreatmentCode,
-                Status = "Open",
-                CreatedAt = DateTime.UtcNow
-            };
-
-            _context.Referrals.Add(referral);
-            await _context.SaveChangesAsync();
-
-            return referral;
-        }
-
         /// <summary>Resolves the authenticated user to the GP who owns a referral.</summary>
         public Task<int?> FindGeneralPractitionerIdAsync(int userId, CancellationToken cancellationToken) =>
             _context.GeneralPractitioners.Where(gp => gp.UserId == userId)
@@ -50,7 +28,7 @@ namespace Server.Repositories
                 {
                     patient.Id, patient.Bsn, patient.NamePrefix,
                     patient.PostalCode, patient.HouseNumber, patient.PhoneNumber,
-                    FirstName = patient.FirstName ?? (patient.User == null ? null : patient.User.SurName),
+                    FirstName = patient.FirstName ?? (patient.User == null ? null : patient.User.FirstName),
                     LastName = patient.LastName ?? (patient.User == null ? null : patient.User.LastName),
                     Email = patient.Email ?? (patient.User == null ? "" : patient.User.Email)
                 })
@@ -78,8 +56,8 @@ namespace Server.Repositories
                         ? referral.Patient.FirstName + " " +
                             (referral.Patient.NamePrefix == null ? "" : referral.Patient.NamePrefix + " ") +
                             referral.Patient.LastName
-                        : (referral.Patient.User == null ? "" : referral.Patient.User.FullName),
-                    referral.Specialism, referral.Urgency, referral.Status, referral.TreatmentCode, referral.Patient.Bsn))
+                        : (referral.Patient.User == null ? "" : referral.Patient.User.FirstName + " " + referral.Patient.User.LastName),
+                    referral.Specialism, referral.Urgency.ToString(), referral.Status, referral.TreatmentCode, referral.Patient.Bsn))
                 .ToListAsync(cancellationToken);
         }
 
@@ -141,7 +119,7 @@ namespace Server.Repositories
             var submittedLastName = stored.LastName is null
                 ? $"{submitted.NamePrefix} {submitted.LastName}".Trim()
                 : submitted.LastName;
-            if (!MatchesIfKnown(stored.FirstName ?? stored.User?.SurName, submitted.FirstName) ||
+            if (!MatchesIfKnown(stored.FirstName ?? stored.User?.FirstName, submitted.FirstName) ||
                 !MatchesIfKnown(lastName, submittedLastName) ||
                 (stored.LastName is not null && !SameText(stored.NamePrefix, submitted.NamePrefix)) ||
                 !MatchesIfKnown(WithoutSpaces(stored.PostalCode), WithoutSpaces(submitted.PostalCode)) ||

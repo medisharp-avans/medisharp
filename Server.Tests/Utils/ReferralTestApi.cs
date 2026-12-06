@@ -9,6 +9,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
+using Server.Data;
 using Server.Models.Enums;
 
 namespace Server.Tests.Utils;
@@ -58,7 +59,10 @@ public class ReferralTestApi(WebApplication app) : IAsyncDisposable
     {
         var client = app.GetTestClient();
         if (role is null) return client;
-        var id = userId ?? (role == UserRole.Huisarts ? 2 : role == UserRole.Ziekenhuismedewerker ? 8 : 1);
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var id = userId ?? db.Users.Where(user => user.Role == role)
+            .OrderBy(user => user.Id).Select(user => user.Id).First();
         var jwt = new JwtSecurityToken(Issuer, Audience,
             [new Claim(ClaimTypes.NameIdentifier, id.ToString()), new Claim(ClaimTypes.Role, role.ToString()!)],
             expires: DateTime.UtcNow.AddMinutes(5),

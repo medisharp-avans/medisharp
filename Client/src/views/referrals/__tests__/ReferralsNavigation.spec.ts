@@ -4,7 +4,8 @@ import { createPinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import App from '@/App.vue'
 import routes from '@/router/routes'
-import { useAuthStore, type UserRole } from '@/stores/auth'
+import { useAuthStore } from '@/stores/auth'
+import type { UserRole } from '@/types/authentication'
 
 it.each([
   ['Huisarts', true, ['Nieuwe verwijzing', 'Open verwijzingen']],

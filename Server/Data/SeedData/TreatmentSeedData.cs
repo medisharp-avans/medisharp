@@ -1,4 +1,5 @@
 using Server.Models;
+using Server.Models.Enums;
 using System.Text.Json;
 
 namespace Server.Data.SeedData
@@ -17,7 +18,7 @@ namespace Server.Data.SeedData
                 ?? throw new InvalidOperationException("The embedded treatment catalogue is empty.");
             return catalogue.Select(row => new TreatmentCode
             {
-                Code = row.Code, Description = row.Description, Specialism = row.Specialty,
+                Code = row.Code, Description = row.Description, Specialism = Enum.Parse<Specialism>(row.Specialty),
                 DurationInQuarters = row.DurationInQuarters, Cost = row.CostEuro
             }).ToArray();
         }

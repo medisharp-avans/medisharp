@@ -103,32 +103,35 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
 
         db.Patients.AddRange(patient1, patient2);
 
-        // ----- Treatment codes (Specialism is a string here) -----
+        // ----- Treatment codes -----
         var consult = new TreatmentCode
         {
             Code = $"{TreatmentCodePrefix}CONSULT",
             Description = "Standaard eerste consult (ontwikkeldata)",
-            Specialism = nameof(Specialism.Cardiologie),
+            Specialism = Specialism.Cardiologie,
             DurationInQuarters = 4,
-            Cost = 75.00m
+            Cost = 75.00m,
+            IsActive = true
         };
 
         var followUp = new TreatmentCode
         {
             Code = $"{TreatmentCodePrefix}FOLLOWUP",
             Description = "Vervolgconsult (ontwikkeldata)",
-            Specialism = nameof(Specialism.Cardiologie),
+            Specialism = Specialism.Cardiologie,
             DurationInQuarters = 2,
-            Cost = 45.00m
+            Cost = 45.00m,
+            IsActive = true
         };
 
         var check = new TreatmentCode
         {
             Code = $"{TreatmentCodePrefix}CHECK",
             Description = "Controleafspraak (ontwikkeldata)",
-            Specialism = nameof(Specialism.Dermatologie),
+            Specialism = Specialism.KNO,
             DurationInQuarters = 2,
-            Cost = 35.00m
+            Cost = 35.00m,
+            IsActive = true
         };
 
         db.TreatmentCodes.AddRange(consult, followUp, check);
@@ -143,7 +146,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             PreferredSpecialistId = specialist1.Id,
             Reason = "Testverwijzing wegens aanhoudende klachten.",
             Questionnaire = "Ontwikkeldata: klachten bestaan enkele weken.",
-            Urgency = "Regulier",
+            Urgency = ReferralUrgency.Regulier,
             TreatmentCode = consult.Code,
             Status = "Ingepland",
             CreatedAt = DateTime.UtcNow.AddDays(-2)
@@ -157,7 +160,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             PreferredSpecialistId = specialist2.Id,
             Reason = "Testverwijzing voor een controle.",
             Questionnaire = "Ontwikkeldata: periodieke controle.",
-            Urgency = "Regulier",
+            Urgency = ReferralUrgency.Regulier,
             TreatmentCode = check.Code,
             Status = "Open",
             CreatedAt = DateTime.UtcNow.AddDays(-1)
@@ -165,24 +168,6 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
 
         db.Referrals.AddRange(referral1, referral2);
         await db.SaveChangesAsync(cancellationToken);
-
-        // ----- Availability: 08:00-17:00 on the next 10 workdays for both specialists -----
-        var availabilities = new List<Availability>();
-        foreach (var specialist in new[] { specialist1, specialist2 })
-        {
-            for (var workday = 1; workday <= 10; workday++)
-            {
-                var day = NextWorkday(workday);
-                availabilities.Add(new Availability
-                {
-                    SpecialistId = specialist.Id,
-                    StartTime = day.AddHours(8),
-                    EndTime = day.AddHours(17)
-                });
-            }
-        }
-
-        db.Availabilities.AddRange(availabilities);
 
         // ----- Appointment for referral #1 (DEV-CONSULT = 4 quarters = 1 hour) -----
         var appointmentDay = NextWorkday(1);
@@ -249,10 +234,6 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             .Where(r => seededReferralIds.Contains(r.Id))
             .ToListAsync(cancellationToken);
 
-        var availabilities = await db.Availabilities
-            .Where(a => seededSpecialistIds.Contains(a.SpecialistId))
-            .ToListAsync(cancellationToken);
-
         var patients = await db.Patients
             .Where(p => seededPatientIds.Contains(p.Id))
             .ToListAsync(cancellationToken);
@@ -276,7 +257,6 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         // Delete dependents first because the relationships use NoAction.
         db.Appointments.RemoveRange(appointments);
         db.Referrals.RemoveRange(referrals);
-        db.Availabilities.RemoveRange(availabilities);
         db.Patients.RemoveRange(patients);
         db.Specialists.RemoveRange(specialists);
         db.GeneralPractitioners.RemoveRange(generalPractitioners);
@@ -288,7 +268,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         // Reset identity counters only for tables that are now completely empty,
         // so the seed gets the same ids every run and non-seed records are never affected.
         foreach (var table in new[]
-                 { "Users", "Patients", "Specialists", "GeneralPractitioners", "Referrals", "Availabilities", "Appointments" })
+                 { "Users", "Patients", "Specialists", "GeneralPractitioners", "Referrals", "Appointments" })
         {
             await ResetIdentityIfUnusedAsync(db, table, cancellationToken);
         }
@@ -303,18 +283,19 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         AppDbContext db,
         string tableName,
         CancellationToken cancellationToken) =>
+#pragma warning disable EF1002 // A table name cannot be a SQL parameter; tableName is always one of our own constants.
         db.Database.ExecuteSqlRawAsync($@"
             IF NOT EXISTS (SELECT 1 FROM [dbo].[{tableName}])
                AND EXISTS (SELECT 1 FROM sys.identity_columns
                            WHERE object_id = OBJECT_ID('[dbo].[{tableName}]') AND last_value IS NOT NULL)
                 DBCC CHECKIDENT ('[dbo].[{tableName}]', RESEED, 0) WITH NO_INFOMSGS;",
             cancellationToken);
+#pragma warning restore EF1002
 
-    private static User CreateUser(string name, UserRole role, int number, string surName, string lastName) => new()
+    private static User CreateUser(string name, UserRole role, int number, string firstName, string lastName) => new()
     {
-        SurName = surName,
+        FirstName = firstName,
         LastName = lastName,
-        FullName = $"{surName} {lastName}",
         Email = $"{UserEmailPrefix}{name}{UserEmailDomain}",
         PasswordHash = PasswordHasher.HashPassword(null!, DevPassword),
         Role = role,

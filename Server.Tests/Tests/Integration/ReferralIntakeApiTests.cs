@@ -7,6 +7,7 @@ using Server.Models;
 using Server.Models.DTO.Responses;
 using Server.Models.Enums;
 using Server.Tests.TestDb;
+using Server.Tests.TestDb.DataInitializers;
 using Server.Tests.Utils;
 
 namespace Server.Tests.Tests.Integration;
@@ -15,6 +16,8 @@ namespace Server.Tests.Tests.Integration;
 [TestCategory("Integration")]
 public class ReferralIntakeApiTests : DatabaseTestBase
 {
+    protected override Func<DbContext, Task> GetTestDataInitializer() => new BaseTestDataInitializer().SeedAsync;
+
     private const string CreateUrl = "/api/referrals";
     private const string OpenUrl = "/api/referrals/open";
     private const string LookupUrl = "/api/referrals/patient-lookup";
@@ -168,7 +171,7 @@ public class ReferralIntakeApiTests : DatabaseTestBase
     {
         var other = new GeneralPractitioner
         {
-            User = new User { FullName = "Dr. Testarts", Email = "other-gp@example.test", Role = UserRole.Huisarts }
+            User = new User { FirstName = "Dr.", LastName = "Testarts", Email = "other-gp@example.test", Role = UserRole.Huisarts }
         };
         DbContext.GeneralPractitioners.Add(other);
         await DbContext.SaveChangesAsync();
@@ -288,7 +291,7 @@ public class ReferralIntakeApiTests : DatabaseTestBase
     }
 
     [TestMethod]
-    public async Task OnlyStaffCanFindAnAccountlessPatientInThePlanningEndpoints()
+    public async Task RegisteredPatientWithoutAccountIsVisibleInAuthorizedPlanning()
     {
         await using var api = await ReferralTestApi.StartAsync();
         using var gp = api.CreateClient(UserRole.Huisarts);
@@ -297,25 +300,17 @@ public class ReferralIntakeApiTests : DatabaseTestBase
         var id = await DbContext.Patients.Where(patient => patient.Bsn == ReferralTestData.Bsn)
             .Select(patient => patient.Id).SingleAsync();
 
+        const string searchUrl = "/api/planning/search/patients";
         using var anonymous = api.CreateClient();
         using var patient = api.CreateClient(UserRole.Patient);
-        using var staff = api.CreateClient(UserRole.Ziekenhuismedewerker);
-        const string searchUrl = "/api/patients/search/patients";
-        foreach (var client in new[] { anonymous, patient })
-        {
-            using var hidden = await client.GetAsync($"/api/patients/{id}");
-            Assert.AreEqual(HttpStatusCode.NotFound, hidden.StatusCode);
-            var results = await client.GetFromJsonAsync<Patient[]>(searchUrl);
-            Assert.IsNotNull(results);
-            Assert.IsFalse(results.Any(result => result.Id == id));
-        }
-
-        var visible = await staff.GetFromJsonAsync<PatientDetailDTO>($"/api/patients/{id}");
-        Assert.IsNotNull(visible);
-        Assert.AreEqual("Sam van Dalen", visible.Name);
-        var staffResults = await staff.GetFromJsonAsync<Patient[]>(searchUrl);
-        Assert.IsNotNull(staffResults);
-        Assert.AreEqual(visible.Name, staffResults.Single(result => result.Id == id).User?.FullName);
+        using var specialist = api.CreateClient(UserRole.Specialist);
+        using var unauthenticated = await anonymous.GetAsync(searchUrl);
+        using var forbidden = await patient.GetAsync(searchUrl);
+        Assert.AreEqual(HttpStatusCode.Unauthorized, unauthenticated.StatusCode);
+        Assert.AreEqual(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        var results = await specialist.GetFromJsonAsync<PlanningResponseDTO[]>(searchUrl);
+        Assert.IsNotNull(results);
+        Assert.AreEqual("Sam van Dalen", results.Single(result => result.patientId == id).patientFullName);
     }
 
     [TestMethod]

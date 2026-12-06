@@ -6,9 +6,11 @@ import { RouterLink, useRouter } from 'vue-router'
 import { HugeiconsIcon } from '@hugeicons/vue'
 import { Logout01Icon, UserCircleIcon, UserIcon } from '@hugeicons/core-free-icons'
 import { useAuthStore } from '@/stores/auth'
+import { getEnvironmentLabel } from '@/composables/useEnvironmentLabel'
 
 const router = useRouter()
 const auth = useAuthStore()
+const environmentLabel = getEnvironmentLabel()
 
 const isMenuOpen = ref(false)
 const menuRoot = ref<HTMLElement | null>(null)
@@ -60,7 +62,15 @@ onBeforeUnmount(() => {
       >
         <IconLogo class="w-10 h-10 text-gray-900" />
       </RouterLink>
-      <h1 class="text-base leading-tight font-semibold sm:text-lg">De Zachte Heelmeesters</h1>
+      <h1 class="text-lg font-semibold">De Zachte Heelmeesters</h1>
+      <span
+        v-if="environmentLabel"
+        class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wide ring-1 ring-inset"
+        :class="environmentLabel.classes"
+        id="environment-label"
+      >
+        {{ environmentLabel.text }}
+      </span>
     </div>
 
     <div ref="menuRoot" class="relative shrink-0">

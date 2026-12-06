@@ -22,6 +22,25 @@ namespace Server.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("FriendlyName")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Xml")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("DataProtectionKeys");
+                });
+
             modelBuilder.Entity("Server.Models.Appointment", b =>
                 {
                     b.Property<int>("Id")
@@ -45,8 +64,9 @@ namespace Server.Migrations
                     b.Property<DateTime>("StartTime")
                         .HasColumnType("datetime2");
 
-                    b.Property<int>("Status")
-                        .HasColumnType("int");
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
 
@@ -59,7 +79,10 @@ namespace Server.Migrations
                     b.HasIndex("SpecialistId", "StartTime")
                         .IsUnique();
 
-                    b.ToTable("Appointments");
+                    b.ToTable("Appointments", t =>
+                        {
+                            t.HasCheckConstraint("CK_Appointments_EndTime", "[EndTime] > [StartTime]");
+                        });
                 });
 
             modelBuilder.Entity("Server.Models.Attachment", b =>
@@ -96,7 +119,7 @@ namespace Server.Migrations
                     b.ToTable("Attachments");
                 });
 
-            modelBuilder.Entity("Server.Models.Availability", b =>
+            modelBuilder.Entity("Server.Models.ExternalCalendarEvent", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -104,20 +127,37 @@ namespace Server.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<DateTime>("EndTime")
+                    b.Property<DateTime>("EndUtc")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("ExternalUid")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsAllDay")
+                        .HasColumnType("bit");
 
                     b.Property<int>("SpecialistId")
                         .HasColumnType("int");
 
-                    b.Property<DateTime>("StartTime")
+                    b.Property<DateTime>("StartUtc")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("SpecialistId");
+                    b.HasIndex("SpecialistId", "ExternalUid")
+                        .IsUnique();
 
-                    b.ToTable("Availabilities");
+                    b.ToTable("ExternalCalendarEvents", t =>
+                        {
+                            t.HasCheckConstraint("CK_ExternalCalendarEvents_EndUtc", "[EndUtc] > [StartUtc]");
+                        });
                 });
 
             modelBuilder.Entity("Server.Models.GeneralPractitioner", b =>
@@ -155,8 +195,7 @@ namespace Server.Migrations
                     b.Property<string>("Bsn")
                         .IsRequired()
                         .HasMaxLength(9)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(9)");
+                        .HasColumnType("nvarchar(9)");
 
                     b.Property<string>("City")
                         .IsRequired()
@@ -177,7 +216,9 @@ namespace Server.Migrations
                         .HasColumnType("int");
 
                     b.Property<bool>("HasInsurance")
-                        .HasColumnType("bit");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
 
                     b.Property<string>("HouseNumber")
                         .IsConcurrencyToken()
@@ -220,7 +261,10 @@ namespace Server.Migrations
                         .IsUnique()
                         .HasFilter("[UserId] IS NOT NULL");
 
-                    b.ToTable("Patients");
+                    b.ToTable("Patients", t =>
+                        {
+                            t.HasCheckConstraint("CK_Patients_Bsn", "LEN([Bsn]) = 9 AND [Bsn] NOT LIKE '%[^0-9]%'");
+                        });
                 });
 
             modelBuilder.Entity("Server.Models.Referral", b =>
@@ -235,7 +279,9 @@ namespace Server.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
 
                     b.Property<int>("GeneralPractitionerId")
                         .HasColumnType("int");
@@ -261,22 +307,28 @@ namespace Server.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<int>("Specialism")
-                        .HasColumnType("int");
+                    b.Property<string>("Specialism")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Status")
                         .IsRequired()
+                        .ValueGeneratedOnAdd()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Open");
 
                     b.Property<string>("TreatmentCode")
                         .IsRequired()
+                        .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
                     b.Property<string>("Urgency")
                         .IsRequired()
+                        .ValueGeneratedOnAdd()
                         .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Regulier");
 
                     b.HasKey("Id");
 
@@ -418,8 +470,15 @@ namespace Server.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("Specialism")
-                        .HasColumnType("int");
+                    b.Property<string>("EncryptedIcalUrl")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("LastSyncedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Specialism")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<int>("UserId")
                         .HasColumnType("int");
@@ -450,13 +509,23 @@ namespace Server.Migrations
                     b.Property<int>("DurationInQuarters")
                         .HasColumnType("int");
 
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
                     b.Property<string>("Specialism")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Code");
 
-                    b.ToTable("TreatmentCodes");
+                    b.ToTable("TreatmentCodes", t =>
+                        {
+                            t.HasCheckConstraint("CK_TreatmentCodes_Cost", "[Cost] >= 0");
+
+                            t.HasCheckConstraint("CK_TreatmentCodes_DurationInQuarters", "[DurationInQuarters] > 0");
+                        });
 
                     b.HasData(
                         new
@@ -465,6 +534,7 @@ namespace Server.Migrations
                             Cost = 144m,
                             Description = "Consult hart",
                             DurationInQuarters = 3,
+                            IsActive = true,
                             Specialism = "Cardiologie"
                         },
                         new
@@ -473,6 +543,7 @@ namespace Server.Migrations
                             Cost = 51m,
                             Description = "Consult huid",
                             DurationInQuarters = 3,
+                            IsActive = true,
                             Specialism = "Dermatologie"
                         },
                         new
@@ -481,6 +552,7 @@ namespace Server.Migrations
                             Cost = 117m,
                             Description = "Consult longen",
                             DurationInQuarters = 2,
+                            IsActive = true,
                             Specialism = "Longgeneeskunde"
                         },
                         new
@@ -489,6 +561,7 @@ namespace Server.Migrations
                             Cost = 114m,
                             Description = "Consult ogen",
                             DurationInQuarters = 3,
+                            IsActive = true,
                             Specialism = "Oogheelkunde"
                         },
                         new
@@ -497,6 +570,7 @@ namespace Server.Migrations
                             Cost = 65m,
                             Description = "Consult oren",
                             DurationInQuarters = 3,
+                            IsActive = true,
                             Specialism = "KNO"
                         },
                         new
@@ -505,6 +579,7 @@ namespace Server.Migrations
                             Cost = 1084m,
                             Description = "Operatie knie",
                             DurationInQuarters = 2,
+                            IsActive = true,
                             Specialism = "Orthopedie"
                         },
                         new
@@ -513,6 +588,7 @@ namespace Server.Migrations
                             Cost = 2909m,
                             Description = "Operatie heup",
                             DurationInQuarters = 3,
+                            IsActive = true,
                             Specialism = "Orthopedie"
                         },
                         new
@@ -521,6 +597,7 @@ namespace Server.Migrations
                             Cost = 2572m,
                             Description = "Operatie hart",
                             DurationInQuarters = 4,
+                            IsActive = true,
                             Specialism = "Cardiologie"
                         },
                         new
@@ -529,6 +606,7 @@ namespace Server.Migrations
                             Cost = 2739m,
                             Description = "Operatie huid",
                             DurationInQuarters = 4,
+                            IsActive = true,
                             Specialism = "Chirurgie"
                         },
                         new
@@ -537,6 +615,7 @@ namespace Server.Migrations
                             Cost = 2903m,
                             Description = "Operatie rug",
                             DurationInQuarters = 3,
+                            IsActive = true,
                             Specialism = "Orthopedie"
                         },
                         new
@@ -545,6 +624,7 @@ namespace Server.Migrations
                             Cost = 187m,
                             Description = "Controle hart",
                             DurationInQuarters = 3,
+                            IsActive = true,
                             Specialism = "Cardiologie"
                         },
                         new
@@ -553,6 +633,7 @@ namespace Server.Migrations
                             Cost = 172m,
                             Description = "Controle huid",
                             DurationInQuarters = 4,
+                            IsActive = true,
                             Specialism = "Dermatologie"
                         },
                         new
@@ -561,6 +642,7 @@ namespace Server.Migrations
                             Cost = 72m,
                             Description = "Controle longen",
                             DurationInQuarters = 3,
+                            IsActive = true,
                             Specialism = "Longgeneeskunde"
                         },
                         new
@@ -569,6 +651,7 @@ namespace Server.Migrations
                             Cost = 96m,
                             Description = "Controle ogen",
                             DurationInQuarters = 3,
+                            IsActive = true,
                             Specialism = "Oogheelkunde"
                         },
                         new
@@ -577,6 +660,7 @@ namespace Server.Migrations
                             Cost = 150m,
                             Description = "Controle oren",
                             DurationInQuarters = 4,
+                            IsActive = true,
                             Specialism = "KNO"
                         },
                         new
@@ -585,6 +669,7 @@ namespace Server.Migrations
                             Cost = 609m,
                             Description = "MRI-scan hoofd",
                             DurationInQuarters = 2,
+                            IsActive = true,
                             Specialism = "Radiologie"
                         },
                         new
@@ -593,6 +678,7 @@ namespace Server.Migrations
                             Cost = 223m,
                             Description = "MRI-scan knie",
                             DurationInQuarters = 3,
+                            IsActive = true,
                             Specialism = "Radiologie"
                         },
                         new
@@ -601,6 +687,7 @@ namespace Server.Migrations
                             Cost = 314m,
                             Description = "MRI-scan rug",
                             DurationInQuarters = 3,
+                            IsActive = true,
                             Specialism = "Radiologie"
                         },
                         new
@@ -609,6 +696,7 @@ namespace Server.Migrations
                             Cost = 728m,
                             Description = "MRI-scan hart",
                             DurationInQuarters = 2,
+                            IsActive = true,
                             Specialism = "Radiologie"
                         },
                         new
@@ -617,6 +705,7 @@ namespace Server.Migrations
                             Cost = 395m,
                             Description = "MRI-scan buik",
                             DurationInQuarters = 2,
+                            IsActive = true,
                             Specialism = "Radiologie"
                         },
                         new
@@ -625,6 +714,7 @@ namespace Server.Migrations
                             Cost = 682m,
                             Description = "CT-scan hoofd",
                             DurationInQuarters = 3,
+                            IsActive = true,
                             Specialism = "Radiologie"
                         },
                         new
@@ -633,6 +723,7 @@ namespace Server.Migrations
                             Cost = 616m,
                             Description = "CT-scan knie",
                             DurationInQuarters = 3,
+                            IsActive = true,
                             Specialism = "Radiologie"
                         },
                         new
@@ -641,6 +732,7 @@ namespace Server.Migrations
                             Cost = 378m,
                             Description = "CT-scan rug",
                             DurationInQuarters = 3,
+                            IsActive = true,
                             Specialism = "Radiologie"
                         },
                         new
@@ -649,6 +741,7 @@ namespace Server.Migrations
                             Cost = 793m,
                             Description = "CT-scan hart",
                             DurationInQuarters = 3,
+                            IsActive = true,
                             Specialism = "Radiologie"
                         },
                         new
@@ -657,6 +750,7 @@ namespace Server.Migrations
                             Cost = 448m,
                             Description = "CT-scan buik",
                             DurationInQuarters = 4,
+                            IsActive = true,
                             Specialism = "Radiologie"
                         },
                         new
@@ -665,6 +759,7 @@ namespace Server.Migrations
                             Cost = 55m,
                             Description = "Bloedonderzoek algemeen",
                             DurationInQuarters = 1,
+                            IsActive = true,
                             Specialism = "Laboratoriumgeneeskunde"
                         },
                         new
@@ -673,6 +768,7 @@ namespace Server.Migrations
                             Cost = 92m,
                             Description = "Bloedonderzoek hormonen",
                             DurationInQuarters = 2,
+                            IsActive = true,
                             Specialism = "Laboratoriumgeneeskunde"
                         },
                         new
@@ -681,6 +777,7 @@ namespace Server.Migrations
                             Cost = 71m,
                             Description = "Bloedonderzoek infecties",
                             DurationInQuarters = 1,
+                            IsActive = true,
                             Specialism = "Laboratoriumgeneeskunde"
                         },
                         new
@@ -689,6 +786,7 @@ namespace Server.Migrations
                             Cost = 98m,
                             Description = "Bloedonderzoek suiker",
                             DurationInQuarters = 4,
+                            IsActive = true,
                             Specialism = "Laboratoriumgeneeskunde"
                         },
                         new
@@ -697,6 +795,7 @@ namespace Server.Migrations
                             Cost = 38m,
                             Description = "Bloedonderzoek cholesterol",
                             DurationInQuarters = 3,
+                            IsActive = true,
                             Specialism = "Laboratoriumgeneeskunde"
                         },
                         new
@@ -705,6 +804,7 @@ namespace Server.Migrations
                             Cost = 43m,
                             Description = "Fysiotherapie knie",
                             DurationInQuarters = 1,
+                            IsActive = true,
                             Specialism = "Revalidatiegeneeskunde"
                         },
                         new
@@ -713,6 +813,7 @@ namespace Server.Migrations
                             Cost = 70m,
                             Description = "Fysiotherapie rug",
                             DurationInQuarters = 3,
+                            IsActive = true,
                             Specialism = "Revalidatiegeneeskunde"
                         },
                         new
@@ -721,6 +822,7 @@ namespace Server.Migrations
                             Cost = 101m,
                             Description = "Fysiotherapie schouder",
                             DurationInQuarters = 2,
+                            IsActive = true,
                             Specialism = "Revalidatiegeneeskunde"
                         },
                         new
@@ -729,6 +831,7 @@ namespace Server.Migrations
                             Cost = 103m,
                             Description = "Fysiotherapie heup",
                             DurationInQuarters = 4,
+                            IsActive = true,
                             Specialism = "Revalidatiegeneeskunde"
                         },
                         new
@@ -737,6 +840,7 @@ namespace Server.Migrations
                             Cost = 93m,
                             Description = "Fysiotherapie nek",
                             DurationInQuarters = 1,
+                            IsActive = true,
                             Specialism = "Revalidatiegeneeskunde"
                         },
                         new
@@ -745,6 +849,7 @@ namespace Server.Migrations
                             Cost = 123m,
                             Description = "Psychologisch gesprek depressie",
                             DurationInQuarters = 4,
+                            IsActive = true,
                             Specialism = "Psychiatrie"
                         },
                         new
@@ -753,6 +858,7 @@ namespace Server.Migrations
                             Cost = 132m,
                             Description = "Psychologisch gesprek angst",
                             DurationInQuarters = 3,
+                            IsActive = true,
                             Specialism = "Psychiatrie"
                         },
                         new
@@ -761,6 +867,7 @@ namespace Server.Migrations
                             Cost = 72m,
                             Description = "Psychologisch gesprek trauma",
                             DurationInQuarters = 1,
+                            IsActive = true,
                             Specialism = "Psychiatrie"
                         },
                         new
@@ -769,6 +876,7 @@ namespace Server.Migrations
                             Cost = 172m,
                             Description = "Psychologisch gesprek burn-out",
                             DurationInQuarters = 3,
+                            IsActive = true,
                             Specialism = "Psychiatrie"
                         },
                         new
@@ -777,6 +885,7 @@ namespace Server.Migrations
                             Cost = 135m,
                             Description = "Psychologisch gesprek stress",
                             DurationInQuarters = 4,
+                            IsActive = true,
                             Specialism = "Psychiatrie"
                         },
                         new
@@ -785,6 +894,7 @@ namespace Server.Migrations
                             Cost = 32m,
                             Description = "Vaccinatie griep",
                             DurationInQuarters = 3,
+                            IsActive = true,
                             Specialism = "Algemeen"
                         },
                         new
@@ -793,6 +903,7 @@ namespace Server.Migrations
                             Cost = 57m,
                             Description = "Vaccinatie hepatitis",
                             DurationInQuarters = 2,
+                            IsActive = true,
                             Specialism = "Algemeen"
                         },
                         new
@@ -801,6 +912,7 @@ namespace Server.Migrations
                             Cost = 61m,
                             Description = "Vaccinatie tetanus",
                             DurationInQuarters = 1,
+                            IsActive = true,
                             Specialism = "Algemeen"
                         },
                         new
@@ -809,6 +921,7 @@ namespace Server.Migrations
                             Cost = 45m,
                             Description = "Vaccinatie covid",
                             DurationInQuarters = 2,
+                            IsActive = true,
                             Specialism = "Algemeen"
                         },
                         new
@@ -817,6 +930,7 @@ namespace Server.Migrations
                             Cost = 30m,
                             Description = "Vaccinatie HPV",
                             DurationInQuarters = 4,
+                            IsActive = true,
                             Specialism = "Algemeen"
                         },
                         new
@@ -825,6 +939,7 @@ namespace Server.Migrations
                             Cost = 55m,
                             Description = "Wondverzorging arm",
                             DurationInQuarters = 2,
+                            IsActive = true,
                             Specialism = "Chirurgie"
                         },
                         new
@@ -833,6 +948,7 @@ namespace Server.Migrations
                             Cost = 111m,
                             Description = "Wondverzorging been",
                             DurationInQuarters = 2,
+                            IsActive = true,
                             Specialism = "Chirurgie"
                         },
                         new
@@ -841,6 +957,7 @@ namespace Server.Migrations
                             Cost = 33m,
                             Description = "Wondverzorging hoofd",
                             DurationInQuarters = 2,
+                            IsActive = true,
                             Specialism = "Chirurgie"
                         },
                         new
@@ -849,6 +966,7 @@ namespace Server.Migrations
                             Cost = 56m,
                             Description = "Wondverzorging buik",
                             DurationInQuarters = 4,
+                            IsActive = true,
                             Specialism = "Chirurgie"
                         },
                         new
@@ -857,6 +975,7 @@ namespace Server.Migrations
                             Cost = 103m,
                             Description = "Wondverzorging rug",
                             DurationInQuarters = 4,
+                            IsActive = true,
                             Specialism = "Chirurgie"
                         },
                         new
@@ -865,6 +984,7 @@ namespace Server.Migrations
                             Cost = 100m,
                             Description = "Fysiotherapie rug",
                             DurationInQuarters = 1,
+                            IsActive = true,
                             Specialism = "Revalidatiegeneeskunde"
                         },
                         new
@@ -873,6 +993,7 @@ namespace Server.Migrations
                             Cost = 79m,
                             Description = "Fysiotherapie schouder",
                             DurationInQuarters = 4,
+                            IsActive = true,
                             Specialism = "Revalidatiegeneeskunde"
                         },
                         new
@@ -881,6 +1002,7 @@ namespace Server.Migrations
                             Cost = 130m,
                             Description = "Wondverzorging rug",
                             DurationInQuarters = 4,
+                            IsActive = true,
                             Specialism = "Chirurgie"
                         },
                         new
@@ -889,6 +1011,7 @@ namespace Server.Migrations
                             Cost = 76m,
                             Description = "Vaccinatie HPV",
                             DurationInQuarters = 4,
+                            IsActive = true,
                             Specialism = "Algemeen"
                         },
                         new
@@ -897,6 +1020,7 @@ namespace Server.Migrations
                             Cost = 59m,
                             Description = "Vaccinatie hepatitis",
                             DurationInQuarters = 1,
+                            IsActive = true,
                             Specialism = "Algemeen"
                         },
                         new
@@ -905,6 +1029,7 @@ namespace Server.Migrations
                             Cost = 105m,
                             Description = "Psychologisch gesprek stress",
                             DurationInQuarters = 1,
+                            IsActive = true,
                             Specialism = "Psychiatrie"
                         },
                         new
@@ -913,6 +1038,7 @@ namespace Server.Migrations
                             Cost = 126m,
                             Description = "Consult ogen",
                             DurationInQuarters = 1,
+                            IsActive = true,
                             Specialism = "Oogheelkunde"
                         },
                         new
@@ -921,6 +1047,7 @@ namespace Server.Migrations
                             Cost = 2829m,
                             Description = "Operatie rug",
                             DurationInQuarters = 1,
+                            IsActive = true,
                             Specialism = "Orthopedie"
                         },
                         new
@@ -929,6 +1056,7 @@ namespace Server.Migrations
                             Cost = 222m,
                             Description = "MRI-scan buik",
                             DurationInQuarters = 2,
+                            IsActive = true,
                             Specialism = "Radiologie"
                         },
                         new
@@ -937,6 +1065,7 @@ namespace Server.Migrations
                             Cost = 69m,
                             Description = "Controle huid",
                             DurationInQuarters = 3,
+                            IsActive = true,
                             Specialism = "Dermatologie"
                         },
                         new
@@ -945,6 +1074,7 @@ namespace Server.Migrations
                             Cost = 616m,
                             Description = "MRI-scan hoofd",
                             DurationInQuarters = 1,
+                            IsActive = true,
                             Specialism = "Radiologie"
                         },
                         new
@@ -953,6 +1083,7 @@ namespace Server.Migrations
                             Cost = 181m,
                             Description = "Controle longen",
                             DurationInQuarters = 4,
+                            IsActive = true,
                             Specialism = "Longgeneeskunde"
                         },
                         new
@@ -961,6 +1092,7 @@ namespace Server.Migrations
                             Cost = 68m,
                             Description = "Bloedonderzoek algemeen",
                             DurationInQuarters = 4,
+                            IsActive = true,
                             Specialism = "Laboratoriumgeneeskunde"
                         },
                         new
@@ -969,6 +1101,7 @@ namespace Server.Migrations
                             Cost = 65m,
                             Description = "Wondverzorging arm",
                             DurationInQuarters = 2,
+                            IsActive = true,
                             Specialism = "Chirurgie"
                         },
                         new
@@ -977,6 +1110,7 @@ namespace Server.Migrations
                             Cost = 1272m,
                             Description = "Operatie hart",
                             DurationInQuarters = 4,
+                            IsActive = true,
                             Specialism = "Cardiologie"
                         },
                         new
@@ -985,6 +1119,7 @@ namespace Server.Migrations
                             Cost = 72m,
                             Description = "Consult huid",
                             DurationInQuarters = 2,
+                            IsActive = true,
                             Specialism = "Dermatologie"
                         },
                         new
@@ -993,6 +1128,7 @@ namespace Server.Migrations
                             Cost = 64m,
                             Description = "Psychologisch gesprek angst",
                             DurationInQuarters = 4,
+                            IsActive = true,
                             Specialism = "Psychiatrie"
                         },
                         new
@@ -1001,6 +1137,7 @@ namespace Server.Migrations
                             Cost = 719m,
                             Description = "CT-scan knie",
                             DurationInQuarters = 1,
+                            IsActive = true,
                             Specialism = "Radiologie"
                         },
                         new
@@ -1009,6 +1146,7 @@ namespace Server.Migrations
                             Cost = 96m,
                             Description = "Wondverzorging been",
                             DurationInQuarters = 1,
+                            IsActive = true,
                             Specialism = "Chirurgie"
                         },
                         new
@@ -1017,6 +1155,7 @@ namespace Server.Migrations
                             Cost = 2818m,
                             Description = "Operatie huid",
                             DurationInQuarters = 4,
+                            IsActive = true,
                             Specialism = "Chirurgie"
                         },
                         new
@@ -1025,6 +1164,7 @@ namespace Server.Migrations
                             Cost = 73m,
                             Description = "Consult hart",
                             DurationInQuarters = 2,
+                            IsActive = true,
                             Specialism = "Cardiologie"
                         },
                         new
@@ -1033,6 +1173,7 @@ namespace Server.Migrations
                             Cost = 110m,
                             Description = "Consult oren",
                             DurationInQuarters = 4,
+                            IsActive = true,
                             Specialism = "KNO"
                         },
                         new
@@ -1041,6 +1182,7 @@ namespace Server.Migrations
                             Cost = 42m,
                             Description = "Bloedonderzoek cholesterol",
                             DurationInQuarters = 3,
+                            IsActive = true,
                             Specialism = "Laboratoriumgeneeskunde"
                         },
                         new
@@ -1049,6 +1191,7 @@ namespace Server.Migrations
                             Cost = 192m,
                             Description = "Controle hart",
                             DurationInQuarters = 4,
+                            IsActive = true,
                             Specialism = "Cardiologie"
                         },
                         new
@@ -1057,6 +1200,7 @@ namespace Server.Migrations
                             Cost = 80m,
                             Description = "Vaccinatie griep",
                             DurationInQuarters = 4,
+                            IsActive = true,
                             Specialism = "Algemeen"
                         },
                         new
@@ -1065,6 +1209,7 @@ namespace Server.Migrations
                             Cost = 482m,
                             Description = "CT-scan rug",
                             DurationInQuarters = 4,
+                            IsActive = true,
                             Specialism = "Radiologie"
                         },
                         new
@@ -1073,6 +1218,7 @@ namespace Server.Migrations
                             Cost = 52m,
                             Description = "Bloedonderzoek hormonen",
                             DurationInQuarters = 2,
+                            IsActive = true,
                             Specialism = "Laboratoriumgeneeskunde"
                         },
                         new
@@ -1081,6 +1227,7 @@ namespace Server.Migrations
                             Cost = 47m,
                             Description = "Vaccinatie covid",
                             DurationInQuarters = 2,
+                            IsActive = true,
                             Specialism = "Algemeen"
                         },
                         new
@@ -1089,6 +1236,7 @@ namespace Server.Migrations
                             Cost = 104m,
                             Description = "Psychologisch gesprek trauma",
                             DurationInQuarters = 1,
+                            IsActive = true,
                             Specialism = "Psychiatrie"
                         },
                         new
@@ -1097,6 +1245,7 @@ namespace Server.Migrations
                             Cost = 781m,
                             Description = "MRI-scan hart",
                             DurationInQuarters = 2,
+                            IsActive = true,
                             Specialism = "Radiologie"
                         },
                         new
@@ -1105,6 +1254,7 @@ namespace Server.Migrations
                             Cost = 118m,
                             Description = "Fysiotherapie heup",
                             DurationInQuarters = 2,
+                            IsActive = true,
                             Specialism = "Revalidatiegeneeskunde"
                         },
                         new
@@ -1113,6 +1263,7 @@ namespace Server.Migrations
                             Cost = 441m,
                             Description = "MRI-scan knie",
                             DurationInQuarters = 1,
+                            IsActive = true,
                             Specialism = "Radiologie"
                         },
                         new
@@ -1121,6 +1272,7 @@ namespace Server.Migrations
                             Cost = 184m,
                             Description = "Psychologisch gesprek burn-out",
                             DurationInQuarters = 4,
+                            IsActive = true,
                             Specialism = "Psychiatrie"
                         },
                         new
@@ -1129,6 +1281,7 @@ namespace Server.Migrations
                             Cost = 453m,
                             Description = "CT-scan buik",
                             DurationInQuarters = 2,
+                            IsActive = true,
                             Specialism = "Radiologie"
                         },
                         new
@@ -1137,6 +1290,7 @@ namespace Server.Migrations
                             Cost = 76m,
                             Description = "Consult longen",
                             DurationInQuarters = 2,
+                            IsActive = true,
                             Specialism = "Longgeneeskunde"
                         },
                         new
@@ -1145,6 +1299,7 @@ namespace Server.Migrations
                             Cost = 572m,
                             Description = "CT-scan hoofd",
                             DurationInQuarters = 4,
+                            IsActive = true,
                             Specialism = "Radiologie"
                         },
                         new
@@ -1153,6 +1308,7 @@ namespace Server.Migrations
                             Cost = 69m,
                             Description = "Fysiotherapie knie",
                             DurationInQuarters = 1,
+                            IsActive = true,
                             Specialism = "Revalidatiegeneeskunde"
                         },
                         new
@@ -1161,6 +1317,7 @@ namespace Server.Migrations
                             Cost = 66m,
                             Description = "Wondverzorging buik",
                             DurationInQuarters = 4,
+                            IsActive = true,
                             Specialism = "Chirurgie"
                         },
                         new
@@ -1169,6 +1326,7 @@ namespace Server.Migrations
                             Cost = 598m,
                             Description = "MRI-scan rug",
                             DurationInQuarters = 4,
+                            IsActive = true,
                             Specialism = "Radiologie"
                         },
                         new
@@ -1177,6 +1335,7 @@ namespace Server.Migrations
                             Cost = 159m,
                             Description = "Psychologisch gesprek depressie",
                             DurationInQuarters = 2,
+                            IsActive = true,
                             Specialism = "Psychiatrie"
                         },
                         new
@@ -1185,6 +1344,7 @@ namespace Server.Migrations
                             Cost = 1128m,
                             Description = "Operatie knie",
                             DurationInQuarters = 3,
+                            IsActive = true,
                             Specialism = "Orthopedie"
                         },
                         new
@@ -1193,6 +1353,7 @@ namespace Server.Migrations
                             Cost = 102m,
                             Description = "Fysiotherapie nek",
                             DurationInQuarters = 4,
+                            IsActive = true,
                             Specialism = "Revalidatiegeneeskunde"
                         },
                         new
@@ -1201,6 +1362,7 @@ namespace Server.Migrations
                             Cost = 501m,
                             Description = "CT-scan hart",
                             DurationInQuarters = 1,
+                            IsActive = true,
                             Specialism = "Radiologie"
                         },
                         new
@@ -1209,6 +1371,7 @@ namespace Server.Migrations
                             Cost = 167m,
                             Description = "Controle ogen",
                             DurationInQuarters = 2,
+                            IsActive = true,
                             Specialism = "Oogheelkunde"
                         },
                         new
@@ -1217,6 +1380,7 @@ namespace Server.Migrations
                             Cost = 48m,
                             Description = "Bloedonderzoek suiker",
                             DurationInQuarters = 1,
+                            IsActive = true,
                             Specialism = "Laboratoriumgeneeskunde"
                         },
                         new
@@ -1225,6 +1389,7 @@ namespace Server.Migrations
                             Cost = 138m,
                             Description = "Controle oren",
                             DurationInQuarters = 1,
+                            IsActive = true,
                             Specialism = "KNO"
                         },
                         new
@@ -1233,6 +1398,7 @@ namespace Server.Migrations
                             Cost = 46m,
                             Description = "Wondverzorging hoofd",
                             DurationInQuarters = 1,
+                            IsActive = true,
                             Specialism = "Chirurgie"
                         },
                         new
@@ -1241,6 +1407,7 @@ namespace Server.Migrations
                             Cost = 46m,
                             Description = "Vaccinatie tetanus",
                             DurationInQuarters = 1,
+                            IsActive = true,
                             Specialism = "Algemeen"
                         },
                         new
@@ -1249,6 +1416,7 @@ namespace Server.Migrations
                             Cost = 738m,
                             Description = "Operatie heup",
                             DurationInQuarters = 1,
+                            IsActive = true,
                             Specialism = "Orthopedie"
                         },
                         new
@@ -1257,6 +1425,7 @@ namespace Server.Migrations
                             Cost = 37m,
                             Description = "Bloedonderzoek infecties",
                             DurationInQuarters = 4,
+                            IsActive = true,
                             Specialism = "Laboratoriumgeneeskunde"
                         });
                 });
@@ -1274,16 +1443,20 @@ namespace Server.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
-                    b.Property<string>("FullName")
+                    b.Property<string>("FirstName")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
 
                     b.Property<bool>("IsLockedOut")
-                        .HasColumnType("bit");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<DateTime?>("LastLoginAt")
                         .HasColumnType("datetime2");
@@ -1297,13 +1470,9 @@ namespace Server.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<int>("Role")
-                        .HasColumnType("int");
-
-                    b.Property<string>("SurName")
+                    b.Property<string>("Role")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
 
@@ -1350,12 +1519,12 @@ namespace Server.Migrations
                     b.Navigation("Referral");
                 });
 
-            modelBuilder.Entity("Server.Models.Availability", b =>
+            modelBuilder.Entity("Server.Models.ExternalCalendarEvent", b =>
                 {
                     b.HasOne("Server.Models.Specialist", "Specialist")
-                        .WithMany("Availabilities")
+                        .WithMany()
                         .HasForeignKey("SpecialistId")
-                        .OnDelete(DeleteBehavior.NoAction)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("Specialist");
@@ -1469,8 +1638,6 @@ namespace Server.Migrations
             modelBuilder.Entity("Server.Models.Specialist", b =>
                 {
                     b.Navigation("Appointments");
-
-                    b.Navigation("Availabilities");
                 });
 
             modelBuilder.Entity("Server.Models.User", b =>

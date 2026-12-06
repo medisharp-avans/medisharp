@@ -7,9 +7,9 @@ import { createReferral, findReferralPatients, getReferralOptions } from '@/serv
 import { referralFieldLabels, type ReferralPatient, type TreatmentCodeDTO } from '@/types/referrals'
 import { RouterLink } from 'vue-router'
 import BaseButton from '@/components/elements/BaseButton.vue'
-import BaseInput from '@/components/forms/BaseInput.vue'
-import BaseSelect from '@/components/forms/BaseSelect.vue'
-import BaseTextarea from '@/components/forms/BaseTextarea.vue'
+import BaseInput from '@/components/elements/BaseInput.vue'
+import SelectField from '@/components/forms/SelectField.vue'
+import TextAreaField from '@/components/forms/TextAreaField.vue'
 import SearchableMultiSelect from '@/components/forms/SearchableMultiSelect.vue'
 
 const draft = reactive({
@@ -27,7 +27,7 @@ const draft = reactive({
   medicalInformation: '',
   medication: '',
   allergies: '',
-  urgency: 'Regular',
+  urgency: 'Regulier',
 })
 
 const attachments = ref<File[]>([])
@@ -445,17 +445,17 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
           <legend class="px-2 text-lg font-semibold">Verwijzing</legend>
           <div class="space-y-5">
             <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
-              <BaseSelect
+              <SelectField
                 id="referral-specialty"
                 v-model="draft.specialism"
                 label="Specialisme"
                 placeholder="Specialisme kiezen"
-                :options="specialties"
+                :options="specialties.map((name) => ({ value: name, label: name }))"
                 :disabled="loadingSpecialties || specialties.length === 0"
                 :error="fieldError('specialism')"
                 required
               />
-              <BaseSelect
+              <SelectField
                 id="referral-treatment"
                 v-model="draft.treatmentCode"
                 label="Behandeling en behandelcode"
@@ -497,7 +497,7 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
               </p>
             </div>
             <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
-              <BaseTextarea
+              <TextAreaField
                 id="referral-reason"
                 v-model="draft.reasonForReferral"
                 class="sm:col-span-2"
@@ -508,11 +508,11 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
                 autocomplete="off"
                 required
               />
-              <BaseSelect
+              <SelectField
                 id="referral-urgency"
                 v-model="draft.urgency"
                 label="Urgentie"
-                :options="[{ value: 'Regular', label: 'Regulier' }]"
+                :options="[{ value: 'Regulier', label: 'Regulier' }]"
                 :error="fieldError('urgency')"
                 required
               />
@@ -527,7 +527,7 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
             <BaseButton variant="secondary" @click="loadOptions">Opnieuw proberen</BaseButton>
           </div>
           <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
-            <BaseTextarea
+            <TextAreaField
               id="referral-medical-information"
               v-model="draft.medicalInformation"
               class="sm:col-span-2"

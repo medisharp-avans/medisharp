@@ -32,13 +32,13 @@ export async function createReferral(
       const form = new FormData()
       form.append('referral', JSON.stringify(draft))
       attachments.forEach((file) => form.append('attachments', file))
-      const response = await api.post('/api/referrals/with-attachments', form, {
+      const response = await api.post('/referrals/with-attachments', form, {
         ...requestOptions,
         headers: { 'Content-Type': false },
       })
       status = response.status
     } else {
-      const response = await api.post('/api/referrals', draft, requestOptions)
+      const response = await api.post('/referrals', draft, requestOptions)
       status = response.status
     }
     return status === 201
@@ -79,7 +79,7 @@ export async function createReferral(
 export async function getOpenReferrals(page: number): Promise<OpenReferral[]> {
   try {
     return (
-      await api.get<OpenReferral[]>('/api/referrals/open', {
+      await api.get<OpenReferral[]>('/referrals/open', {
         ...requestOptions,
         params: { page },
       })
@@ -101,7 +101,7 @@ export async function findReferralPatients(
   try {
     return (
       await api.post<ReferralPatient[]>(
-        '/api/referrals/patient-lookup',
+        '/referrals/patient-lookup',
         { lastName, offset },
         { ...requestOptions, signal },
       )
@@ -116,6 +116,5 @@ export async function findReferralPatients(
 
 /** Haalt de referentielijsten voor medicatie en allergieën uit de database. */
 export async function getReferralOptions(signal: AbortSignal): Promise<ReferralOptions> {
-  return (await api.get<ReferralOptions>('/api/referrals/options', { ...requestOptions, signal }))
-    .data
+  return (await api.get<ReferralOptions>('/referrals/options', { ...requestOptions, signal })).data
 }

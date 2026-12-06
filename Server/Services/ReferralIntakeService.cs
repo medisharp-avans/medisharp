@@ -49,8 +49,7 @@ public class ReferralIntakeService(IReferralRepository repository, ITreatmentCod
             cancellationToken);
         if (treatment is null)
             return Invalid("treatmentCode", "Kies een geldige behandelcode");
-        if (!string.Equals(treatment.Specialism, request.Specialism!.Trim(), StringComparison.OrdinalIgnoreCase) ||
-            !Enum.TryParse<Specialism>(treatment.Specialism, true, out var specialism) || !Enum.IsDefined(specialism))
+        if (!string.Equals(treatment.Specialism.ToString(), request.Specialism!.Trim(), StringComparison.OrdinalIgnoreCase))
             return Invalid("treatmentCode", "De behandelcode hoort niet bij het gekozen specialisme");
 
         var gpId = await repository.FindGeneralPractitionerIdAsync(userId, cancellationToken);
@@ -72,14 +71,14 @@ public class ReferralIntakeService(IReferralRepository repository, ITreatmentCod
         var referral = new Referral
         {
             GeneralPractitionerId = gpId.Value,
-            Specialism = specialism,
+            Specialism = treatment.Specialism,
             TreatmentCode = treatment.Code,
             Reason = string.IsNullOrWhiteSpace(request.ClinicalQuestion) ? request.ReasonForReferral! :
                 $"{request.ReasonForReferral}\n{request.ClinicalQuestion.Trim()}",
             Medication = request.Medication!,
             MedicalInformation = request.MedicalInformation!,
             Allergies = request.Allergies!,
-            Urgency = "Regulier"
+            Urgency = request.Urgency!.Value
         };
 
         if (files.Count > 5 || files.Any(file => file.Length <= 0 || file.Length > PerFileLimit) ||

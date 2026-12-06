@@ -30,7 +30,7 @@ public static class ReferralTestData
         Medication = "Geen medicatie",
         MedicalInformation = MedicalInformation,
         Allergies = "Geen bekende allergieën",
-        Urgency = ReferralUrgency.Regular
+        Urgency = ReferralUrgency.Regulier
     };
 
     public static byte[] FileBytes(string format) => format switch

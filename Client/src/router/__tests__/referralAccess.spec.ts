@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { useAuthStore, type UserRole } from '@/stores/auth'
+import { useAuthStore } from '@/stores/auth'
+import type { UserRole } from '@/types/authentication'
 import router from '..'
 
 vi.mock('@/views/referrals/ReferralCreateView.vue', () => ({ default: { template: '<div />' } }))

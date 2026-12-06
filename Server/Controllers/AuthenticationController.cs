@@ -1,24 +1,27 @@
-﻿using System.Security.Claims;
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Server.Configuration;
+using Server.Extensions;
+using Server.Exceptions;
 using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
 using Server.Services.InterFaces;
+using System.Security.Claims;
 
 namespace Server.Controllers
 {
     /// <summary>Login and information about the logged in user.</summary>
     [ApiController]
     [Route("api/")]
-    public class AuthenticationController(IAuthService authService) : ControllerBase
+    public class AuthenticationController(IAuthService authService, ILogger<AuthenticationController> logger) : ControllerBase
     {
         /// <summary>Step 1: checks email address and password and emails a verification code (PRI-04).</summary>
         /// <response code="200">Credentials correct; a code was sent. Continue with <c>POST /api/login/verify</c>.</response>
         /// <response code="400">The request is invalid (missing fields).</response>
         /// <response code="401">Wrong credentials, or the account is inactive.</response>
         /// <response code="429">Too many attempts from this IP address; try again later (see Retry-After).</response>
+        /// <response code="503">The verification code could not be emailed (check the SMTP settings in the server log).</response>
         [HttpPost("login")]
         [AllowAnonymous]
         [EnableRateLimiting(RateLimitOptions.LoginPolicy)]
@@ -26,9 +29,21 @@ namespace Server.Controllers
         [ProducesResponseType<LoginChallengeDTO>(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
         public async Task<IActionResult> Login(LoginRequestDTO request)
         {
-            var result = await authService.LoginAsync(request);
+            LoginChallengeDTO? result;
+            try
+            {
+                result = await authService.LoginAsync(request);
+            }
+            catch (EmailDeliveryException ex)
+            {
+                logger.LogError(ex, "Sending the login code failed. Check the SMTP settings (SMTP__Username must be a full email address).");
+                return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                    new { message = "De verificatiecode kon niet worden verstuurd. Probeer het later opnieuw." });
+            }
+
             if (result is null)
                 return Unauthorized(new { message = "Ongeldige inloggegevens." });
 
@@ -96,7 +111,7 @@ namespace Server.Controllers
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> Me()
         {
-            if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+            if (!User.TryGetUserId(out var userId))
                 return Unauthorized();
 
             var user = await authService.GetCurrentUserAsync(userId);

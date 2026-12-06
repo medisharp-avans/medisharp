@@ -1,25 +1,47 @@
-﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Identity;
+using Server.Data;
 using Server.Models;
 using Server.Services.InterFaces;
 
 namespace Server.Services
 {
-    /// <summary>Dependency injection registrations for the MediSharp services.</summary>
+    /// <summary>
+    /// Provides extension methods for registering application service dependencies in the dependency injection container.
+    /// </summary>
     public static class ServiceRegistration
     {
         /// <summary>
-        /// Registers all services and the system <see cref="TimeProvider"/>.
-        /// Call from <c>Program.cs</c>: <c>builder.Services.AddRegisteredServices();</c>
+        /// Registers all application services and the system <see cref="TimeProvider"/>.
+        /// Call this from <c>Program.cs</c> using: <c>builder.Services.AddRegisteredServices();</c>
         /// </summary>
-        /// <param name="services">The service collection to add the registrations to.</param>
-        /// <returns>The same service collection, to allow chaining.</returns>
+        /// <param name="services">The service collection to add the service registrations to.</param>
+        /// <returns>The same service collection instance, enabling method chaining.</returns>
         public static IServiceCollection AddRegisteredServices(this IServiceCollection services)
         {
+            services.AddHttpClient("Ical", client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(10);
+                client.MaxResponseContentBufferSize = 2 * 1024 * 1024;
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false
+            });
+
+            services.AddDataProtection()
+                .SetApplicationName("Medisharp")
+                .PersistKeysToDbContext<AppDbContext>();
+
             services.AddSingleton(TimeProvider.System);
+
+            services.AddHostedService<CalendarBackgroundWorker>();
+
             services.AddScoped<ICalculateService, CalculateService>();
+            services.AddScoped<IAgendaService, CalendarSyncService>();
             services.AddScoped<IAppointmentService, AppointmentService>();
-            services.AddScoped<IReferralService, ReferralService>();
-            services.AddScoped<IPatientService, PatientService>();
+            services.AddScoped<IPlanningService, PlanningService>();
+
             services.AddMemoryCache();
             services.AddScoped<IEmailService, EmailService>();
             services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();

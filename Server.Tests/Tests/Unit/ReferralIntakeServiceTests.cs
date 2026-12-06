@@ -79,5 +79,5 @@ public class ReferralIntakeServiceTests
     }
 
     private void SetupTreatment() => _treatments.Setup(repository => repository.FindByCodeAsync("Z0005",
-        CancellationToken.None)).ReturnsAsync(new TreatmentCode { Code = "Z0005", Specialism = "KNO" });
+        CancellationToken.None)).ReturnsAsync(new TreatmentCode { Code = "Z0005", Specialism = Specialism.KNO });
 }

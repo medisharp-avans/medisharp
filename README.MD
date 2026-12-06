@@ -8,7 +8,7 @@ Medisharp is made of three parts:
 | `Server/`       | REST API and database model                        | ASP.NET Core (.NET 10), EF Core, SQL Server 2022 |
 | `Server.Tests/` | Unit, integration and end-to-end tests for the API | MSTest, Selenium                                 |
 
-The database schema lives in the EF Core migrations in `Server/Migrations`. The server applies new migrations itself when it starts, so you never run SQL scripts by hand. (`Database/index.sql` is no longer used.)
+The database schema lives in the EF Core migrations in `Server/Migrations`. The server applies new migrations itself when it starts, so you never run SQL scripts by hand.
 
 There are two compose files:
 
@@ -89,7 +89,7 @@ dotnet dev-certs https --trust
 dotnet run --launch-profile https
 ```
 
-The API runs at <https://localhost:7004> (and <http://localhost:5174>). The client calls `https://localhost:7004` by default, so use the `https` profile. Swagger UI is at <https://localhost:7004/swagger>.
+The API runs at <https://localhost:7004> (and <http://localhost:5174>). The client forwards its API calls to port 7004 (see 1.6), so use the `https` profile. Swagger UI is at <https://localhost:7004/swagger>.
 
 What happens on startup:
 
@@ -136,13 +136,14 @@ npm run dev
 
 The app runs at <http://localhost:5173>.
 
-By default the client calls `/api/...` on the same origin. Vite forwards those requests to `https://localhost:7004`. Set `API_URL` in the shell before starting Vite to use a different backend:
+The client needs no `.env` file. It always calls `/api/...` on its own address, and something in front of it forwards that to the API with the `/api` prefix kept:
 
-```sh
-API_URL=https://localhost:5071 npm run dev
-```
+- In development, Vite forwards `/api` to `https://localhost:7004` (the `proxy` in `Client/vite.config.ts`).
+- In production, nginx forwards `/api` to the server container (`Client/nginx.conf`).
 
-The server only accepts browser requests (CORS) from <http://localhost:5173>, so keep the client on that port. In the Docker image `VITE_API_URL` is `/` (set in `Client/Dockerfile`), so the browser calls `/api/...` on the same site and nginx forwards those requests to the server unchanged (see `Client/nginx.conf`). API paths in the client therefore always start with `/api/`, matching the `api/...` routes of the controllers.
+Because the browser only talks to the client's own address, the API needs no CORS settings. If your API runs on another address, start the client with `API_URL`, for example `API_URL=http://localhost:5174 npm run dev` (PowerShell: `$env:API_URL = "http://localhost:5174"; npm run dev`). Do not set `VITE_API_URL`: it makes the browser call the API directly, which bypasses the proxy and fails on CORS. The end-to-end tests and the CI set `API_URL` themselves.
+
+API paths in the client always start with `/api/`, matching the `api/...` routes of the controllers. See `Client/README.md` for the folder structure and every npm script.
 
 Other useful commands:
 
@@ -191,18 +192,33 @@ dotnet test Server/Server.slnx --filter "FullyQualifiedName!~Server.Tests.EndToE
 dotnet test Server/Server.slnx --filter "FullyQualifiedName~Server.Tests.EndToEnd"
 ```
 
-The end-to-end tests use the API on <https://localhost:5071> (launch profile `Tests`) and the client on <http://localhost:5173>. They start both themselves when they are not running yet. If you start the client yourself, set `API_URL=https://localhost:5071` in its shell. Set `Headless` to `true` in `appsettings.test.json` to run Chrome without a window.
+The end-to-end tests use the API on <https://localhost:5071> (launch profile `Tests`) and the client on <http://localhost:5173>. They start both themselves when they are not running yet. If you start the client yourself, start it with `API_URL=https://localhost:5071`. Set `Headless` to `true` in `appsettings.test.json` to run Chrome without a window.
 
 ### 1.8 Optional: test the production setup locally
 
 You can build and run the full production stack on your machine before you deploy:
 
 ```sh
-# create .env.prod first, see section 3.2
+# copy .env.prod.example to .env.prod and fill it in first, see section 3.2
 docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 ```
 
 The site is served at `http://localhost:${CLIENT_PORT}`.
+
+To log in on this local stack:
+
+- **Use real SMTP settings.** `SMTP_USERNAME` is also the sender of the login code, so it must be a full email address (the Purelymail mailbox) and `SMTP_PASSWORD` its password. Outside Development the server does not fall back to the console log: with wrong or missing SMTP settings, `/api/login` answers 503 and the server log shows why.
+- **Create accounts with Staging.** Production has no seed data, so there is no account to log in with. Run the stack as staging and let it create the acceptance accounts (see 2.8):
+
+  ```env
+  ASPNETCORE_ENVIRONMENT=Staging
+  ACCEPTANCE_EMAIL_TEMPLATE=yourmailbox+{role}@example.com
+  ACCEPTANCE_PASSWORD=<at least 12 characters>
+  ```
+
+  Log in as, for example, `yourmailbox+specialist@example.com`; the code arrives in that mailbox.
+
+When something fails, `docker compose -f docker-compose.prod.yml logs server` shows the error.
 
 ---
 
@@ -344,13 +360,14 @@ ACCEPTANCE_PASSWORD=<at least 12 characters, not used anywhere else>
 
 All accounts share the password. `{role}` becomes:
 
-| Role                | `{role}`              |
-| ------------------- | --------------------- |
-| Patiënt             | `patient`             |
-| Specialist          | `specialist`          |
-| Huisarts            | `huisarts`            |
-| Administratiebeheer | `administratiebeheer` |
-| Systeembeheerder    | `systeembeheerder`    |
+| Role                 | `{role}`               |
+| -------------------- | ---------------------- |
+| Patiënt              | `patient`              |
+| Specialist           | `specialist`           |
+| Huisarts             | `huisarts`             |
+| Ziekenhuismedewerker | `ziekenhuismedewerker` |
+| Administratiebeheer  | `administratiebeheer`  |
+| Systeembeheerder     | `systeembeheerder`     |
 
 Use a real mailbox that the testers can read (plus-addressing delivers every account to the same inbox): once two-step login is active, every login sends a code to that address. Changing `ACCEPTANCE_PASSWORD` changes the passwords on the next start. If a value is missing or wrong, the server starts without the accounts and logs an error. Do not change the template later: the old accounts stay in the database.
 
@@ -408,16 +425,10 @@ Used for test, staging and production on Dokploy, and locally to test the produc
 | `ACCEPTANCE_EMAIL_TEMPLATE` | No    | empty                                        | Staging only: email address of the acceptance accounts, with `{role}` (section 2.8).                   |
 | `ACCEPTANCE_PASSWORD`    | No       | empty                                        | Staging only: password of the acceptance accounts (section 2.8).                                      |
 | `CLIENT_PORT`            | **Yes**  | none, the deploy stops if it is missing      | Port on the host for the website: `8092` on test, `8091` on staging, `8090` on production, `8080` locally.            |
+| `SMTP_USERNAME`          | **Yes**  | none, the deploy stops if it is missing      | Full email address of the mailbox that sends the login codes (also the sender).                       |
+| `SMTP_PASSWORD`          | **Yes**  | none, the deploy stops if it is missing      | Password of that mailbox.                                                                             |
 
-Example `.env.prod` for running locally:
-
-```env
-MSSQL_SA_PASSWORD=ChangeMe-Use-A-Long-Random-Password-123!
-MSSQL_DB_NAME=Medisharp
-JWT_KEY=<output of: openssl rand -base64 48>
-ASPNETCORE_ENVIRONMENT=Production
-CLIENT_PORT=8080
-```
+For running locally, copy `.env.prod.example` to `.env.prod` and fill in the values. It runs as `Staging`, so the acceptance accounts are created and you can log in (see 1.8).
 
 ### 3.3 Password rules
 

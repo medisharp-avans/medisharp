@@ -4,13 +4,16 @@ using Server.Models.DTO.Requests;
 using Server.Models.Enums;
 using Server.Tests.PageModels;
 using Server.Tests.TestDb;
+using Server.Tests.TestDb.DataInitializers;
 using Server.Tests.Utils;
 
-namespace Server.Tests.EndToEnd;
+namespace Server.Tests.Tests.EndToEnd;
 
 [TestClass]
 public class AFS_01a_Tests : EndToEndTestBase
 {
+    protected override Func<DbContext, Task> GetTestDataInitializer() => new BaseTestDataInitializer().SeedAsync;
+
     [TestMethod, TestCategory("TC-AFS-01a_1_1")]
     public async Task GpCanCreateAnOpenReferral()
     {

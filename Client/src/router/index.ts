@@ -1,25 +1,42 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import routes from './routes.ts'
-import { useAuthStore, type UserRole } from '@/stores/auth'
+import routes from './routes'
+import { useAuthStore } from '@/stores/auth'
+import type { UserRole } from '@/types/authentication'
 
 declare module 'vue-router' {
   interface RouteMeta {
-    referralRoles?: UserRole[]
+    roles?: UserRole[]
   }
 }
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
-  routes: routes,
+  routes,
 })
 
 router.beforeEach(async (to) => {
-  const roles = to.meta.referralRoles
-  if (!roles) return
+  const authStore = useAuthStore()
 
-  const auth = useAuthStore()
-  if (!(await auth.getValidToken())) return { name: 'Login', query: { redirect: to.fullPath } }
-  if (!auth.user || !roles.includes(auth.user.role)) return { name: '403' }
+  if (to.meta.requiresAuth && !authStore.isAuthenticated) {
+    return {
+      name: 'Login',
+      query: { redirect: to.fullPath },
+    }
+  }
+
+  const allowedRoles = to.meta.roles
+
+  if (allowedRoles) {
+    if (!authStore.user) {
+      return { name: '403' }
+    }
+
+    if (!allowedRoles.includes(authStore.user.role)) {
+      return { name: '403' }
+    }
+  }
+
+  return true
 })
 
 export default router

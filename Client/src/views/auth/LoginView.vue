@@ -5,7 +5,8 @@ import { useRoute, useRouter } from 'vue-router'
 import AuthLayout from '@/components/Layout/AuthLayout.vue'
 import BaseInput from '@/components/elements/BaseInput.vue'
 import BaseButton from '@/components/elements/BaseButton.vue'
-import { useAuthStore, type LoginChallenge } from '@/stores/auth'
+import { useAuthStore } from '@/stores/auth'
+import type { LoginChallenge } from '@/types/authentication'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -40,6 +41,8 @@ function statusOf(err: unknown): number | undefined {
 
 // 429: de server laat per IP-adres maar een paar pogingen per minuut toe.
 const TOO_MANY_ATTEMPTS = 'Te veel pogingen. Wacht een minuut en probeer het opnieuw.'
+// 503: de server kon de e-mail met de code niet versturen.
+const CODE_NOT_SENT = 'De verificatiecode kon niet worden verstuurd. Probeer het later opnieuw.'
 
 async function submitCredentials() {
   if (!validate()) return
@@ -55,7 +58,9 @@ async function submitCredentials() {
     error.value =
       status === 401
         ? 'Ongeldig e-mailadres of wachtwoord.'
-        : 'Inloggen is mislukt. Probeer het later opnieuw.'
+        : status === 503
+          ? CODE_NOT_SENT
+          : 'Inloggen is mislukt. Probeer het later opnieuw.'
     password.value = ''
   }
 }
@@ -112,6 +117,8 @@ async function resendCode() {
       challenge.value = null
       password.value = ''
       error.value = 'Log opnieuw in om een nieuwe code te ontvangen.'
+    } else if (status === 503) {
+      error.value = CODE_NOT_SENT
     } else {
       error.value = 'Nieuwe code aanvragen is mislukt. Probeer het later opnieuw.'
     }

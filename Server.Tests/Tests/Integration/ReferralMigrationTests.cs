@@ -9,6 +9,7 @@ using Server.Models;
 using Server.Models.Enums;
 using Server.Repositories;
 using Server.Tests.TestDb;
+using Server.Tests.TestDb.DataInitializers;
 using Server.Tests.Utils;
 
 namespace Server.Tests.Tests.Integration;
@@ -17,6 +18,8 @@ namespace Server.Tests.Tests.Integration;
 [TestCategory("Integration")]
 public class ReferralMigrationTests : DatabaseTestBase
 {
+    protected override Func<DbContext, Task> GetTestDataInitializer() => new BaseTestDataInitializer().SeedAsync;
+
     [TestMethod]
     public async Task ExistingPatientAndReferralSurviveTheSharedMigration()
     {
@@ -28,8 +31,27 @@ public class ReferralMigrationTests : DatabaseTestBase
         await using var db = new AppDbContext(options);
         try
         {
-            await db.GetService<IMigrator>().MigrateAsync("20261125132805_AddRefreshTokens");
-            await TestDbInitializer.SeedAsync(db);
+            await db.GetService<IMigrator>().MigrateAsync("20261204103714_AddComputedFullNameProperty");
+            var user = TestDbInitializer.CreateUser("Jan", "Jansen", "jan@example.test", UserRole.Patient);
+            var gp = new GeneralPractitioner
+            {
+                User = TestDbInitializer.CreateUser("Dr.", "Visser", "gp@example.test", UserRole.Huisarts)
+            };
+            var treatment = new TreatmentCode
+            {
+                Code = "ABC123", Description = "Fictief consult", Specialism = Specialism.Cardiologie,
+                Cost = 1, DurationInQuarters = 2
+            };
+            db.AddRange(user, gp, treatment);
+            await db.SaveChangesAsync();
+
+            // Write a row in the previous schema before the referral intake columns exist.
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO Patients (UserId, Bsn, PhoneNumber, Address, City, GeneralPractitionerId)
+                VALUES ({user.Id}, {"111222333"}, {"0612345678"}, {"Teststraat 1"}, {"Utrecht"}, {gp.Id});
+                INSERT INTO Referrals (PatientId, GeneralPractitionerId, Specialism, Reason, Questionnaire, TreatmentCode)
+                VALUES (CONVERT(int, SCOPE_IDENTITY()), {gp.Id}, {"Cardiologie"}, {"Fictieve reden"}, {""}, {treatment.Code});
+                """);
             await db.Database.MigrateAsync();
             var referral = await db.Referrals.Include(r => r.Patient).SingleAsync(r => r.Id == 1);
             Assert.AreEqual(1, referral.PatientId);

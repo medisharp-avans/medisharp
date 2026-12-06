@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Server.Models.Enums;
 using Server.Tests.TestDb;
+using Server.Tests.TestDb.DataInitializers;
 using Server.Tests.Utils;
 
 namespace Server.Tests.Tests.Integration;
@@ -11,6 +12,8 @@ namespace Server.Tests.Tests.Integration;
 [TestCategory("Integration")]
 public class ReferralUploadTests : DatabaseTestBase
 {
+    protected override Func<DbContext, Task> GetTestDataInitializer() => new BaseTestDataInitializer().SeedAsync;
+
     private const string UploadUrl = "/api/referrals/with-attachments";
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "MediSharp-referral-upload-" + Guid.NewGuid().ToString("N"));
 
