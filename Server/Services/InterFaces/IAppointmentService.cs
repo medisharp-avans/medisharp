@@ -61,5 +61,38 @@ namespace Server.Services.InterFaces
         /// <exception cref="Exceptions.AppointmentNotChangeableException">The appointment already started or is not planned any more.</exception>
         /// <exception cref="Exceptions.LateCancellationConfirmationRequiredException">A patient cancels within 24 hours without confirming.</exception>
         Task<CancelAppointmentResultDTO> CancelAppointmentAsync(int appointmentId, int userId, UserRole role, bool confirmLateCancellation);
+
+        /// <summary>
+        /// Retrieves the free time slots of the same specialist that an appointment can be moved to (AFS-04b):
+        /// Monday to Friday 09:00–17:00 in steps of 15 minutes, with the same duration, after the current time,
+        /// not overlapping other appointments or private calendar events of the specialist.
+        /// </summary>
+        /// <param name="appointmentId">The appointment to move.</param>
+        /// <param name="userId">The id of the logged-in user.</param>
+        /// <param name="role">The role of the logged-in user (hospital employee, or the specialist of the appointment).</param>
+        /// <param name="from">First day to search; today when omitted or in the past.</param>
+        /// <param name="days">Number of days to search (1 to 60).</param>
+        /// <returns>The free slots, sorted by start time.</returns>
+        /// <exception cref="KeyNotFoundException">The appointment does not exist.</exception>
+        /// <exception cref="UnauthorizedAccessException">The user may not reschedule this appointment.</exception>
+        /// <exception cref="Exceptions.AppointmentNotChangeableException">The appointment already started or is not planned any more.</exception>
+        /// <exception cref="ArgumentException">The number of days is not between 1 and 60.</exception>
+        Task<List<AvailableSlotDTO>> GetAvailableSlotsAsync(int appointmentId, int userId, UserRole role, DateOnly? from, int days);
+
+        /// <summary>
+        /// Moves an appointment to another free time slot of the same specialist (AFS-04b). The duration stays the same
+        /// and the old time slot becomes free. When the new slot was taken in the meantime, the original appointment stays unchanged.
+        /// </summary>
+        /// <param name="appointmentId">The appointment to move.</param>
+        /// <param name="userId">The id of the logged-in user.</param>
+        /// <param name="role">The role of the logged-in user (hospital employee, or the specialist of the appointment).</param>
+        /// <param name="newStart">The new start time (Dutch local time).</param>
+        /// <returns>The new times of the appointment.</returns>
+        /// <exception cref="KeyNotFoundException">The appointment does not exist.</exception>
+        /// <exception cref="UnauthorizedAccessException">The user may not reschedule this appointment.</exception>
+        /// <exception cref="Exceptions.AppointmentNotChangeableException">The appointment already started or is not planned any more.</exception>
+        /// <exception cref="ArgumentException">The new time is not a bookable slot (past, weekend, outside working hours, not on a quarter).</exception>
+        /// <exception cref="Exceptions.SlotUnavailableException">The new time slot is (just) taken.</exception>
+        Task<RescheduleAppointmentResultDTO> RescheduleAppointmentAsync(int appointmentId, int userId, UserRole role, DateTime newStart);
     }
 }

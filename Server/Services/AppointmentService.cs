@@ -30,6 +30,9 @@ namespace Server.Services
         private const int OverviewDaysAhead = 90;
         private const int MaxOverviewDays = 366;
 
+        /// <summary>Longest period the reschedule slot search may cover.</summary>
+        private const int MaxSlotSearchDays = 60;
+
         /// <summary>
         /// Initializes a new instance of the <see cref="AppointmentService"/> class.
         /// </summary>
@@ -112,6 +115,108 @@ namespace Server.Services
 
             return new CancelAppointmentResultDTO(appointment.Id, appointment.Status.ToString(), isLate);
         }
+
+        /// <inheritdoc />
+        public async Task<List<AvailableSlotDTO>> GetAvailableSlotsAsync(int appointmentId, int userId, UserRole role, DateOnly? from, int days)
+        {
+            if (days is < 1 or > MaxSlotSearchDays)
+                throw new ArgumentException($"Kies een periode van 1 tot {MaxSlotSearchDays} dagen.");
+
+            var (appointment, now) = await GetAppointmentToRescheduleAsync(appointmentId, userId, role);
+
+            var duration = appointment.EndTime - appointment.StartTime;
+            var firstDay = from.HasValue && from.Value.ToDateTime(TimeOnly.MinValue) > now.Date
+                ? from.Value.ToDateTime(TimeOnly.MinValue)
+                : now.Date;
+            var lastDay = firstDay.AddDays(days);
+
+            var busy = await GetBusyIntervalsExceptAsync(appointment, firstDay, lastDay);
+
+            var slots = new List<AvailableSlotDTO>();
+            for (var day = firstDay; day < lastDay; day = day.AddDays(1))
+            {
+                foreach (var start in WorkingHours.StartTimes(day, duration))
+                {
+                    var end = start + duration;
+                    if (start > now && start != appointment.StartTime && !Overlaps(busy, start, end))
+                        slots.Add(new AvailableSlotDTO(start, end));
+                }
+            }
+
+            return slots;
+        }
+
+        /// <inheritdoc />
+        public async Task<RescheduleAppointmentResultDTO> RescheduleAppointmentAsync(int appointmentId, int userId, UserRole role, DateTime newStart)
+        {
+            var (appointment, now) = await GetAppointmentToRescheduleAsync(appointmentId, userId, role);
+
+            newStart = DateTime.SpecifyKind(newStart, DateTimeKind.Unspecified);
+            var duration = appointment.EndTime - appointment.StartTime;
+            var newEnd = newStart + duration;
+
+            if (newStart <= now)
+                throw new ArgumentException("Kies een tijdstip in de toekomst.");
+            if (newStart == appointment.StartTime)
+                throw new ArgumentException("De afspraak staat al op dit tijdstip.");
+            if (!WorkingHours.IsBookable(newStart, duration))
+                throw new ArgumentException("Kies een tijdslot op een werkdag tussen 09:00 en 17:00, op een heel kwartier.");
+
+            var busy = await GetBusyIntervalsExceptAsync(appointment, newStart, newEnd);
+            if (Overlaps(busy, newStart, newEnd))
+                throw new SlotUnavailableException("Dit tijdslot is niet meer beschikbaar.");
+
+            var (oldStart, oldEnd) = (appointment.StartTime, appointment.EndTime);
+            appointment.StartTime = newStart;
+            appointment.EndTime = newEnd;
+
+            try
+            {
+                // The unique index stops a booking of the same slot at the same moment (AC-AFS-04b_2).
+                await _repository.SaveRescheduleAsync(appointment);
+            }
+            catch (SlotUnavailableException)
+            {
+                (appointment.StartTime, appointment.EndTime) = (oldStart, oldEnd);
+                throw;
+            }
+
+            return new RescheduleAppointmentResultDTO(appointment.Id, appointment.StartTime, appointment.EndTime);
+        }
+
+        /// <summary>
+        /// The appointment to reschedule, after checking that the user may move it and that it can still be moved.
+        /// Only hospital employees and the specialist of the appointment may reschedule; patients may not (AFS-06, TC-AFS-06_3_3).
+        /// </summary>
+        private async Task<(Appointment Appointment, DateTime Now)> GetAppointmentToRescheduleAsync(int appointmentId, int userId, UserRole role)
+        {
+            if (role is not (UserRole.Specialist or UserRole.Ziekenhuismedewerker))
+                throw new UnauthorizedAccessException("U mag geen afspraken verzetten.");
+
+            var appointment = await _repository.GetForChangeAsync(appointmentId)
+                ?? throw new KeyNotFoundException("De afspraak bestaat niet.");
+
+            await EnsureUserOwnsAppointmentAsync(appointment, userId, role, "U mag deze afspraak niet verzetten.");
+
+            var now = DutchNow;
+            EnsureAppointmentCanBeChanged(appointment, now, "verzet");
+            return (appointment, now);
+        }
+
+        /// <summary>
+        /// The busy times of the specialist (appointments and private calendar events) in the window,
+        /// without the appointment that is being moved: it may overlap its own current time.
+        /// </summary>
+        private async Task<List<(DateTime Start, DateTime End)>> GetBusyIntervalsExceptAsync(Appointment appointment, DateTime windowStart, DateTime windowEnd)
+        {
+            var busy = await _planningRepository.GetBusyIntervalsAsync(appointment.SpecialistId, windowStart, windowEnd);
+            busy.Remove((appointment.StartTime, appointment.EndTime));
+            return busy;
+        }
+
+        /// <summary>[start, end) overlaps a busy interval. Back-to-back appointments do not overlap.</summary>
+        private static bool Overlaps(List<(DateTime Start, DateTime End)> busy, DateTime start, DateTime end) =>
+            busy.Any(b => b.Start < end && b.End > start);
 
         /// <summary>A cancellation is late when a patient cancels less than 24 hours before the start. Others never pay.</summary>
         private static bool IsLateCancellation(UserRole role, DateTime start, DateTime now) =>
