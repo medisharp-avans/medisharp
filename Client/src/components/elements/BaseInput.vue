@@ -2,8 +2,6 @@
 // Invoerveld met label en optionele foutmelding. Waarde via v-model.
 import { computed, useId } from 'vue'
 
-defineOptions({ inheritAttrs: false })
-
 const model = defineModel<string>({ default: '' })
 
 const props = withDefaults(
@@ -12,6 +10,8 @@ const props = withDefaults(
     id?: string
     type?: 'text' | 'email' | 'password' | 'tel' | 'search'
     hint?: string
+    maxlength?: number
+    inputmode?: 'text' | 'numeric' | 'email' | 'tel'
     autocomplete?: string
     required?: boolean
     disabled?: boolean
@@ -38,10 +38,11 @@ const describedBy = computed(
       <span v-if="props.required" class="text-red-600" aria-hidden="true">*</span>
     </label>
     <input
-      v-bind="$attrs"
       :id="id"
       v-model="model"
       :type="props.type"
+      :maxlength="props.maxlength"
+      :inputmode="props.inputmode"
       :autocomplete="props.autocomplete"
       :required="props.required"
       :disabled="props.disabled"
