@@ -1,0 +1,357 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
+using Server.Models;
+using Server.Models.DTO.Responses;
+using Server.Models.Enums;
+using Server.Tests.TestDb;
+using Server.Tests.TestDb.DataInitializers;
+using Server.Tests.Utils;
+
+namespace Server.Tests.Tests.Integration;
+
+[TestClass]
+[TestCategory("Integration")]
+public class ReferralIntakeApiTests : DatabaseTestBase
+{
+    protected override Func<DbContext, Task> GetTestDataInitializer() => new BaseTestDataInitializer().SeedAsync;
+
+    private const string CreateUrl = "/api/referrals";
+    private const string OpenUrl = "/api/referrals/open";
+    private const string LookupUrl = "/api/referrals/patient-lookup";
+    private const string UploadUrl = "/api/referrals/with-attachments";
+
+    [TestMethod]
+    public async Task ValidRequestSavesOnlySelectedDataAndKeepsPhoneOptional()
+    {
+        await using var api = await ReferralTestApi.StartAsync();
+        using var gp = api.CreateClient(UserRole.Huisarts);
+        var request = ReferralTestData.Valid() with { PatientPhoneNumber = " ", PatientPostalCode = " 1234ab " };
+
+        using var result = await gp.PostAsJsonAsync(CreateUrl, request);
+        Assert.AreEqual(HttpStatusCode.Created, result.StatusCode);
+        using var reply = JsonDocument.Parse(await result.Content.ReadAsStringAsync());
+        CollectionAssert.AreEquivalent(new[] { "id", "status", "createdAtUtc" },
+            reply.RootElement.EnumerateObject().Select(field => field.Name).ToArray());
+
+        var stored = await DbContext.Referrals.Include(r => r.Patient).SingleAsync(r => r.Patient.Bsn == request.Bsn);
+        Assert.AreEqual("Open", stored.Status);
+        Assert.AreEqual(1, stored.GeneralPractitionerId);
+        Assert.AreEqual(request.ReasonForReferral, stored.Reason);
+        Assert.AreEqual(request.MedicalInformation, stored.MedicalInformation);
+        Assert.AreEqual(request.Medication, stored.Medication);
+        Assert.AreEqual(request.Allergies, stored.Allergies);
+        Assert.AreEqual("1234 AB", stored.Patient.PostalCode);
+        Assert.AreEqual(request.PatientEmailAddress, stored.Patient.Email);
+        Assert.AreEqual(request.PatientLastName, stored.Patient.LastName);
+        Assert.IsNull(stored.Patient.UserId);
+        Assert.IsNull(stored.Patient.PhoneNumber);
+        Assert.IsFalse(await DbContext.Appointments.AnyAsync(a => a.PatientId == stored.PatientId));
+    }
+
+    [TestMethod]
+    [DataRow("bsn", "Vul het BSN in")]
+    [DataRow("specialism", "Kies een specialisme")]
+    [DataRow("treatmentCode", "Kies een behandelcode")]
+    [DataRow("patientFirstName", "Vul de voornaam in")]
+    [DataRow("patientPostalCode", "Vul de postcode in")]
+    public async Task MissingNullEmptyAndWhitespaceFieldsDoNotSave(string field, string message)
+    {
+        await using var api = await ReferralTestApi.StartAsync();
+        using var gp = api.CreateClient(UserRole.Huisarts);
+        var json = JsonSerializer.SerializeToNode(ReferralTestData.Valid(), JsonSerializerOptions.Web)!.AsObject();
+        json.Remove(field);
+        await VerifyBadRequestAsync(gp, json, message);
+        foreach (var value in new[] { null, "", " " })
+        {
+            json[field] = value;
+            await VerifyBadRequestAsync(gp, json, message);
+        }
+        Assert.IsFalse(await DbContext.Patients.AnyAsync(p => p.Bsn == ReferralTestData.Bsn));
+        Assert.AreEqual(2, await DbContext.Referrals.CountAsync());
+    }
+
+    [TestMethod]
+    [DataRow("1234")]
+    [DataRow("01234567A")]
+    public async Task InvalidBsnIsRejected(string bsn)
+    {
+        await using var api = await ReferralTestApi.StartAsync();
+        using var gp = api.CreateClient(UserRole.Huisarts);
+        using var result = await gp.PostAsJsonAsync(CreateUrl, ReferralTestData.Valid() with { Bsn = bsn });
+        Assert.AreEqual(HttpStatusCode.BadRequest, result.StatusCode);
+        StringAssert.Contains(await result.Content.ReadAsStringAsync(), "Vul een BSN van 9 cijfers in");
+        Assert.AreEqual(2, await DbContext.Referrals.CountAsync());
+    }
+
+    [TestMethod]
+    [DataRow("t")]
+    [DataRow("1234 ABC")]
+    public async Task InvalidPostalCodeIsRejected(string postalCode)
+    {
+        await using var api = await ReferralTestApi.StartAsync();
+        using var gp = api.CreateClient(UserRole.Huisarts);
+        using var result = await gp.PostAsJsonAsync(CreateUrl, ReferralTestData.Valid() with
+        {
+            PatientPostalCode = postalCode
+        });
+        Assert.AreEqual(HttpStatusCode.BadRequest, result.StatusCode);
+        Assert.AreEqual(2, await DbContext.Referrals.CountAsync());
+    }
+
+    [TestMethod]
+    [DataRow("dossier")]
+    [DataRow("status")]
+    [DataRow("appointmentId")]
+    [DataRow("storageKey")]
+    [DataRow("attachments")]
+    public async Task ExtraFieldsAreRejectedWithoutEchoingTheirContents(string field)
+    {
+        await using var api = await ReferralTestApi.StartAsync();
+        using var gp = api.CreateClient(UserRole.Huisarts);
+        const string marker = "NIET-MEESTUREN-AFS-01a";
+        var json = JsonSerializer.SerializeToNode(ReferralTestData.Valid(), JsonSerializerOptions.Web)!.AsObject();
+        json[field] = marker;
+        using var result = await gp.PostAsJsonAsync(CreateUrl, json);
+        Assert.AreEqual(HttpStatusCode.BadRequest, result.StatusCode);
+        Assert.DoesNotContain(marker, await result.Content.ReadAsStringAsync());
+        Assert.AreEqual(2, await DbContext.Referrals.CountAsync());
+    }
+
+    [TestMethod]
+    public async Task UnexpectedStorageErrorIsReportedWithoutPatientValues()
+    {
+        const string sensitiveMarker = "FICTIEVE GEVOELIGE WAARDE";
+        var blockedPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}-{sensitiveMarker}");
+        try
+        {
+            // A file at the configured directory path makes staging fail without changing the database.
+            await File.WriteAllTextAsync(blockedPath, "Fictief testbestand");
+            using var log = new TestLog.CapturedApiLog();
+            await using var api = await ReferralTestApi.StartAsync(attachmentPath: blockedPath, logger: log);
+            using var gp = api.CreateClient(UserRole.Huisarts);
+            using var form = ReferralTestData.Upload("test.pdf", ReferralTestData.FileBytes("pdf"));
+            using var reply = await gp.PostAsync(UploadUrl, form);
+            Assert.AreEqual(HttpStatusCode.InternalServerError, reply.StatusCode);
+            Assert.DoesNotContain(sensitiveMarker, await reply.Content.ReadAsStringAsync());
+            Assert.IsFalse(log.Messages.Any(message => message.Contains(sensitiveMarker, StringComparison.Ordinal)));
+            Assert.IsTrue(log.Messages.Any(message => message.Contains("TraceId", StringComparison.Ordinal)));
+            Assert.AreEqual(2, await DbContext.Referrals.CountAsync());
+        }
+        finally
+        {
+            File.Delete(blockedPath);
+        }
+    }
+
+    [TestMethod]
+    [DataRow("Development", null, HttpStatusCode.Unauthorized)]
+    [DataRow("Development", UserRole.Patient, HttpStatusCode.Forbidden)]
+    [DataRow("Development", UserRole.Ziekenhuismedewerker, HttpStatusCode.Forbidden)]
+    [DataRow("Production", UserRole.Patient, HttpStatusCode.Forbidden)]
+    [DataRow("Staging", null, HttpStatusCode.Unauthorized)]
+    public async Task CreateLookupAndUploadRequireTheGpRole(string environment, UserRole? role, HttpStatusCode expected)
+    {
+        await using var api = await ReferralTestApi.StartAsync(environment);
+        using var client = api.CreateClient(role);
+        using var create = await client.PostAsJsonAsync(CreateUrl, ReferralTestData.Valid());
+        using var lookup = await client.PostAsJsonAsync(LookupUrl, new { lastName = "Dalen" });
+        using var form = ReferralTestData.Upload("test.pdf", ReferralTestData.FileBytes("pdf"));
+        using var upload = await client.PostAsync(UploadUrl, form);
+        Assert.AreEqual(expected, create.StatusCode);
+        Assert.AreEqual(expected, lookup.StatusCode);
+        Assert.AreEqual(expected, upload.StatusCode);
+        Assert.AreEqual(2, await DbContext.Referrals.CountAsync());
+    }
+
+    [TestMethod]
+    public async Task GpsSeeOnlyTheirOwnOpenReferralsHospitalStaffCanSeeAll()
+    {
+        var other = new GeneralPractitioner
+        {
+            User = new User { FirstName = "Dr.", LastName = "Testarts", Email = "other-gp@example.test", Role = UserRole.Huisarts }
+        };
+        DbContext.GeneralPractitioners.Add(other);
+        await DbContext.SaveChangesAsync();
+
+        await using var api = await ReferralTestApi.StartAsync();
+        using var gp = api.CreateClient(UserRole.Huisarts, other.UserId);
+        using var originalGp = api.CreateClient(UserRole.Huisarts);
+        using var staff = api.CreateClient(UserRole.Ziekenhuismedewerker);
+        using var patient = api.CreateClient(UserRole.Patient);
+        using var anonymous = api.CreateClient();
+        using var created = await gp.PostAsJsonAsync(CreateUrl, ReferralTestData.Valid());
+        Assert.AreEqual(HttpStatusCode.Created, created.StatusCode);
+
+        using var gpReply = await gp.GetAsync(OpenUrl);
+        Assert.IsTrue(gpReply.Headers.CacheControl?.NoStore == true);
+        var own = await gpReply.Content.ReadFromJsonAsync<ReferralListItemDTO[]>();
+        Assert.IsNotNull(own);
+        Assert.AreEqual(ReferralTestData.Bsn, own.Single().Bsn);
+        var otherRows = await originalGp.GetFromJsonAsync<ReferralListItemDTO[]>(OpenUrl);
+        Assert.IsNotNull(otherRows);
+        Assert.AreEqual(2, otherRows.Length);
+        Assert.IsTrue(otherRows.All(row => row.Bsn != ReferralTestData.Bsn));
+        var all = await staff.GetFromJsonAsync<ReferralListItemDTO[]>(OpenUrl);
+        Assert.IsNotNull(all);
+        Assert.AreEqual(3, all.Length);
+        using var denied = await patient.GetAsync(OpenUrl);
+        using var notLoggedIn = await anonymous.GetAsync(OpenUrl);
+        using var invalidPage = await staff.GetAsync(OpenUrl + "?page=0");
+        Assert.AreEqual(HttpStatusCode.Forbidden, denied.StatusCode);
+        Assert.AreEqual(HttpStatusCode.Unauthorized, notLoggedIn.StatusCode);
+        Assert.AreEqual(HttpStatusCode.BadRequest, invalidPage.StatusCode);
+    }
+
+    [TestMethod]
+    public async Task LookupCanPrefillAnExistingPatientAndRejectsAnInvalidSearch()
+    {
+        await using var api = await ReferralTestApi.StartAsync();
+        using var gp = api.CreateClient(UserRole.Huisarts);
+        using var unknown = await gp.PostAsJsonAsync(LookupUrl, new { lastName = "OnbekendeTestnaam" });
+        Assert.AreEqual(HttpStatusCode.OK, unknown.StatusCode);
+        Assert.AreEqual(0, (await unknown.Content.ReadFromJsonAsync<ReferralPatientDTO[]>())!.Length);
+        using var invalid = await gp.PostAsJsonAsync(LookupUrl, new { lastName = " " });
+        using var byBsn = await gp.PostAsJsonAsync(LookupUrl, new { bsn = "111222333" });
+        Assert.AreEqual(HttpStatusCode.BadRequest, invalid.StatusCode);
+        Assert.AreEqual(HttpStatusCode.BadRequest, byBsn.StatusCode);
+
+        using var known = await gp.PostAsJsonAsync(LookupUrl, new { lastName = " Jans " });
+        Assert.AreEqual(HttpStatusCode.OK, known.StatusCode);
+        Assert.IsTrue(known.Headers.CacheControl?.NoStore == true);
+        var previous = (await known.Content.ReadFromJsonAsync<ReferralPatientDTO[]>())!.Single();
+        Assert.AreEqual("Jan", previous.PatientFirstName);
+        Assert.AreEqual("Jansen", previous.PatientLastName);
+        Assert.AreEqual("111222333", previous.Bsn);
+
+        var submitted = ReferralTestData.Valid() with
+        {
+            Bsn = previous.Bsn, PatientFirstName = previous.PatientFirstName, PatientNamePrefix = null,
+            PatientLastName = previous.PatientLastName, PatientEmailAddress = previous.PatientEmailAddress,
+            PatientPhoneNumber = previous.PatientPhoneNumber
+        };
+        using var created = await gp.PostAsJsonAsync(CreateUrl, submitted);
+        Assert.AreEqual(HttpStatusCode.Created, created.StatusCode);
+        Assert.AreEqual(1, (await DbContext.Referrals.SingleAsync(r => r.Id > 2)).PatientId);
+        Assert.AreEqual(3, await DbContext.Patients.CountAsync());
+    }
+
+    [TestMethod]
+    [DataRow("name")]
+    [DataRow("prefix")]
+    [DataRow("postcode")]
+    [DataRow("house number")]
+    [DataRow("email")]
+    [DataRow("phone")]
+    public async Task SameBsnWithDifferentDetailsDoesNotSave(string field)
+    {
+        await using var api = await ReferralTestApi.StartAsync();
+        using var gp = api.CreateClient(UserRole.Huisarts);
+        var original = ReferralTestData.Valid();
+        using var first = await gp.PostAsJsonAsync(CreateUrl, original);
+        Assert.AreEqual(HttpStatusCode.Created, first.StatusCode);
+        var conflicting = field switch
+        {
+            "name" => original with { PatientLastName = "AndereTestnaam" },
+            "prefix" => original with { PatientNamePrefix = null },
+            "postcode" => original with { PatientPostalCode = "5678 CD" },
+            "house number" => original with { PatientHouseNumber = "34" },
+            "email" => original with { PatientEmailAddress = "other@example.test" },
+            _ => original with { PatientPhoneNumber = "0000000001" },
+        };
+        using var second = await gp.PostAsJsonAsync(CreateUrl, conflicting);
+        Assert.AreEqual(HttpStatusCode.Conflict, second.StatusCode);
+        Assert.DoesNotContain(original.Bsn!, await second.Content.ReadAsStringAsync());
+        var patient = await DbContext.Patients.SingleAsync(p => p.Bsn == original.Bsn);
+        Assert.AreEqual(original.PatientLastName, patient.LastName);
+        Assert.AreEqual(original.PatientPostalCode, patient.PostalCode);
+        Assert.AreEqual(original.PatientHouseNumber, patient.HouseNumber);
+        Assert.AreEqual(original.PatientEmailAddress, patient.Email);
+        Assert.AreEqual(original.PatientPhoneNumber, patient.PhoneNumber);
+        Assert.AreEqual(1, await DbContext.Referrals.CountAsync(r => r.PatientId == patient.Id));
+    }
+
+    [TestMethod]
+    public async Task MatchingPatientCanReceiveAnotherReferral()
+    {
+        await using var api = await ReferralTestApi.StartAsync();
+        using var gp = api.CreateClient(UserRole.Huisarts);
+        var original = ReferralTestData.Valid();
+        using var first = await gp.PostAsJsonAsync(CreateUrl, original);
+        using var second = await gp.PostAsJsonAsync(CreateUrl, original with
+        {
+            PatientPostalCode = "1234ab", PatientHouseNumber = "12 a", PatientPhoneNumber = null
+        });
+        Assert.AreEqual(HttpStatusCode.Created, first.StatusCode);
+        Assert.AreEqual(HttpStatusCode.Created, second.StatusCode);
+        var patient = await DbContext.Patients.SingleAsync(p => p.Bsn == original.Bsn);
+        Assert.AreEqual(2, await DbContext.Referrals.CountAsync(r => r.PatientId == patient.Id));
+    }
+
+    [TestMethod]
+    public async Task RegisteredPatientWithoutAccountIsVisibleInAuthorizedPlanning()
+    {
+        await using var api = await ReferralTestApi.StartAsync();
+        using var gp = api.CreateClient(UserRole.Huisarts);
+        using var created = await gp.PostAsJsonAsync(CreateUrl, ReferralTestData.Valid());
+        Assert.AreEqual(HttpStatusCode.Created, created.StatusCode);
+        var id = await DbContext.Patients.Where(patient => patient.Bsn == ReferralTestData.Bsn)
+            .Select(patient => patient.Id).SingleAsync();
+
+        const string searchUrl = "/api/planning/search/patients";
+        using var anonymous = api.CreateClient();
+        using var patient = api.CreateClient(UserRole.Patient);
+        using var specialist = api.CreateClient(UserRole.Specialist);
+        using var unauthenticated = await anonymous.GetAsync(searchUrl);
+        using var forbidden = await patient.GetAsync(searchUrl);
+        Assert.AreEqual(HttpStatusCode.Unauthorized, unauthenticated.StatusCode);
+        Assert.AreEqual(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        var results = await specialist.GetFromJsonAsync<PlanningResponseDTO[]>(searchUrl);
+        Assert.IsNotNull(results);
+        Assert.AreEqual("Sam van Dalen", results.Single(result => result.patientId == id).patientFullName);
+    }
+
+    [TestMethod]
+    public async Task CatalogueAndMedicalOptionsComeFromTheSharedDatabase()
+    {
+        await using var api = await ReferralTestApi.StartAsync();
+        using var anonymous = api.CreateClient();
+        using var gp = api.CreateClient(UserRole.Huisarts);
+        var specialisms = await anonymous.GetFromJsonAsync<string[]>("/api/treatments/specialties");
+        Assert.IsNotNull(specialisms);
+        Assert.Contains("KNO", specialisms);
+        var catalogue = await anonymous.GetFromJsonAsync<TreatmentCodeDTO[]>("/api/treatments?specialism=KNO");
+        Assert.IsNotNull(catalogue);
+        Assert.IsTrue(catalogue.Any(item => item.Code == "Z0005"));
+        Assert.IsTrue(catalogue.Any(item => item.Code == "KNO002"));
+        var options = await gp.GetFromJsonAsync<ReferralOptionsDTO>("/api/referrals/options");
+        Assert.IsNotNull(options);
+        Assert.Contains("Paracetamol", options.Medication);
+        Assert.Contains("Pinda", options.Allergies);
+        Assert.DoesNotContain("Onbekend", options.Allergies);
+    }
+
+    [TestMethod]
+    [DataRow("Z9999", "KNO")]
+    [DataRow("Z0001", "KNO")]
+    public async Task InvalidTreatmentDoesNotSave(string code, string specialism)
+    {
+        await using var api = await ReferralTestApi.StartAsync();
+        using var gp = api.CreateClient(UserRole.Huisarts);
+        using var result = await gp.PostAsJsonAsync(CreateUrl, ReferralTestData.Valid() with
+        {
+            TreatmentCode = code, Specialism = specialism
+        });
+        Assert.AreEqual(HttpStatusCode.BadRequest, result.StatusCode);
+        Assert.AreEqual(2, await DbContext.Referrals.CountAsync());
+    }
+
+    private static async Task VerifyBadRequestAsync(HttpClient client, JsonObject request, string message)
+    {
+        using var reply = await client.PostAsJsonAsync(CreateUrl, request);
+        Assert.AreEqual(HttpStatusCode.BadRequest, reply.StatusCode);
+        StringAssert.Contains(await reply.Content.ReadAsStringAsync(), message);
+    }
+}

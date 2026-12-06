@@ -34,6 +34,8 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
+        if (await HasSubmittedReferralsAsync(db, cancellationToken)) return;
+
         // Also removes leftovers from a previous run that did not shut down cleanly.
         await RemoveSeedDataAsync(db, cancellationToken);
         await SeedAsync(db, cancellationToken);
@@ -44,8 +46,15 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        await RemoveSeedDataAsync(db, cancellationToken);
+        if (!await HasSubmittedReferralsAsync(db, cancellationToken))
+            await RemoveSeedDataAsync(db, cancellationToken);
     }
+
+    // Keep demo accounts and patients once a manually submitted referral depends on them.
+    private static Task<bool> HasSubmittedReferralsAsync(AppDbContext db, CancellationToken cancellationToken) =>
+        db.Referrals.AnyAsync(referral => referral.MedicalInformation != null &&
+            (referral.GeneralPractitioner.User.Email.StartsWith(UserEmailPrefix) ||
+             (referral.Patient.User != null && referral.Patient.User.Email.StartsWith(UserEmailPrefix))), cancellationToken);
 
     private static async Task SeedAsync(AppDbContext db, CancellationToken cancellationToken)
     {
@@ -158,7 +167,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         };
 
         db.Referrals.AddRange(referral1, referral2);
-        await db.SaveChangesAsync(cancellationToken);        
+        await db.SaveChangesAsync(cancellationToken);
 
         // ----- Appointment for referral #1 (DEV-CONSULT = 4 quarters = 1 hour) -----
         var appointmentDay = NextWorkday(1);
@@ -185,7 +194,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             .ToListAsync(cancellationToken);
 
         var seededPatientIds = await db.Patients
-            .Where(p => seededUserIds.Contains(p.UserId))
+            .Where(p => p.UserId.HasValue && seededUserIds.Contains(p.UserId.Value))
             .Select(p => p.Id)
             .ToListAsync(cancellationToken);
 

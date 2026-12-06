@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Server.Models;
 
@@ -16,7 +16,14 @@ namespace Server.Data.Configurations
                 .IsRequired()
                 .HasMaxLength(9);
 
-            builder.Property(p => p.PhoneNumber).IsRequired().HasMaxLength(20);
+            builder.HasIndex(p => p.LastName);
+            builder.Property(p => p.PhoneNumber).HasMaxLength(32).IsConcurrencyToken();
+            builder.Property(p => p.FirstName).HasMaxLength(200).IsConcurrencyToken();
+            builder.Property(p => p.NamePrefix).HasMaxLength(200).IsConcurrencyToken();
+            builder.Property(p => p.LastName).HasMaxLength(200).IsConcurrencyToken();
+            builder.Property(p => p.PostalCode).HasMaxLength(12).IsConcurrencyToken();
+            builder.Property(p => p.HouseNumber).HasMaxLength(20).IsConcurrencyToken();
+            builder.Property(p => p.Email).HasMaxLength(254).IsConcurrencyToken();
             builder.Property(p => p.Address).IsRequired().HasMaxLength(100);
             builder.Property(p => p.City).IsRequired().HasMaxLength(50);
             builder.Property(p => p.HasInsurance).HasDefaultValue(true);

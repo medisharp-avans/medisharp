@@ -1,5 +1,5 @@
-```vue
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import AppNavigationItem from '@/components/Layout/AppNavigationItem.vue'
@@ -33,22 +33,24 @@ const navigationItems = [
   },
 ]
 
-const visibleNavigationItems = navigationItems.filter((item) => {
-  const route = router.getRoutes().find((route) => route.name === item.routeName)
+const visibleNavigationItems = computed(() =>
+  navigationItems.filter((item) => {
+    const route = router.getRoutes().find((route) => route.name === item.routeName)
 
-  if (!route) return false
+    if (!route) return false
 
-  const allowedRoles = route.meta.roles
+    const allowedRoles = route.meta.roles
 
-  if (!allowedRoles) return true
+    if (!allowedRoles) return true
 
-  return !!authStore.user && allowedRoles.includes(authStore.user.role)
-})
+    return !!authStore.user && allowedRoles.includes(authStore.user.role)
+  }),
+)
 </script>
 
 <template>
   <nav id="main-navigation" aria-label="Hoofdnavigatie" class="h-full py-4 text-gray-900">
-    <ul class="flex flex-col gap-1 px-2">
+    <ul class="grid grid-cols-2 gap-1 px-2 sm:grid-cols-3 md:flex md:flex-col">
       <AppNavigationItem
         v-for="item in visibleNavigationItems"
         :key="item.routeName"
@@ -60,4 +62,3 @@ const visibleNavigationItems = navigationItems.filter((item) => {
     </ul>
   </nav>
 </template>
-```

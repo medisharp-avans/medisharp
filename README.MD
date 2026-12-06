@@ -80,6 +80,8 @@ cd Server
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost,1433;Database=Medisharp;User Id=sa;Password=Medisharp@123;TrustServerCertificate=True;"
 ```
 
+`DefaultConnection` holds accounts, patients, referrals and appointments in the same database.
+
 Trust the ASP.NET development certificate once, then start the API with the `https` profile:
 
 ```sh
@@ -92,7 +94,7 @@ The API runs at <https://localhost:7004> (and <http://localhost:5174>). The clie
 What happens on startup:
 
 - **Migrations:** pending EF Core migrations are applied to the database, so a fresh database gets all tables automatically.
-- **Test data (Development only):** `DevelopmentDataSeeder` (`Server/Data/DevelepmontDataSeeder.cs`) fills the database with fictitious users, patients, referrals and an appointment, and removes them again when the server stops. You can log in as `dev-huisarts@example.test` with password `DevWachtwoord123!` (the constant `DevPassword` in that file).
+- **Test data (Development only):** `DevelopmentDataSeeder` (`Server/Data/DevelepmontDataSeeder.cs`) creates fictitious users, patients, referrals and an appointment. Demo accounts and data are kept when a submitted referral depends on them. You can log in as `dev-huisarts@example.test` with the `DevPassword` from that file.
 - **JWT:** in Development the signing key comes from `appsettings.Development.json`. That key is for local use only.
 
 New migration after changing a model (needs the `dotnet-ef` tool: `dotnet tool install --global dotnet-ef`):
