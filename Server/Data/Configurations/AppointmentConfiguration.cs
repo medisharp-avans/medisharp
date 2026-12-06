@@ -27,10 +27,6 @@ namespace Server.Data.Configurations
 
             builder.Property(a => a.StartTime).IsRequired();
             builder.Property(a => a.EndTime).IsRequired();
-            builder.Property(a => a.Status)
-                .IsRequired()
-                .HasMaxLength(30)
-                .HasConversion<string>();
 
             builder.ToTable(t => t.HasCheckConstraint(
                 "CK_Appointments_EndTime", "[EndTime] > [StartTime]"));
@@ -40,6 +36,12 @@ namespace Server.Data.Configurations
             builder.HasIndex(a => new { a.SpecialistId, a.StartTime })
                 .IsUnique()
                 .HasFilter("[Status] <> N'Geannuleerd' AND [Status] <> N'TeLaatGeannuleerd'");
+
+            // A fixed length instead of nvarchar(max), because the filtered unique index above reads this column.
+            builder.Property(a => a.Status)
+                .IsRequired()
+                .HasMaxLength(30)
+                .HasConversion<string>();
         }
     }
 }
