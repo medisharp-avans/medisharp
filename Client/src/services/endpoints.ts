@@ -1,16 +1,16 @@
 /**
  * All API endpoints in one place, so a view never contains a literal URL.
- * Paths are relative: the Vite dev proxy and nginx forward /api to the server.
+ * Paths are relative to the /api base URL of services/api.ts.
  */
 export const endpoints = {
-  appointments: 'api/appointments',
+  appointments: 'appointments',
   claims: {
-    overview: 'api/Claims',
-    toReviewCount: 'api/Claims/to-review-count',
+    overview: 'Claims',
+    toReviewCount: 'Claims/to-review-count',
   },
   planning: {
-    patients: 'api/Planning/search/patients',
-    specialists: 'api/Planning/search/specialists',
-    treatmentCodes: 'api/Planning/treatmentcodes',
+    patients: 'Planning/search/patients',
+    specialists: 'Planning/search/specialists',
+    treatmentCodes: 'Planning/treatmentcodes',
   },
 } as const

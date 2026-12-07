@@ -67,12 +67,10 @@ namespace Server.Tests.TestDb
             await context.SaveChangesAsync();
         }
 
-        private static User CreateUser(string username, string surName, string lastName, UserRole role) => new()
+        private static User CreateUser(string username, string firstName, string lastName, UserRole role) => new()
         {
-            Username = username,
-            SurName = surName,
+            FirstName = firstName,
             LastName = lastName,
-            FullName = $"{surName} {lastName}",
             PasswordHash = "fake-hash-niet-echt",
             Email = $"{username}@test.nl",
             Role = role

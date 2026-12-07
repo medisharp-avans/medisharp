@@ -32,18 +32,22 @@ namespace Server.Repositories
         public Task<int> CountToReviewAsync() =>
             _context.Claims.CountAsync(c => c.Status == ClaimStatus.ToReview);
 
-        /// <summary>One overview row per claim, with the number of lines, the total and the reviewer.</summary>
+        /// <summary>
+        /// One overview row per claim, with the number of lines, the total and the reviewer.
+        /// The full name of a user is not a database column, so it is built from FirstName and LastName here;
+        /// that keeps searching and sorting on the name inside the SQL query.
+        /// </summary>
         private static IQueryable<ClaimOverviewDTO> ToOverview(IQueryable<Claim> claims) =>
             claims.Select(c => new ClaimOverviewDTO
             {
                 Id = c.Id,
                 PatientId = c.PatientId,
-                PatientName = c.Patient.User.FullName,
+                PatientName = c.Patient.User.FirstName + " " + c.Patient.User.LastName,
                 PolicyNumber = c.PolicyNumber,
                 Status = c.Status,
                 LineCount = c.ClaimLines.Count,
                 TotalAmount = c.ClaimLines.Sum(l => l.SubmittedAmount),
-                ReviewedByName = c.ReviewedBy != null ? c.ReviewedBy.User.FullName : null,
+                ReviewedByName = c.ReviewedBy != null ? c.ReviewedBy.User.FirstName + " " + c.ReviewedBy.User.LastName : null,
                 CreatedAt = c.CreatedAt,
                 SubmittedAt = c.SubmittedAt,
                 LastModifiedAt = c.LastModifiedAt

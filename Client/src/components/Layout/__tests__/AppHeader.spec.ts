@@ -1,12 +1,17 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { mount, RouterLinkStub } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import AppHeader from '@/components/Layout/AppHeader.vue'
 import { useMobileNavigation } from '@/composables/general/useMobileNavigation'
 
 const mountHeader = () => mount(AppHeader, { global: { stubs: { RouterLink: RouterLinkStub } } })
 
 describe('AppHeader', () => {
-  beforeEach(() => useMobileNavigation().close())
+  beforeEach(() => {
+    // The profile menu in the header reads the logged-in user from the auth store.
+    setActivePinia(createPinia())
+    useMobileNavigation().close()
+  })
 
   it('has no h1, so each page can use its own main heading', () => {
     expect(mountHeader().find('h1').exists()).toBe(false)
