@@ -80,13 +80,17 @@ namespace Server.Services
                 candidateSpecialistIds.Add(dto.PreferredSpecialistId.Value);
             }
 
-            var specialistsInSpecialism = await _repository.GetSpecialistsBySpecialism(dto.Specialism.ToString());
-            foreach (var specialist in specialistsInSpecialism)
+            // Specialism is optional: without it, only the preferred specialist is a candidate.
+            if (dto.Specialism is { } specialism)
             {
-                if (specialist.SpecialistId.HasValue &&
-                    !candidateSpecialistIds.Contains(specialist.SpecialistId.Value))
+                var specialistsInSpecialism = await _repository.GetSpecialistsBySpecialism(specialism.ToString());
+                foreach (var specialist in specialistsInSpecialism)
                 {
-                    candidateSpecialistIds.Add(specialist.SpecialistId.Value);
+                    if (specialist.SpecialistId.HasValue &&
+                        !candidateSpecialistIds.Contains(specialist.SpecialistId.Value))
+                    {
+                        candidateSpecialistIds.Add(specialist.SpecialistId.Value);
+                    }
                 }
             }
 
