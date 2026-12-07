@@ -9,13 +9,22 @@ namespace Server.Models.DTO.Requests
     /// </summary>
     public class AppointmentManualRequestDTO
     {
-        [Range(1, int.MaxValue)]
+        [Required]
         public int PatientId { get; set; }
 
-        [EnumDataType(typeof(Specialism))]
-        public Specialism? Specialism { get; set; }
+        [Required]
+        public int SpecialistId { get; set; }
 
-        [Range(1, int.MaxValue)]
+        [Required]
+        public DateTime StartTime { get; set; }
+
+        [Required]
+        public int GeneralPractitionerId { get; set; }
+
+        [Required]
+        [EnumDataType(typeof(Specialism))]
+        public Specialism Specialism { get; set; }
+
         public int? PreferredSpecialistId { get; set; }
 
         [Required]
@@ -25,8 +34,9 @@ namespace Server.Models.DTO.Requests
         [StringLength(1000)]
         public string? Questionnaire { get; set; }
 
-        [EnumDataType(typeof(ReferralUrgency))]
-        public ReferralUrgency Urgency { get; set; } = ReferralUrgency.Regulier;
+        [Required]
+        [StringLength(20)]
+        public string Urgency { get; set; } = "Regulier";
 
         [Required]
         [StringLength(20)]

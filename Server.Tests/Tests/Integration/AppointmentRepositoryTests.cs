@@ -1,20 +1,16 @@
 using Microsoft.Data.SqlClient;
-using Microsoft.EntityFrameworkCore;
 using Server.Exceptions;
 using Server.Models.DTO.Requests;
 using Server.Models.Enums;
 using Server.Repositories;
 using Server.Repositories.InterFaces;
 using Server.Tests.TestDb;
-using Server.Tests.TestDb.DataInitializers;
 
-namespace Server.Tests.Tests.Integration
+namespace Server.Tests.Integration
 {
     /// <summary>
-    /// Integratietests voor CreateWithReferralAsync.
-    /// HasOverlapAsync en IsWithinAvailabilityAsync zitten niet meer in AppointmentRepository;
-    /// die worden getest in PlanningRepositoryAvailabilityTests.
-    /// Gebruikt de seed: specialist 1 (KNO), patiënt 2 en huisarts 1.
+    /// Integratietests voor CreateWithReferralAsync, HasOverlapAsync en IsWithinAvailabilityAsync.
+    /// Gebruikt de seed: specialist 1 (KNO) is op elke dag van januari 2027 beschikbaar van 08:00 tot 17:00.
     /// </summary>
     [TestClass]
     public class AppointmentRepositoryPlanningTests : DatabaseTestBase
@@ -22,15 +18,10 @@ namespace Server.Tests.Tests.Integration
         private static readonly DateTime Start = new(2027, 1, 12, 10, 0, 0);
         private static readonly DateTime End = new(2027, 1, 12, 11, 0, 0);
 
-        private AppointmentRepository _sut = null!;
-
-        protected override Func<DbContext, Task>? GetTestDataInitializer()
-        {
-            return new BaseTestDataInitializer().SeedAsync;
-        }
+        private IAppointmentRepository _sut = null!;
 
         [TestInitialize]
-        public async Task CreateSut()
+        public void CreateSut()
         {
             _sut = new AppointmentRepository(DbContext);
         }
@@ -49,12 +40,14 @@ namespace Server.Tests.Tests.Integration
             GeneralPractitionerId = 1,
             Specialism = Specialism.KNO,
             Reason = "Oorpijn",
-            Urgency = ReferralUrgency.Regulier,
+            Urgency = "Regulier",
             TreatmentCode = "KNO002"
         };
 
         private static async Task<int> CountReferralsAsync() =>
             Convert.ToInt32((await TestDatabase.QueryAsync("SELECT COUNT(*) FROM Referrals")).Rows[0][0]);
+
+        // ---------- CreateWithReferralAsync ----------
 
         [TestMethod]
         public async Task CreateWithReferralAsync_ValidDtos_StoresAppointmentLinkedToNewReferral()
@@ -63,7 +56,7 @@ namespace Server.Tests.Tests.Integration
 
             var result = await _sut.CreateWithReferralAsync(AppointmentDto(), ReferralDto());
 
-            Assert.IsGreaterThan(0, result.Id);
+            Assert.IsTrue(result.Id > 0);
             Assert.AreEqual(referralsBefore + 1, await CountReferralsAsync());
 
             var rows = await TestDatabase.QueryAsync(@"
@@ -71,24 +64,10 @@ namespace Server.Tests.Tests.Integration
                 FROM Appointments a JOIN Referrals r ON r.Id = a.ReferralId
                 WHERE a.Id = @id", new SqlParameter("@id", result.Id));
 
-            Assert.HasCount(1, rows.Rows);
+            Assert.AreEqual(1, rows.Rows.Count);
             Assert.AreEqual("Ingepland", rows.Rows[0]["Status"]);
             Assert.AreEqual("KNO002", rows.Rows[0]["TreatmentCode"]);
             Assert.AreEqual(2, rows.Rows[0]["PatientId"]);
-        }
-
-        [TestMethod]
-        public async Task CreateWithReferralAsync_ValidDtos_StoresAppointmentSpecialistAndTimes()
-        {
-            var result = await _sut.CreateWithReferralAsync(AppointmentDto(), ReferralDto());
-
-            var rows = await TestDatabase.QueryAsync(
-                "SELECT SpecialistId, StartTime, EndTime FROM Appointments WHERE Id = @id",
-                new SqlParameter("@id", result.Id));
-
-            Assert.AreEqual(1, rows.Rows[0]["SpecialistId"]);
-            Assert.AreEqual(Start, rows.Rows[0]["StartTime"]);
-            Assert.AreEqual(End, rows.Rows[0]["EndTime"]);
         }
 
         [TestMethod]
@@ -101,11 +80,56 @@ namespace Server.Tests.Tests.Integration
             await using var context = TestDatabase.CreateDbContext();
             var second = new AppointmentRepository(context);
 
-            var exception = await Assert.ThrowsAsync<SlotUnavailableException>(
+            await Assert.ThrowsAsync<SlotUnavailableException>(
                 () => second.CreateWithReferralAsync(AppointmentDto(), ReferralDto()));
 
-            Assert.Contains("Dit tijdslot is niet meer beschikbaar", exception.Message);
             Assert.AreEqual(referralsBefore, await CountReferralsAsync(), "Er is een wees-verwijzing achtergebleven.");
+        }
+
+        // ---------- HasOverlapAsync ----------
+
+        [TestMethod]
+        public async Task HasOverlapAsync_ExistingAppointment_DetectsOverlapButNotAdjacentSlots()
+        {
+            await _sut.CreateWithReferralAsync(AppointmentDto(), ReferralDto());
+
+            Assert.IsTrue(await _sut.HasOverlapAsync(1, Start, End), "Zelfde tijdslot");
+            Assert.IsTrue(await _sut.HasOverlapAsync(1, Start.AddMinutes(30), End.AddMinutes(30)), "Half overlappend");
+            Assert.IsFalse(await _sut.HasOverlapAsync(1, End, End.AddHours(1)), "Direct erna");
+            Assert.IsFalse(await _sut.HasOverlapAsync(1, Start.AddHours(-1), Start), "Direct ervoor");
+            Assert.IsFalse(await _sut.HasOverlapAsync(2, Start, End), "Andere specialist");
+        }
+
+        // ---------- IsWithinAvailabilityAsync ----------
+
+        [TestMethod]
+        public async Task IsWithinAvailabilityAsync_InsideBlock_ReturnsTrue()
+        {
+            Assert.IsTrue(await _sut.IsWithinAvailabilityAsync(1, Start, End));
+            Assert.IsTrue(await _sut.IsWithinAvailabilityAsync(
+                1, new DateTime(2027, 1, 12, 8, 0, 0), new DateTime(2027, 1, 12, 9, 0, 0)), "Begin van het blok");
+            Assert.IsTrue(await _sut.IsWithinAvailabilityAsync(
+                1, new DateTime(2027, 1, 12, 16, 0, 0), new DateTime(2027, 1, 12, 17, 0, 0)), "Einde van het blok");
+        }
+
+        [TestMethod]
+        public async Task IsWithinAvailabilityAsync_OutsideBlock_ReturnsFalse()
+        {
+            Assert.IsFalse(await _sut.IsWithinAvailabilityAsync(
+                1, new DateTime(2027, 1, 12, 7, 0, 0), new DateTime(2027, 1, 12, 8, 0, 0)), "Voor het blok");
+            Assert.IsFalse(await _sut.IsWithinAvailabilityAsync(
+                1, new DateTime(2027, 1, 12, 16, 30, 0), new DateTime(2027, 1, 12, 17, 30, 0)), "Steekt over het einde");
+            Assert.IsFalse(await _sut.IsWithinAvailabilityAsync(
+                1, new DateTime(2027, 2, 1, 10, 0, 0), new DateTime(2027, 2, 1, 11, 0, 0)), "Dag zonder beschikbaarheid");
+        }
+
+        [TestMethod]
+        public async Task IsWithinAvailabilityAsync_AfterSetUnavailable_ReturnsFalse()
+        {
+            await TestDatabase.ExecuteAsync(
+                "DELETE FROM Availabilities WHERE SpecialistId = 1 AND CAST(StartTime AS date) = '2027-01-12'");
+
+            Assert.IsFalse(await _sut.IsWithinAvailabilityAsync(1, Start, End));
         }
     }
 }

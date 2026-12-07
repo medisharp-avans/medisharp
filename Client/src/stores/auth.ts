@@ -2,7 +2,30 @@ import { computed, ref } from 'vue'
 import axios from 'axios'
 import { defineStore } from 'pinia'
 import api from '@/services/api'
-import type { AuthUser, LoginChallenge, LoginResponse, UserRole } from '@/types/authentication'
+
+export interface AuthUser {
+  id: number
+  fullName: string
+  email: string
+  role: UserRole
+}
+
+interface LoginResponse {
+  token: string
+  expiresAt: string
+  refreshToken: string
+  refreshTokenExpiresAt: string
+  user: AuthUser
+}
+
+export interface LoginChallenge {
+  challengeId: string
+  expiresAt: string
+  maskedEmail: string
+}
+
+export type UserRole =
+  'Patient' | 'Huisarts' | 'Specialist' | 'Ziekenhuismedewerker' | 'Systeembeheerder'
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   Patient: 'Patiënt',
@@ -106,7 +129,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function login(email: string, password: string): Promise<LoginChallenge> {
     // skipErrorRedirect: een 401 betekent hier "verkeerde gegevens", geen redirect naar /401.
     const { data } = await api.post<LoginChallenge>(
-      'login',
+      '/api/login',
       { email, password },
       { skipErrorRedirect: true, skipAuthRefresh: true },
     )
@@ -116,7 +139,7 @@ export const useAuthStore = defineStore('auth', () => {
   /** Stap 2: controleert de code uit de e-mail en slaat het JWT en de refresh token op. */
   async function verifyCode(challengeId: string, code: string): Promise<void> {
     const { data } = await api.post<LoginResponse>(
-      'login/verify',
+      '/api/login/verify',
       { challengeId, code },
       { skipErrorRedirect: true, skipAuthRefresh: true },
     )
@@ -138,7 +161,7 @@ export const useAuthStore = defineStore('auth', () => {
 
     pendingRefresh = api
       .post<LoginResponse>(
-        'login/refresh',
+        '/api/login/refresh',
         { refreshToken: current },
         { skipErrorRedirect: true, skipAuthRefresh: true },
       )
@@ -214,7 +237,7 @@ export const useAuthStore = defineStore('auth', () => {
     if (!current) return
     try {
       await api.post(
-        'logout',
+        '/api/logout',
         { refreshToken: current },
         { skipErrorRedirect: true, skipAuthRefresh: true },
       )

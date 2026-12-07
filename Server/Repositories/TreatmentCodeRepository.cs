@@ -5,9 +5,13 @@ using Server.Repositories.InterFaces;
 
 namespace Server.Repositories
 {
-    public class TreatmentCodeRepository(AppDbContext context) : Repository<TreatmentCode>(context), ITreatmentCodeRepository
+    public class TreatmentCodeRepository : Repository<TreatmentCode>, ITreatmentCodeRepository
     {
-        /// <inheritdoc />
+        public TreatmentCodeRepository(AppDbContext context)
+            : base(context)
+        {
+        }
+
         public async Task<TreatmentCode?> GetByCodeAsync(string code)
         {
             return await _context.TreatmentCodes.FirstOrDefaultAsync(t => t.Code == code);

@@ -82,8 +82,9 @@ public sealed class AcceptanceAccountSeeder(
             db.Users.Add(user);
         }
 
-        user.FirstName = "Acceptatie";
+        user.SurName = "Acceptatie";
         user.LastName = lastName;
+        user.FullName = $"Acceptatie {lastName}";
         user.Role = role;
         user.IsActive = true;
         user.IsLockedOut = false;

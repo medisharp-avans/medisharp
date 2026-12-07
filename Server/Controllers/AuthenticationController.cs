@@ -1,13 +1,12 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Server.Configuration;
-using Server.Extensions;
 using Server.Exceptions;
 using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
 using Server.Services.InterFaces;
-using System.Security.Claims;
 
 namespace Server.Controllers
 {
@@ -194,7 +193,7 @@ namespace Server.Controllers
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> Me()
         {
-            if (!User.TryGetUserId(out var userId))
+            if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
                 return Unauthorized();
 
             var user = await authService.GetCurrentUserAsync(userId);

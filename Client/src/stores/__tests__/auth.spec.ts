@@ -70,7 +70,7 @@ describe('useAuthStore', () => {
     await auth.login('jan@example.com', 'Geheim123!')
 
     expect(post).toHaveBeenCalledWith(
-      'login',
+      '/api/login',
       { email: 'jan@example.com', password: 'Geheim123!' },
       { skipErrorRedirect: true, skipAuthRefresh: true },
     )
@@ -94,7 +94,7 @@ describe('useAuthStore', () => {
     await auth.verifyCode('abc', '123456')
 
     expect(post).toHaveBeenCalledWith(
-      'login/verify',
+      '/api/login/verify',
       { challengeId: 'abc', code: '123456' },
       { skipErrorRedirect: true, skipAuthRefresh: true },
     )
@@ -183,7 +183,7 @@ describe('useAuthStore', () => {
     await auth.logout()
 
     expect(post).toHaveBeenLastCalledWith(
-      'logout',
+      '/api/logout',
       { refreshToken: 'refresh-1' },
       { skipErrorRedirect: true, skipAuthRefresh: true },
     )
@@ -232,7 +232,7 @@ describe('useAuthStore', () => {
       expect(await auth.getValidToken()).toBe('new-jwt')
 
       expect(post).toHaveBeenCalledWith(
-        'login/refresh',
+        '/api/login/refresh',
         { refreshToken: 'refresh-1' },
         { skipErrorRedirect: true, skipAuthRefresh: true },
       )

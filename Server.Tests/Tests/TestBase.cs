@@ -2,7 +2,7 @@ using Server.Tests.Utils;
 using System.Diagnostics;
 using System.Reflection;
 
-namespace Server.Tests.Tests
+namespace Server.Tests
 {
     /// <summary>
     /// Base of all tests: logs the start and the result of every test, with its TestCategory (the TC number).

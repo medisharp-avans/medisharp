@@ -6,117 +6,55 @@ using Server.Services.InterFaces;
 
 namespace Server.Services
 {
-    /// <summary>
-    /// Provides business logic for creating appointments and retrieving specialist information.
-    /// </summary>
     public class AppointmentService : IAppointmentService
     {
         private readonly IAppointmentRepository _repository;
-        private readonly IPlanningRepository _planningRepository;
-        private readonly IPlanningService _planningService;
         private readonly ICalculateService _calculateService;
 
-        /// <summary>
-        /// Initializes a new instance of the <see cref="AppointmentService"/> class.
-        /// </summary>
-        /// <param name="repository">The repository used to create appointments and referrals.</param>
-        /// <param name="planningService">The service responsible for finding an available specialist and time slot.</param>
-        /// <param name="planningRepository">The repository used to retrieve patients and check specialist availability.</param>
-        /// <param name="calculateService">The service used to calculate appointment end times.</param>
-        public AppointmentService(
-            IAppointmentRepository repository,
-            IPlanningService planningService,
-            IPlanningRepository planningRepository,
-            ICalculateService calculateService)
+        public AppointmentService(IAppointmentRepository repository, ICalculateService calculateService)
         {
             _repository = repository;
-            _planningService = planningService;
-            _planningRepository = planningRepository;
             _calculateService = calculateService;
         }
 
-        /// <inheritdoc />
-        /// <exception cref="KeyNotFoundException">Thrown when the specified patient does not exist in the database.</exception>
-        /// <exception cref="SlotUnavailableException">Thrown when no suitable specialist or available time slot can be found.</exception>
-        public async Task<Appointment> CreateAutomaticAppointment(AppointmentManualRequestDTO dto)
+        public async Task<List<Appointment>> GetAppointmentAsync()
         {
-            var newDto = await _planningService.SetSpecialistForAppointment(dto);
-            var patient = await _planningRepository.GetByIdAsync(dto.PatientId);
+            return await _repository.GetAsync();
+        }
 
-            if (patient == null)
-                throw new KeyNotFoundException("De patiënt bestaat niet.");
+        /// <exception cref="KeyNotFoundException">De behandelcode bestaat niet.</exception>
+        /// <exception cref="SlotUnavailableException">De specialist is niet beschikbaar of heeft het tijdslot al.</exception>
+        public async Task<Appointment> CreateAppointment(AppointmentManualRequestDTO dto)
+        {
+            var endTime = await _calculateService.CalculateAppointmentEndTime(dto.StartTime, dto.TreatmentCode);
 
+            if (!await _repository.IsWithinAvailabilityAsync(dto.SpecialistId, dto.StartTime, endTime))
+                throw new SlotUnavailableException("De specialist is op dit tijdstip niet beschikbaar.");
+
+            if (await _repository.HasOverlapAsync(dto.SpecialistId, dto.StartTime, endTime))
+                throw new SlotUnavailableException("Dit tijdslot is niet meer beschikbaar.");
+
+            // De verwijzing en de afspraak worden samen opgeslagen. Een gelijktijdige boeking van
+            // hetzelfde tijdslot wordt door de unique index tegengehouden (SlotUnavailableException).
             return await _repository.CreateWithReferralAsync(
                 new CreateAppointmentDTO
                 {
                     PatientId = dto.PatientId,
-                    SpecialistId = newDto.SpecialistId,
-                    StartTime = newDto.StartTime,
-                    EndTime = newDto.EndTime
+                    SpecialistId = dto.SpecialistId,
+                    StartTime = dto.StartTime,
+                    EndTime = endTime
                 },
                 new CreateReferralRequestDTO
                 {
                     PatientId = dto.PatientId,
-                    GeneralPractitionerId = patient.GeneralPractitionerId ?? 0,
-                    Specialism = dto.Specialism!.Value,
+                    GeneralPractitionerId = dto.GeneralPractitionerId,
+                    Specialism = dto.Specialism,
                     PreferredSpecialistId = dto.PreferredSpecialistId,
                     Reason = dto.Reason,
                     Questionnaire = dto.Questionnaire,
                     Urgency = dto.Urgency,
                     TreatmentCode = dto.TreatmentCode
                 });
-        }
-
-        /// <inheritdoc />
-        /// <exception cref="KeyNotFoundException">Thrown when the specified patient does not exist in the database.</exception>
-        /// <exception cref="SlotUnavailableException">Thrown when the specialist is unavailable or the requested time slot is already occupied.</exception>
-        public async Task<Appointment> CreateManualAppointment(CreateAppointmentWithReferralRequestDTO dto)
-        {
-            var patient = await _planningRepository.GetByIdAsync(dto.PatientId);
-
-            if (patient == null)
-                throw new KeyNotFoundException("De patiënt bestaat niet.");
-
-            DateTime startTime = DateTime.SpecifyKind(
-                dto.StartTime,
-                DateTimeKind.Unspecified);
-
-            var endtime = await _calculateService.CalculateAppointmentEndTime(startTime, dto.TreatmentCode);
-
-            bool isAvailable = await _planningService.IsSlotAvailableAsync(
-                dto.SpecialistId!.Value,
-                startTime,
-                endtime);
-
-            if (!isAvailable)
-                throw new SlotUnavailableException(
-                    "Er is geen beschikbaar tijdslot voor u gevonden op het gegeven tijdstip");
-
-            return await _repository.CreateWithReferralAsync(
-                new CreateAppointmentDTO
-                {
-                    PatientId = dto.PatientId,
-                    SpecialistId = dto.SpecialistId!.Value,
-                    StartTime = startTime,
-                    EndTime = endtime
-                },
-                new CreateReferralRequestDTO
-                {
-                    PatientId = dto.PatientId,
-                    GeneralPractitionerId = patient.GeneralPractitionerId ?? 0,
-                    Specialism = dto.Specialism!.Value,
-                    PreferredSpecialistId = dto.SpecialistId,
-                    Reason = dto.Reason,
-                    Questionnaire = dto.Questionnaire,
-                    Urgency = dto.Urgency,
-                    TreatmentCode = dto.TreatmentCode
-                });
-        }
-
-        /// <inheritdoc />
-        public async Task<Specialist?> GetSpecialistByUserIdAsync(int userId)
-        {
-            return await _planningRepository.GetSpecialistAsync(userId);
         }
     }
 }

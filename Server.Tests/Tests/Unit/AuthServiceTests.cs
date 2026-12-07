@@ -17,7 +17,7 @@ using Server.Repositories.InterFaces;
 using Server.Services;
 using Server.Services.InterFaces;
 
-namespace Server.Tests.Tests.Unit
+namespace Server.Tests.Unit
 {
     [TestClass]
     public class AuthServiceTests
@@ -117,9 +117,8 @@ namespace Server.Tests.Tests.Unit
 
             _user = new User
             {
-                FirstName = "Jan",
-                LastName = "de Vries",
                 Id = 5,
+                FullName = "Jan de Vries",
                 Email = "jan@example.com",
                 PasswordHash = "stored-hash",
                 Role = UserRole.Patient,

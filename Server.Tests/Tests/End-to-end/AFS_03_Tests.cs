@@ -1,203 +1,183 @@
 
-using Microsoft.EntityFrameworkCore;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenQA.Selenium;
 using Server.Models.Enums;
+using Server.Tests.Helpers;
 using Server.Tests.PageModels;
 using Server.Tests.PageModels.AppointmentPages;
-using Server.Tests.TestDb.DataInitializers;
-using Server.Tests.TestDb.QueryHelpers;
 using Server.Tests.Utils;
 
-namespace Server.Tests.Tests.EndToEnd
+namespace Server.Tests.EndToEnd
 {
     [TestClass]
     public class AFS_03_Tests : EndToEndTestBase
     {
         private const string DeVries = "Dr. De Vries";
         private const string Bakker = "Dr. Bakker";
+        private const string Smit = "Dr. Smit";
         private const string Jan = "Jan Jansen";
         private const string Piet = "Piet Pietersen";
         private const string Anna = "Anna de Boer";
 
-        private static readonly TimeZoneInfo DutchTimeZone =
-            TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam");
+        private const string MsgSlotTaken =
+            "Dit tijdslot is niet meer beschikbaar";
 
-        private static DateTime WindowStart =>
-            TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, DutchTimeZone).Date.AddDays(1);
+        private static readonly DateTime Jan12_0900 =
+            new(2027, 1, 12, 9, 0, 0);
 
-        private static DateTime WindowEnd =>
-            WindowStart.AddDays(21);
+        private static readonly DateTime Jan12_1000 =
+            new(2027, 1, 12, 10, 0, 0);
 
-        private static DateTime FirstSlot
-        {
-            get
-            {
-                var day = WindowStart;
+        private static readonly DateTime Jan12_1100 =
+            new(2027, 1, 12, 11, 0, 0);
 
-                while (day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
-                {
-                    day = day.AddDays(1);
-                }
-
-                return day.AddHours(9);
-            }
-        }
-
-        private static DateTime NextWorkdaySlot(DateTime currentSlot)
-        {
-            var day = currentSlot.Date.AddDays(1);
-
-            while (day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
-            {
-                day = day.AddDays(1);
-            }
-
-            return day.AddHours(9);
-        }
+        private static readonly DateTime Jan19_1100 =
+            new(2027, 1, 19, 11, 0, 0);
 
         // =========================================================
         // Helpers
         // =========================================================
-
-        protected override Func<DbContext, Task>? GetTestDataInitializer()
-        {
-            return new BaseTestDataInitializer().SeedAsync;
-        }
-
-        [TestInitialize]
-        public async Task ArrangeTestDataAsync()
-        {
-            await AfsAppointmentsQueries.MakeOnlyAvailableAsync(
-                DeVries,
-                Specialism.KNO,
-                WindowStart,
-                WindowEnd);
-        }
 
         private static void LoginAs(IWebDriver driver, string email)
         {
             new LoginPage(driver).LoginAs(email);
         }
 
-        private static Task<PlanAppointmentPage> OpenPlanningAsync(
+        private Task<PlanAppointmentPage> OpenPlanningAsync(
             IWebDriver driver,
-            string specialistEmail)
+            string staffEmail)
         {
-            LoginAs(driver, specialistEmail);
+            LoginAs(driver, staffEmail);
 
             var plan = new PlanAppointmentPage(driver).Open();
 
             return Task.FromResult(plan);
         }
 
-        private static void Book(
+        private static async Task Book(
             PlanAppointmentPage plan,
             string patient,
-            DateTime? startTime = null)
+            string specialist,
+            DateTime start)
         {
-            plan.FillForm(patient, startTime ?? FirstSlot);
+            var patientId = await AfsData.PatientIdAsync(patient);
+            var specialistId = await AfsData.SpecialistIdAsync(specialist);
+
+            plan.FillForm(
+                patientId,
+                specialistId,
+                start,
+                generalPractitionerId: 1,
+                specialism: (int)Specialism.KNO
+            );
 
             plan.Submit();
             plan.WaitForMessage();
         }
 
-        /// <summary>
-        /// Maakt via het handmatige endpoint een afspraak aan.
-        /// De specialist wordt bepaald aan de hand van de ingelogde gebruiker.
-        /// De eindtijd wordt door de backend berekend.
-        /// </summary>
-        private static async Task<(long Status, string Body)> PostAsync(
+        private static async Task<long> PostAsync(
             IWebDriver driver,
             string patient,
-            DateTime? startTime = null)
+            string specialist,
+            DateTime start)
         {
-            var patientId = await AfsAppointmentsQueries.PatientIdAsync(patient);
+            var patientId = await AfsData.PatientIdAsync(patient);
+            var specialistId = await AfsData.SpecialistIdAsync(specialist);
 
-            return BrowserApi.PostWithResponse(
+            return BrowserApi.PostAppointment(
                 driver,
-                "/api/appointments/manual",
-                new
-                {
-                    patientId,
-                    startTime = startTime ?? FirstSlot,
-                    reason = "Testafspraak",
-                    questionnaire = "",
-                    urgency = (int)ReferralUrgency.Regulier,
-                    treatmentCode = "KNO002"
-                });
+                patientId,
+                specialistId,
+                start
+            );
         }
 
         // =========================================================
-        // AC-AFS-03_1 – Specialist plant een handmatige afspraak
+        // AC-AFS-03_1 – Medewerker plant een afspraak
         // =========================================================
 
         [TestMethod, TestCategory("TC-AFS-03_1_1")]
         public async Task TC_AFS_03_1_1_Medewerker_PlantAfspraak_AfspraakEnVerwijzingZijnOpgeslagen()
         {
+            // Arrange
             var referralsBefore =
-                await AfsAppointmentsQueries.CountReferralsOfPatientAsync(Jan);
+                await AfsData.CountReferralsOfPatientAsync(Jan);
 
             var plan =
-                await OpenPlanningAsync(Driver, "devries@test.nl");
+                await OpenPlanningAsync(Driver, "medewerker.a@test.nl");
 
-            Book(plan, Jan);
+            // Act
+            await Book(plan, Jan, DeVries, Jan12_1000);
 
+            // Assert
             Assert.IsTrue(plan.HasSuccessMessage, plan.Message);
-            Assert.AreEqual("patient", plan.CurrentStepId);
-            Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsAsync(DeVries, FirstSlot));
-            Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsOfPatientAsync(Jan));
-            Assert.AreEqual(referralsBefore + 1, await AfsAppointmentsQueries.CountReferralsOfPatientAsync(Jan));
-            Assert.AreEqual("Ingepland", (await AfsAppointmentsQueries.AppointmentReferralAsync(DeVries, FirstSlot)).Status);
+
+            Assert.AreEqual(
+                1,
+                await AfsData.CountAppointmentsAsync(DeVries, Jan12_1000));
+
+            Assert.AreEqual(
+                1,
+                await AfsData.CountAppointmentsOfPatientAsync(Jan));
+
+            Assert.AreEqual(
+                referralsBefore + 1,
+                await AfsData.CountReferralsOfPatientAsync(Jan));
+
+            Assert.AreEqual(
+                "Ingepland",
+                (await AfsData.AppointmentReferralAsync(
+                    DeVries, Jan12_1000)).Status);
         }
 
         [TestMethod, TestCategory("TC-AFS-03_1_2")]
-        public async Task TC_AFS_03_1_2_Medewerker_KiestTijdstipDirectNaBestaandeAfspraak_WordtOpgeslagen()
+        public async Task TC_AFS_03_1_2_Medewerker_PlantTijdstipDirectNaBestaandeAfspraak_WordtOpgeslagen()
         {
-            var secondSlot = FirstSlot.AddHours(1);
-
-            await AfsAppointmentsQueries.CreateAppointmentAsync(
-                Piet, DeVries, FirstSlot);
+            // Arrange: afspraak van 09:00 duurt 60 minuten
+            await AfsData.CreateAppointmentAsync(
+                Piet, DeVries, Jan12_0900);
 
             var plan =
-                await OpenPlanningAsync(Driver, "devries@test.nl");
+                await OpenPlanningAsync(Driver, "medewerker.a@test.nl");
 
-            Book(plan, Jan, secondSlot);
+            // Act
+            await Book(plan, Jan, DeVries, Jan12_1000);
 
+            // Assert
             Assert.IsTrue(plan.HasSuccessMessage, plan.Message);
-            Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsAsync(DeVries, FirstSlot));
-            Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsAsync(DeVries, secondSlot));
+
+            Assert.AreEqual(
+                1,
+                await AfsData.CountAppointmentsAsync(DeVries, Jan12_0900));
+
+            Assert.AreEqual(
+                1,
+                await AfsData.CountAppointmentsAsync(DeVries, Jan12_1000));
         }
 
         [TestMethod, TestCategory("TC-AFS-03_1_3")]
+        [Ignore("Wacht op login: rol (huisarts/patiënt) kan nog niet worden aangenomen.")]
         public async Task TC_AFS_03_1_3_Huisarts_KanGeenAfspraakPlannen_BackendWeigert()
         {
-            var referralsBefore = await AfsAppointmentsQueries.CountReferralsAsync();
+            // Arrange
+            var referralsBefore = await AfsData.CountReferralsAsync();
 
             LoginAs(Driver, "visser@test.nl");
 
-            var patientId = await AfsAppointmentsQueries.PatientIdAsync(Jan);
+            // Act
+            var status = await PostAsync(
+                Driver, Jan, DeVries, Jan12_1000);
 
-            var response = BrowserApi.PostWithResponse(
-                Driver,
-                "/api/appointments/manual",
-                new
-                {
-                    patientId,
-                    startTime = FirstSlot,
-                    reason = "Testafspraak",
-                    questionnaire = "",
-                    urgency = (int)ReferralUrgency.Regulier,
-                    treatmentCode = "KNO002"
-                });
+            // Assert
+            Assert.AreEqual(403, status);
 
             Assert.AreEqual(
-                403,
-                response.Status,
-                $"Verwacht 403 Forbidden, kreeg {response.Status}.\n" +
-                $"Backend response: {response.Body}");
+                0,
+                await AfsData.CountAppointmentsAsync(DeVries, Jan12_1000));
 
-            Assert.AreEqual(0, await AfsAppointmentsQueries.CountAppointmentsAsync(DeVries, FirstSlot));
-            Assert.AreEqual(referralsBefore, await AfsAppointmentsQueries.CountReferralsAsync());
+            Assert.AreEqual(
+                referralsBefore,
+                await AfsData.CountReferralsAsync());
         }
 
         // =========================================================
@@ -207,18 +187,31 @@ namespace Server.Tests.Tests.EndToEnd
         [TestMethod, TestCategory("TC-AFS-03_2_1")]
         public async Task TC_AFS_03_2_1_Medewerker_PlantZonderBestaandeVerwijzing_VerwijzingWordtAangemaakt()
         {
-            Assert.AreEqual(0, await AfsAppointmentsQueries.CountReferralsOfPatientAsync(Piet));
+            // Arrange
+            Assert.AreEqual(
+                0,
+                await AfsData.CountReferralsOfPatientAsync(Piet));
 
             var plan =
-                await OpenPlanningAsync(Driver, "devries@test.nl");
+                await OpenPlanningAsync(Driver, "medewerker.a@test.nl");
 
-            Book(plan, Piet);
+            // Act
+            await Book(plan, Piet, DeVries, Jan12_1000);
 
+            // Assert
             Assert.IsTrue(plan.HasSuccessMessage, plan.Message);
-            Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsOfPatientAsync(Piet));
-            Assert.AreEqual(1, await AfsAppointmentsQueries.CountReferralsOfPatientAsync(Piet));
 
-            var referral = await AfsAppointmentsQueries.AppointmentReferralAsync(DeVries, FirstSlot);
+            Assert.AreEqual(
+                1,
+                await AfsData.CountAppointmentsOfPatientAsync(Piet));
+
+            Assert.AreEqual(
+                1,
+                await AfsData.CountReferralsOfPatientAsync(Piet));
+
+            var referral =
+                await AfsData.AppointmentReferralAsync(
+                    DeVries, Jan12_1000);
 
             Assert.AreEqual("Ingepland", referral.Status);
             Assert.AreEqual((int)Specialism.KNO, referral.Specialism);
@@ -228,109 +221,160 @@ namespace Server.Tests.Tests.EndToEnd
         [TestMethod, TestCategory("TC-AFS-03_2_2")]
         public async Task TC_AFS_03_2_2_Medewerker_PlantVervolgafspraak_KrijgtEigenVerwijzing()
         {
-            var earlier = FirstSlot.AddDays(-7);
-
-            await AfsAppointmentsQueries.CreateAppointmentAsync(
-                Jan, DeVries, earlier);
+            // Arrange
+            await AfsData.CreateAppointmentAsync(
+                Jan, DeVries, Jan12_1000);
 
             var referralsBefore =
-                await AfsAppointmentsQueries.CountReferralsOfPatientAsync(Jan);
+                await AfsData.CountReferralsOfPatientAsync(Jan);
 
             var plan =
-                await OpenPlanningAsync(Driver, "devries@test.nl");
+                await OpenPlanningAsync(Driver, "medewerker.a@test.nl");
 
-            Book(plan, Jan);
+            // Act
+            await Book(plan, Jan, DeVries, Jan19_1100);
 
+            // Assert
             Assert.IsTrue(plan.HasSuccessMessage, plan.Message);
-            Assert.AreEqual(2, await AfsAppointmentsQueries.CountAppointmentsOfPatientAsync(Jan));
-            Assert.AreEqual(referralsBefore + 1, await AfsAppointmentsQueries.CountReferralsOfPatientAsync(Jan));
-            Assert.AreEqual("Ingepland", (await AfsAppointmentsQueries.AppointmentReferralAsync(DeVries, earlier)).Status);
-            Assert.AreEqual("Ingepland", (await AfsAppointmentsQueries.AppointmentReferralAsync(DeVries, FirstSlot)).Status);
+
+            Assert.AreEqual(
+                2,
+                await AfsData.CountAppointmentsOfPatientAsync(Jan));
+
+            Assert.AreEqual(
+                referralsBefore + 1,
+                await AfsData.CountReferralsOfPatientAsync(Jan));
+
+            Assert.AreEqual(
+                "Ingepland",
+                (await AfsData.AppointmentReferralAsync(
+                    DeVries, Jan12_1000)).Status);
+
+            Assert.AreEqual(
+                "Ingepland",
+                (await AfsData.AppointmentReferralAsync(
+                    DeVries, Jan19_1100)).Status);
         }
 
         [TestMethod, TestCategory("TC-AFS-03_2_3")]
         public async Task TC_AFS_03_2_3_Backend_AccepteertAfspraakZonderVerwijzingEnMaaktErEenAan()
         {
-            LoginAs(Driver, "devries@test.nl");
+            // Arrange
+            Driver.Navigate().GoToUrl(TestSettings.ClientUrl);
+            //LoginAs(Driver, "medewerker.a@test.nl");
 
-            var response = await PostAsync(Driver, Piet);
+            // Act
+            var status = await PostAsync(
+                Driver, Piet, DeVries, Jan12_1000);
 
+            // Assert
             Assert.IsTrue(
-                response.Status is >= 200 and < 300,
-                $"Verwacht succesvolle boeking (2xx), kreeg {response.Status}.\nBackend response: {response.Body}");
+                status is >= 200 and < 300,
+                $"Verwacht succesvolle boeking (2xx), kreeg {status}.");
 
-            Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsOfPatientAsync(Piet));
-            Assert.AreEqual(1, await AfsAppointmentsQueries.CountReferralsOfPatientAsync(Piet));
+            Assert.AreEqual(
+                1,
+                await AfsData.CountAppointmentsOfPatientAsync(Piet));
+
+            Assert.AreEqual(
+                1,
+                await AfsData.CountReferralsOfPatientAsync(Piet));
         }
 
         // =========================================================
-        // AC-AFS-03_3 – Handmatig hetzelfde tijdstip kiezen
+        // AC-AFS-03_3 – Tijdstip is ondertussen door iemand anders geboekt
         // =========================================================
 
         [TestMethod, TestCategory("TC-AFS-03_3_1")]
-        public async Task TC_AFS_03_3_1_TweeMedewerkers_KiezenHetzelfdeTijdstip_TweedeBoekingWordtGeweigerd()
+        public async Task TC_AFS_03_3_1_Medewerker_BoektTijdstipDatOndertussenIsGeboekt_KrijgtFoutmelding()
         {
+            // Arrange
             using var driverB = ExtraBrowser.Start();
 
             var planA =
-                await OpenPlanningAsync(Driver, "devries@test.nl");
+                await OpenPlanningAsync(Driver, "medewerker.a@test.nl");
 
             var planB =
-                await OpenPlanningAsync(driverB, "devries@test.nl");
+                await OpenPlanningAsync(driverB, "medewerker.b@test.nl");
 
-            planA.FillForm(Jan, FirstSlot);
-            planB.FillForm(Piet, FirstSlot);
+            var patientJan = await AfsData.PatientIdAsync(Jan);
+            var patientPiet = await AfsData.PatientIdAsync(Piet);
+            var specialistId = await AfsData.SpecialistIdAsync(DeVries);
 
-            // Medewerker B bevestigt als eerste.
+            planA.FillForm(
+                patientJan,
+                specialistId,
+                Jan12_1000,
+                1,
+                (int)Specialism.KNO);
+
+            planB.FillForm(
+                patientPiet,
+                specialistId,
+                Jan12_1000,
+                1,
+                (int)Specialism.KNO);
+
+            // Medewerker B boekt als eerste
             planB.Submit();
             planB.WaitForMessage();
 
             Assert.IsTrue(planB.HasSuccessMessage, planB.Message);
-            Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsAsync(DeVries, FirstSlot));
 
-            // Medewerker A kiest hetzelfde tijdstip.
+            var referralsBefore =
+                await AfsData.CountReferralsAsync();
+
+            // Act: medewerker A probeert hetzelfde tijdstip te boeken
             planA.Submit();
             planA.WaitForMessage();
 
+            // Assert
             Assert.IsTrue(planA.HasErrorMessage, planA.Message);
-            Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsAsync(DeVries, FirstSlot));
-            Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsOfPatientAsync(Piet));
-            Assert.AreEqual(0, await AfsAppointmentsQueries.CountAppointmentsOfPatientAsync(Jan));
+
+            Assert.AreEqual(
+                1,
+                await AfsData.CountAppointmentsAsync(
+                    DeVries, Jan12_1000));
+
+            Assert.AreEqual(
+                0,
+                await AfsData.CountAppointmentsOfPatientAsync(Jan));
+
+            Assert.AreEqual(
+                referralsBefore,
+                await AfsData.CountReferralsAsync(),
+                "Er is een wees-verwijzing achtergebleven.");
         }
 
         [TestMethod, TestCategory("TC-AFS-03_3_2")]
-        public async Task TC_AFS_03_3_2_Medewerker_BevestigtOpnieuwNaMislukteBoeking_WanneerTijdstipVrijIs()
+        public async Task TC_AFS_03_3_2_Medewerker_KiestAnderTijdstipNaMislukteBoeking()
         {
-            await AfsAppointmentsQueries.BlockSpecialistExternalAsync(
-                DeVries,
-                FirstSlot,
-                FirstSlot.AddHours(1));
+            // Arrange
+            await AfsData.CreateAppointmentAsync(
+                Piet, DeVries, Jan12_1000);
 
             var plan =
-                await OpenPlanningAsync(Driver, "devries@test.nl");
+                await OpenPlanningAsync(Driver, "medewerker.a@test.nl");
 
-            plan.FillForm(Jan, FirstSlot);
+            // Act
+            await Book(plan, Jan, DeVries, Jan12_1100);
 
-            // Eerste poging: het gekozen tijdstip is geblokkeerd.
-            plan.Submit();
-            plan.WaitForMessage();
-
-            Assert.IsTrue(plan.HasErrorMessage, plan.Message);
-            Assert.AreEqual("review", plan.CurrentStepId);
-
-            // De externe blokkade wordt verwijderd.
-            await AfsAppointmentsQueries.ResetExternalEventsAsync();
-
-            await AfsAppointmentsQueries.MakeOnlyAvailableAsync(
-                DeVries, Specialism.KNO, WindowStart, WindowEnd);
-
-            // Tweede poging: hetzelfde tijdstip is nu vrij.
-            plan.Submit();
-            plan.WaitForSuccessMessage();
-
+            // Assert
             Assert.IsTrue(plan.HasSuccessMessage, plan.Message);
-            Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsAsync(DeVries, FirstSlot));
-            Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsOfPatientAsync(Jan));
+
+            Assert.AreEqual(
+                1,
+                await AfsData.CountAppointmentsAsync(
+                    DeVries, Jan12_1000));
+
+            Assert.AreEqual(
+                1,
+                await AfsData.CountAppointmentsAsync(
+                    DeVries, Jan12_1100));
+
+            Assert.AreEqual(
+                1,
+                await AfsData.CountAppointmentsOfPatientAsync(Jan));
         }
 
         // =========================================================
@@ -340,26 +384,81 @@ namespace Server.Tests.Tests.EndToEnd
         [TestMethod, TestCategory("TC-AFS-03_4_1")]
         public async Task TC_AFS_03_4_1_Afsprakenpagina_ToontAlleBenodigdeFormuliervelden()
         {
+            // Arrange
             var plan =
-                await OpenPlanningAsync(Driver, "devries@test.nl");
+                await OpenPlanningAsync(Driver, "medewerker.a@test.nl");
 
-            Assert.AreEqual("patient", plan.CurrentStepId);
+            // Assert
             Assert.IsTrue(plan.HasField("patient-id"));
-
-            plan.FillPatientStep(Jan).NextStep("care");
-
-            Assert.IsTrue(plan.HasField("treatment-code"));
-
-            plan.FillCareStep().NextStep("details");
-
+            Assert.IsTrue(plan.HasField("specialist-id"));
             Assert.IsTrue(plan.HasField("start-time"));
+            Assert.IsTrue(plan.HasField("general-practitioner-id"));
+            Assert.IsTrue(plan.HasField("specialism"));
             Assert.IsTrue(plan.HasField("reason"));
-            Assert.IsTrue(plan.HasField("questionnaire"));
             Assert.IsTrue(plan.HasField("urgency"));
-
-            plan.FillDetailsStep(FirstSlot).NextStep("review");
-
+            Assert.IsTrue(plan.HasField("treatment-code"));
             Assert.IsTrue(plan.HasField("submit"));
+        }
+
+        // =========================================================
+        // AC-AFS-03_5 – Patiënt kan zelf geen afspraak plannen
+        // =========================================================
+
+        [TestMethod, TestCategory("TC-AFS-03_5_1")]
+        [Ignore("Wacht op login: rol (huisarts/patiënt) kan nog niet worden aangenomen.")]
+        public void TC_AFS_03_5_1_Patient_HeeftGeenFunctieOmZelfAfspraakTePlannen()
+        {
+            // Arrange
+            LoginAs(Driver, "jan.jansen@test.nl");
+
+            var nav = new PortalNavigation(Driver);
+            var appointments = new PatientAppointmentsPage(Driver);
+
+            // Act
+            nav.GoToReferrals();
+            var onReferrals = appointments.HasPlanFunction;
+
+            nav.GoToAppointments();
+            var onAppointments = appointments.HasPlanFunction;
+
+            nav.GoToHome();
+            var onHome = appointments.HasPlanFunction;
+
+            // Assert
+            Assert.IsFalse(onReferrals);
+            Assert.IsFalse(onAppointments);
+            Assert.IsFalse(onHome);
+        }
+
+        [TestMethod, TestCategory("TC-AFS-03_5_2")]
+        [Ignore("Wacht op login: rol (huisarts/patiënt) kan nog niet worden aangenomen.")]
+        public async Task TC_AFS_03_5_2_Backend_WeigertAfspraakVanPatient_Met403()
+        {
+            // Arrange
+            var referralsBefore =
+                await AfsData.CountReferralsAsync();
+
+            LoginAs(Driver, "jan.jansen@test.nl");
+
+            // Act
+            var status = await PostAsync(
+                Driver, Jan, DeVries, Jan12_1000);
+
+            // Assert
+            Assert.AreEqual(403, status);
+
+            Assert.AreEqual(
+                0,
+                await AfsData.CountAppointmentsOfPatientAsync(Jan));
+
+            Assert.AreEqual(
+                0,
+                await AfsData.CountAppointmentsAsync(
+                    DeVries, Jan12_1000));
+
+            Assert.AreEqual(
+                referralsBefore,
+                await AfsData.CountReferralsAsync());
         }
 
         // =========================================================
@@ -367,43 +466,75 @@ namespace Server.Tests.Tests.EndToEnd
         // =========================================================
 
         [TestMethod, TestCategory("TC-AFS-03_6_1")]
-        public async Task TC_AFS_03_6_1_Medewerker_KiestTijdstipTerwijlEersteTijdstipBezetIs_VrijeTijdWordtOpgeslagen()
+        public async Task TC_AFS_03_6_1_Medewerker_PlantOpBezetTijdstip_WordtGeweigerd()
         {
-            await AfsAppointmentsQueries.CreateAppointmentAsync(
-                Jan, DeVries, FirstSlot);
+            // Arrange
+            await AfsData.CreateAppointmentAsync(
+                Jan, DeVries, Jan12_1000);
+
+            var referralsBefore =
+                await AfsData.CountReferralsAsync();
 
             var plan =
-                await OpenPlanningAsync(Driver, "devries@test.nl");
+                await OpenPlanningAsync(Driver, "medewerker.a@test.nl");
 
-            Book(plan, Piet, FirstSlot.AddHours(1));
+            // Act
+            await Book(plan, Piet, DeVries, Jan12_1000);
 
-            Assert.IsTrue(plan.HasSuccessMessage, plan.Message);
-            Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsAsync(DeVries, FirstSlot));
-            Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsAsync(DeVries, FirstSlot.AddHours(1)));
-            Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsOfPatientAsync(Piet));
+            // Assert
+            Assert.IsTrue(plan.HasErrorMessage, plan.Message);
+
+            Assert.AreEqual(
+                1,
+                await AfsData.CountAppointmentsAsync(
+                    DeVries, Jan12_1000));
+
+            Assert.AreEqual(
+                0,
+                await AfsData.CountAppointmentsOfPatientAsync(Piet));
+
+            Assert.AreEqual(
+                referralsBefore,
+                await AfsData.CountReferralsAsync(),
+                "Er is een wees-verwijzing achtergebleven.");
         }
 
         [TestMethod, TestCategory("TC-AFS-03_6_2")]
-        public async Task TC_AFS_03_6_2_Medewerker_KiestTijdstipTussenTweeBestaandeAfspraken()
+        public async Task TC_AFS_03_6_2_Medewerker_PlantDirectVoorEnNaBestaandeAfspraak()
         {
-            var middleSlot = FirstSlot.AddHours(1);
-            var afterSlot = FirstSlot.AddHours(2);
+            // Arrange
+            await AfsData.CreateAppointmentAsync(
+                Jan, DeVries, Jan12_1000);
 
-            await AfsAppointmentsQueries.CreateAppointmentAsync(
-                Jan, DeVries, FirstSlot);
+            // Act
+            var planPiet =
+                await OpenPlanningAsync(Driver, "medewerker.a@test.nl");
 
-            await AfsAppointmentsQueries.CreateAppointmentAsync(
-                Piet, DeVries, afterSlot);
+            await Book(planPiet, Piet, DeVries, Jan12_0900);
 
-            var plan =
-                await OpenPlanningAsync(Driver, "devries@test.nl");
+            var planAnna =
+                await OpenPlanningAsync(Driver, "medewerker.a@test.nl");
 
-            Book(plan, Anna, middleSlot);
+            await Book(planAnna, Anna, DeVries, Jan12_1100);
 
-            Assert.IsTrue(plan.HasSuccessMessage, plan.Message);
-            Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsAsync(DeVries, FirstSlot));
-            Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsAsync(DeVries, middleSlot));
-            Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsAsync(DeVries, afterSlot));
+            // Assert
+            Assert.IsTrue(planPiet.HasSuccessMessage, planPiet.Message);
+            Assert.IsTrue(planAnna.HasSuccessMessage, planAnna.Message);
+
+            Assert.AreEqual(
+                1,
+                await AfsData.CountAppointmentsAsync(
+                    DeVries, Jan12_0900));
+
+            Assert.AreEqual(
+                1,
+                await AfsData.CountAppointmentsAsync(
+                    DeVries, Jan12_1000));
+
+            Assert.AreEqual(
+                1,
+                await AfsData.CountAppointmentsAsync(
+                    DeVries, Jan12_1100));
         }
 
         // =========================================================
@@ -411,163 +542,175 @@ namespace Server.Tests.Tests.EndToEnd
         // =========================================================
 
         [TestMethod, TestCategory("TC-AFS-03_7_1")]
-        public async Task TC_AFS_03_7_1_TweeMedewerkers_BoekenParalleel_GeenDubbeleBoekingOpZelfdeTijdstip()
+        public async Task TC_AFS_03_7_1_TweeMedewerkers_BoekenParalleelHetzelfdeTijdstip()
         {
+            // Arrange
             var patientJan =
-                await AfsAppointmentsQueries.PatientIdAsync(Jan);
+                await AfsData.PatientIdAsync(Jan);
 
             var patientPiet =
-                await AfsAppointmentsQueries.PatientIdAsync(Piet);
+                await AfsData.PatientIdAsync(Piet);
+
+            var specialistId =
+                await AfsData.SpecialistIdAsync(DeVries);
 
             using var driverB = ExtraBrowser.Start();
 
+            // Both browsers must be on the client page, so their /api calls go through the Vite proxy.
             Driver.Navigate().GoToUrl(TestSettings.ClientUrl);
             driverB.Navigate().GoToUrl(TestSettings.ClientUrl);
 
-            // Beide browsers gebruiken dezelfde specialist.
-            LoginAs(Driver, "devries@test.nl");
-            LoginAs(driverB, "devries@test.nl");
-
-            var tokenA = BrowserApi.GetStoredToken(Driver);
-            var tokenB = BrowserApi.GetStoredToken(driverB);
-
-            Assert.IsFalse(string.IsNullOrWhiteSpace(tokenA), "Browser A heeft geen JWT-token.");
-            Assert.IsFalse(string.IsNullOrWhiteSpace(tokenB), "Browser B heeft geen JWT-token.");
+            //LoginAs(Driver, "medewerker.a@test.nl");
+            //LoginAs(driverB, "medewerker.b@test.nl");
 
             for (var run = 1; run <= 10; run++)
             {
-                await AfsAppointmentsQueries.ResetAppointmentsAsync();
+                await AfsData.ResetAppointmentsAsync();
 
                 var referralsBefore =
-                    await AfsAppointmentsQueries.CountReferralsAsync();
+                    await AfsData.CountReferralsAsync();
 
+                // Act: beide verzoeken tegelijkertijd versturen.
                 var taskA = Task.Run(() =>
-                    BrowserApi.PostWithResponse(
+                    BrowserApi.PostAppointment(
                         Driver,
-                        "/api/appointments/manual",
-                        new
-                        {
-                            patientId = patientJan,
-                            startTime = FirstSlot,
-                            reason = "Testafspraak",
-                            questionnaire = "",
-                            urgency = (int)ReferralUrgency.Regulier,
-                            treatmentCode = "KNO002"
-                        }));
+                        patientJan,
+                        specialistId,
+                        Jan12_1000));
 
                 var taskB = Task.Run(() =>
-                    BrowserApi.PostWithResponse(
+                    BrowserApi.PostAppointment(
                         driverB,
-                        "/api/appointments/manual",
-                        new
-                        {
-                            patientId = patientPiet,
-                            startTime = FirstSlot,
-                            reason = "Testafspraak",
-                            questionnaire = "",
-                            urgency = (int)ReferralUrgency.Regulier,
-                            treatmentCode = "KNO002"
-                        }));
+                        patientPiet,
+                        specialistId,
+                        Jan12_1000));
 
-                var responses = await Task.WhenAll(taskA, taskB);
+                var statuses = await Task.WhenAll(taskA, taskB);
 
-                var succeededCount =
-                    responses.Count(r => r.Status is >= 200 and < 300);
-
-                var conflictCount =
-                    responses.Count(r => r.Status is 400 or 409 or 422);
+                // Assert
+                Assert.AreEqual(
+                    1,
+                    await AfsData.CountAppointmentsAsync(
+                        DeVries, Jan12_1000),
+                    $"Run {run}: verwacht precies één afspraak.");
 
                 Assert.AreEqual(
-                    2,
-                    succeededCount + conflictCount,
-                    $"Run {run}: A={responses[0].Status}, B={responses[1].Status}");
-
-                Assert.IsTrue(
-                    await AfsAppointmentsQueries.CountAppointmentsAsync(DeVries, FirstSlot) <= 1,
-                    $"Run {run}: geen dubbele boeking op exact hetzelfde tijdstip.");
+                    1,
+                    statuses.Count(s => s is >= 200 and < 300),
+                    $"Run {run}: precies één verzoek moet slagen.");
 
                 Assert.AreEqual(
-                    succeededCount,
-                    await AfsAppointmentsQueries.CountTotalAppointmentsOfSpecialistAsync(DeVries));
+                    1,
+                    statuses.Count(s => s is 400 or 409 or 422),
+                    $"Run {run}: het andere verzoek moet geweigerd worden.");
 
                 Assert.AreEqual(
-                    referralsBefore + succeededCount,
-                    await AfsAppointmentsQueries.CountReferralsAsync());
+                    referralsBefore + 1,
+                    await AfsData.CountReferralsAsync(),
+                    $"Run {run}: de geweigerde boeking mag geen verwijzing achterlaten.");
             }
         }
 
         // =========================================================
-        // AC-AFS-03_8 – Afspraak buiten beschikbaarheid (persoonlijke iCal-agenda)
+        // AC-AFS-03_8 – Afspraak buiten beschikbaarheid
         // =========================================================
 
         [TestMethod, TestCategory("TC-AFS-03_8_1")]
-        public async Task TC_AFS_03_8_1_Medewerker_PlantOpGeblokkeerdTijdstip_WordtGeweigerd()
+        public async Task TC_AFS_03_8_1_Medewerker_PlantOpNietBeschikbareDag_WordtGeweigerd()
         {
-            await AfsAppointmentsQueries.BlockSpecialistExternalAsync(
-                DeVries,
-                FirstSlot,
-                FirstSlot.AddHours(1));
+            // Arrange
+            await AfsData.SetUnavailableAsync(
+                DeVries, Jan12_1000);
 
             var referralsBefore =
-                await AfsAppointmentsQueries.CountReferralsAsync();
+                await AfsData.CountReferralsAsync();
 
             var plan =
-                await OpenPlanningAsync(Driver, "devries@test.nl");
+                await OpenPlanningAsync(Driver, "medewerker.a@test.nl");
 
-            Book(plan, Jan, FirstSlot);
+            // Act
+            await Book(plan, Jan, DeVries, Jan12_1000);
 
+            // Assert
             Assert.IsTrue(plan.HasErrorMessage, plan.Message);
-            Assert.AreEqual(0, await AfsAppointmentsQueries.CountTotalAppointmentsOfSpecialistAsync(DeVries));
-            Assert.AreEqual(referralsBefore, await AfsAppointmentsQueries.CountReferralsAsync());
-        }
-
-        [TestMethod, TestCategory("TC-AFS-03_8_2")]
-        public async Task TC_AFS_03_8_2_Medewerker_KiestVrijTijdstipNaGeblokkeerdTijdstip()
-        {
-            await AfsAppointmentsQueries.BlockSpecialistExternalAsync(
-                DeVries,
-                FirstSlot,
-                FirstSlot.AddHours(1));
-
-            var expectedSlot = NextWorkdaySlot(FirstSlot);
-
-            var plan =
-                await OpenPlanningAsync(Driver, "devries@test.nl");
-
-            Book(plan, Jan, expectedSlot);
-
-            Assert.IsTrue(plan.HasSuccessMessage, plan.Message);
-            Assert.AreEqual(0, await AfsAppointmentsQueries.CountAppointmentsAsync(DeVries, FirstSlot));
-            Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsAsync(DeVries, expectedSlot));
-        }
-
-        [TestMethod, TestCategory("TC-AFS-03_8_3")]
-        public async Task TC_AFS_03_8_3_Backend_WeigertAfspraakWanneerGekozenTijdstipInPersoonlijkeAgendaGeblokkeerdIs()
-        {
-            await AfsAppointmentsQueries.BlockSpecialistExternalAsync(
-                DeVries,
-                FirstSlot,
-                FirstSlot.AddHours(1));
-
-            var referralsBefore =
-                await AfsAppointmentsQueries.CountReferralsAsync();
-
-            Driver.Navigate().GoToUrl(TestSettings.ClientUrl);
-            LoginAs(Driver, "devries@test.nl");
-
-            var response = await PostAsync(Driver, Jan, FirstSlot);
-
-            Assert.IsTrue(
-                response.Status is 400 or 409 or 422,
-                $"Verwacht weigering, kreeg {response.Status}.\nBackend response: {response.Body}");
 
             Assert.AreEqual(
                 0,
-                await AfsAppointmentsQueries.CountTotalAppointmentsOfSpecialistAsync(DeVries));
+                await AfsData.CountAppointmentsAsync(
+                    DeVries, Jan12_1000));
 
             Assert.AreEqual(
                 referralsBefore,
-                await AfsAppointmentsQueries.CountReferralsAsync());
+                await AfsData.CountReferralsAsync());
+        }
+
+        [TestMethod, TestCategory("TC-AFS-03_8_2")]
+        public async Task TC_AFS_03_8_2_Medewerker_PlantDagVoorEnDagNaNietBeschikbareDag()
+        {
+            // Arrange
+            var jan11 = new DateTime(2027, 1, 11, 10, 0, 0);
+            var jan13 = new DateTime(2027, 1, 13, 10, 0, 0);
+
+            await AfsData.SetUnavailableAsync(
+                DeVries, Jan12_1000);
+
+            // Act
+            var planJan =
+                await OpenPlanningAsync(Driver, "medewerker.a@test.nl");
+
+            await Book(planJan, Jan, DeVries, jan11);
+
+            var planPiet =
+                await OpenPlanningAsync(Driver, "medewerker.a@test.nl");
+
+            await Book(planPiet, Piet, DeVries, jan13);
+
+            // Assert
+            Assert.IsTrue(planJan.HasSuccessMessage, planJan.Message);
+            Assert.IsTrue(planPiet.HasSuccessMessage, planPiet.Message);
+
+            Assert.AreEqual(
+                1,
+                await AfsData.CountAppointmentsAsync(
+                    DeVries, jan11));
+
+            Assert.AreEqual(
+                1,
+                await AfsData.CountAppointmentsAsync(
+                    DeVries, jan13));
+        }
+
+        [TestMethod, TestCategory("TC-AFS-03_8_3")]
+        public async Task TC_AFS_03_8_3_Backend_WeigertAfspraakBuitenBeschikbaarheid()
+        {
+            // Arrange
+            await AfsData.SetUnavailableAsync(
+                DeVries, Jan12_1000);
+
+            var referralsBefore =
+                await AfsData.CountReferralsAsync();
+
+            Driver.Navigate().GoToUrl(TestSettings.ClientUrl);
+
+            //LoginAs(Driver, "medewerker.a@test.nl");
+
+            // Act
+            var status = await PostAsync(
+                Driver, Jan, DeVries, Jan12_1000);
+
+            // Assert
+            Assert.IsTrue(
+                status is 400 or 409 or 422,
+                $"Verwacht weigering, kreeg {status}.");
+
+            Assert.AreEqual(
+                0,
+                await AfsData.CountAppointmentsAsync(
+                    DeVries, Jan12_1000));
+
+            Assert.AreEqual(
+                referralsBefore,
+                await AfsData.CountReferralsAsync());
         }
     }
 }

@@ -5,8 +5,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AuthLayout from '@/components/Layout/AuthLayout.vue'
 import BaseInput from '@/components/elements/BaseInput.vue'
 import BaseButton from '@/components/elements/BaseButton.vue'
-import { isAccountLockedError, useAuthStore } from '@/stores/auth'
-import type { LoginChallenge } from '@/types/authentication'
+import { isAccountLockedError, useAuthStore, type LoginChallenge } from '@/stores/auth'
 
 const auth = useAuthStore()
 const router = useRouter()
