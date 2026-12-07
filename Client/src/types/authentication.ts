@@ -20,4 +20,9 @@ export interface LoginChallenge {
 }
 
 export type UserRole =
-  'Patient' | 'Huisarts' | 'Specialist' | 'Ziekenhuismedewerker' | 'Systeembeheerder'
+  | 'Patient'
+  | 'Huisarts'
+  | 'Specialist'
+  | 'Ziekenhuismedewerker'
+  | 'Systeembeheerder'
+  | 'Administratiemedewerker'
