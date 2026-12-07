@@ -46,6 +46,7 @@ namespace Server.Services
             services.AddScoped<IEmailService, EmailService>();
             services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
             services.AddScoped<IAuthService, AuthService>();
+            services.AddScoped<IClaimService, ClaimService>();
             return services;
         }
     }

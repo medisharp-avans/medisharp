@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Server.Extensions;
 using Server.Models;
@@ -14,9 +14,8 @@ namespace Server.Controllers
     /// <param name="service">The planning service used for business logic operations.</param>
     [Route("api/[controller]")]
     [ApiController]
-    public class PlanningController(IPlanningService service) : ControllerBase
+    public class PlanningController(IPlanningService service) : BaseApiController
     {
-
         /// <summary>
         /// Retrieves a list of all patients formatted for planning purposes.
         /// </summary>

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Server.Models;
+using Server.Models.Claims_and_invoices;
 
 namespace Server.Data
 {
@@ -19,8 +20,17 @@ namespace Server.Data
         public DbSet<TreatmentCode> TreatmentCodes { get; set; }
         public DbSet<ExternalCalendarEvent> ExternalCalendarEvents { get; set; }
         public DbSet<RefreshToken> RefreshTokens { get; set; }
+        public DbSet<HospitalEmployee> HospitalEmployees { get; set; }
         public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
 
+        // Claims and invoices (DEC)
+        public DbSet<Claim> Claims { get; set; }
+        public DbSet<ClaimBatch> ClaimBatches { get; set; }
+        public DbSet<ClaimLine> ClaimLines { get; set; }
+        public DbSet<Invoice> Invoices { get; set; }
+        public DbSet<InvoiceLine> InvoiceLines { get; set; }
+        public DbSet<PaymentPlan> PaymentPlans { get; set; }
+        public DbSet<PaymentReminder> PaymentReminders { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

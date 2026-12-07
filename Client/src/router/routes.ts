@@ -12,7 +12,7 @@ const routes: RouteRecordRaw[] = [
     path: '/profiel',
     name: 'Profile',
     component: () => import('@/views/profile/ProfileView.vue'),
-    meta: { requiresAuth: true },
+    meta: { title: 'Profiel', requiresAuth: true },
   },
 
   // Main routes
@@ -20,13 +20,13 @@ const routes: RouteRecordRaw[] = [
     path: '/',
     name: 'Home',
     component: () => import('@/views/HomeView.vue'),
-    meta: { requiresAuth: true },
+    meta: { title: 'Home', requiresAuth: true },
   },
   {
     path: '/afspraken',
     name: 'Appointments',
     component: () => import('@/views/appointments/AppointmentsView.vue'),
-    meta: { requiresAuth: true },
+    meta: { title: 'Afspraken', requiresAuth: true },
   },
   {
     path: '/afspraken/nieuw-specialist',
@@ -42,6 +42,7 @@ const routes: RouteRecordRaw[] = [
     name: 'MedicalFile',
     component: () => import('@/views/medicalFiles/MedicalFileView.vue'),
     meta: {
+      title: 'Medisch dossier',
       requiresAuth: true,
       roles: ['Patient'],
     },
@@ -51,6 +52,7 @@ const routes: RouteRecordRaw[] = [
     name: 'Referrals',
     component: () => import('@/views/referrals/ReferralsView.vue'),
     meta: {
+      title: 'Verwijsbrieven',
       requiresAuth: true,
       roles: ['Huisarts'],
     },
@@ -60,6 +62,7 @@ const routes: RouteRecordRaw[] = [
     name: 'Patients',
     component: () => import('@/views/patients/PatientsView.vue'),
     meta: {
+      title: 'Patiënten',
       requiresAuth: true,
       roles: ['Huisarts', 'Ziekenhuismedewerker'],
     },
@@ -69,9 +72,16 @@ const routes: RouteRecordRaw[] = [
     name: 'MedicalResults',
     component: () => import('@/views/medicalResults/MedicalResultsView.vue'),
     meta: {
+      title: 'Onderzoeksuitslagen',
       requiresAuth: true,
       roles: ['Huisarts'],
     },
+  },
+  {
+    path: '/declaraties',
+    name: 'Claims',
+    component: () => import('@/views/claims/ClaimsView.vue'),
+    meta: { title: 'Declaraties', requiresAuth: true },
   },
 
   // Error routes
@@ -79,31 +89,31 @@ const routes: RouteRecordRaw[] = [
     path: '/400',
     name: '400',
     component: () => import('@/views/errors/400View.vue'),
-    meta: { hideLayout: true },
+    meta: { title: 'Ongeldig verzoek', hideLayout: true },
   },
   {
     path: '/401',
     name: '401',
     component: () => import('@/views/errors/401View.vue'),
-    meta: { hideLayout: true },
+    meta: { title: 'Niet ingelogd', hideLayout: true },
   },
   {
     path: '/403',
     name: '403',
     component: () => import('@/views/errors/403View.vue'),
-    meta: { hideLayout: true },
+    meta: { title: 'Geen toegang', hideLayout: true },
   },
   {
     path: '/404',
     name: '404',
     component: () => import('@/views/errors/404View.vue'),
-    meta: { hideLayout: true },
+    meta: { title: 'Pagina niet gevonden', hideLayout: true },
   },
   {
     path: '/500',
     name: '500',
     component: () => import('@/views/errors/500View.vue'),
-    meta: { hideLayout: true },
+    meta: { title: 'Er is iets misgegaan', hideLayout: true },
   },
 
   // Catch all route

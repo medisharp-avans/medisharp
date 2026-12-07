@@ -10,6 +10,7 @@ import {
   FileExportIcon,
   UserGroupIcon,
   ClipboardIcon,
+  Invoice01Icon,
 } from '@hugeicons/core-free-icons'
 
 const router = useRouter()
@@ -57,6 +58,7 @@ const visibleNavigationItems = navigationItems.filter((item) => {
       >
         {{ item.label }}
       </AppNavigationItem>
+      <AppNavigationItem route-name="Claims" :icon="Invoice01Icon">Declaraties</AppNavigationItem>
     </ul>
   </nav>
 </template>

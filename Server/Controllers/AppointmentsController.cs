@@ -1,6 +1,7 @@
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Server.Controllers;
 using Server.Exceptions;
 using Server.Extensions;
 using Server.Models.DTO.Requests;
@@ -17,7 +18,7 @@ namespace Server.Controllers
     [Route("api/[controller]")]
     [ApiController]
     [Authorize]
-    public class AppointmentsController(IAppointmentService service) : ControllerBase
+    public class AppointmentsController(IAppointmentService service) : BaseApiController
     {
 
         /// <summary>

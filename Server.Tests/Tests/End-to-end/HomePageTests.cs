@@ -34,7 +34,7 @@ namespace Server.Tests.Tests.EndToEnd
                 Driver.WaitForElement(By.Id("main-navigation")).Displayed,
                 "The main navigation is not shown.");
 
-            Assert.AreEqual("MediSharp", Driver.Title);
+            Assert.AreEqual("Home | MediSharp", Driver.Title);
         }
 
         /// <summary>
