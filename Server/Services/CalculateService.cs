@@ -13,6 +13,7 @@ namespace Server.Services
             _repository = repository;
         }
 
+        /// <inheritdoc />
         public async Task<DateTime> CalculateAppointmentEndTime(
             DateTime startTime,
             string treatmentCode)
@@ -27,7 +28,9 @@ namespace Server.Services
 
             var durationInMinutes = code.DurationInQuarters * 15;
 
-            return startTime.AddMinutes(durationInMinutes);
+            DateTime endTime = startTime.AddMinutes(durationInMinutes);
+
+            return endTime;
         }
     }
 }
