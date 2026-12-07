@@ -38,9 +38,9 @@ namespace Server.Tests.TestDb
             await context.SaveChangesAsync();
 
             // Patients
-            var jan = CreatePatient(janUser, gp, "100000001");
-            var emma = CreatePatient(emmaUser, gp, "100000002");
-            var piet = CreatePatient(pietUser, gp, "100000003");
+            var jan = CreatePatient(janUser, gp, "100000001", "PATIENT-JAN");
+            var emma = CreatePatient(emmaUser, gp, "100000002", "PATIENT-EMMA");
+            var piet = CreatePatient(pietUser, gp, "100000003", "PATIENT-PIET");
 
             context.Set<Patient>().AddRange(jan, emma, piet);
             await context.SaveChangesAsync();
@@ -78,7 +78,7 @@ namespace Server.Tests.TestDb
             Role = role
         };
 
-        private static Patient CreatePatient(User user, GeneralPractitioner gp, string bsn) => new()
+        private static Patient CreatePatient(User user, GeneralPractitioner gp, string bsn, string policyNumber) => new()
         {
             UserId = user.Id,
             Bsn = bsn,
@@ -86,7 +86,8 @@ namespace Server.Tests.TestDb
             Address = "Teststraat 1",
             City = "Breda",
             GeneralPractitionerId = gp.Id,
-            HasInsurance = true
+            HasInsurance = true,
+            PolicyNumber = policyNumber
         };
 
         private static Claim CreateClaim(

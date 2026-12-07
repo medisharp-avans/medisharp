@@ -1,6 +1,10 @@
 ﻿using Moq;
+using Server.Exceptions;
+using Server.Models.Claims_and_invoices;
+using Server.Models.DTO;
 using Server.Models.DTO.Common;
 using Server.Models.DTO.Responses;
+using Server.Models.Enums;
 using Server.Models.Enums.Claims_and_invoices;
 using Server.Repositories.InterFaces;
 using Server.Services;
@@ -8,13 +12,17 @@ using Server.Services;
 namespace Server.Tests.Tests.Unit
 {
     /// <summary>
-    /// Covers the paging numbers of the claims overview (DEC-01). The search and sort themselves
-    /// are tested against the database in ClaimRepositoryTests.
+    /// Covers the paging numbers of the claims overview (DEC-01) and the rules for putting a fulfilled
+    /// appointment on a claim. The search and sort themselves, and the database guarantees, are tested
+    /// against the database in ClaimRepositoryTests and ClaimRepositoryAddLineTests.
     /// </summary>
     [TestClass]
     [TestCategory("DEC-01")]
     public class ClaimServiceTests : TestBase
     {
+        private const int AppointmentId = 7;
+        private const int PatientId = 3;
+
         private Mock<IClaimRepository> _repositoryMock = null!;
         private ClaimService _sut = null!;
 
@@ -24,6 +32,20 @@ namespace Server.Tests.Tests.Unit
             _repositoryMock = new Mock<IClaimRepository>();
             _sut = new ClaimService(_repositoryMock.Object);
         }
+
+        private static ClaimableAppointment Claimable(
+            AppointmentStatus status = AppointmentStatus.Voltooid,
+            bool hasInsurance = true,
+            string? policyNumber = "POLIS-TEST",
+            decimal? amount = 80m) =>
+            new(AppointmentId, PatientId, hasInsurance, policyNumber, status, amount);
+
+        private void SetupAppointment(ClaimableAppointment? appointment) =>
+            _repositoryMock.Setup(r => r.GetClaimableAppointmentAsync(AppointmentId)).ReturnsAsync(appointment);
+
+        private void VerifyNothingWasClaimed() =>
+            _repositoryMock.Verify(r => r.AddLineToOpenClaimAsync(
+                It.IsAny<int>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<decimal>()), Times.Never);
 
         [TestMethod]
         public async Task GetOverviewPageAsync_ReturnsPagingNumbers()
@@ -73,6 +95,99 @@ namespace Server.Tests.Tests.Unit
             _repositoryMock.Setup(r => r.CountToReviewAsync()).ReturnsAsync(3);
 
             Assert.AreEqual(3, await _sut.CountToReviewAsync());
+        }
+
+        [TestMethod]
+        public async Task AddClaimLineAsync_FulfilledAppointment_UsesPatientPolicyAndAmountFromTheAppointment()
+        {
+            var claim = new Claim { Id = 5 };
+            SetupAppointment(Claimable(policyNumber: "POLIS-XYZ", amount: 125.50m));
+            _repositoryMock
+                .Setup(r => r.AddLineToOpenClaimAsync(PatientId, "POLIS-XYZ", AppointmentId, 125.50m))
+                .ReturnsAsync(claim);
+
+            var result = await _sut.AddClaimLineAsync(AppointmentId);
+
+            Assert.AreSame(claim, result);
+            _repositoryMock.Verify(r => r.AddLineToOpenClaimAsync(PatientId, "POLIS-XYZ", AppointmentId, 125.50m), Times.Once);
+        }
+
+        [TestMethod]
+        public async Task AddClaimLineAsync_UnknownAppointment_ThrowsKeyNotFound()
+        {
+            SetupAppointment(null);
+
+            await Assert.ThrowsExactlyAsync<KeyNotFoundException>(() => _sut.AddClaimLineAsync(AppointmentId));
+
+            VerifyNothingWasClaimed();
+        }
+
+        [TestMethod]
+        [DataRow(AppointmentStatus.Ingepland)]
+        [DataRow(AppointmentStatus.Geannuleerd)]
+        public async Task AddClaimLineAsync_AppointmentNotFulfilled_ThrowsInvalidOperation(AppointmentStatus status)
+        {
+            SetupAppointment(Claimable(status: status));
+
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => _sut.AddClaimLineAsync(AppointmentId));
+
+            VerifyNothingWasClaimed();
+        }
+
+        [TestMethod]
+        public async Task AddClaimLineAsync_PatientWithoutInsurance_ThrowsInvalidOperation()
+        {
+            SetupAppointment(Claimable(hasInsurance: false));
+
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => _sut.AddClaimLineAsync(AppointmentId));
+
+            VerifyNothingWasClaimed();
+        }
+
+        [TestMethod]
+        [DataRow(null)]
+        [DataRow("")]
+        [DataRow("   ")]
+        public async Task AddClaimLineAsync_MissingPolicyNumber_ThrowsInvalidOperation(string? policyNumber)
+        {
+            SetupAppointment(Claimable(policyNumber: policyNumber));
+
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => _sut.AddClaimLineAsync(AppointmentId));
+
+            VerifyNothingWasClaimed();
+        }
+
+        [TestMethod]
+        public async Task AddClaimLineAsync_NoReferralWithTreatment_ThrowsInvalidOperation()
+        {
+            SetupAppointment(Claimable(amount: null));
+
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => _sut.AddClaimLineAsync(AppointmentId));
+
+            VerifyNothingWasClaimed();
+        }
+
+        [TestMethod]
+        [DataRow(0)]
+        [DataRow(-5)]
+        public async Task AddClaimLineAsync_NoPositiveCost_ThrowsInvalidOperation(int amount)
+        {
+            SetupAppointment(Claimable(amount: amount));
+
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => _sut.AddClaimLineAsync(AppointmentId));
+
+            VerifyNothingWasClaimed();
+        }
+
+        [TestMethod]
+        public async Task AddClaimLineAsync_AppointmentAlreadyClaimed_PassesTheExceptionOn()
+        {
+            SetupAppointment(Claimable());
+            _repositoryMock
+                .Setup(r => r.AddLineToOpenClaimAsync(PatientId, "POLIS-TEST", AppointmentId, 80m))
+                .ThrowsAsync(new AppointmentAlreadyClaimedException(AppointmentId));
+
+            await Assert.ThrowsExactlyAsync<AppointmentAlreadyClaimedException>(() => _sut.AddClaimLineAsync(AppointmentId));
         }
     }
 }

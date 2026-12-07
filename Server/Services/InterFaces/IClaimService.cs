@@ -1,4 +1,6 @@
-﻿using Server.Models.DTO.Common;
+﻿using Server.Exceptions;
+using Server.Models.Claims_and_invoices;
+using Server.Models.DTO.Common;
 using Server.Models.DTO.Responses;
 using Server.Models.Enums.Claims_and_invoices;
 
@@ -20,5 +22,19 @@ namespace Server.Services.InterFaces
 
         /// <summary>Counts all claims that still need to be reviewed.</summary>
         Task<int> CountToReviewAsync();
+
+        /// <summary>
+        /// Puts a fulfilled appointment on a claim as a new claim line: on the open claim of the patient
+        /// when there is one, otherwise on a new claim. Patient, policy number and amount are read from
+        /// the appointment itself, never supplied by the caller.
+        /// </summary>
+        /// <param name="appointmentId">The fulfilled appointment.</param>
+        /// <returns>The claim that now contains the line.</returns>
+        /// <exception cref="KeyNotFoundException">The appointment does not exist.</exception>
+        /// <exception cref="AppointmentAlreadyClaimedException">The appointment already has a claim line.</exception>
+        /// <exception cref="InvalidOperationException">
+        /// The appointment is not fulfilled, or has no referral with a treatment price to claim.
+        /// </exception>
+        Task<Claim> AddClaimLineAsync(int appointmentId);
     }
 }

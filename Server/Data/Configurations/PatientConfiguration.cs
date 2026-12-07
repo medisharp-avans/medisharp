@@ -20,6 +20,7 @@ namespace Server.Data.Configurations
             builder.Property(p => p.Address).IsRequired().HasMaxLength(100);
             builder.Property(p => p.City).IsRequired().HasMaxLength(50);
             builder.Property(p => p.HasInsurance).HasDefaultValue(true);
+            builder.Property(p => p.PolicyNumber).HasMaxLength(30); // same length as claims.policy_number
 
             builder.HasOne(p => p.User)
                 .WithOne(u => u.PatientDetails)
@@ -31,9 +32,17 @@ namespace Server.Data.Configurations
                 .HasForeignKey(p => p.GeneralPractitionerId)
                 .OnDelete(DeleteBehavior.NoAction);
 
-            builder.ToTable(t => t.HasCheckConstraint(
-                "CK_Patients_Bsn",
-                "LEN([Bsn]) = 9 AND [Bsn] NOT LIKE '%[^0-9]%'"));
+            builder.ToTable(t =>
+            {
+                t.HasCheckConstraint(
+                    "CK_Patients_Bsn",
+                    "LEN([Bsn]) = 9 AND [Bsn] NOT LIKE '%[^0-9]%'");
+
+                // An insured patient must have a policy number (add this once existing patients are filled in).
+                t.HasCheckConstraint(
+                    "CK_Patients_PolicyNumber",
+                    "[HasInsurance] = 0 OR ([PolicyNumber] IS NOT NULL AND LEN([PolicyNumber]) > 0)");
+            });
         }
     }
 }

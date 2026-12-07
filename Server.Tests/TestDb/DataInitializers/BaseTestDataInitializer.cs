@@ -125,7 +125,8 @@ namespace Server.Tests.TestDb.DataInitializers
                 Address = "Teststraat 1",
                 City = "Utrecht",
                 GeneralPractitioner = generalPractitioner,
-                HasInsurance = true
+                HasInsurance = true,
+                PolicyNumber = "PATIENT-1"
             };
 
             var patient2 = new Patient
@@ -136,7 +137,8 @@ namespace Server.Tests.TestDb.DataInitializers
                 Address = "Teststraat 2",
                 City = "Utrecht",
                 GeneralPractitioner = generalPractitioner,
-                HasInsurance = true
+                HasInsurance = true,
+                PolicyNumber = "PATIENT-2"
             };
 
             var patient3 = new Patient
@@ -147,7 +149,8 @@ namespace Server.Tests.TestDb.DataInitializers
                 Address = "Teststraat 3",
                 City = "Utrecht",
                 GeneralPractitioner = generalPractitioner,
-                HasInsurance = true
+                HasInsurance = true,
+                PolicyNumber = "PATIENT-3"
             };
 
             context.Set<Patient>().AddRange(

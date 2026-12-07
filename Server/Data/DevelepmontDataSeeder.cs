@@ -77,8 +77,16 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         await db.SaveChangesAsync(cancellationToken);
 
         // ----- Patients (only patient #1 is insured) -----
-        var patient1 = CreatePatient(patient1User, gp, "000000001", "0612345678", "Teststraat 1", "Utrecht", hasInsurance: true);
-        var patient2 = CreatePatient(patient2User, gp, "000000002", "0687654321", "Voorbeeldlaan 2", "Nieuwegein", hasInsurance: false);
+        var patient1 = CreatePatient(
+            patient1User, gp, "000000001", "0612345678",
+            "Teststraat 1", "Utrecht",
+            hasInsurance: true,
+            policyNumber: "DEV-PATIENT-0001");
+
+        var patient2 = CreatePatient(
+            patient2User, gp, "000000002", "0687654321",
+            "Voorbeeldlaan 2", "Nieuwegein",
+            hasInsurance: false);
 
         db.Patients.AddRange(patient1, patient2);
 
@@ -126,10 +134,18 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             [CreateClaimLine(pastCheck, check)], reviewedBy: staff);
 
         // Two treatment codes on one claim (AC-DEC-01_1): 45 + 75 = 120.
-        var toReviewClaimTwoLines = CreateClaim(patient1, ClaimStatus.ToReview, createdDaysAgo: 2, lastModifiedDaysAgo: 2,
+        var toReviewClaimTwoLines = CreateClaim(
+            patient1,
+            ClaimStatus.ToReview,
+            createdDaysAgo: 2,
+            lastModifiedDaysAgo: 2,
             [CreateClaimLine(pastFollowUp2, followUp), CreateClaimLine(pastConsult2, consult)]);
 
-        var toReviewClaimOneLine = CreateClaim(patient1, ClaimStatus.ToReview, createdDaysAgo: 9, lastModifiedDaysAgo: 9,
+        var toReviewClaimOneLine = CreateClaim(
+            patient1,
+            ClaimStatus.ReadyToSend,
+            createdDaysAgo: 9,
+            lastModifiedDaysAgo: 9,
             [CreateClaimLine(pastFollowUp1, followUp)]);
 
         db.Claims.AddRange(processedClaim, readyToSendClaim, toReviewClaimTwoLines, toReviewClaimOneLine);
@@ -289,7 +305,8 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         string phoneNumber,
         string address,
         string city,
-        bool hasInsurance) => new()
+        bool hasInsurance,
+        string? policyNumber = null) => new()
     {
         UserId = user.Id,
         Bsn = bsn,
@@ -297,7 +314,8 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         Address = address,
         City = city,
         GeneralPractitionerId = gp.Id,
-        HasInsurance = hasInsurance
+        HasInsurance = hasInsurance,
+        PolicyNumber = policyNumber
     };
 
     /// <summary>The code gets the DEV- prefix, so it is removed again with the rest of the seed data.</summary>

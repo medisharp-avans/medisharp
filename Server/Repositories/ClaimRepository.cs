@@ -1,16 +1,21 @@
-﻿using System.Linq.Expressions;
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Server.Data;
+using Server.Exceptions;
 using Server.Models.Claims_and_invoices;
+using Server.Models.DTO;
 using Server.Models.DTO.Common;
 using Server.Models.DTO.Responses;
+using Server.Models.Enums;
 using Server.Models.Enums.Claims_and_invoices;
 using Server.Repositories.InterFaces;
+using System.Linq.Expressions;
 
 namespace Server.Repositories
 {
     public class ClaimRepository(AppDbContext context) : Repository<Claim>(context), IClaimRepository
     {
+        private const int MaxAddLineAttempts = 3;
+
         /// <inheritdoc />
         public async Task<(List<ClaimOverviewDTO> Items, int TotalCount)> GetOverviewPageAsync(PagedQuery query, ClaimStatus? status = null)
         {
@@ -100,5 +105,68 @@ namespace Server.Repositories
             Expression<Func<ClaimOverviewDTO, TKey>> key,
             bool descending) =>
             descending ? rows.OrderByDescending(key) : rows.OrderBy(key);
+
+        /// <summary>Checks whether the appointment already has a claim line (used to tell a double claim from a plain conflict).</summary>
+        private Task<bool> IsAppointmentClaimedAsync(int appointmentId) =>
+            _context.ClaimLines.AnyAsync(l => l.AppointmentId == appointmentId);
+
+        /// <inheritdoc />
+        public Task<ClaimableAppointment?> GetClaimableAppointmentAsync(int appointmentId) =>
+            _context.Appointments.AsNoTracking()
+                .Where(a => a.Id == appointmentId)
+                .Select(a => new ClaimableAppointment(
+                    a.Id,
+                    a.PatientId,
+                    a.Patient.HasInsurance,
+                    a.Patient.PolicyNumber,
+                    a.Status,
+                    a.Referral != null ? a.Referral.TreatmentCodeDetails.Cost : (decimal?)null))
+                .FirstOrDefaultAsync();
+
+        /// <inheritdoc />
+        public async Task<Claim> AddLineToOpenClaimAsync(int patientId, string policyNumber, int appointmentId, decimal amount)
+        {
+            for (var attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    return await TryAddLineAsync(patientId, policyNumber, appointmentId, amount);
+                }
+                catch (DbUpdateException) // also covers DbUpdateConcurrencyException
+                {
+                    // Forget everything of the failed attempt, so the next one starts from the database state.
+                    _context.ChangeTracker.Clear();
+
+                    // The unique index on AppointmentId fired: retrying cannot help.
+                    if (await IsAppointmentClaimedAsync(appointmentId))
+                        throw new AppointmentAlreadyClaimedException(appointmentId);
+
+                    // Otherwise another request created or changed the open claim: try again, then give up.
+                    if (attempt == MaxAddLineAttempts) throw;
+                }
+            }
+        }
+
+        private async Task<Claim> TryAddLineAsync(int patientId, string policyNumber, int appointmentId, decimal amount)
+        {
+            // Only a claim that is still waiting for review is open; reviewed claims stay untouched.
+            var claim = await _context.Claims
+                .FirstOrDefaultAsync(c => c.PatientId == patientId && c.Status == ClaimStatus.ToReview);
+
+            if (claim is null)
+            {
+                claim = new Claim { PatientId = patientId, PolicyNumber = policyNumber };
+                _context.Claims.Add(claim);
+            }
+
+            // A fresh line per attempt, so no half-attached state survives a failed save.
+            claim.ClaimLines.Add(new ClaimLine { AppointmentId = appointmentId, SubmittedAmount = amount });
+
+            // Touching the claim makes the UPDATE check RowVersion: a review in between causes a concurrency error.
+            claim.LastModifiedAt = DateTime.UtcNow;
+
+            await _context.SaveChangesAsync();
+            return claim;
+        }
     }
 }
