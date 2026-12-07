@@ -1,4 +1,5 @@
 ﻿using OpenQA.Selenium;
+using Server.Models.Enums;
 using Server.Tests.Utils;
 
 namespace Server.Tests.PageModels.AppointmentPages
@@ -9,7 +10,7 @@ namespace Server.Tests.PageModels.AppointmentPages
 
         public PlanAppointmentPage Open()
         {
-            Navigate("afspraken/nieuw");
+            Navigate("afspraken/nieuw-specialist");
             _steps.WaitForStep("patient");
             return this;
         }
@@ -36,36 +37,34 @@ namespace Server.Tests.PageModels.AppointmentPages
         // Eén methode per stap (vullen, niet doorgaan)
         // =========================================================
 
-        /// <summary>Stap "patient": patiënt (op naam) en specialisme.</summary>
-        public PlanAppointmentPage FillPatientStep(string patient, int specialism)
+        /// <summary>Stap "patient": patiënt selecteren.</summary>
+        public PlanAppointmentPage FillPatientStep(string patient)
         {
             TypeInDatalist(TestId("patient-id"), patient, "patiënt");
-            Select(TestId("specialism"), specialism.ToString(), "specialisme");
             return this;
         }
 
-        /// <summary>Stap "care": behandelcode en optioneel een voorkeursspecialist (op naam).</summary>
-        public PlanAppointmentPage FillCareStep(
-            string treatmentCode = "KNO002",
-            string? preferredSpecialist = null)
+        /// <summary>Stap "care": behandelcode selecteren.</summary>
+        public PlanAppointmentPage FillCareStep(string treatmentCode = "KNO002")
         {
-            if (!string.IsNullOrWhiteSpace(preferredSpecialist))
-            {
-                TypeInDatalist(TestId("specialist-id"), preferredSpecialist, "voorkeursspecialist");
-            }
-
             TypeInDatalist(TestId("treatment-code"), treatmentCode, "behandelcode");
             return this;
         }
 
-        /// <summary>Stap "details": reden, urgentie en optioneel een vragenlijst.</summary>
+        /// <summary>Stap "details": starttijd, reden, urgentie en optioneel een vragenlijst.</summary>
         public PlanAppointmentPage FillDetailsStep(
+            DateTime startTime,
             string reason = "Testafspraak",
-            string urgency = "Regulier",
+            ReferralUrgency urgency = ReferralUrgency.Regulier,
             string? questionnaire = null)
         {
+            TypeDateTimeLocal(
+                TestId("start-time"),
+                startTime,
+                "starttijd");
+
             Type(TestId("reason"), reason, "reden");
-            Select(TestId("urgency"), urgency, "urgentie");
+            Select(TestId("urgency"), ((int)urgency).ToString(), "urgentie");
 
             if (!string.IsNullOrWhiteSpace(questionnaire))
             {
@@ -78,16 +77,16 @@ namespace Server.Tests.PageModels.AppointmentPages
         /// <summary>Vult alle stappen in en stopt op de controle-stap. Daarna kun je Submit() aanroepen.</summary>
         public PlanAppointmentPage FillForm(
             string patient,
-            int specialism,
-            string? preferredSpecialist = null,
+            DateTime startTime,
             string treatmentCode = "KNO002",
             string reason = "Testafspraak",
-            string urgency = "Regulier",
+            ReferralUrgency urgency = ReferralUrgency.Regulier,
             string? questionnaire = null)
         {
-            FillPatientStep(patient, specialism).NextStep("care");
-            FillCareStep(treatmentCode, preferredSpecialist).NextStep("details");
-            FillDetailsStep(reason, urgency, questionnaire).NextStep("review");
+            FillPatientStep(patient).NextStep("care");
+            FillCareStep(treatmentCode).NextStep("details");
+            FillDetailsStep(startTime, reason, urgency, questionnaire).NextStep("review");
+
             return this;
         }
 

@@ -1,12 +1,13 @@
-//TODO
-//  Add following meta information for routes:
-// - requiresAuth: for routes where authentication is required
-// - requiresRol(roltype): for routes that are only accessible for specific user roles
-// - hideLayout: for routes that do not or should not inquire the base layout of the application, see App.vue
+import type { RouteRecordRaw } from 'vue-router'
 
-const routes = [
+const routes: RouteRecordRaw[] = [
   //Auth routes
-  // { path: '/login', name: 'Login', component: () => import("@/Login.vue"), meta: { hideLayout: true }},
+  {
+    path: '/login',
+    name: 'Login',
+    component: () => import('@/views/auth/LoginView.vue'),
+    meta: { hideLayout: true },
+  },
   {
     path: '/profiel',
     name: 'Profile',
@@ -28,34 +29,54 @@ const routes = [
     meta: { title: 'Afspraken', requiresAuth: true },
   },
   {
-    path: '/afspraken/nieuw',
-    name: 'NewAppointment',
-    component: () => import('@/views/appointments/AppointmentsForm.vue'),
-    meta: { title: 'Afspraak aanmaken', requiresAuth: true },
+    path: '/afspraken/nieuw-specialist',
+    name: 'NewAppointmentSpecialist',
+    component: () => import('@/views/appointments/AppointmentsFormSpecialist.vue'),
+    meta: {
+      title: 'Eigen afspraak maken',
+      requiresAuth: true,
+      roles: ['Specialist'],
+    },
   },
   {
     path: '/medisch-dossier',
     name: 'MedicalFile',
     component: () => import('@/views/medicalFiles/MedicalFileView.vue'),
-    meta: { title: 'Medisch dossier', requiresAuth: true },
+    meta: {
+      title: 'Medisch dossier',
+      requiresAuth: true,
+      roles: ['Patient'],
+    },
   },
   {
     path: '/verwijsbrieven',
     name: 'Referrals',
     component: () => import('@/views/referrals/ReferralsView.vue'),
-    meta: { title: 'Verwijsbrieven', requiresAuth: true },
+    meta: {
+      title: 'Verwijsbrieven',
+      requiresAuth: true,
+      roles: ['Huisarts'],
+    },
   },
   {
     path: '/patienten',
     name: 'Patients',
     component: () => import('@/views/patients/PatientsView.vue'),
-    meta: { title: 'Patiënten', requiresAuth: true },
+    meta: {
+      title: 'Patiënten',
+      requiresAuth: true,
+      roles: ['Huisarts', 'Ziekenhuismedewerker'],
+    },
   },
   {
     path: '/onderzoeksresultaten',
     name: 'MedicalResults',
     component: () => import('@/views/medicalResults/MedicalResultsView.vue'),
-    meta: { title: 'Onderzoeksuitslagen', requiresAuth: true },
+    meta: {
+      title: 'Onderzoeksuitslagen',
+      requiresAuth: true,
+      roles: ['Huisarts'],
+    },
   },
   {
     path: '/declaraties',

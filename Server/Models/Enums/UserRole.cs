@@ -6,7 +6,8 @@
         Huisarts,
         Specialist,
         Ziekenhuismedewerker,
-        Administratiemedewerker,
-        Systeembeheerder
+        Systeembeheerder,
+        // Last on purpose: the role is stored as a number, so inserting it earlier would change existing users.
+        Administratiemedewerker
     }
 }

@@ -1,4 +1,7 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Identity;
+using Server.Data;
+using Server.Models;
 using Server.Services.InterFaces;
 
 namespace Server.Services
@@ -16,13 +19,34 @@ namespace Server.Services
         /// <returns>The same service collection instance, enabling method chaining.</returns>
         public static IServiceCollection AddRegisteredServices(this IServiceCollection services)
         {
-            services.AddSingleton(TimeProvider.System);
-            services.AddScoped<ICalculateService, CalculateService>();
+            services.AddHttpClient("Ical", client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(10);
+                client.MaxResponseContentBufferSize = 2 * 1024 * 1024;
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false
+            });
 
+            services.AddDataProtection()
+                .SetApplicationName("Medisharp")
+                .PersistKeysToDbContext<AppDbContext>();
+
+            services.AddSingleton(TimeProvider.System);
+
+            services.AddHostedService<CalendarBackgroundWorker>();
+
+            services.AddScoped<ICalculateService, CalculateService>();
+            services.AddScoped<IAgendaService, CalendarSyncService>();
             services.AddScoped<IAppointmentService, AppointmentService>();
-            services.AddScoped<IReferralService, ReferralService>();
             services.AddScoped<IPlanningService, PlanningService>();
             services.AddScoped<IClaimService, ClaimService>();
+
+            services.AddMemoryCache();
+            services.AddScoped<IEmailService, EmailService>();
+            services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
+            services.AddScoped<IAuthService, AuthService>();
             return services;
         }
     }

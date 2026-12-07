@@ -1,4 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Server.Data;
 using Server.Models;
 using Server.Models.Enums;
 
@@ -13,14 +15,20 @@ namespace Server.Data;
 ///  - 3 treatment codes (DEV-CONSULT, DEV-FOLLOWUP, DEV-CHECK)
 ///  - 2 referrals: #1 already planned (Ingepland, with an appointment), #2 still Open (to plan)
 ///  - 1 appointment for referral #1 on the next workday at 09:00
-///  - availability 08:00-17:00 for both specialists on the next 10 workdays
 ///  - 5 completed appointments in the past for patient #1, claimed in 4 claims
 ///    (2x ToReview, 1x ReadyToSend, 1x Processed) for the claims overview (DEC-01)
 /// </summary>
 public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : IHostedService
 {
-    private const string UserPrefix = "dev-seed-";
+    // Seed users are recognised by their email address: dev-{name}@example.test
+    private const string UserEmailPrefix = "dev-";
+    private const string UserEmailDomain = "@example.test";
     private const string TreatmentCodePrefix = "DEV-";
+
+    /// <summary>Password of every seeded user, e.g. log in as "dev-seed-huisarts" (development only).</summary>
+    public const string DevPassword = "DevWachtwoord123!";
+
+    private static readonly PasswordHasher<User> PasswordHasher = new();
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
@@ -89,15 +97,6 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         db.Referrals.AddRange(referral1, referral2);
         await db.SaveChangesAsync(cancellationToken);
 
-        // ----- Availability: 08:00-17:00 on the next 10 workdays for both specialists -----
-        foreach (var specialist in new[] { specialist1, specialist2 })
-        {
-            for (var workday = 1; workday <= 10; workday++)
-            {
-                db.Availabilities.Add(CreateAvailability(specialist, NextWorkday(workday)));
-            }
-        }
-
         // ----- Planned appointment for referral #1 on the next workday at 09:00 -----
         db.Appointments.Add(CreateAppointment(patient1, specialist1, consult, NextWorkday(1).AddHours(9),
             AppointmentStatus.Ingepland, referral1));
@@ -140,7 +139,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         CancellationToken cancellationToken)
     {
         var seededUserIds = await db.Users
-            .Where(u => u.Username.StartsWith(UserPrefix))
+            .Where(u => u.Email.StartsWith(UserEmailPrefix) && u.Email.EndsWith(UserEmailDomain))
             .Select(u => u.Id)
             .ToListAsync(cancellationToken);
 
@@ -190,10 +189,6 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             .Where(r => seededReferralIds.Contains(r.Id))
             .ToListAsync(cancellationToken);
 
-        var availabilities = await db.Availabilities
-            .Where(a => seededSpecialistIds.Contains(a.SpecialistId))
-            .ToListAsync(cancellationToken);
-
         var patients = await db.Patients
             .Where(p => seededPatientIds.Contains(p.Id))
             .ToListAsync(cancellationToken);
@@ -223,7 +218,6 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         db.Claims.RemoveRange(claims);
         db.Appointments.RemoveRange(appointments);
         db.Referrals.RemoveRange(referrals);
-        db.Availabilities.RemoveRange(availabilities);
         db.Patients.RemoveRange(patients);
         db.Specialists.RemoveRange(specialists);
         db.GeneralPractitioners.RemoveRange(generalPractitioners);
@@ -236,7 +230,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         // Reset identity counters only for tables that are now completely empty,
         // so the seed gets the same ids every run and non-seed records are never affected.
         foreach (var table in new[]
-                 { "claim_lines", "claims", "hospital_employees", "Users", "Patients", "Specialists", "GeneralPractitioners", "Referrals", "Availabilities", "Appointments" })
+                 { "claim_lines", "claims", "hospital_employees", "Users", "Patients", "Specialists", "GeneralPractitioners", "Referrals", "Appointments" })
         {
             await ResetIdentityIfUnusedAsync(db, table, cancellationToken);
         }
@@ -264,14 +258,12 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
 
     // ===== Helpers to create the seed entities =====
 
-    private static User CreateUser(string name, UserRole role, int number, string surName, string lastName) => new()
+    private static User CreateUser(string name, UserRole role, int number, string firstName, string lastName) => new()
     {
-        Username = $"{UserPrefix}{name}",
-        SurName = surName,
+        FirstName = firstName,
         LastName = lastName,
-        FullName = $"{surName} {lastName}",
-        Email = $"dev-{name}@example.test",
-        PasswordHash = $"DEV-ONLY-random-password-hash-{number:00}",
+        Email = $"{UserEmailPrefix}{name}{UserEmailDomain}",
+        PasswordHash = PasswordHasher.HashPassword(null!, DevPassword),
         Role = role,
         IsActive = true
     };
@@ -317,7 +309,8 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         Description = description,
         Specialism = specialism,
         DurationInQuarters = durationInQuarters,
-        Cost = cost
+        Cost = cost,
+        IsActive = true
     };
 
     /// <summary>A regular referral to the preferred specialist, for that specialist's specialism.</summary>
@@ -337,18 +330,10 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         PreferredSpecialistId = preferredSpecialist.Id,
         Reason = reason,
         Questionnaire = questionnaire,
-        Urgency = "Regulier",
+        Urgency = ReferralUrgency.Regulier,
         TreatmentCode = treatmentCode.Code,
         Status = status,
         CreatedAt = DateTime.UtcNow.AddDays(-daysAgo)
-    };
-
-    /// <summary>Availability from 08:00 to 17:00 on the given day.</summary>
-    private static Availability CreateAvailability(Specialist specialist, DateTime day) => new()
-    {
-        SpecialistId = specialist.Id,
-        StartTime = day.AddHours(8),
-        EndTime = day.AddHours(17)
     };
 
     /// <summary>The end time follows from the duration of the treatment code (in quarters of an hour).</summary>

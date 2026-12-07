@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import StepProgress from './StepProgress.vue'
+import PrimaryButton from '../elements/PrimaryButton.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -79,21 +80,16 @@ watch(
           v-if="!isFirst"
           type="button"
           data-testid="step-previous"
-          class="rounded-md border px-5 py-2 font-medium hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+          class="cursor-pointer rounded-md border bg-white px-5 py-2 font-medium hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
           @click="go(modelValue - 1)"
         >
           Vorige
         </button>
         <span v-else />
 
-        <button
-          type="submit"
-          :data-testid="isLast ? 'submit' : 'step-next'"
-          :disabled="isLast && loading"
-          class="rounded-md bg-blue-600 px-5 py-2 font-medium text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-50"
-        >
-          {{ isLast ? (loading ? 'Bezig...' : submitLabel) : 'Volgende' }}
-        </button>
+        <PrimaryButton :data-testid="isLast ? 'submit' : 'step-next'" :loading="isLast && loading">
+          {{ isLast ? submitLabel : 'Volgende' }}
+        </PrimaryButton>
       </div>
     </form>
   </div>

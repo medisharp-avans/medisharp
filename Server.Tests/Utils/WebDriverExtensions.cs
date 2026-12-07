@@ -19,7 +19,18 @@ namespace Server.Tests.Utils
 
         /// <summary>Waits until the element is on the page and visible.</summary>
         public static IWebElement WaitForElement(this IWebDriver driver, By by) =>
-            Wait(driver).Until(d => d.FindElements(by).FirstOrDefault(e => e.Displayed))!;
+            Wait(driver).Until(d =>
+            {
+                try
+                {
+                    return d.FindElements(by).FirstOrDefault(e => e.Displayed);
+                }
+                catch (WebDriverException e) when (e.IsElementGone())
+                {
+                    // Vue replaced the element between finding and checking it, so try again
+                    return null;
+                }
+            })!;
 
         /// <summary>Waits until the element is gone from the page, for example because the view was replaced.</summary>
         public static void WaitForStaleness(this IWebDriver driver, IWebElement element) =>

@@ -11,6 +11,7 @@
 *.env
 !.env.example
 !*.env.example
+!.env.prod.example
 secrets.json
 appsettings.*.local.json
 
@@ -74,4 +75,3 @@ Thumbs.db
 ehthumbs.db
 Desktop.ini
 desktop.ini
-Client/package-lock.json

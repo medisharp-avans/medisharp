@@ -1,4 +1,3 @@
-﻿using Microsoft.Extensions.DependencyInjection;
 using Server.Repositories.InterFaces;
 
 namespace Server.Repositories
@@ -19,9 +18,12 @@ namespace Server.Repositories
             repositories.AddScoped(typeof(IRepository<>), typeof(Repository<>));
             repositories.AddScoped<ITreatmentCodeRepository, TreatmentCodeRepository>();
             repositories.AddScoped<IAppointmentRepository, AppointmentRepository>();
-            repositories.AddScoped<IReferralRepository, ReferralRepository>();
             repositories.AddScoped<IPlanningRepository, PlanningRepository>();
             repositories.AddScoped<IClaimRepository, ClaimRepository>();
+            repositories.AddScoped<ICalendarEventRepository, CalendarEventRepository>();
+            repositories.AddScoped<ICalendarConnectionRepository, CalendarConnectionRepository>();
+            repositories.AddScoped<IUserRepository, UserRepository>();
+            repositories.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
             return repositories;
         }
     }

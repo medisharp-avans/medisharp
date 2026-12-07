@@ -1,8 +1,11 @@
 name: medisharp
 
+# Used by Dokploy for test, staging and production.
+# Dokploy builds the images itself from the branch it watches: development = test, main = staging, master = production.
+# You can also build and run this stack on your own machine (see README 1.8).
+
 services:
   db:
-    container_name: medisharp_db
     image: ${MSSQL_IMAGE:-mcr.microsoft.com/mssql/server:2022-latest}
     environment:
       ACCEPT_EULA: "Y"
@@ -25,8 +28,6 @@ services:
     restart: unless-stopped
 
   server:
-    container_name: medisharp_server
-    image: ghcr.io/medisharp-avans/medisharp-server:${IMAGE_TAG:-main}
     build:
       context: ./Server
       dockerfile: Dockerfile
@@ -35,24 +36,34 @@ services:
       db:
         condition: service_healthy
     environment:
-      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
       ASPNETCORE_HTTP_PORTS: "8080"
       ConnectionStrings__DefaultConnection: "Server=db,1433;Database=${MSSQL_DB_NAME:-Medisharp};User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;"
+      JWT__Token: "${JWT_KEY:?Set JWT_KEY in .env}"
+      SMTP__Username: "${SMTP_USERNAME:?Set SMTP_USERNAME in .env}"
+      SMTP__Password: "${SMTP_PASSWORD:?Set SMTP_PASSWORD in .env}"
+      # Only used when ASPNETCORE_ENVIRONMENT=Staging (see README 2.8).
+      AcceptanceAccounts__EmailTemplate: "${ACCEPTANCE_EMAIL_TEMPLATE:-}"
+      AcceptanceAccounts__Password: "${ACCEPTANCE_PASSWORD:-}"
     networks:
       - backend
       - frontend
     restart: unless-stopped
 
   client:
-    container_name: medisharp_client
-    image: ghcr.io/medisharp-avans/medisharp-client:${IMAGE_TAG:-main}
     build:
       context: ./Client
       dockerfile: Dockerfile
+      target: final
+      args:
+        # Shows "Testing" (Test) or "Acceptance" (Staging) in the header.
+        APP_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
     depends_on:
       - server
+    # Nginx Proxy Manager on the server forwards the domain to CLIENT_PORT on the host
+    # (8090 production, 8091 staging, 8092 test, see README 2.4).
     ports:
-      - "${CLIENT_PORT:-80}:80"
+      - "${CLIENT_PORT:?Set CLIENT_PORT in .env}:80"
     networks:
       - frontend
     restart: unless-stopped

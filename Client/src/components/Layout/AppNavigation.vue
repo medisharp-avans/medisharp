@@ -1,5 +1,7 @@
 <script setup lang="ts">
-// Zijnavigatie met de hoofdpagina's van de applicatie.
+// Zijnavigatie met de hoofdpagina's; een item verschijnt alleen als de rol van de gebruiker de route mag openen.
+import { useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
 import AppNavigationItem from '@/components/Layout/AppNavigationItem.vue'
 import {
   Home01Icon,
@@ -10,29 +12,53 @@ import {
   ClipboardIcon,
   Invoice01Icon,
 } from '@hugeicons/core-free-icons'
+
+const router = useRouter()
+const authStore = useAuthStore()
+
+const navigationItems = [
+  { routeName: 'Home', label: 'Home', icon: Home01Icon },
+  { routeName: 'Appointments', label: 'Afspraken', icon: Calendar03Icon },
+  {
+    routeName: 'NewAppointmentSpecialist',
+    label: 'Eigen afspraak maken',
+    icon: Calendar03Icon,
+  },
+  { routeName: 'MedicalFile', label: 'Medisch Dossier', icon: MedicalFileIcon },
+  { routeName: 'Referrals', label: 'Verwijsbrieven', icon: FileExportIcon },
+  { routeName: 'Patients', label: 'Patiënten', icon: UserGroupIcon },
+  {
+    routeName: 'MedicalResults',
+    label: 'Onderzoeksuitslagen',
+    icon: ClipboardIcon,
+  },
+  { routeName: 'Claims', label: 'Declaraties', icon: Invoice01Icon },
+]
+
+const visibleNavigationItems = navigationItems.filter((item) => {
+  const route = router.getRoutes().find((route) => route.name === item.routeName)
+
+  if (!route) return false
+
+  const allowedRoles = route.meta.roles
+
+  if (!allowedRoles) return true
+
+  return !!authStore.user && allowedRoles.includes(authStore.user.role)
+})
 </script>
 
 <template>
   <nav id="main-navigation" aria-label="Hoofdnavigatie" class="h-full py-4 text-gray-900">
-    <ul class="flex flex-col gap-1 px-0.5">
-      <AppNavigationItem route-name="Home" :icon="Home01Icon">Home</AppNavigationItem>
-      <AppNavigationItem route-name="Appointments" :icon="Calendar03Icon">
-        Afspraken
+    <ul class="flex flex-col gap-1 px-2">
+      <AppNavigationItem
+        v-for="item in visibleNavigationItems"
+        :key="item.routeName"
+        :route-name="item.routeName"
+        :icon="item.icon"
+      >
+        {{ item.label }}
       </AppNavigationItem>
-      <AppNavigationItem route-name="NewAppointment" :icon="Calendar03Icon">
-        Afspraak aanmaken
-      </AppNavigationItem>
-      <AppNavigationItem route-name="MedicalFile" :icon="MedicalFileIcon">
-        Medisch Dossier
-      </AppNavigationItem>
-      <AppNavigationItem route-name="Referrals" :icon="FileExportIcon">
-        Verwijsbrieven
-      </AppNavigationItem>
-      <AppNavigationItem route-name="Patients" :icon="UserGroupIcon">Patiënten</AppNavigationItem>
-      <AppNavigationItem route-name="MedicalResults" :icon="ClipboardIcon">
-        Onderzoeksuitslagen
-      </AppNavigationItem>
-      <AppNavigationItem route-name="Claims" :icon="Invoice01Icon">Declaraties</AppNavigationItem>
     </ul>
   </nav>
 </template>

@@ -6,6 +6,7 @@ using Server.Models.Enums;
 using Server.Repositories;
 using Server.Repositories.InterFaces;
 using Server.Tests.TestDb;
+using Server.Tests.TestDb.DataInitializers;
 
 namespace Server.Tests.Tests.Integration
 {
@@ -25,7 +26,7 @@ namespace Server.Tests.Tests.Integration
 
         protected override Func<DbContext, Task>? GetTestDataInitializer()
         {
-            return TestAFSDataInitializer.SeedAsync;
+            return new BaseTestDataInitializer().SeedAsync;
         }
 
         [TestInitialize]
@@ -48,7 +49,7 @@ namespace Server.Tests.Tests.Integration
             GeneralPractitionerId = 1,
             Specialism = Specialism.KNO,
             Reason = "Oorpijn",
-            Urgency = "Regulier",
+            Urgency = ReferralUrgency.Regulier,
             TreatmentCode = "KNO002"
         };
 
