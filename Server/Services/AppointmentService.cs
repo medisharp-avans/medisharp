@@ -23,7 +23,7 @@ namespace Server.Services
         /// <inheritdoc />
         /// <exception cref="KeyNotFoundException">Thrown when the specified patient does not exist in the database.</exception>
         /// <exception cref="SlotUnavailableException">Thrown when no suitable specialist or available time slot can be found.</exception>
-        public async Task<Appointment> CreateAutomaticAppointment(AppointmentManualRequestDTO dto)
+        public async Task<Appointment> CreateAutomaticAppointment(AppointmentAutomaticRequestDTO dto)
         {
             var newDto = await planningService.SetSpecialistForAppointment(dto);
             var patient = await planningRepository.GetByIdAsync(dto.PatientId);
@@ -42,7 +42,7 @@ namespace Server.Services
                 new CreateReferralRequestDTO
                 {
                     PatientId = dto.PatientId,
-                    GeneralPractitionerId = patient.GeneralPractitionerId ?? 0,
+                    GeneralPractitionerId = patient.GeneralPractitionerId!.Value,
                     Specialism = dto.Specialism!.Value,
                     PreferredSpecialistId = dto.PreferredSpecialistId,
                     Reason = dto.Reason,
@@ -88,7 +88,7 @@ namespace Server.Services
                 new CreateReferralRequestDTO
                 {
                     PatientId = dto.PatientId,
-                    GeneralPractitionerId = patient.GeneralPractitionerId ?? 0,
+                    GeneralPractitionerId = patient.GeneralPractitionerId!.Value,
                     Specialism = dto.Specialism!.Value,
                     PreferredSpecialistId = dto.SpecialistId,
                     Reason = dto.Reason,

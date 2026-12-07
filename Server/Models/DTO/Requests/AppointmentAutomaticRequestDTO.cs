@@ -7,7 +7,7 @@ namespace Server.Models.DTO.Requests
     /// Een afspraak plannen. Er wordt altijd automatisch een verwijzing bij aangemaakt,
     /// dus er is geen ReferralId meer.
     /// </summary>
-    public class AppointmentManualRequestDTO
+    public class AppointmentAutomaticRequestDTO
     {
         [Range(1, int.MaxValue)]
         public int PatientId { get; set; }

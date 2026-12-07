@@ -48,7 +48,7 @@ namespace Server.Services
         /// <inheritdoc />
         /// <exception cref="KeyNotFoundException">Thrown when the specified treatment code does not exist.</exception>
         /// <exception cref="SlotUnavailableException">Thrown when no suitable specialist or available time slot is found within the three-week search window.</exception>
-        public async Task<SpecialistAppointmentDTO> SetSpecialistForAppointment(AppointmentManualRequestDTO dto)
+        public async Task<SpecialistAppointmentDTO> SetSpecialistForAppointment(AppointmentAutomaticRequestDTO dto)
         {
             // Step 1: Determine the exact appointment duration based on the treatment code's quarter-hour units.
             // Throws KeyNotFoundException if the treatment code does not exist.
