@@ -55,6 +55,8 @@ Before you push, run `npm run check`, `npm run type-check` and `npm run test:ci`
 
 `test:lighthouse` and `test:a11y` test the built app and start their own preview server on port 4173, so run `npm run build` first and keep that port free. Both use your installed Google Chrome. The pages to test come from `src/router/routes.ts`, so a new route is tested automatically. The Lighthouse thresholds are in `lighthouserc.cjs`, the coverage settings in `vitest.config.ts`.
 
+Most pages need a login, so both checks log in first, per page, with a seed user of the role the route needs (`e2e/auth.ts`). They read the 2FA code from the email file the API writes, like the end-to-end tests do. So before you run them locally, start the API with the `Tests` launch profile (Development seed users, emails in `Server/bin/test-mails`) and point the preview server at it: `API_URL=https://localhost:5071`. Another mail folder can be set with `MAIL_PICKUP_DIR`. CI does the same in the `client (Lighthouse & axe)` job.
+
 ## Folder structure
 
 | Folder                 | Contents                                                |
