@@ -20,22 +20,25 @@ namespace Server.Services
 
         private readonly IPlanningRepository _repository;
         private readonly ICalculateService _calculateService;
+        private readonly IAuditService _auditService;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="PlanningService"/> class.
         /// </summary>
-        /// <param name="repository">The repository used to retrieve planning data and specialist availability.</param>
-        /// <param name="calculateService">The service used to calculate appointment durations.</param>
-        public PlanningService(IPlanningRepository repository, ICalculateService calculateService)
+        public PlanningService(IPlanningRepository repository, ICalculateService calculateService, IAuditService auditService)
         {
             _repository = repository;
             _calculateService = calculateService;
+            _auditService = auditService;
         }
 
         /// <inheritdoc />
         public async Task<List<PlanningResponseDTO>> GetPatientsAsync()
         {
-            return await _repository.GetAllPatientsAsync();
+            var patients = await _repository.GetAllPatientsAsync();
+            if (patients == null) throw new ArgumentNullException(nameof(patients));
+            await _auditService.LogViewAsync(nameof(Patient), details: $"Patiëntenlijst ({patients.Count} patiënten)");
+            return patients;
         }
 
         /// <inheritdoc />

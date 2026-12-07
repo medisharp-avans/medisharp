@@ -20,6 +20,7 @@ namespace Server.Data
         public DbSet<ExternalCalendarEvent> ExternalCalendarEvents { get; set; }
         public DbSet<RefreshToken> RefreshTokens { get; set; }
         public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
+        public DbSet<AuditLog> AuditLogs { get; set; }
 
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)

@@ -24,6 +24,7 @@ namespace Server.Tests.Tests.Unit
 
         private Mock<IPlanningRepository> _repositoryMock = null!;
         private Mock<ICalculateService> _calculateServiceMock = null!;
+        private Mock<IAuditService> _auditServiceMock = null!;
         private PlanningService _sut = null!;
 
         private DateTime _windowStart;
@@ -48,10 +49,12 @@ namespace Server.Tests.Tests.Unit
 
             _repositoryMock = new Mock<IPlanningRepository>();
             _calculateServiceMock = new Mock<ICalculateService>();
+            _auditServiceMock = new Mock<IAuditService>();
 
             _sut = new PlanningService(
                 _repositoryMock.Object,
-                _calculateServiceMock.Object);
+                _calculateServiceMock.Object,
+                _auditServiceMock.Object);
 
             // Default treatment duration: 1 hour (4 quarters).
             _calculateServiceMock
@@ -116,6 +119,21 @@ namespace Server.Tests.Tests.Unit
 
             _repositoryMock.Verify(
                 r => r.GetAllPatientsAsync(),
+                Times.Once);
+        }
+
+        [TestMethod]
+        [TestCategory("AC-PRI-02_1")]
+        public async Task GetPatientsAsync_LogsViewOfPatientListInAuditTrail()
+        {
+            _repositoryMock
+                .Setup(r => r.GetAllPatientsAsync())
+                .ReturnsAsync([new() { patientId = 1, patientFullName = "Jan Jansen" }]);
+
+            await _sut.GetPatientsAsync();
+
+            _auditServiceMock.Verify(
+                a => a.LogViewAsync(nameof(Patient), null, null, It.Is<string>(d => d.Contains("1 patiënten"))),
                 Times.Once);
         }
 

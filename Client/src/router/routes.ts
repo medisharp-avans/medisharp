@@ -73,6 +73,15 @@ const routes: RouteRecordRaw[] = [
       roles: ['Huisarts'],
     },
   },
+  {
+    path: '/audit-trail',
+    name: 'AuditTrail',
+    component: () => import('@/views/admin/AuditTrailView.vue'),
+    meta: {
+      requiresAuth: true,
+      roles: ['Systeembeheerder'],
+    },
+  },
 
   // Error routes
   {
