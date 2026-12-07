@@ -35,11 +35,7 @@ router.beforeEach(async (to) => {
 
 // Every page gets its own browser tab title (WCAG 2.4.2), e.g. "Declaraties | MediSharp".
 router.afterEach((to) => {
-  const title = to.meta.title as string | undefined
-  document.title = title ? `${title} | MediSharp` : 'MediSharp'
+  document.title = to.meta.title ? `${to.meta.title} | MediSharp` : 'MediSharp'
 })
 
-//TODO:
-// router.BeforeEach, to intercept users for validation for authentication
-// And possible rol defined meta information
 export default router

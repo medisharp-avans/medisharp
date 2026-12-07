@@ -1,5 +1,5 @@
-```vue
 <script setup lang="ts">
+// Zijnavigatie met de hoofdpagina's; een item verschijnt alleen als de rol van de gebruiker de route mag openen.
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import AppNavigationItem from '@/components/Layout/AppNavigationItem.vue'
@@ -32,6 +32,7 @@ const navigationItems = [
     label: 'Onderzoeksuitslagen',
     icon: ClipboardIcon,
   },
+  { routeName: 'Claims', label: 'Declaraties', icon: Invoice01Icon },
 ]
 
 const visibleNavigationItems = navigationItems.filter((item) => {
@@ -58,8 +59,6 @@ const visibleNavigationItems = navigationItems.filter((item) => {
       >
         {{ item.label }}
       </AppNavigationItem>
-      <AppNavigationItem route-name="Claims" :icon="Invoice01Icon">Declaraties</AppNavigationItem>
     </ul>
   </nav>
 </template>
-```

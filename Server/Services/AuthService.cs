@@ -13,6 +13,8 @@ using Server.Models;
 using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
 using Server.Repositories.InterFaces;
+// Server.Models also has a Claim (an insurance claim); the JWT needs the security claim.
+using Claim = System.Security.Claims.Claim;
 using Server.Services.InterFaces;
 
 namespace Server.Services

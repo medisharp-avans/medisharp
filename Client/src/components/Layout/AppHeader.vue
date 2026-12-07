@@ -1,18 +1,18 @@
 <script setup lang="ts">
-// Bovenbalk met menuknop (alleen op kleine schermen), logo/home-link, applicatienaam en profielknop.
+// Bovenbalk met menuknop (alleen op kleine schermen), logo/home-link, applicatienaam en profielmenu.
 import IconLogo from '@/components/icons/IconLogo.vue'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { HugeiconsIcon } from '@hugeicons/vue'
-import { Logout01Icon, UserCircleIcon, UserIcon, Cancel01Icon, Menu01Icon } from '@hugeicons/core-free-icons'
+import { Cancel01Icon, Logout01Icon, Menu01Icon, UserCircleIcon, UserIcon } from '@hugeicons/core-free-icons'
 import { useAuthStore } from '@/stores/auth'
 import { getEnvironmentLabel } from '@/composables/useEnvironmentLabel'
 import { useMobileNavigation } from '@/composables/general/useMobileNavigation'
 
-
 const router = useRouter()
 const auth = useAuthStore()
 const environmentLabel = getEnvironmentLabel()
+const { isOpen, toggle } = useMobileNavigation()
 
 const isMenuOpen = ref(false)
 const menuRoot = ref<HTMLElement | null>(null)
@@ -50,8 +50,6 @@ onBeforeUnmount(() => {
   document.removeEventListener('click', onDocumentClick)
   document.removeEventListener('keydown', onKeydown)
 })
-
-const { isOpen, toggle } = useMobileNavigation()
 </script>
 <template>
   <header
@@ -81,7 +79,8 @@ const { isOpen, toggle } = useMobileNavigation()
       >
         <IconLogo class="w-10 h-10 text-gray-900" />
       </RouterLink>
-      <h1 class="text-lg font-semibold">De Zachte Heelmeesters</h1>
+      <!-- Geen h1: elke pagina heeft zijn eigen h1 als hoofdkop. -->
+      <p class="truncate text-base sm:text-lg font-semibold">De Zachte Heelmeesters</p>
       <span
         v-if="environmentLabel"
         class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wide ring-1 ring-inset"
@@ -92,7 +91,7 @@ const { isOpen, toggle } = useMobileNavigation()
       </span>
     </div>
 
-    <div ref="menuRoot" class="relative">
+    <div ref="menuRoot" class="relative shrink-0">
       <button
         ref="menuButton"
         type="button"

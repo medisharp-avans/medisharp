@@ -39,7 +39,6 @@ namespace Server.Controllers
         {
             if (!User.TryGetUserId(out var userId))
                 return Unauthorized();
-
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
             try
