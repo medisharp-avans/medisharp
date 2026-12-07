@@ -28,8 +28,9 @@ export interface AuditLogPage {
 
 /** Filters voor GET /api/auditlogs. Lege filters worden niet meegestuurd. */
 export interface AuditLogQuery {
-  patientId?: number
-  userId?: number
+  patient?: string
+
+  user?: string
   action?: AuditAction
   /** Vanaf dit moment (UTC, ISO 8601), inclusief. */
   from?: string

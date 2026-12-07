@@ -64,7 +64,9 @@ namespace Server.Services
         {
             var filters = new List<string>();
             if (query.PatientId is not null) filters.Add($"patiënt {query.PatientId}");
+            if (!string.IsNullOrWhiteSpace(query.Patient)) filters.Add($"patiënt '{query.Patient.Trim()}'");
             if (query.UserId is not null) filters.Add($"gebruiker {query.UserId}");
+            if (!string.IsNullOrWhiteSpace(query.User)) filters.Add($"gebruiker '{query.User.Trim()}'");
             if (query.Action is not null) filters.Add($"actie {query.Action}");
             if (!string.IsNullOrWhiteSpace(query.EntityType)) filters.Add($"gegeven {query.EntityType}");
             if (query.From is not null) filters.Add($"vanaf {query.From.Value.ToString("u", CultureInfo.InvariantCulture)}");

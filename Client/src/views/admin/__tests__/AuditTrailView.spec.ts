@@ -61,7 +61,8 @@ describe('AuditTrailView', () => {
     await flushPromises()
     expect(get).toHaveBeenCalledTimes(1)
 
-    await wrapper.find('[data-testid="audit-filter-patient"]').setValue('7')
+    await wrapper.find('[data-testid="audit-filter-patient"]').setValue(' Jansen ')
+    await wrapper.find('[data-testid="audit-filter-user"]').setValue('devries@test.nl')
     await wrapper.find('[data-testid="audit-filter-action"]').setValue('Inzien')
     await flushPromises()
     expect(get).toHaveBeenCalledTimes(1)
@@ -70,7 +71,12 @@ describe('AuditTrailView', () => {
     await flushPromises()
 
     expect(get).toHaveBeenCalledTimes(2)
-    expect(paramsOfCall(1)).toMatchObject({ patientId: 7, action: 'Inzien', page: 1 })
+    expect(paramsOfCall(1)).toMatchObject({
+      patient: 'Jansen',
+      user: 'devries@test.nl',
+      action: 'Inzien',
+      page: 1,
+    })
   })
 
   it('includes the whole end date by searching until the next day', async () => {

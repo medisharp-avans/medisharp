@@ -11,8 +11,19 @@ namespace Server.Models.DTO.Requests
         /// <summary>Only lines about this patient.</summary>
         public int? PatientId { get; set; }
 
+        /// <summary>Only lines about a patient whose name or email address contains this text.</summary>
+        [StringLength(100)]
+        public string? Patient { get; set; }
+
         /// <summary>Only lines of this user.</summary>
         public int? UserId { get; set; }
+
+        /// <summary>
+        /// Only lines of a user whose name or email address contains this text. The email address stored
+        /// on the line counts too, so a user who has since been removed can still be found.
+        /// </summary>
+        [StringLength(100)]
+        public string? User { get; set; }
 
         /// <summary>Only this action: Inzien, Toevoegen, Wijzigen or Verwijderen.</summary>
         public AuditAction? Action { get; set; }

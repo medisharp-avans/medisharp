@@ -219,5 +219,25 @@ namespace Server.Tests.Tests.Integration
             Assert.AreEqual(0, otherCount);
             Assert.AreEqual(0, otherPatient.Count);
         }
+
+        [TestMethod]
+        public async Task Search_FindsPatientAndUserByNameOrEmail()
+        {
+            var appointment = await AddAppointmentAsync();
+            var patientUser = await DbContext.Patients.Where(p => p.Id == appointment.PatientId).Select(p => p.User).SingleAsync();
+            var repository = new AuditLogRepository(DbContext);
+
+            var (byPatientName, _) = await repository.SearchAsync(new AuditLogQueryDTO { Patient = $" {patientUser.FirstName} {patientUser.LastName} " });
+            var (byPatientEmail, _) = await repository.SearchAsync(new AuditLogQueryDTO { Patient = patientUser.Email.ToUpperInvariant() });
+            var (byUserEmail, _) = await repository.SearchAsync(new AuditLogQueryDTO { User = "devries@" });
+            var (byUnknownUser, _) = await repository.SearchAsync(new AuditLogQueryDTO { User = "niemand-bekend" });
+            var (byUnknownPatient, _) = await repository.SearchAsync(new AuditLogQueryDTO { Patient = "niemand-bekend" });
+
+            Assert.AreEqual(appointment.PatientId, byPatientName.Single().PatientId);
+            Assert.AreEqual(appointment.PatientId, byPatientEmail.Single().PatientId);
+            Assert.AreEqual("devries@test.nl", byUserEmail.Single().UserEmail);
+            Assert.AreEqual(0, byUnknownUser.Count);
+            Assert.AreEqual(0, byUnknownPatient.Count);
+        }
     }
 }

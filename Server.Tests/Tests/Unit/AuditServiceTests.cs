@@ -71,6 +71,18 @@ namespace Server.Tests.Tests.Unit
         }
 
         [TestMethod]
+        [TestCategory("AC-PRI-02_3")]
+        public async Task GetLogsAsync_LogsNameOrEmailFilters()
+        {
+            _repositoryMock.Setup(r => r.SearchAsync(It.IsAny<AuditLogQueryDTO>())).ReturnsAsync((new List<AuditLog>(), 0));
+
+            await _sut.GetLogsAsync(new AuditLogQueryDTO { Patient = " Jansen ", User = "devries@test.nl" });
+
+            _repositoryMock.Verify(r => r.AddAsync(It.Is<AuditLog>(a =>
+                a.Details!.Contains("patiënt 'Jansen'") && a.Details.Contains("gebruiker 'devries@test.nl'"))), Times.Once);
+        }
+
+        [TestMethod]
         public async Task GetLogsAsync_SearchesWithMomentsInUtc()
         {
             var localFrom = new DateTime(2027, 1, 12, 9, 0, 0, DateTimeKind.Local);

@@ -23,6 +23,22 @@ namespace Server.Repositories
 
             if (query.PatientId is not null) lines = lines.Where(a => a.PatientId == query.PatientId);
             if (query.UserId is not null) lines = lines.Where(a => a.UserId == query.UserId);
+            if (!string.IsNullOrWhiteSpace(query.Patient))
+            {
+                var term = query.Patient.Trim();
+                var patientIds = context.Patients
+                    .Where(p => (p.User.FirstName + " " + p.User.LastName).Contains(term) || p.User.Email.Contains(term))
+                    .Select(p => (int?)p.Id);
+                lines = lines.Where(a => patientIds.Contains(a.PatientId));
+            }
+            if (!string.IsNullOrWhiteSpace(query.User))
+            {
+                var term = query.User.Trim();
+                var userIds = context.Users
+                    .Where(u => (u.FirstName + " " + u.LastName).Contains(term) || u.Email.Contains(term))
+                    .Select(u => u.Id);
+                lines = lines.Where(a => a.UserEmail.Contains(term) || userIds.Contains(a.UserId));
+            }
             if (query.Action is not null) lines = lines.Where(a => a.Action == query.Action);
             if (!string.IsNullOrWhiteSpace(query.EntityType)) lines = lines.Where(a => a.EntityType == query.EntityType);
             if (query.From is not null) lines = lines.Where(a => a.Timestamp >= query.From);

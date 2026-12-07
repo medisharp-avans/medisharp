@@ -14,8 +14,8 @@ import {
 const PAGE_SIZE = 50
 
 const form = reactive({
-  patientId: '',
-  userId: '',
+  patient: '',
+  user: '',
   action: '' as AuditAction | '',
   from: '',
   to: '',
@@ -29,9 +29,8 @@ const totalPages = computed(() =>
   data.value ? Math.max(1, Math.ceil(data.value.totalCount / data.value.pageSize)) : 1,
 )
 
-function toNumber(value: string): number | undefined {
-  const number = Number.parseInt(value, 10)
-  return Number.isNaN(number) ? undefined : number
+function toText(value: string): string | undefined {
+  return value.trim() || undefined
 }
 
 /** Een datum (jjjj-mm-dd) als begin van die dag in lokale tijd, als UTC-moment. */
@@ -43,8 +42,8 @@ function startOfDay(date: string, addDays = 0): string | undefined {
 
 function search(): void {
   query.value = {
-    patientId: toNumber(form.patientId),
-    userId: toNumber(form.userId),
+    patient: toText(form.patient),
+    user: toText(form.user),
     action: form.action || undefined,
     from: startOfDay(form.from),
     // De einddatum telt mee: zoek tot het begin van de dag erna
@@ -83,24 +82,26 @@ function roleLabel(role: string): string {
       @submit.prevent="search"
     >
       <div>
-        <label for="audit-patient" class="block text-sm font-medium">Patiëntnummer</label>
+        <label for="audit-patient" class="block text-sm font-medium">Patiënt</label>
         <input
           id="audit-patient"
-          v-model="form.patientId"
+          v-model="form.patient"
           data-testid="audit-filter-patient"
-          type="number"
-          min="1"
+          type="search"
+          maxlength="100"
+          placeholder="Naam of e-mailadres"
           class="mt-1 w-full rounded-md border bg-white px-3 py-2"
         />
       </div>
       <div>
-        <label for="audit-user" class="block text-sm font-medium">Gebruikersnummer</label>
+        <label for="audit-user" class="block text-sm font-medium">Gebruiker</label>
         <input
           id="audit-user"
-          v-model="form.userId"
+          v-model="form.user"
           data-testid="audit-filter-user"
-          type="number"
-          min="1"
+          type="search"
+          maxlength="100"
+          placeholder="Naam of e-mailadres"
           class="mt-1 w-full rounded-md border bg-white px-3 py-2"
         />
       </div>
