@@ -17,15 +17,23 @@ namespace Server.Repositories
         /// <returns>The same service collection instance, enabling method chaining.</returns>
         public static IServiceCollection AddRegisteredRepositories(this IServiceCollection repositories)
         {
+            // Shared
             repositories.AddScoped(typeof(IRepository<>), typeof(Repository<>));
+            repositories.AddScoped<IUserRepository, UserRepository>();
             repositories.AddScoped<ITreatmentCodeRepository, TreatmentCodeRepository>();
+
+            // AFS: appointments, planning and calendar sync
             repositories.AddScoped<IAppointmentRepository, AppointmentRepository>();
             repositories.AddScoped<IPlanningRepository, PlanningRepository>();
-            repositories.AddScoped<IClaimRepository, ClaimRepository>();
             repositories.AddScoped<ICalendarEventRepository, CalendarEventRepository>();
             repositories.AddScoped<ICalendarConnectionRepository, CalendarConnectionRepository>();
-            repositories.AddScoped<IUserRepository, UserRepository>();
+
+            // DEC: claims and invoices
+            repositories.AddScoped<IClaimRepository, ClaimRepository>();
+
+            // PRI: login sessions
             repositories.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+
             return repositories;
         }
     }
