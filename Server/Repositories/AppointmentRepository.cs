@@ -94,6 +94,7 @@ namespace Server.Repositories
             return appointment;
         }
 
+        /// <inheritdoc />
         public async Task<Appointment?> GetByIdWithReferralAsync(int id)
         {
             return await _dbSet

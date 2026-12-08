@@ -33,7 +33,7 @@ namespace Server.Services
             if (specialist == null)
                 throw new KeyNotFoundException("De specialist bestaat niet.");
 
-            return await _repository.GetAppointmentsForSpecialistAsync(specialist.Id, date);
+            return await repository.GetAppointmentsForSpecialistAsync(specialist.Id, date);
         }
 
         /// <inheritdoc />
@@ -128,7 +128,7 @@ namespace Server.Services
                 exiAppointment.Status == AppointmentStatus.Geannuleerd)
                 throw new InvalidOperationException(message: "Het is niet toegestaan een Voltooide of geannuleerde status aan te passen.");
 
-            await _repository.ExecuteInTransactionAsync(async () =>
+            await repository.ExecuteInTransactionAsync(async () =>
             {
                 var appointment = await repository.UpdateStatus(exiAppointment, dto.Status);
 

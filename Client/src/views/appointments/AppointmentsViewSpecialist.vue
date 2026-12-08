@@ -62,6 +62,11 @@ function getStatusLabel(status: AppointmentStatus): string {
   return statuses[status]
 }
 
+async function reLoadAppointments(day: number) {
+    changeDay(day)
+    loadAppointments()
+}
+
 onMounted(loadAppointments)
 </script>
 
@@ -80,10 +85,7 @@ onMounted(loadAppointments)
           aria-label="Vorige dag"
           class="min-h-11 min-w-11 px-3"
           data-testid="appointments-previous-day"
-          @click="
-            changeDay(-1)
-            loadAppointments()
-          "
+          @click="reLoadAppointments(-1)"
         >
           &larr;
         </BaseButton>
@@ -102,10 +104,7 @@ onMounted(loadAppointments)
           aria-label="Volgende dag"
           data-testid="appointments-next-day"
           class="min-h-11 min-w-11 px-3"
-          @click="
-            changeDay(1)
-            loadAppointments()
-          "
+          @click="reLoadAppointments(1)"
         >
           &rarr;
         </BaseButton>
