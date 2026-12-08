@@ -138,25 +138,21 @@ namespace Server.Controllers
         /// Retrieves the free time slots of the same specialist that an appointment can be moved to (AFS-04b).
         /// </summary>
         /// <param name="id">The appointment to move.</param>
-        /// <param name="from">First day to search (yyyy-MM-dd); today when omitted.</param>
-        /// <param name="days">Number of days to search, 1 to 60; default 14.</param>
-        /// <returns>The free slots, sorted by start time.</returns>
+        /// <returns>The free slots from tomorrow until three weeks later, sorted by start time.</returns>
         /// <response code="200">The free slots.</response>
-        /// <response code="400">The number of days is invalid.</response>
         /// <response code="401">The user is not logged in.</response>
         /// <response code="403">The user may not reschedule this appointment.</response>
         /// <response code="404">The appointment does not exist.</response>
         /// <response code="409">The appointment already started or is not planned any more.</response>
         [HttpGet("{id:int}/available-slots")]
         [Authorize(Roles = RescheduleRoles)]
-        public async Task<ActionResult<List<AvailableSlotDTO>>> GetAvailableSlots(
-            int id, [FromQuery] DateOnly? from, [FromQuery] int days = 14)
+        public async Task<ActionResult<List<AvailableSlotDTO>>> GetAvailableSlots(int id)
         {
             if (!TryGetCaller(out var userId, out var role))
                 return Unauthorized();
 
             return await HandleRescheduleErrorsAsync(async () =>
-                Ok(await service.GetAvailableSlotsAsync(id, userId, role, from, days)));
+                Ok(await service.GetAvailableSlotsAsync(id, userId, role)));
         }
 
         /// <summary>

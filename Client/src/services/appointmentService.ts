@@ -34,10 +34,12 @@ export async function cancelAppointment(
   return data
 }
 
-/** De vrije tijdsloten van dezelfde specialist voor het verzetten van een afspraak (AFS-04b). */
-export async function getAvailableSlots(id: number, days = 14): Promise<AvailableSlot[]> {
+/**
+ * De vrije tijdsloten van dezelfde specialist voor het verzetten van een afspraak (AFS-04b),
+ * van morgen tot drie weken vooruit (dezelfde termijn als het plannen).
+ */
+export async function getAvailableSlots(id: number): Promise<AvailableSlot[]> {
   const { data } = await api.get<AvailableSlot[]>(`appointments/${id}/available-slots`, {
-    params: { days },
     skipErrorRedirect: true,
   })
   return data

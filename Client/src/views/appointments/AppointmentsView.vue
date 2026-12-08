@@ -243,7 +243,7 @@ onMounted(loadAppointments)
       v-else-if="reschedule.slotOptions.value.length === 0 && !reschedule.error.value"
       data-testid="reschedule-dialog-no-slots"
     >
-      Er zijn de komende twee weken geen vrije tijdsloten bij deze specialist.
+      Er zijn de komende drie weken geen vrije tijdsloten bij deze specialist.
     </p>
     <SelectField
       v-else-if="reschedule.slotOptions.value.length > 0"

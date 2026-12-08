@@ -64,22 +64,17 @@ namespace Server.Services.InterFaces
 
         /// <summary>
         /// Retrieves the free time slots of the same specialist that an appointment can be moved to (AFS-04b):
-        /// Monday to Friday 09:00–17:00 in steps of 15 minutes, with the same duration, after the current time,
+        /// the same planning window and working hours as planning (from tomorrow until three weeks later,
+        /// Monday to Friday 09:00–17:00 in steps of 15 minutes), with the same duration,
         /// not overlapping other appointments or private calendar events of the specialist.
         /// </summary>
         /// <param name="appointmentId">The appointment to move.</param>
         /// <param name="userId">The id of the logged-in user.</param>
         /// <param name="role">The role of the logged-in user (hospital employee, or the specialist of the appointment).</param>
-        /// <param name="from">First day to search; today when omitted or in the past.</param>
-        /// <param name="days">Number of days to search (1 to 60).</param>
         /// <returns>The free slots, sorted by start time.</returns>
         /// <exception cref="KeyNotFoundException">The appointment does not exist.</exception>
         /// <exception cref="UnauthorizedAccessException">The user may not reschedule this appointment.</exception>
         /// <exception cref="Exceptions.AppointmentNotChangeableException">The appointment already started or is not planned any more.</exception>
-        /// <exception cref="ArgumentException">The number of days is not between 1 and 60.</exception>
-        Task<List<AvailableSlotDTO>> GetAvailableSlotsAsync(int appointmentId, int userId, UserRole role, DateOnly? from, int days);
-
-        /// <summary>The free time slots in the planning window (from tomorrow until three weeks later).</summary>
         Task<List<AvailableSlotDTO>> GetAvailableSlotsAsync(int appointmentId, int userId, UserRole role);
 
         /// <summary>

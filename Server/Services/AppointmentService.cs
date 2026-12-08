@@ -30,9 +30,6 @@ namespace Server.Services
         private const int OverviewDaysAhead = 90;
         private const int MaxOverviewDays = 366;
 
-        /// <summary>Longest period the reschedule slot search may cover.</summary>
-        private const int MaxSlotSearchDays = 60;
-
         /// <summary>
         /// Initializes a new instance of the <see cref="AppointmentService"/> class.
         /// </summary>
@@ -117,38 +114,19 @@ namespace Server.Services
         }
 
         /// <inheritdoc />
-        public async Task<List<AvailableSlotDTO>> GetAvailableSlotsAsync(int appointmentId, int userId, UserRole role, DateOnly? from, int days)
+        public async Task<List<AvailableSlotDTO>> GetAvailableSlotsAsync(int appointmentId, int userId, UserRole role)
         {
-            if (days is < 1 or > MaxSlotSearchDays)
-                throw new ArgumentException($"Kies een periode van 1 tot {MaxSlotSearchDays} dagen.");
-
             var (appointment, now) = await GetAppointmentToRescheduleAsync(appointmentId, userId, role);
 
             var duration = appointment.EndTime - appointment.StartTime;
-            var firstDay = from.HasValue && from.Value.ToDateTime(TimeOnly.MinValue) > now.Date
-                ? from.Value.ToDateTime(TimeOnly.MinValue)
-                : now.Date;
-            var lastDay = firstDay.AddDays(days);
+            var (windowStart, windowEnd) = PlanningService.GetPlanningWindow(now);
+            var busy = await GetBusyIntervalsExceptAsync(appointment, windowStart, windowEnd);
 
-            var busy = await GetBusyIntervalsExceptAsync(appointment, firstDay, lastDay);
-
-            var slots = new List<AvailableSlotDTO>();
-            for (var day = firstDay; day < lastDay; day = day.AddDays(1))
-            {
-                foreach (var start in WorkingHours.StartTimes(day, duration))
-                {
-                    var end = start + duration;
-                    if (start > now && start != appointment.StartTime && !Overlaps(busy, start, end))
-                        slots.Add(new AvailableSlotDTO(start, end));
-                }
-            }
-
-            return slots;
+            return PlanningService.GetPossibleStartTimes(windowStart, windowEnd, duration)
+                .Where(start => start != appointment.StartTime && !Overlaps(busy, start, start + duration))
+                .Select(start => new AvailableSlotDTO(start, start + duration))
+                .ToList();
         }
-
-        /// <inheritdoc />
-        public Task<List<AvailableSlotDTO>> GetAvailableSlotsAsync(int appointmentId, int userId, UserRole role) =>
-            throw new NotImplementedException();
 
         /// <inheritdoc />
         public async Task<RescheduleAppointmentResultDTO> RescheduleAppointmentAsync(int appointmentId, int userId, UserRole role, DateTime newStart)
@@ -163,8 +141,11 @@ namespace Server.Services
                 throw new ArgumentException("Kies een tijdstip in de toekomst.");
             if (newStart == appointment.StartTime)
                 throw new ArgumentException("De afspraak staat al op dit tijdstip.");
-            if (!WorkingHours.IsBookable(newStart, duration))
-                throw new ArgumentException("Kies een tijdslot op een werkdag tussen 09:00 en 17:00, op een heel kwartier.");
+            var (windowStart, windowEnd) = PlanningService.GetPlanningWindow(now);
+            if (newStart.Minute % 15 != 0 || newStart.Second != 0
+                || !PlanningService.IsValidAppointmentTime(newStart, newEnd, windowStart, windowEnd))
+                throw new ArgumentException(
+                    "Kies een tijdslot vanaf morgen tot drie weken vooruit, op een werkdag tussen 09:00 en 17:00 en op een heel kwartier.");
 
             var busy = await GetBusyIntervalsExceptAsync(appointment, newStart, newEnd);
             if (Overlaps(busy, newStart, newEnd))
