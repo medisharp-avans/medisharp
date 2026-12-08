@@ -163,6 +163,8 @@ jobs:
           SMTP__PickupDirectory: bin/test-mails
           # The tests log in more often than the login rate limit (5 per minute) allows.
           RateLimit__Enabled: "false"
+          # No demo data from DevelopmentDataSeeder: the tests seed their own data.
+          Database__SeedDemoData: "false"
         run: |
           ASPNETCORE_ENVIRONMENT=Development dotnet run --project Server --no-build -c Release \
             --no-launch-profile --urls https://localhost:5071 > api.log 2>&1 &

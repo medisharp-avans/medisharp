@@ -292,7 +292,7 @@ onUnmounted(() => {
   treatmentController?.abort()
 })
 
-const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4 sm:p-6'
+const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:p-6'
 </script>
 
 <template>
@@ -326,9 +326,19 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
     <div
       v-if="saved"
       role="status"
-      class="rounded-xl border border-green-700 bg-green-50 p-5 text-green-900"
+      class="flex items-start gap-3 rounded-xl border border-green-700 bg-green-50 p-5 text-green-900"
     >
-      De verwijzing is opgeslagen met status Open.
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        class="mt-0.5 size-5 shrink-0"
+        aria-hidden="true"
+      >
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+      </svg>
+      <p class="font-medium">De verwijzing is opgeslagen met status Open.</p>
     </div>
     <form v-else class="space-y-6" autocomplete="off" @submit.prevent="saveReferral">
       <div
