@@ -203,6 +203,19 @@ namespace Server.Tests.Tests.Unit
         }
 
         [TestMethod]
+        [TestCategory("TC-AFS-04b_1_1")]
+        public async Task Reschedule_TimeInUtc_IsConvertedToDutchTime()
+        {
+            // 10:00 UTC is in januari 11:00 Nederlandse tijd, bijvoorbeeld als de client toISOString() gebruikt.
+            var utc = new DateTime(2027, 1, 19, 10, 0, 0, DateTimeKind.Utc);
+
+            var result = await _sut.RescheduleAppointmentAsync(7, EmployeeUserId, UserRole.Ziekenhuismedewerker, utc);
+
+            Assert.AreEqual(new DateTime(2027, 1, 19, 11, 0, 0), result.StartTime);
+            Assert.AreEqual(DateTimeKind.Unspecified, _appointment.StartTime.Kind);
+        }
+
+        [TestMethod]
         [TestCategory("TC-AFS-04b_1_3")]
         public async Task Reschedule_EndingExactlyAtFive_IsAllowed()
         {
