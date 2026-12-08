@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeAll } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import ConfirmDialog from '@/components/elements/ConfirmDialog.vue'
+import BaseButton from '@/components/elements/BaseButton.vue'
 
 // jsdom kent showModal() en close() van <dialog> niet; deze versies zetten alleen het open-attribuut.
 beforeAll(() => {
@@ -86,10 +87,22 @@ describe('ConfirmDialog', () => {
     wrapper.unmount()
   })
 
-  it('uses a red button for a dangerous action', () => {
+  it('uses the shared BaseButton for both buttons', () => {
+    const wrapper = mountDialog()
+
+    const buttons = wrapper.findAllComponents(BaseButton)
+    expect(buttons).toHaveLength(2)
+    expect(buttons.map((b) => b.props('variant'))).toEqual(['secondary', 'primary'])
+    wrapper.unmount()
+  })
+
+  it('uses the danger variant for a dangerous action', () => {
     const wrapper = mountDialog({ danger: true })
 
-    expect(wrapper.find('[data-testid="confirm-dialog-confirm"]').classes()).toContain('bg-red-700')
+    const confirm = wrapper
+      .findAllComponents(BaseButton)
+      .find((b) => b.attributes('data-testid') === 'confirm-dialog-confirm')
+    expect(confirm?.props('variant')).toBe('danger')
     wrapper.unmount()
   })
 })
