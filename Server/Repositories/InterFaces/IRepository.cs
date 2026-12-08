@@ -41,5 +41,22 @@
         /// Persists all pending changes made within the context to the underlying database asynchronously.
         /// </summary>
         Task SaveChangesAsync();
+
+        /// <summary>
+        /// Executes the specified asynchronous operation within a database transaction.
+        /// All changes are committed if the operation succeeds; otherwise, the transaction is rolled back.
+        /// </summary>
+        /// <param name="action">The asynchronous operation to execute within the transaction.</param>
+        Task ExecuteInTransactionAsync(Func<Task> action);
+
+        /// <summary>
+        /// Executes the specified asynchronous operation within a database transaction and returns its result.
+        /// All changes are committed if the operation succeeds; otherwise, the transaction is rolled back.
+        /// </summary>
+        /// <typeparam name="TResult">The type of the result returned by the operation.</typeparam>
+        /// <param name="action">The asynchronous operation to execute within the transaction.</param>
+        /// <returns>The result of the operation.</returns>
+        Task<TResult> ExecuteInTransactionAsync<TResult>(Func<Task<TResult>> action);
+
     }
 }

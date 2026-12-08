@@ -1,5 +1,6 @@
 ﻿using Server.Models;
 using Server.Models.DTO.Requests;
+using Server.Models.Enums;
 
 namespace Server.Repositories.InterFaces
 {
@@ -21,5 +22,14 @@ namespace Server.Repositories.InterFaces
         /// <returns>The newly created <see cref="Appointment"/> entity.</returns>
         /// <exception cref="Server.Exceptions.SlotUnavailableException">Thrown when the requested time slot was just taken by another appointment.</exception>
         Task<Appointment> CreateWithReferralAsync(CreateAppointmentDTO appointment, CreateReferralRequestDTO referral);
+
+        /// <summary>
+        /// Updates the status of an existing appointment.
+        /// </summary>
+        /// <param name="appointment">The appointment to update.</param>
+        /// <param name="status">The new status to assign to the appointment.</param>
+        /// <returns>The updated <see cref="Appointment"/> entity.</returns>
+        /// <exception cref="KeyNotFoundException">Thrown when the specified appointment does not exist.</exception>
+        Task<Appointment> UpdateStatus(Appointment appointment, AppointmentStatus status);
     }
 }

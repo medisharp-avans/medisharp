@@ -1,4 +1,5 @@
-﻿using Server.Models.Claims_and_invoices;
+﻿using Server.Models;
+using Server.Models.Claims_and_invoices;
 using Server.Models.DTO;
 using Server.Models.DTO.Common;
 using Server.Models.DTO.Responses;
@@ -31,13 +32,13 @@ namespace Server.Services
         /// <inheritdoc />
         public async Task<Claim> AddClaimLineAsync(int appointmentId)
         {
-            var appointment = await _repository.GetClaimableAppointmentAsync(appointmentId)
-                ?? throw new KeyNotFoundException($"Appointment {appointmentId} does not exist.");
+            var claimingAppointment = await _repository.GetClaimableAppointmentAsync(appointmentId)
+                ?? throw new KeyNotFoundException("Afspraak waarvoor u een claim wilt maken bestaat niet.");
 
-            var (policyNumber, amount) = GetClaimableDetails(appointment);
+            var (policyNumber, amount) = GetClaimableDetails(claimingAppointment);
 
             return await _repository.AddLineToOpenClaimAsync(
-                appointment.PatientId, policyNumber, appointment.Id, amount);
+                claimingAppointment.PatientId, policyNumber, claimingAppointment.Id, amount);
         }
 
         /// <summary>
@@ -47,19 +48,19 @@ namespace Server.Services
         private static (string PolicyNumber, decimal Amount) GetClaimableDetails(ClaimableAppointment appointment)
         {
             if (appointment.Status != AppointmentStatus.Voltooid)
-                throw new InvalidOperationException($"Appointment {appointment.Id} is not fulfilled.");
+                throw new InvalidOperationException($"Afspraak is nog niet voldaan.");
 
             if (!appointment.HasInsurance)
-                throw new InvalidOperationException($"The patient of appointment {appointment.Id} has no insurance, so there is nothing to claim.");
+                throw new InvalidOperationException($"The patiënt heeft geen verzekering.");
 
             if (string.IsNullOrWhiteSpace(appointment.PolicyNumber))
-                throw new InvalidOperationException($"The patient of appointment {appointment.Id} has no policy number.");
+                throw new InvalidOperationException($"The patiënt heeft geen policy nummer.");
 
             if (appointment.Amount is not { } amount)
-                throw new InvalidOperationException($"Appointment {appointment.Id} has no referral with a treatment, so there is no amount to claim.");
+                throw new InvalidOperationException($"De afspraak heeft geen verwijzing met een behandeling en/of daarbijhorende behandelingsbedrag.");
 
             if (amount <= 0)
-                throw new InvalidOperationException($"The treatment of appointment {appointment.Id} has no positive cost.");
+                throw new InvalidOperationException($"De afspraak heeft geen positieve prijs.");
 
             return (appointment.PolicyNumber, amount);
         }

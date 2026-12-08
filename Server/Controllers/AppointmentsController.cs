@@ -106,5 +106,48 @@ namespace Server.Controllers
                 return BadRequest(ex.Message);
             }
         }
+
+        /// <summary>
+        /// Updates the status of an existing appointment.
+        /// When an appointment is marked as completed, a claim line is automatically
+        /// created for the patient within the same database transaction.
+        /// </summary>
+        /// <param name="dto">The request containing the appointment ID and the new status.</param>
+        /// <returns>Ok with message, if the appointment status was successfully updated.</returns>
+        /// <response code="200">The appointment status was successfully updated and any required claim line was created.</response>
+        /// <response code="400">The request is invalid or the requested status change is not allowed.</response>
+        /// <response code="401">The authenticated user could not be identified.</response>
+        /// <response code="404">The specified appointment could not be found.</response>
+        /// <response code="409">The appointment has already been claimed.</response>
+        [HttpPut("status")]
+        public async Task<ActionResult> CreateClaimLine([FromBody] AppointmentUpdateStatusRequestDTO dto)
+        {
+            if (!User.TryGetUserId(out var userId))
+                return Unauthorized();
+
+            if (!ModelState.IsValid) return BadRequest(ModelState);
+
+            try
+            {
+                await service.UpdateAppointmentStatus(dto);
+                return Ok("De afspraak is succesvol opgeslagen en er is een claim voor gemaakt.");
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(ex.Message);
+            }
+            catch (AppointmentAlreadyClaimedException ex)
+            {
+                return Conflict(ex.Message);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
     }
 }

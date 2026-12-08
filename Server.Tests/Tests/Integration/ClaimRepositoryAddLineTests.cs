@@ -198,5 +198,32 @@ namespace Server.Tests.Tests.Integration
 
             Assert.AreEqual(linesBefore, await DbContext.ClaimLines.CountAsync(TestContext.CancellationToken));
         }
+
+        [TestMethod]
+        public async Task AddLineToOpenClaimAsync_InvalidPatientId_ThrowsDbUpdateException()
+        {
+            var appointment = await AddAppointmentAsync(
+                (await ClaimByPolicyAsync("POLIS-BBB")).PatientId,
+                AppointmentStatus.Voltooid,
+                80m);
+
+            var claimsBefore = await DbContext.Claims.CountAsync(TestContext.CancellationToken);
+            var linesBefore = await DbContext.ClaimLines.CountAsync(TestContext.CancellationToken);
+
+            await Assert.ThrowsExactlyAsync<DbUpdateException>(
+                () => _sut.AddLineToOpenClaimAsync(
+                    -1,
+                    PolicyNumber,
+                    appointment.Id,
+                    80m));
+
+            Assert.AreEqual(
+                claimsBefore,
+                await DbContext.Claims.CountAsync(TestContext.CancellationToken));
+
+            Assert.AreEqual(
+                linesBefore,
+                await DbContext.ClaimLines.CountAsync(TestContext.CancellationToken));
+        }
     }
 }

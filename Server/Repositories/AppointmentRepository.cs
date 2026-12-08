@@ -59,7 +59,7 @@ namespace Server.Repositories
                 StartTime = appointmentDto.StartTime,
                 EndTime = appointmentDto.EndTime,
                 Status = AppointmentStatus.Ingepland,
-                Referral = referral
+                Referral = referral,
             };
 
             _context.Appointments.Add(appointment);
@@ -72,6 +72,22 @@ namespace Server.Repositories
             {
                 throw new SlotUnavailableException("Dit tijdslot is niet meer beschikbaar.", ex);
             }
+
+            return appointment;
+        }
+
+        /// <inheritdoc />
+        public async Task<Appointment> UpdateStatus(Appointment appointment, AppointmentStatus status)
+        {
+
+            appointment.Status = status;
+
+            if(appointment.ReferralId != null)
+            {
+                appointment.Referral!.Status = "Gesloten";
+            }
+
+            await _context.SaveChangesAsync();
 
             return appointment;
         }

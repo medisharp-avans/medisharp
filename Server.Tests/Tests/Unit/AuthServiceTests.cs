@@ -76,6 +76,16 @@ namespace Server.Tests.Tests.Unit
                 return Task.CompletedTask;
             }
 
+            public async Task ExecuteInTransactionAsync(Func<Task> action)
+            {
+                await action();
+            }
+
+            public async Task<TResult> ExecuteInTransactionAsync<TResult>(Func<Task<TResult>> action)
+            {
+                return await action();
+            }
+
             public void Delete(RefreshToken entity) => Tokens.Remove(entity);
             public Task<RefreshToken?> GetByIdAsync(int id) => Task.FromResult(Tokens.FirstOrDefault(t => t.Id == id));
             public Task<List<RefreshToken>> GetAllAsync() => Task.FromResult(Tokens.ToList());

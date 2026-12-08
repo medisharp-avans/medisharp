@@ -189,5 +189,24 @@ namespace Server.Tests.Tests.Unit
 
             await Assert.ThrowsExactlyAsync<AppointmentAlreadyClaimedException>(() => _sut.AddClaimLineAsync(AppointmentId));
         }
+
+        [TestMethod]
+        public async Task AddClaimLineAsync_RepositoryFails_ThrowsException()
+        {
+            SetupAppointment(Claimable());
+
+            _repositoryMock
+                .Setup(r => r.AddLineToOpenClaimAsync(
+                    PatientId,
+                    "POLIS-TEST",
+                    AppointmentId,
+                    80m))
+                .ThrowsAsync(new InvalidOperationException("Databasefout"));
+
+            var exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(
+                () => _sut.AddClaimLineAsync(AppointmentId));
+
+            Assert.AreEqual("Databasefout", exception.Message);
+        }
     }
 }

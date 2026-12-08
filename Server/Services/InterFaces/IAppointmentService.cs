@@ -1,4 +1,5 @@
 ﻿
+using Server.Exceptions;
 using Server.Models;
 using Server.Models.DTO.Requests;
 
@@ -29,5 +30,14 @@ namespace Server.Services.InterFaces
         /// <param name="dto">The request containing the patient, specialist, appointment time and referral details.</param>
         /// <returns>The newly created <see cref="Appointment"/> entity.</returns>
         Task<Appointment> CreateManualAppointment(CreateAppointmentWithReferralRequestDTO dto);
+
+        /// <summary>
+        /// Updates the status of an existing appointment.
+        /// </summary>
+        /// <param name="dto">The request containing the appointment ID and the new status.</param>
+        /// <exception cref="KeyNotFoundException">Thrown when the specified appointment does not exist.</exception>
+        /// <exception cref="InvalidOperationException">Thrown when the requested status change is not allowed.</exception>
+        /// <exception cref="AppointmentAlreadyClaimedException">Thrown when the appointment has already been claimed.</exception>
+        Task UpdateAppointmentStatus(AppointmentUpdateStatusRequestDTO dto);
     }
 }

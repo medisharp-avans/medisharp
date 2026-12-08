@@ -115,12 +115,12 @@ namespace Server.Repositories
             _context.Appointments.AsNoTracking()
                 .Where(a => a.Id == appointmentId)
                 .Select(a => new ClaimableAppointment(
-                    a.Id,
-                    a.PatientId,
-                    a.Patient.HasInsurance,
-                    a.Patient.PolicyNumber,
-                    a.Status,
-                    a.Referral != null ? a.Referral.TreatmentCodeDetails.Cost : (decimal?)null))
+                    Id: a.Id,
+                    PatientId: a.PatientId,
+                    HasInsurance: a.Patient.HasInsurance,
+                    PolicyNumber: a.Patient.PolicyNumber,
+                    Status: a.Status,
+                    Amount: a.Referral != null ? a.Referral.TreatmentCodeDetails.Cost : (decimal?)null))
                 .FirstOrDefaultAsync();
 
         /// <inheritdoc />
@@ -132,24 +132,32 @@ namespace Server.Repositories
                 {
                     return await TryAddLineAsync(patientId, policyNumber, appointmentId, amount);
                 }
-                catch (DbUpdateException) // also covers DbUpdateConcurrencyException
+                catch (DbUpdateException) 
                 {
-                    // Forget everything of the failed attempt, so the next one starts from the database state.
                     _context.ChangeTracker.Clear();
 
-                    // The unique index on AppointmentId fired: retrying cannot help.
                     if (await IsAppointmentClaimedAsync(appointmentId))
                         throw new AppointmentAlreadyClaimedException(appointmentId);
 
-                    // Otherwise another request created or changed the open claim: try again, then give up.
                     if (attempt == MaxAddLineAttempts) throw;
                 }
             }
         }
 
+        /// <summary>
+        /// Attempts to add a claim line to an existing open claim or creates a new open claim if none exists.
+        /// Retries the operation if a database update fails due to a concurrent modification.
+        /// Checks whether the appointment has already been claimed before retrying.
+        /// </summary>
+        /// <param name="patientId">The ID of the patient the claim belongs to.</param>
+        /// <param name="policyNumber">The insurance policy number associated with the claim.</param>
+        /// <param name="appointmentId">The ID of the appointment to add to the claim.</param>
+        /// <param name="amount">The amount to submit for the appointment.</param>
+        /// <returns>The claim containing the newly added claim line.</returns>
+        /// <exception cref="AppointmentAlreadyClaimedException">Thrown when the appointment has already been claimed.</exception>
+        /// <exception cref="DbUpdateException">Thrown when the database update fails after all retry attempts.</exception>
         private async Task<Claim> TryAddLineAsync(int patientId, string policyNumber, int appointmentId, decimal amount)
         {
-            // Only a claim that is still waiting for review is open; reviewed claims stay untouched.
             var claim = await _context.Claims
                 .FirstOrDefaultAsync(c => c.PatientId == patientId && c.Status == ClaimStatus.ToReview);
 
@@ -159,10 +167,8 @@ namespace Server.Repositories
                 _context.Claims.Add(claim);
             }
 
-            // A fresh line per attempt, so no half-attached state survives a failed save.
             claim.ClaimLines.Add(new ClaimLine { AppointmentId = appointmentId, SubmittedAmount = amount });
 
-            // Touching the claim makes the UPDATE check RowVersion: a review in between causes a concurrency error.
             claim.LastModifiedAt = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();

@@ -1,6 +1,8 @@
-﻿using Server.Exceptions;
+﻿using Microsoft.EntityFrameworkCore;
+using Server.Exceptions;
 using Server.Models;
 using Server.Models.DTO.Requests;
+using Server.Models.Enums;
 using Server.Repositories.InterFaces;
 using Server.Services.InterFaces;
 
@@ -15,6 +17,7 @@ namespace Server.Services
         private readonly IPlanningRepository _planningRepository;
         private readonly IPlanningService _planningService;
         private readonly ICalculateService _calculateService;
+        private readonly IClaimService _claimService;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="AppointmentService"/> class.
@@ -23,16 +26,19 @@ namespace Server.Services
         /// <param name="planningService">The service responsible for finding an available specialist and time slot.</param>
         /// <param name="planningRepository">The repository used to retrieve patients and check specialist availability.</param>
         /// <param name="calculateService">The service used to calculate appointment end times.</param>
+        /// <param name="claimsService">The service used to administrate the claims flow</param>
         public AppointmentService(
             IAppointmentRepository repository,
             IPlanningService planningService,
             IPlanningRepository planningRepository,
-            ICalculateService calculateService)
+            ICalculateService calculateService,
+            IClaimService claimsService)
         {
             _repository = repository;
             _planningService = planningService;
             _planningRepository = planningRepository;
             _calculateService = calculateService;
+            _claimService = claimsService;
         }
 
         /// <inheritdoc />
@@ -117,6 +123,29 @@ namespace Server.Services
         public async Task<Specialist?> GetSpecialistByUserIdAsync(int userId)
         {
             return await _planningRepository.GetSpecialistAsync(userId);
+        }
+
+        /// <inheritdoc />
+        public async Task UpdateAppointmentStatus(AppointmentUpdateStatusRequestDTO dto)
+        {
+            var exiAppointment = await _repository.GetByIdAsync(dto.AppointmentId);
+
+            if (exiAppointment == null)
+                throw new KeyNotFoundException("De afspraak die u probeert aan te passen, bestaat niet");
+
+            if (exiAppointment.Status == AppointmentStatus.Voltooid ||
+                exiAppointment.Status == AppointmentStatus.Geannuleerd)
+                throw new InvalidOperationException(message: "Het is niet toegestaan een Voltooide of geannuleerde status aan te passen.");
+
+            await _repository.ExecuteInTransactionAsync(async () =>
+            {
+                var appointment = await _repository.UpdateStatus(exiAppointment, dto.Status);
+
+                if (appointment.Status == AppointmentStatus.Voltooid)
+                {
+                    await _claimService.AddClaimLineAsync(appointment.Id);
+                }
+            });
         }
     }
 }
