@@ -1,5 +1,3 @@
-using System.Security.Claims;
-
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Server.Exceptions;
@@ -212,10 +210,8 @@ namespace Server.Controllers
             }
         }
 
-        /// <summary>Roles that may reschedule: hospital employees and specialists (their own appointments).</summary>
         private const string RescheduleRoles = nameof(UserRole.Specialist) + "," + nameof(UserRole.Ziekenhuismedewerker);
 
-        /// <summary>Roles that work with the appointments overview: patients, specialists and hospital employees (not GPs).</summary>
         private const string AppointmentRoles =
             nameof(UserRole.Patient) + "," + nameof(UserRole.Specialist) + "," + nameof(UserRole.Ziekenhuismedewerker);
 

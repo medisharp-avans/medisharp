@@ -9,7 +9,8 @@ using Server.Services.InterFaces;
 namespace Server.Services
 {
     /// <summary>
-    /// Provides business logic for creating appointments and retrieving specialist information.
+    /// Business logic for appointments: planning them automatically or manually (AFS-03, AFS-07),
+    /// the appointments overview, cancelling (AFS-04a) and rescheduling (AFS-04b).
     /// </summary>
     public class AppointmentService : IAppointmentService
     {
