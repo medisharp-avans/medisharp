@@ -5,6 +5,7 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Server.Configuration;
 using Server.Data;
+using Server.Exceptions;
 using Server.Repositories;
 using Server.Services;
 using System.Reflection;
@@ -157,6 +158,10 @@ namespace Server
                 });
             });
 
+            // One place that turns service exceptions into HTTP answers for all controllers (see ApiExceptionHandler).
+            builder.Services.AddProblemDetails();
+            builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+
             var app = builder.Build();
 
             // Apply pending EF Core migrations on startup (replaces Database/index.sql and db-init).
@@ -167,6 +172,7 @@ namespace Server
             }
 
             app.UseForwardedHeaders();
+            app.UseExceptionHandler();
 
             // Configure the HTTP request pipeline.
             // Swagger in Development and Staging (acceptance), not in Production.

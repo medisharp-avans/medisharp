@@ -70,22 +70,8 @@ namespace Server.Controllers.Claims
             if (!User.TryGetUserId(out var userId))
                 return Unauthorized();
 
-            try
-            {
-                return Ok(await _service.SubmitBatchAsync(request.ClaimIds, userId));
-            }
-            catch (ArgumentException ex)
-            {
-                return Problem(statusCode: StatusCodes.Status400BadRequest, title: "Ongeldige selectie", detail: ex.Message);
-            }
-            catch (KeyNotFoundException ex)
-            {
-                return Problem(statusCode: StatusCodes.Status404NotFound, title: "Declaratie niet gevonden", detail: ex.Message);
-            }
-            catch (InvalidOperationException ex)
-            {
-                return Problem(statusCode: StatusCodes.Status409Conflict, title: "Indienen niet mogelijk", detail: ex.Message);
-            }
+            // ArgumentException (400), KeyNotFoundException (404) and InvalidOperationException (409) are handled by ApiExceptionHandler.
+            return Ok(await _service.SubmitBatchAsync(request.ClaimIds, userId));
         }
     }
 }
