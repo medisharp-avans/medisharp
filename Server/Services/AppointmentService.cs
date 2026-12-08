@@ -147,6 +147,10 @@ namespace Server.Services
         }
 
         /// <inheritdoc />
+        public Task<List<AvailableSlotDTO>> GetAvailableSlotsAsync(int appointmentId, int userId, UserRole role) =>
+            throw new NotImplementedException();
+
+        /// <inheritdoc />
         public async Task<RescheduleAppointmentResultDTO> RescheduleAppointmentAsync(int appointmentId, int userId, UserRole role, DateTime newStart)
         {
             var (appointment, now) = await GetAppointmentToRescheduleAsync(appointmentId, userId, role);

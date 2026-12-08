@@ -13,6 +13,7 @@ namespace Server.Tests.Tests.Unit
     /// Unit tests for rescheduling appointments (AFS-04b).
     /// The clock is fixed on Monday 11 January 2027 12:00 (Dutch time). The appointment is on
     /// Tuesday 12 January 10:00–11:00 with specialist 2; working hours are Monday to Friday 09:00–17:00.
+    /// The planning window is the same as for planning (AFS-07): from tomorrow (12 January) until three weeks later (2 February).
     /// </summary>
     [TestClass]
     public class AppointmentRescheduleServiceTests : TestBase
@@ -170,6 +171,8 @@ namespace Server.Tests.Tests.Unit
         [TestMethod]
         [TestCategory("TC-AFS-04b_1_3")]
         [DataRow("2027-01-11T11:00:00", DisplayName = "In het verleden")]
+        [DataRow("2027-01-11T15:00:00", DisplayName = "Later vandaag")]
+        [DataRow("2027-02-02T10:00:00", DisplayName = "Meer dan drie weken vooruit")]
         [DataRow("2027-01-12T10:00:00", DisplayName = "Hetzelfde tijdstip")]
         [DataRow("2027-01-16T10:00:00", DisplayName = "Zaterdag")]
         [DataRow("2027-01-19T08:45:00", DisplayName = "Voor 09:00")]
@@ -229,18 +232,27 @@ namespace Server.Tests.Tests.Unit
 
         [TestMethod]
         [TestCategory("TC-AFS-04b_1_3")]
-        public async Task GetAvailableSlots_OnlyFutureWorkingHourSlotsWithTheSameDuration()
+        public async Task GetAvailableSlots_OnlyWorkingHourSlotsWithTheSameDuration()
         {
-            var slots = await _sut.GetAvailableSlotsAsync(7, EmployeeUserId, UserRole.Ziekenhuismedewerker, null, 7);
+            var slots = await _sut.GetAvailableSlotsAsync(7, EmployeeUserId, UserRole.Ziekenhuismedewerker);
 
             Assert.IsNotEmpty(slots);
-            Assert.IsTrue(slots.All(s => s.StartTime > Now), "Geen tijdsloten in het verleden.");
             Assert.IsTrue(slots.All(s => s.EndTime - s.StartTime == TimeSpan.FromHours(1)), "De duur blijft gelijk.");
             Assert.IsTrue(slots.All(s => s.StartTime.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday)));
             Assert.IsTrue(slots.All(s => s.StartTime.TimeOfDay >= TimeSpan.FromHours(9) && s.EndTime.TimeOfDay <= TimeSpan.FromHours(17)));
             Assert.IsTrue(slots.All(s => s.StartTime.Minute % 15 == 0));
-            // Vandaag na 12:00 is de eerste vrije starttijd 12:15 (12:00 is "nu").
-            Assert.AreEqual(new DateTime(2027, 1, 11, 12, 15, 0), slots[0].StartTime);
+        }
+
+        [TestMethod]
+        [TestCategory("TC-AFS-04b_1_3")]
+        public async Task GetAvailableSlots_FromTomorrowUntilThreeWeeksAhead()
+        {
+            // Zelfde termijn als het plannen (interview 2: ongeveer drie weken), en niet meer 60 dagen.
+            var slots = await _sut.GetAvailableSlotsAsync(7, EmployeeUserId, UserRole.Ziekenhuismedewerker);
+
+            Assert.AreEqual(new DateTime(2027, 1, 12, 9, 0, 0), slots[0].StartTime, "Het eerste tijdslot is morgen om 09:00.");
+            Assert.AreEqual(new DateTime(2027, 2, 1, 16, 0, 0), slots[^1].StartTime, "Het laatste tijdslot valt binnen drie weken.");
+            Assert.IsFalse(slots.Any(s => s.StartTime.Date == Now.Date), "Geen tijdsloten meer vandaag.");
         }
 
         [TestMethod]
@@ -249,7 +261,7 @@ namespace Server.Tests.Tests.Unit
         {
             _busy.Add((NewStart, NewStart.AddHours(1)));
 
-            var slots = await _sut.GetAvailableSlotsAsync(7, EmployeeUserId, UserRole.Ziekenhuismedewerker, null, 14);
+            var slots = await _sut.GetAvailableSlotsAsync(7, EmployeeUserId, UserRole.Ziekenhuismedewerker);
 
             Assert.IsFalse(slots.Any(s => s.StartTime == CurrentStart), "Het huidige tijdstip is geen nieuw tijdslot.");
             Assert.IsFalse(slots.Any(s => s.StartTime < NewStart.AddHours(1) && s.EndTime > NewStart), "Bezette tijd wordt aangeboden.");
@@ -259,18 +271,9 @@ namespace Server.Tests.Tests.Unit
         [TestMethod]
         public async Task GetAvailableSlots_AsksOnlyForTheBusyTimesOfTheSameSpecialist()
         {
-            await _sut.GetAvailableSlotsAsync(7, EmployeeUserId, UserRole.Ziekenhuismedewerker, null, 7);
+            await _sut.GetAvailableSlotsAsync(7, EmployeeUserId, UserRole.Ziekenhuismedewerker);
 
             _planningRepositoryMock.Verify(r => r.GetBusyIntervalsAsync(It.Is<int>(id => id != SpecialistId), It.IsAny<DateTime>(), It.IsAny<DateTime>()), Times.Never);
-        }
-
-        [TestMethod]
-        [DataRow(0)]
-        [DataRow(61)]
-        public async Task GetAvailableSlots_InvalidNumberOfDays_IsRejected(int days)
-        {
-            await Assert.ThrowsExactlyAsync<ArgumentException>(() =>
-                _sut.GetAvailableSlotsAsync(7, EmployeeUserId, UserRole.Ziekenhuismedewerker, null, days));
         }
 
         [TestMethod]
@@ -278,7 +281,7 @@ namespace Server.Tests.Tests.Unit
         public async Task GetAvailableSlots_AsPatient_IsForbidden()
         {
             await Assert.ThrowsExactlyAsync<UnauthorizedAccessException>(() =>
-                _sut.GetAvailableSlotsAsync(7, PatientUserId, UserRole.Patient, null, 7));
+                _sut.GetAvailableSlotsAsync(7, PatientUserId, UserRole.Patient));
         }
 
         [TestMethod]
@@ -288,15 +291,7 @@ namespace Server.Tests.Tests.Unit
             _appointment.Status = AppointmentStatus.Geannuleerd;
 
             await Assert.ThrowsExactlyAsync<AppointmentNotChangeableException>(() =>
-                _sut.GetAvailableSlotsAsync(7, EmployeeUserId, UserRole.Ziekenhuismedewerker, null, 7));
-        }
-
-        [TestMethod]
-        public async Task GetAvailableSlots_FromDateInThePast_StartsToday()
-        {
-            var slots = await _sut.GetAvailableSlotsAsync(7, EmployeeUserId, UserRole.Ziekenhuismedewerker, new DateOnly(2026, 12, 1), 2);
-
-            Assert.IsTrue(slots.All(s => s.StartTime > Now));
+                _sut.GetAvailableSlotsAsync(7, EmployeeUserId, UserRole.Ziekenhuismedewerker));
         }
 
         #endregion

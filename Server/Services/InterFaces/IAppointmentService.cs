@@ -79,6 +79,9 @@ namespace Server.Services.InterFaces
         /// <exception cref="ArgumentException">The number of days is not between 1 and 60.</exception>
         Task<List<AvailableSlotDTO>> GetAvailableSlotsAsync(int appointmentId, int userId, UserRole role, DateOnly? from, int days);
 
+        /// <summary>The free time slots in the planning window (from tomorrow until three weeks later).</summary>
+        Task<List<AvailableSlotDTO>> GetAvailableSlotsAsync(int appointmentId, int userId, UserRole role);
+
         /// <summary>
         /// Moves an appointment to another free time slot of the same specialist (AFS-04b). The duration stays the same
         /// and the old time slot becomes free. When the new slot was taken in the meantime, the original appointment stays unchanged.
