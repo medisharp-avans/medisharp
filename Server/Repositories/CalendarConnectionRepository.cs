@@ -6,13 +6,8 @@ using Server.Repositories.InterFaces;
 
 namespace Server.Repositories
 {
-    public class CalendarConnectionRepository : Repository<Specialist>, ICalendarConnectionRepository
+    public class CalendarConnectionRepository(AppDbContext context) : Repository<Specialist(context), ICalendarConnectionRepository
     {
-        public CalendarConnectionRepository(AppDbContext context)
-            : base(context)
-        {
-        }
-
         /// <inheritdoc />
         public async Task<Specialist?> GetConnectionUser(int userId)
         {
