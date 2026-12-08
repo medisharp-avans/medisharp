@@ -20,5 +20,19 @@ namespace Server.Services.InterFaces
 
         /// <summary>Counts all claims that still need to be reviewed.</summary>
         Task<int> CountToReviewAsync();
+
+        /// <summary>
+        /// Submits the selected claims to the insurer as one batch (DEC-01). Every line is sent with the fixed price
+        /// of its treatment code. The whole batch is refused, and nothing changes, when one of the claims cannot be sent.
+        /// </summary>
+        /// <param name="claimIds">The selected claims.</param>
+        /// <param name="sentByUserId">The logged-in hospital employee (User.Id) who sends the batch.</param>
+        /// <returns>The new batch and exactly what was sent to the insurer.</returns>
+        /// <exception cref="ArgumentException">No claims were selected.</exception>
+        /// <exception cref="KeyNotFoundException">A selected claim does not exist.</exception>
+        /// <exception cref="InvalidOperationException">
+        /// A selected claim is not ReadyToSend, was already submitted or has no lines.
+        /// </exception>
+        Task<ClaimBatchResultDTO> SubmitBatchAsync(IReadOnlyCollection<int> claimIds, int sentByUserId);
     }
 }

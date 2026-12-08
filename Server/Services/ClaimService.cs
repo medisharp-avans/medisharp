@@ -24,5 +24,10 @@ namespace Server.Services
 
         /// <inheritdoc />
         public Task<int> CountToReviewAsync() => _repository.CountToReviewAsync();
+
+        /// <inheritdoc />
+        // TDD (red): the tests in ClaimSubmissionTests describe this method; it is not built yet.
+        public Task<ClaimBatchResultDTO> SubmitBatchAsync(IReadOnlyCollection<int> claimIds, int sentByUserId) =>
+            throw new NotImplementedException("DEC-01: submitting claims is not built yet (see ClaimSubmissionTests).");
     }
 }

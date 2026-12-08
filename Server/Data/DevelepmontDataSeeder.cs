@@ -12,6 +12,7 @@ namespace Server.Data;
 ///
 /// Seeded data (all fictitious):
 ///  - 1 GP (huisarts), 2 specialists (Cardiologie, Dermatologie), 2 patients, 1 hospital employee
+///    (Ziekenhuismedewerker) and 1 administration employee (Administratiemedewerker) who reviews claims
 ///  - 3 treatment codes (DEV-CONSULT, DEV-FOLLOWUP, DEV-CHECK)
 ///  - 2 referrals: #1 already planned (Ingepland, with an appointment), #2 still Open (to plan)
 ///  - 1 appointment for referral #1 on the next workday at 09:00
@@ -57,8 +58,9 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         var patient1User = CreateUser("patient-1", UserRole.Patient, 4, "Emma", "Testpersoon");
         var patient2User = CreateUser("patient-2", UserRole.Patient, 5, "Daan", "Testpersoon");
         var staffUser = CreateUser("medewerker", UserRole.Ziekenhuismedewerker, 6, "Sanne", "Medewerker");
+        var administrationUser = CreateUser("administratie", UserRole.Administratiemedewerker, 7, "Anna", "Administratie");
 
-        db.Users.AddRange(gpUser, specialist1User, specialist2User, patient1User, patient2User, staffUser);
+        db.Users.AddRange(gpUser, specialist1User, specialist2User, patient1User, patient2User, staffUser, administrationUser);
         await db.SaveChangesAsync(cancellationToken);
 
         // ----- General practitioner and specialists -----
@@ -70,7 +72,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         db.Specialists.AddRange(specialist1, specialist2);
 
         // ----- Hospital employee who reviews claims -----
-        var staff = new HospitalEmployee { UserId = staffUser.Id, Department = "Administratie" };
+        var staff = new HospitalEmployee { UserId = administrationUser.Id, Department = "Administratie" };
         db.HospitalEmployees.Add(staff);
         await db.SaveChangesAsync(cancellationToken);
 
