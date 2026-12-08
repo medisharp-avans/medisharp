@@ -19,11 +19,11 @@ namespace Server.Repositories
             repositories.AddScoped<ITreatmentCodeRepository, TreatmentCodeRepository>();
             repositories.AddScoped<IAppointmentRepository, AppointmentRepository>();
             repositories.AddScoped<IPlanningRepository, PlanningRepository>();
+            repositories.AddScoped<IClaimRepository, ClaimRepository>();
             repositories.AddScoped<ICalendarEventRepository, CalendarEventRepository>();
             repositories.AddScoped<ICalendarConnectionRepository, CalendarConnectionRepository>();
             repositories.AddScoped<IUserRepository, UserRepository>();
             repositories.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
-            repositories.AddScoped<IClaimRepository, ClaimRepository>();
             return repositories;
         }
     }

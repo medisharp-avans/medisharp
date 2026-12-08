@@ -41,12 +41,12 @@ namespace Server.Services
             services.AddScoped<IAgendaService, CalendarSyncService>();
             services.AddScoped<IAppointmentService, AppointmentService>();
             services.AddScoped<IPlanningService, PlanningService>();
+            services.AddScoped<IClaimService, ClaimService>();
 
             services.AddMemoryCache();
             services.AddScoped<IEmailService, EmailService>();
             services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
             services.AddScoped<IAuthService, AuthService>();
-            services.AddScoped<IClaimService, ClaimService>();
             return services;
         }
     }

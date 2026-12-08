@@ -15,7 +15,7 @@ let lastParams: MaybeRefOrGetter<Record<string, unknown>> = () => ({})
 vi.mock('@/composables/api/useFetch', () => ({
   useFetch: (url: string, params: MaybeRefOrGetter<Record<string, unknown>> = () => ({})) => {
     const refetch = vi.fn<() => Promise<void>>()
-    if (url === 'api/Claims/to-review-count') {
+    if (url === 'Claims/to-review-count') {
       return { data: toReviewCount, loading: ref(false), error: ref(null), refetch }
     }
     lastParams = params

@@ -16,7 +16,6 @@ namespace Server.Data;
 ///  - 3 treatment codes (DEV-CONSULT, DEV-FOLLOWUP, DEV-CHECK)
 ///  - 2 referrals: #1 already planned (Ingepland, with an appointment), #2 still Open (to plan)
 ///  - 1 appointment for referral #1 on the next workday at 09:00
-///  - availability 08:00-17:00 for both specialists on the next 10 workdays
 ///  - 5 completed appointments in the past for patient #1, claimed in 4 claims
 ///    (2x ToReview, 1x ReadyToSend, 1x Processed) for the claims overview (DEC-01)
 /// </summary>
@@ -266,7 +265,6 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         AppDbContext db,
         string tableName,
         CancellationToken cancellationToken) =>
-#pragma warning disable EF1002 // A table name cannot be a SQL parameter; tableName is always one of our own constants.
         db.Database.ExecuteSqlRawAsync($@"
             IF NOT EXISTS (SELECT 1 FROM [dbo].[{tableName}])
                AND EXISTS (SELECT 1 FROM sys.identity_columns
@@ -330,7 +328,8 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         Description = description,
         Specialism = specialism,
         DurationInQuarters = durationInQuarters,
-        Cost = cost
+        Cost = cost,
+        IsActive = true
     };
 
     /// <summary>A regular referral to the preferred specialist, for that specialist's specialism.</summary>
@@ -350,7 +349,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         PreferredSpecialistId = preferredSpecialist.Id,
         Reason = reason,
         Questionnaire = questionnaire,
-        Urgency = ReferralUrgency.Urgent,
+        Urgency = ReferralUrgency.Regulier,
         TreatmentCode = treatmentCode.Code,
         Status = status,
         CreatedAt = DateTime.UtcNow.AddDays(-daysAgo)

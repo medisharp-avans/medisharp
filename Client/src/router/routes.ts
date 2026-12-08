@@ -33,6 +33,7 @@ const routes: RouteRecordRaw[] = [
     name: 'NewAppointmentSpecialist',
     component: () => import('@/views/appointments/AppointmentsFormSpecialist.vue'),
     meta: {
+      title: 'Eigen afspraak maken',
       requiresAuth: true,
       roles: ['Specialist'],
     },
