@@ -2,6 +2,8 @@
 // Shows a short explanation above the content on hover and keyboard focus, for example why a
 // button is disabled. A disabled button cannot get focus itself, so the wrapper takes focus
 // while there is a text. Without a text, only the content is shown.
+// On small screens the content usually sits on the left (buttons wrap to a new line), so the tooltip
+// opens to the right there and to the left from sm up, which keeps it inside the screen.
 const props = defineProps<{
   /** Text of the tooltip; empty or null shows no tooltip. */
   text?: string | null
@@ -21,7 +23,7 @@ const props = defineProps<{
       v-if="props.text"
       :id="props.id"
       role="tooltip"
-      class="pointer-events-none absolute right-0 bottom-full z-10 mb-2 w-max max-w-72 rounded-xl border border-gray-200 bg-white px-3 py-2 text-left text-sm text-gray-900 opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+      class="pointer-events-none absolute left-0 sm:left-auto sm:right-0 bottom-full z-10 mb-2 w-max max-w-[min(18rem,calc(100vw-2rem))] rounded-xl border border-gray-200 bg-white px-3 py-2 text-left text-sm text-gray-900 opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
       data-testid="tooltip"
     >
       {{ props.text }}

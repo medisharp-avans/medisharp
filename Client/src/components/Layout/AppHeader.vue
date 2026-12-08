@@ -4,7 +4,13 @@ import IconLogo from '@/components/icons/IconLogo.vue'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { HugeiconsIcon } from '@hugeicons/vue'
-import { Cancel01Icon, Logout01Icon, Menu01Icon, UserCircleIcon, UserIcon } from '@hugeicons/core-free-icons'
+import {
+  Cancel01Icon,
+  Logout01Icon,
+  Menu01Icon,
+  UserCircleIcon,
+  UserIcon,
+} from '@hugeicons/core-free-icons'
 import { useAuthStore } from '@/stores/auth'
 import { getEnvironmentLabel } from '@/composables/useEnvironmentLabel'
 import { useMobileNavigation } from '@/composables/general/useMobileNavigation'
