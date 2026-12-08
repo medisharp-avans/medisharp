@@ -8,8 +8,7 @@ namespace Server.Repositories.InterFaces
     {
         Task<int?> FindGeneralPractitionerIdAsync(int userId, CancellationToken cancellationToken);
         Task AddIntakeAsync(Patient submittedPatient, Referral referral, CancellationToken cancellationToken);
-        Task<IReadOnlyList<ReferralPatientDTO>> FindPatientsByLastNameAsync(
-            string lastName, int offset, CancellationToken cancellationToken);
+        Task<ReferralPatientSearchDTO> FindPatientsByNameAsync(string name, CancellationToken cancellationToken);
         Task<IReadOnlyList<ReferralListItemDTO>> GetOpenPageAsync(
             int page, int? ownerUserId, CancellationToken cancellationToken);
         Task<ReferralOptionsDTO> GetOptionsAsync(CancellationToken cancellationToken);

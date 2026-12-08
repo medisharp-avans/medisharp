@@ -69,13 +69,13 @@ namespace Server.Models.DTO.Requests
         [EnumDataType(typeof(ReferralUrgency), ErrorMessage = "Kies een geldige urgentie")]
         public ReferralUrgency? Urgency { get; set; }
 
-        /// <summary>Checks the BSN and the combined length of the name.</summary>
+        /// <summary>Checks the BSN, supported urgency and combined length of the name.</summary>
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
             if (Bsn is not { Length: 9 } || !Bsn.All(char.IsAsciiDigit))
                 yield return new ValidationResult("Vul een BSN van 9 cijfers in", [nameof(Bsn)]);
 
-            if (Urgency is not null && Urgency != ReferralUrgency.Regulier)
+            if (Urgency is not null and not (ReferralUrgency.Regulier or ReferralUrgency.Urgent))
                 yield return new ValidationResult("Kies een geldige urgentie", [nameof(Urgency)]);
 
             if (FormatPatientName().Length > 200)

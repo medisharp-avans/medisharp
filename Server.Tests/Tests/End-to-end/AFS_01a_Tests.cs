@@ -15,15 +15,18 @@ public class AFS_01a_Tests : EndToEndTestBase
     protected override Func<DbContext, Task> GetTestDataInitializer() => new BaseTestDataInitializer().SeedAsync;
 
     [TestMethod, TestCategory("TC-AFS-01a_1_1")]
-    public async Task GpCanCreateAnOpenReferral()
+    [DataRow(ReferralUrgency.Regulier)]
+    [DataRow(ReferralUrgency.Urgent)]
+    public async Task GpCanCreateAnOpenReferral(ReferralUrgency urgency)
     {
         var page = OpenForm();
-        page.Fill(ReferralTestData.Valid() with { PatientPhoneNumber = null });
+        page.Fill(ReferralTestData.Valid() with { PatientPhoneNumber = null, Urgency = urgency });
         page.Submit();
         page.WaitForConfirmation();
 
         var referral = await FindCreatedReferralAsync();
         Assert.AreEqual("Open", referral.Status);
+        Assert.AreEqual(urgency, referral.Urgency);
         Assert.IsNull(referral.Patient.PhoneNumber);
         Assert.IsFalse(await DbContext.Appointments.AnyAsync(a => a.PatientId == referral.PatientId));
     }

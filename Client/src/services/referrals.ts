@@ -4,7 +4,7 @@ import type {
   OpenReferral,
   ReferralDraft,
   ReferralOptions,
-  ReferralPatient,
+  ReferralPatientSearch,
   ReferralSaveResult,
 } from '@/types/referrals'
 
@@ -60,7 +60,7 @@ export async function createReferral(
         return fail('Verwijzingen aanmaken is in deze omgeving niet beschikbaar.')
       case 409:
         return fail(
-          'Dit BSN hoort al bij een patiënt met andere gegevens. Zoek de patiënt op achternaam en controleer de gegevens.',
+          'Dit BSN hoort al bij een patiënt met andere gegevens. Zoek de patiënt op naam en controleer de gegevens.',
           ['bsn'],
         )
       case 413:
@@ -94,15 +94,14 @@ export async function getOpenReferrals(page: number): Promise<OpenReferral[]> {
 
 /** Houdt de zoekterm buiten de URL. */
 export async function findReferralPatients(
-  lastName: string,
+  query: string,
   signal: AbortSignal,
-  offset: number,
-): Promise<ReferralPatient[]> {
+): Promise<ReferralPatientSearch> {
   try {
     return (
-      await api.post<ReferralPatient[]>(
+      await api.post<ReferralPatientSearch>(
         '/referrals/patient-lookup',
-        { lastName, offset },
+        { query },
         { ...requestOptions, signal },
       )
     ).data

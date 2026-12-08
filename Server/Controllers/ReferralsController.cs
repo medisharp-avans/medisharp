@@ -75,17 +75,17 @@ public class ReferralsController(IReferralIntakeService service) : ControllerBas
         return Ok(await service.GetOpenReferralsAsync(page, ownerUserId, cancellationToken));
     }
 
-    /// <summary>Finds patients by surname. The search term stays in the request body.</summary>
+    /// <summary>Finds up to five patients by name. The search term stays in the request body.</summary>
     [HttpPost("patient-lookup")]
     [Authorize(Roles = nameof(UserRole.Huisarts))]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    [ProducesResponseType<IReadOnlyList<ReferralPatientDTO>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ReferralPatientSearchDTO>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult<IReadOnlyList<ReferralPatientDTO>>> FindPatients(PatientLookupDTO request,
+    public async Task<ActionResult<ReferralPatientSearchDTO>> FindPatients(PatientLookupDTO request,
         CancellationToken cancellationToken) =>
-        Ok(await service.FindPatientsByLastNameAsync(request.LastName, request.Offset, cancellationToken));
+        Ok(await service.FindPatientsByNameAsync(request.Query, cancellationToken));
 
     /// <summary>Returns the medication and allergy choices stored in the catalogue.</summary>
     [HttpGet("options")]

@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using Server.Exceptions;
 using Server.Models.DTO.Responses;
 using Server.Data;
-using Server.Models.DTO.Requests;
 using Server.Models;
 using Server.Repositories.InterFaces;
 
@@ -20,10 +19,11 @@ namespace Server.Repositories
             _context.GeneralPractitioners.Where(gp => gp.UserId == userId)
                 .Select(gp => (int?)gp.Id).SingleOrDefaultAsync(cancellationToken);
 
-        /// <summary>Returns the minimum patient details needed to prefill the form.</summary>
-        public async Task<IReadOnlyList<ReferralPatientDTO>> FindPatientsByLastNameAsync(
-            string lastName, int offset, CancellationToken cancellationToken) =>
-            await _context.Patients.AsNoTracking()
+        /// <summary>Returns the first five patients by surname and first name. A sixth match indicates there are more.</summary>
+        public async Task<ReferralPatientSearchDTO> FindPatientsByNameAsync(string name, CancellationToken cancellationToken)
+        {
+            const int limit = 5;
+            var matches = await _context.Patients.AsNoTracking()
                 .Select(patient => new
                 {
                     patient.Id, patient.Bsn, patient.NamePrefix,
@@ -33,12 +33,18 @@ namespace Server.Repositories
                     Email = patient.Email ?? (patient.User == null ? "" : patient.User.Email)
                 })
                 .Where(patient => patient.LastName != null && patient.FirstName != null &&
-                    patient.LastName.StartsWith(lastName))
+                    (patient.LastName.StartsWith(name) ||
+                     (patient.NamePrefix + " " + patient.LastName).StartsWith(name) ||
+                     (patient.FirstName + " " + patient.LastName).StartsWith(name) ||
+                     (patient.FirstName + " " + patient.NamePrefix + " " + patient.LastName).StartsWith(name)))
                 .OrderBy(patient => patient.LastName).ThenBy(patient => patient.FirstName).ThenBy(patient => patient.Id)
-                .Skip(offset).Take(PatientLookupDTO.PageSize)
+                .Take(limit + 1)
                 .Select(patient => new ReferralPatientDTO(patient.Bsn, patient.FirstName!, patient.NamePrefix,
                     patient.LastName!, patient.PostalCode ?? "", patient.HouseNumber ?? "", patient.PhoneNumber, patient.Email))
                 .ToListAsync(cancellationToken);
+
+            return new ReferralPatientSearchDTO(matches.Take(limit).ToArray(), matches.Count > limit);
+        }
 
         /// <summary>Returns open referrals, optionally restricted to their creating GP.</summary>
         public async Task<IReadOnlyList<ReferralListItemDTO>> GetOpenPageAsync(

@@ -90,6 +90,6 @@ it('geeft een herkenbare melding bij een BSN-conflict', async () => {
   expect(await createReferral(draft)).toMatchObject({
     saved: false,
     fields: ['bsn'],
-    message: expect.stringContaining('Zoek de patiënt op achternaam'),
+    message: expect.stringContaining('Zoek de patiënt op naam'),
   })
 })

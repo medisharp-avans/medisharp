@@ -3,11 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace Server.Models.DTO.Requests;
 
-/// <summary>Looks up patients by the start of their recorded surname.</summary>
+/// <summary>Looks up patients by the start of their first name, surname or full name.</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public record PatientLookupDTO(
-    [Required(ErrorMessage = "Vul de achternaam in"), StringLength(200)] string LastName,
-    [Range(0, int.MaxValue)] int Offset = 0)
-{
-    public const int PageSize = 10;
-}
+    [Required(ErrorMessage = "Vul een naam in"), StringLength(200)] string Query);

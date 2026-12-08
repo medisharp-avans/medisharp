@@ -39,6 +39,11 @@ export interface ReferralPatient {
   patientEmailAddress: string
 }
 
+export interface ReferralPatientSearch {
+  patients: ReferralPatient[]
+  hasMore: boolean
+}
+
 export interface ReferralOptions {
   medication: string[]
   allergies: string[]

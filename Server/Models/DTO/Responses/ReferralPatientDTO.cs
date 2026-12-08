@@ -5,3 +5,6 @@ public record ReferralPatientDTO(
     string Bsn, string PatientFirstName, string? PatientNamePrefix, string PatientLastName,
     string PatientPostalCode, string PatientHouseNumber,
     string? PatientPhoneNumber, string PatientEmailAddress);
+
+/// <summary>Up to five matches and an indication that the search can be narrowed down.</summary>
+public record ReferralPatientSearchDTO(IReadOnlyList<ReferralPatientDTO> Patients, bool HasMore);

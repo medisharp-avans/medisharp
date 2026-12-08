@@ -78,7 +78,7 @@ async function setup(status = 201, delayed = false) {
   return { wrapper, post, finish: () => finish?.() }
 }
 
-it('zoekt alleen op achternaam en vult de gekozen patiënt in', async () => {
+it('zoekt tijdens het typen op naam en vult de gekozen patiënt in', async () => {
   const { wrapper } = await setup()
   const fetchMock = vi.mocked(fetch)
   const patient = {
@@ -93,22 +93,26 @@ it('zoekt alleen op achternaam en vult de gekozen patiënt in', async () => {
   }
   fetchMock.mockResolvedValueOnce(
     new Response(
-      JSON.stringify([patient, { ...patient, bsn: '022345678', patientPostalCode: '5678 CD' }]),
+      JSON.stringify({
+        patients: [patient, { ...patient, bsn: '022345678', patientPostalCode: '5678 CD' }],
+        hasMore: false,
+      }),
     ),
   )
 
-  const search = wrapper.get('#patient-last-name-search')
-  await search.setValue('Dal')
-  await search.trigger('keydown', { key: 'Enter' })
-  await flushPromises()
+  const search = wrapper.get('#patient-name-search')
+  await search.setValue('Sam')
+  await search.setValue('Sam Dal')
 
-  expect(fetchMock).toHaveBeenLastCalledWith(
-    '/api/referrals/patient-lookup',
-    expect.objectContaining({
-      body: JSON.stringify({ lastName: 'Dal', offset: 0 }),
-      method: 'POST',
-    }),
+  await vi.waitFor(() =>
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      '/api/referrals/patient-lookup',
+      expect.objectContaining({ body: JSON.stringify({ query: 'Sam Dal' }), method: 'POST' }),
+    ),
   )
+  expect(
+    fetchMock.mock.calls.filter(([url]) => url === '/api/referrals/patient-lookup'),
+  ).toHaveLength(1)
   const value = (id: string) => wrapper.get<HTMLInputElement>(id).element.value
   const matches = wrapper
     .findAll('button')
@@ -132,13 +136,15 @@ it('zoekt alleen op achternaam en vult de gekozen patiënt in', async () => {
 
 it('laat een huisarts zonder zoekresultaten handmatig doorgaan', async () => {
   const { wrapper, post } = await setup()
-  vi.mocked(fetch).mockResolvedValueOnce(new Response('[]'))
+  vi.mocked(fetch).mockResolvedValueOnce(
+    new Response(JSON.stringify({ patients: [], hasMore: false })),
+  )
 
-  await wrapper.get('#patient-last-name-search').setValue('Onbekend')
-  await wrapper.get('#patient-lookup').trigger('click')
-  await flushPromises()
+  await wrapper.get('#patient-name-search').setValue('Onbekend')
+  await vi.waitFor(() =>
+    expect(wrapper.get('[role="status"]').text()).toContain('Geen patiënt gevonden'),
+  )
 
-  expect(wrapper.get('[role="status"]').text()).toContain('Geen patiënt gevonden')
   await wrapper.get('#patient-last-name').setValue('Nieuwe testpatiënt')
   await wrapper.get('form').trigger('submit')
   await flushPromises()
@@ -146,7 +152,7 @@ it('laat een huisarts zonder zoekresultaten handmatig doorgaan', async () => {
   wrapper.unmount()
 })
 
-it('toont volgende patiënten met dezelfde achternaam', async () => {
+it('toont vijf patiënten en vraagt om gerichter te zoeken als er meer zijn', async () => {
   const { wrapper } = await setup()
   const requests = vi.mocked(fetch)
   const patient = {
@@ -159,33 +165,39 @@ it('toont volgende patiënten met dezelfde achternaam', async () => {
   }
   requests.mockResolvedValueOnce(
     new Response(
-      JSON.stringify(
-        Array.from({ length: 10 }, (_, index) => ({
+      JSON.stringify({
+        patients: Array.from({ length: 5 }, (_, index) => ({
           ...patient,
           bsn: String(index + 1).padStart(9, '0'),
           patientFirstName: 'Sam',
         })),
-      ),
+        hasMore: true,
+      }),
     ),
   )
   requests.mockResolvedValueOnce(
-    new Response(JSON.stringify([{ ...patient, bsn: '000000011', patientFirstName: 'Noor' }])),
+    new Response(
+      JSON.stringify({
+        patients: [{ ...patient, bsn: '000000011', patientFirstName: 'Noor' }],
+        hasMore: false,
+      }),
+    ),
   )
 
-  await wrapper.get('#patient-last-name-search').setValue('Dalen')
-  await wrapper.get('#patient-lookup').trigger('click')
-  await flushPromises()
-  const more = wrapper.findAll('button').find((button) => button.text() === 'Meer resultaten')
-  expect(more).toBeDefined()
-  await more!.trigger('click')
-  await flushPromises()
+  const search = wrapper.get('#patient-name-search')
+  await search.setValue('Dalen')
+  await vi.waitFor(() => expect(wrapper.text()).toContain('De eerste 5 resultaten'))
+  expect(
+    wrapper.findAll('button').filter((button) => button.text().includes('Sam Dalen')),
+  ).toHaveLength(5)
 
+  await search.setValue('Noor Dalen')
+  await vi.waitFor(() => expect(wrapper.text()).toContain('Noor Dalen'))
   expect(requests).toHaveBeenLastCalledWith(
     '/api/referrals/patient-lookup',
-    expect.objectContaining({ body: JSON.stringify({ lastName: 'Dalen', offset: 10 }) }),
+    expect.objectContaining({ body: JSON.stringify({ query: 'Noor Dalen' }) }),
   )
-  expect(wrapper.text()).toContain('Noor Dalen')
-  expect(wrapper.text()).not.toContain('Meer resultaten')
+  expect(wrapper.text()).not.toContain('De eerste 5 resultaten')
   wrapper.unmount()
 })
 
@@ -286,21 +298,25 @@ it('weigert witruimte en wist de behandeling bij een ander specialisme', async (
   wrapper.unmount()
 })
 
-it('zoekt alleen met een achternaam en bewaart geen ongeldig BSN', async () => {
+it.each(['1234', '1234567890'])('zoekt niet op BSN en weigert BSN %s', async (bsn) => {
   const { wrapper, post } = await setup()
   const requests = vi.mocked(fetch)
   requests.mockClear()
-  await wrapper.get('#patient-bsn').setValue('1234')
-  await wrapper.get('#patient-lookup').trigger('click')
-  expect(wrapper.text()).toContain('Vul de achternaam in.')
+  const bsnInput = wrapper.get('#patient-bsn')
+  await bsnInput.setValue(bsn)
+  await bsnInput.trigger('focusout')
+  expect(wrapper.get('#patient-bsn-error').text()).toBe('Vul een BSN van 9 cijfers in.')
+  expect(bsnInput.attributes('maxlength')).toBeUndefined()
   await wrapper.get('form').trigger('submit')
-  expect(wrapper.get('[role="alert"]').text()).toContain('Vul een BSN van 9 cijfers in.')
+  expect(wrapper.get('form > [role="alert"]').text()).toContain('Vul een BSN van 9 cijfers in.')
   expect(post).not.toHaveBeenCalled()
   expect(requests).not.toHaveBeenCalled()
+  await bsnInput.setValue('012345678')
+  expect(wrapper.find('#patient-bsn-error').exists()).toBe(false)
   wrapper.unmount()
 })
 
-it('annuleert een zoekopdracht bij een gewijzigde achternaam en laat een oude respons weg', async () => {
+it('annuleert een zoekopdracht bij een gewijzigde naam en laat een oude respons weg', async () => {
   const { wrapper } = await setup()
   const requests = vi.mocked(fetch)
   let complete: ((value: Response) => void) | undefined
@@ -311,27 +327,28 @@ it('annuleert een zoekopdracht bij een gewijzigde achternaam en laat een oude re
       }),
   )
 
-  await wrapper.get('#patient-last-name-search').setValue('Dalen')
-  await wrapper.get('#patient-lookup').trigger('click')
-  await flushPromises()
-  expect(wrapper.text()).toContain('Patiëntgegevens ophalen')
+  await wrapper.get('#patient-name-search').setValue('Dalen')
+  await vi.waitFor(() => expect(wrapper.text()).toContain('Patiëntgegevens ophalen'))
   const options = requests.mock.lastCall?.[1]
-  await wrapper.get('#patient-last-name-search').setValue('Bos')
+  await wrapper.get('#patient-name-search').setValue('Bos')
   expect(options?.signal?.aborted).toBe(true)
   complete?.(
     new Response(
-      JSON.stringify([
-        {
-          bsn: '012345679',
-          patientFirstName: 'Verouderde',
-          patientNamePrefix: null,
-          patientLastName: 'Dalen',
-          patientPostalCode: '1234 AB',
-          patientHouseNumber: '12A',
-          patientPhoneNumber: '0000000000',
-          patientEmailAddress: 'patiënt@example.test',
-        },
-      ]),
+      JSON.stringify({
+        patients: [
+          {
+            bsn: '012345679',
+            patientFirstName: 'Verouderde',
+            patientNamePrefix: null,
+            patientLastName: 'Dalen',
+            patientPostalCode: '1234 AB',
+            patientHouseNumber: '12A',
+            patientPhoneNumber: '0000000000',
+            patientEmailAddress: 'patiënt@example.test',
+          },
+        ],
+        hasMore: false,
+      }),
     ),
   )
   await flushPromises()
@@ -340,15 +357,21 @@ it('annuleert een zoekopdracht bij een gewijzigde achternaam en laat een oude re
   wrapper.unmount()
 })
 
-it('meldt een mislukte zoekactie op achternaam en biedt opnieuw zoeken aan', async () => {
+it('meldt een mislukte zoekactie en biedt opnieuw zoeken aan', async () => {
   const { wrapper } = await setup()
   vi.mocked(fetch).mockRejectedValueOnce(new Error('interne netwerkdetails'))
-  await wrapper.get('#patient-last-name-search').setValue('Dalen')
-  await wrapper.get('#patient-lookup').trigger('click')
-  await flushPromises()
-  expect(wrapper.text()).toContain('De patiëntgegevens konden niet worden opgehaald.')
+  await wrapper.get('#patient-name-search').setValue('Dalen')
+  await vi.waitFor(() =>
+    expect(wrapper.text()).toContain('De patiëntgegevens konden niet worden opgehaald.'),
+  )
   expect(wrapper.text()).not.toContain('interne netwerkdetails')
-  expect(wrapper.get<HTMLButtonElement>('#patient-lookup').element.disabled).toBe(false)
+  vi.mocked(fetch).mockResolvedValueOnce(
+    new Response(JSON.stringify({ patients: [], hasMore: false })),
+  )
+  const retry = wrapper.findAll('button').find((button) => button.text() === 'Opnieuw zoeken')
+  expect(retry).toBeDefined()
+  await retry!.trigger('click')
+  await vi.waitFor(() => expect(wrapper.text()).toContain('Geen patiënt gevonden'))
   wrapper.unmount()
 })
 

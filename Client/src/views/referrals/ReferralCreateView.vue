@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Formulierbasis voor AFS-01a. Invoer bestaat alleen zolang deze pagina geopend is.
 // Catalogus en opslaan gebruiken afzonderlijke API-services.
-import { reactive, ref, watch, onMounted, onUnmounted } from 'vue'
+import { computed, reactive, ref, watch, onMounted, onUnmounted } from 'vue'
 import { getSpecialisms, getTreatments } from '@/services/treatmentCatalog'
 import { createReferral, findReferralPatients, getReferralOptions } from '@/services/referrals'
 import { referralFieldLabels, type ReferralPatient, type TreatmentCodeDTO } from '@/types/referrals'
@@ -33,20 +33,46 @@ const draft = reactive({
 const attachments = ref<File[]>([])
 const lookingUpPatient = ref(false)
 const lookupMessage = ref('')
-const lastNameQuery = ref('')
+const lookupFailed = ref(false)
+const lookupAttempt = ref(0)
+const nameQuery = ref('')
 const patients = ref<ReferralPatient[]>([])
-const morePatients = ref(false)
-let patientLookup: AbortController | undefined
+const patientOptions = computed(() =>
+  patients.value.map((patient) => ({
+    value: patient.bsn,
+    label: [
+      patient.patientFirstName,
+      patient.patientNamePrefix,
+      patient.patientLastName,
+      patient.patientPostalCode,
+      patient.patientHouseNumber,
+    ]
+      .filter(Boolean)
+      .join(' '),
+  })),
+)
+const bsnError = ref('')
+const saveMessage = ref('')
+const invalidFields = ref<string[]>([])
 let matchedBsn: string | undefined
 
 watch(
-  lastNameQuery,
-  () => {
-    patientLookup?.abort()
+  [nameQuery, lookupAttempt],
+  ([value], _, onCleanup) => {
+    const query = value.trim()
     lookingUpPatient.value = false
     lookupMessage.value = ''
+    lookupFailed.value = false
     patients.value = []
-    morePatients.value = false
+    if (!query) return
+
+    // Wacht kort op de volgende toetsaanslag en annuleer oudere zoekopdrachten.
+    const request = new AbortController()
+    const timer = setTimeout(() => void lookupPatients(query, request.signal), 300)
+    onCleanup(() => {
+      clearTimeout(timer)
+      request.abort()
+    })
   },
   { flush: 'sync' },
 )
@@ -54,6 +80,11 @@ watch(
 watch(
   () => draft.bsn,
   (bsn) => {
+    bsnError.value = ''
+    if (invalidFields.value.includes('bsn')) {
+      invalidFields.value = invalidFields.value.filter((field) => field !== 'bsn')
+      if (!invalidFields.value.length) saveMessage.value = ''
+    }
     if (matchedBsn && matchedBsn !== bsn) {
       draft.patientFirstName = ''
       draft.patientNamePrefix = ''
@@ -69,40 +100,34 @@ watch(
   { flush: 'sync' },
 )
 
-/** Past de zoekrespons alleen toe zolang die nog bij de ingevoerde achternaam hoort. */
-async function lookupPatient(offset = 0) {
-  const lastName = lastNameQuery.value.trim()
-  if (!lastName) {
-    lookupMessage.value = 'Vul de achternaam in.'
-    return
-  }
-  patientLookup?.abort()
-  const request = new AbortController()
-  patientLookup = request
+/** Past de zoekrespons alleen toe zolang die nog bij de ingevoerde naam hoort. */
+async function lookupPatients(query: string, signal: AbortSignal) {
   lookingUpPatient.value = true
-  if (offset === 0) {
-    patients.value = []
-    morePatients.value = false
-  }
   lookupMessage.value = 'Patiëntgegevens ophalen…'
   try {
-    const matches = await findReferralPatients(lastName, request.signal, offset)
-    if (request.signal.aborted) return
-    patients.value.push(...matches)
-    morePatients.value = matches.length === 10
-    lookupMessage.value = patients.value.length
+    const result = await findReferralPatients(query, signal)
+    if (signal.aborted) return
+    patients.value = result.patients
+    lookupMessage.value = result.patients.length
       ? 'Kies de juiste patiënt uit de resultaten.'
       : 'Geen patiënt gevonden. Vul de gegevens in om een patiënt aan te maken bij opslaan.'
+    if (result.hasMore) {
+      lookupMessage.value =
+        'De eerste 5 resultaten worden getoond. Er zijn meer resultaten. Typ meer van de naam om gerichter te zoeken.'
+    }
   } catch (error) {
-    if (!request.signal.aborted) {
+    if (!signal.aborted) {
+      lookupFailed.value = true
       lookupMessage.value = error instanceof Error ? error.message : 'Zoeken is mislukt.'
     }
   } finally {
-    if (!request.signal.aborted) lookingUpPatient.value = false
+    if (!signal.aborted) lookingUpPatient.value = false
   }
 }
 
-function selectPatient(patient: ReferralPatient) {
+function selectPatient(bsn: string) {
+  const patient = patients.value.find((match) => match.bsn === bsn)
+  if (!patient) return
   draft.bsn = patient.bsn
   matchedBsn = patient.bsn
   draft.patientFirstName = patient.patientFirstName
@@ -112,10 +137,10 @@ function selectPatient(patient: ReferralPatient) {
   draft.patientHouseNumber = patient.patientHouseNumber
   draft.patientPhoneNumber = patient.patientPhoneNumber ?? ''
   draft.patientEmailAddress = patient.patientEmailAddress
-  lastNameQuery.value = ''
+  nameQuery.value = ''
   lookupMessage.value = 'Patiënt gekozen. Controleer de ingevulde gegevens.'
+  validateBsn()
 }
-onUnmounted(() => patientLookup?.abort())
 
 const attachmentError = ref('')
 /** Valideert de selectie lokaal, zodat de gebruiker een fout direct kan corrigeren. */
@@ -141,8 +166,12 @@ function selectAttachments(event: Event) {
 }
 const saving = ref(false)
 const saved = ref(false)
-const saveMessage = ref('')
-const invalidFields = ref<string[]>([])
+
+/** Controleert het formaat bij verlaten van het veld, na selectie en bij opslaan. */
+function validateBsn() {
+  bsnError.value = draft.bsn && !/^[0-9]{9}$/.test(draft.bsn) ? 'Vul een BSN van 9 cijfers in.' : ''
+}
+
 function fieldError(field: string) {
   return invalidFields.value.includes(field)
     ? `Controleer het veld ${referralFieldLabels[field]}.`
@@ -163,9 +192,10 @@ async function saveReferral() {
     saveMessage.value = 'Vul alle verplichte velden in.'
     return
   }
-  if (!/^[0-9]{9}$/.test(draft.bsn)) {
+  validateBsn()
+  if (bsnError.value) {
     invalidFields.value = ['bsn']
-    saveMessage.value = 'Vul een BSN van 9 cijfers in.'
+    saveMessage.value = bsnError.value
     return
   }
   if (!/^[0-9]{4} ?[A-Za-z]{2}$/.test(draft.patientPostalCode.trim())) {
@@ -179,7 +209,7 @@ async function saveReferral() {
     if (result.saved) {
       saved.value = true
       attachments.value = []
-      lastNameQuery.value = ''
+      nameQuery.value = ''
       Object.keys(draft).forEach((key) => {
         draft[key as keyof typeof draft] = ''
       })
@@ -321,46 +351,22 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
 
         <fieldset :class="fieldsetClasses">
           <legend class="px-2 text-lg font-semibold">Patiëntgegevens</legend>
-          <div class="space-y-2">
-            <BaseInput
-              id="patient-last-name-search"
-              v-model="lastNameQuery"
-              label="Bestaande patiënt zoeken op achternaam"
-              type="search"
-              :maxlength="200"
-              @keydown.enter.prevent="lookupPatient()"
-              autocomplete="off"
-            />
-            <BaseButton
-              id="patient-lookup"
-              variant="secondary"
-              :disabled="lookingUpPatient"
-              @click="lookupPatient()"
-            >
-              Zoek op achternaam
-            </BaseButton>
-            <p role="status" class="text-sm text-gray-700">{{ lookupMessage }}</p>
-            <ul v-if="patients.length" class="space-y-1">
-              <li v-for="patient in patients" :key="patient.bsn">
-                <BaseButton variant="secondary" @click="selectPatient(patient)">
-                  {{
-                    [patient.patientFirstName, patient.patientNamePrefix, patient.patientLastName]
-                      .filter(Boolean)
-                      .join(' ')
-                  }}
-                  {{ patient.patientPostalCode }} {{ patient.patientHouseNumber }}
-                </BaseButton>
-              </li>
-            </ul>
-            <BaseButton
-              v-if="morePatients"
-              variant="secondary"
-              :disabled="lookingUpPatient"
-              @click="lookupPatient(patients.length)"
-            >
-              Meer resultaten
-            </BaseButton>
-          </div>
+          <SearchableMultiSelect
+            id="patient-name"
+            v-model:search="nameQuery"
+            label="Bestaande patiënt zoeken op voor- of achternaam"
+            :options="patientOptions"
+            :search-message="lookupMessage"
+            :maxlength="200"
+            remote-single
+            @select="selectPatient"
+          >
+            <template #after-results>
+              <BaseButton v-if="lookupFailed" variant="secondary" @click="lookupAttempt++">
+                Opnieuw zoeken
+              </BaseButton>
+            </template>
+          </SearchableMultiSelect>
           <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <BaseInput
               id="patient-first-name"
@@ -393,11 +399,11 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
               v-model="draft.bsn"
               label="BSN"
               inputmode="numeric"
-              :maxlength="9"
               hint="Neem alle cijfers over, inclusief eventuele nullen aan het begin."
-              :error="fieldError('bsn')"
+              :error="bsnError || fieldError('bsn')"
               autocomplete="off"
               required
+              @focusout="validateBsn"
             />
             <BaseInput
               id="patient-postal-code"
@@ -497,22 +503,26 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
               </p>
             </div>
             <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
-              <TextAreaField
-                id="referral-reason"
-                v-model="draft.reasonForReferral"
-                class="sm:col-span-2"
-                label="Reden van verwijzing en vraagstelling aan de specialist"
-                hint="Beschrijf waarom je verwijst en welke vraag je aan de specialist stelt."
-                :rows="5"
-                :error="fieldError('reasonForReferral')"
-                autocomplete="off"
-                required
-              />
+              <div class="sm:col-span-2">
+                <TextAreaField
+                  id="referral-reason"
+                  v-model="draft.reasonForReferral"
+                  label="Reden van verwijzing en vraagstelling aan de specialist"
+                  hint="Beschrijf waarom je verwijst en welke vraag je aan de specialist stelt."
+                  :rows="5"
+                  :error="fieldError('reasonForReferral')"
+                  autocomplete="off"
+                  required
+                />
+              </div>
               <SelectField
                 id="referral-urgency"
                 v-model="draft.urgency"
                 label="Urgentie"
-                :options="[{ value: 'Regulier', label: 'Regulier' }]"
+                :options="[
+                  { value: 'Regulier', label: 'Regulier' },
+                  { value: 'Urgent', label: 'Urgent' },
+                ]"
                 :error="fieldError('urgency')"
                 required
               />
@@ -527,17 +537,18 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
             <BaseButton variant="secondary" @click="loadOptions">Opnieuw proberen</BaseButton>
           </div>
           <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
-            <TextAreaField
-              id="referral-medical-information"
-              v-model="draft.medicalInformation"
-              class="sm:col-span-2"
-              label="Relevante medische gegevens"
-              hint="Neem alleen gegevens op die voor deze verwijzing relevant zijn."
-              :rows="4"
-              :error="fieldError('medicalInformation')"
-              autocomplete="off"
-              required
-            />
+            <div class="sm:col-span-2">
+              <TextAreaField
+                id="referral-medical-information"
+                v-model="draft.medicalInformation"
+                label="Relevante medische gegevens"
+                hint="Neem alleen gegevens op die voor deze verwijzing relevant zijn."
+                :rows="4"
+                :error="fieldError('medicalInformation')"
+                autocomplete="off"
+                required
+              />
+            </div>
             <SearchableMultiSelect
               id="referral-medication"
               v-model="draft.medication"

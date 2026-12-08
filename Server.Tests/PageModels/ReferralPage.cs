@@ -24,6 +24,7 @@ public class ReferralPage(IWebDriver driver) : BasePage(driver)
         if (request.Specialism is not null && request.TreatmentCode is not null)
             SelectWhenAvailable("referral-treatment", request.TreatmentCode);
         TypeIfPresent("referral-reason", request.ReasonForReferral);
+        SelectWhenAvailable("referral-urgency", request.Urgency?.ToString());
         TypeIfPresent("referral-medical-information", request.MedicalInformation);
         new SelectElement(Driver.WaitForElement(By.Id("referral-medication"))).SelectByText(request.Medication!);
         new SelectElement(Driver.WaitForElement(By.Id("referral-allergies"))).SelectByText(request.Allergies!);
