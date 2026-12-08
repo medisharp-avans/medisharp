@@ -139,9 +139,10 @@ namespace Server.Tests.Tests.Unit
         {
             ArrangeAppointment(Now.AddDays(1));
 
-            await Assert.ThrowsExactlyAsync<UnauthorizedAccessException>(() =>
+            var exception = await Assert.ThrowsExactlyAsync<UnauthorizedAccessException>(() =>
                 _sut.CancelAppointmentAsync(7, 99, role, false));
 
+            Assert.AreEqual("U heeft geen toegang om afspraken te annuleren.", exception.Message);
             AssertNothingSaved();
         }
 
@@ -216,9 +217,10 @@ namespace Server.Tests.Tests.Unit
         {
             ArrangeAppointment(Now.AddDays(2));
 
-            await Assert.ThrowsExactlyAsync<UnauthorizedAccessException>(() =>
+            var exception = await Assert.ThrowsExactlyAsync<UnauthorizedAccessException>(() =>
                 _sut.CancelAppointmentAsync(7, OtherSpecialistUserId, UserRole.Specialist, false));
 
+            Assert.AreEqual("U heeft geen toegang tot deze afspraak.", exception.Message);
             AssertNothingSaved();
         }
 

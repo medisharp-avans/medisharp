@@ -135,9 +135,11 @@ namespace Server.Tests.Tests.Unit
         [DataRow(UserRole.Systeembeheerder, 60)]
         public async Task Reschedule_RoleWithoutPermission_IsForbidden(UserRole role, int userId)
         {
-            await Assert.ThrowsExactlyAsync<UnauthorizedAccessException>(() =>
+            var exception = await Assert.ThrowsExactlyAsync<UnauthorizedAccessException>(() =>
                 _sut.RescheduleAppointmentAsync(7, userId, role, NewStart));
 
+            // De melding zegt waarom: de rol heeft geen toegang (review Michal).
+            Assert.AreEqual("U heeft geen toegang om afspraken te verzetten.", exception.Message);
             VerifyNotSaved();
         }
 
@@ -145,9 +147,10 @@ namespace Server.Tests.Tests.Unit
         [TestCategory("TC-AFS-04b_1_5")]
         public async Task Reschedule_AsSpecialist_AppointmentOfOtherSpecialist_IsForbidden()
         {
-            await Assert.ThrowsExactlyAsync<UnauthorizedAccessException>(() =>
+            var exception = await Assert.ThrowsExactlyAsync<UnauthorizedAccessException>(() =>
                 _sut.RescheduleAppointmentAsync(7, OtherSpecialistUserId, UserRole.Specialist, NewStart));
 
+            Assert.AreEqual("U heeft geen toegang tot deze afspraak.", exception.Message);
             VerifyNotSaved();
         }
 
