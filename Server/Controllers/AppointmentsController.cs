@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Server.Exceptions;
 using Server.Extensions;
+using Server.Models;
 using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
 using Server.Models.Enums;
@@ -45,6 +46,7 @@ namespace Server.Controllers
                 return Ok(appointments.Select(a => new AppointmentResponseDTO(
                     a.Id,
                     a.PatientId,
+                    a.Patient.User.FullName,
                     a.SpecialistId,
                     a.ReferralId,
                     a.StartTime,
@@ -82,7 +84,7 @@ namespace Server.Controllers
             {
                 var a = await service.CreateAutomaticAppointment(dto);
                 return Ok(new AppointmentResponseDTO(
-                    a.Id, a.PatientId, a.SpecialistId, a.ReferralId, a.StartTime, a.EndTime, a.Status));
+                    a.Id, a.PatientId, null, a.SpecialistId, a.ReferralId, a.StartTime, a.EndTime, a.Status));
             }
             catch (KeyNotFoundException ex)
             {
@@ -127,7 +129,7 @@ namespace Server.Controllers
 
                 var a = await service.CreateManualAppointment(dto);
                 return Ok(new AppointmentResponseDTO(
-                    a.Id, a.PatientId, a.SpecialistId, a.ReferralId, a.StartTime, a.EndTime, a.Status));
+                    a.Id, a.PatientId, null, a.SpecialistId, a.ReferralId, a.StartTime, a.EndTime, a.Status));
             }
             catch (KeyNotFoundException ex)
             {

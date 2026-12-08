@@ -105,5 +105,21 @@ namespace Server.Tests.PageModels
                 element,
                 value);
         }
+
+        protected void TypeDate(By by, DateTime date, string? description = null)
+        {
+            var value = date.ToString("yyyy-MM-dd");
+
+            TestLog.Step($"Type '{value}' in {description ?? by.ToString()}");
+
+            var element = Driver.WaitForElement(by);
+
+            ((IJavaScriptExecutor)Driver).ExecuteScript(
+                "arguments[0].value = arguments[1];" +
+                "arguments[0].dispatchEvent(new Event('input', { bubbles: true }));" +
+                "arguments[0].dispatchEvent(new Event('change', { bubbles: true }));",
+                element,
+                value);
+        }
     }
 }

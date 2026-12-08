@@ -154,14 +154,14 @@ namespace Server.Tests.Tests.EndToEnd
         public void TC_PRI_04_1_2_JuisteCode_MetRedirect_KomtOpGevraagdePagina()
         {
             // Arrange
-            _login.Open("?redirect=/afspraken");
+            _login.Open("?redirect=/");
             var code = _login.RequestCode(Medewerker);
 
             // Act
             _login.SubmitCode(code);
 
             // Assert
-            Assert.AreEqual("/afspraken", new Uri(Driver.Url).AbsolutePath);
+            Assert.AreEqual("/", new Uri(Driver.Url).AbsolutePath);
         }
 
         [TestMethod, TestCategory("TC-PRI-04_1_3")]

@@ -23,6 +23,8 @@ namespace Server.Repositories
 
             return await _dbSet
                 .AsNoTracking()
+                .Include(a => a.Patient)
+                    .ThenInclude(p => p.User)
                 .Where(a =>
                     a.SpecialistId == specialistId &&
                     a.StartTime >= startOfDay &&
@@ -90,6 +92,13 @@ namespace Server.Repositories
             }
 
             return appointment;
+        }
+
+        public async Task<Appointment?> GetByIdWithReferralAsync(int id)
+        {
+            return await _dbSet
+                .Include(a => a.Referral)
+                .FirstOrDefaultAsync(a => a.Id == id);
         }
 
         /// <inheritdoc />

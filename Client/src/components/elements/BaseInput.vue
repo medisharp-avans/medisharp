@@ -7,7 +7,7 @@ const model = defineModel<string>({ default: '' })
 const props = withDefaults(
   defineProps<{
     label: string
-    type?: 'text' | 'email' | 'password' | 'tel'
+    type?: 'text' | 'email' | 'password' | 'tel' | 'date'
     autocomplete?: string
     required?: boolean
     disabled?: boolean

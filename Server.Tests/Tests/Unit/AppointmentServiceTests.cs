@@ -438,13 +438,75 @@ namespace Server.Tests.Tests.Unit
 
         #endregion
 
+        #region Get appointments tests
+
+        [TestMethod]
+        public async Task GetAppointmentsForSpecialistAsync_ExistingSpecialist_ReturnsAppointments()
+        {
+            var specialist = new Specialist
+            {
+                Id = 2,
+                UserId = 10
+            };
+
+            var appointments = new List<Appointment>
+            {
+                new() { Id = 1 },
+                new() { Id = 2 }
+            };
+
+            var date = new DateOnly(2027, 1, 12);
+
+            _planningRepositoryMock
+                .Setup(r => r.GetSpecialistAsync(10))
+                .ReturnsAsync(specialist);
+
+            _repositoryMock
+                .Setup(r => r.GetAppointmentsForSpecialistAsync(2, date))
+                .ReturnsAsync(appointments);
+
+            var result = await _sut.GetAppointmentsForSpecialistAsync(10, date);
+
+            Assert.AreEqual(2, result.Count);
+            Assert.AreEqual(1, result[0].Id);
+            Assert.AreEqual(2, result[1].Id);
+
+            _repositoryMock.Verify(
+                r => r.GetAppointmentsForSpecialistAsync(2, date),
+                Times.Once);
+        }
+
+        [TestMethod]
+        public async Task GetAppointmentsForSpecialistAsync_UnknownSpecialist_ThrowsKeyNotFound()
+        {
+            var date = new DateOnly(2027, 1, 12);
+
+            _planningRepositoryMock
+                .Setup(r => r.GetSpecialistAsync(99))
+                .ReturnsAsync((Specialist?)null);
+
+            var exception = await Assert.ThrowsAsync<KeyNotFoundException>(
+                () => _sut.GetAppointmentsForSpecialistAsync(99, date));
+
+            Assert.AreEqual("De specialist bestaat niet.", exception.Message);
+
+            _repositoryMock.Verify(
+                r => r.GetAppointmentsForSpecialistAsync(
+                    It.IsAny<int>(),
+                    It.IsAny<DateOnly>()),
+                Times.Never);
+        }
+
+        #endregion
+
+
         #region Appointment status tests
 
         [TestMethod]
         public async Task UpdateAppointmentStatus_UnknownAppointment_ThrowsKeyNotFound()
         {
             _repositoryMock
-                .Setup(r => r.GetByIdAsync(1))
+                .Setup(r => r.GetByIdWithReferralAsync(1))
                 .ReturnsAsync((Appointment?)null);
 
             var dto = new AppointmentUpdateStatusRequestDTO
@@ -465,7 +527,7 @@ namespace Server.Tests.Tests.Unit
                 Times.Never);
         }
 
-        [DataTestMethod]
+        [TestMethod]
         [DataRow(AppointmentStatus.Voltooid)]
         [DataRow(AppointmentStatus.Geannuleerd)]
         public async Task UpdateAppointmentStatus_AlreadyCompletedOrCancelled_ThrowsInvalidOperation(
@@ -478,7 +540,7 @@ namespace Server.Tests.Tests.Unit
             };
 
             _repositoryMock
-                .Setup(r => r.GetByIdAsync(1))
+                .Setup(r => r.GetByIdWithReferralAsync(1))
                 .ReturnsAsync(appointment);
 
             var dto = new AppointmentUpdateStatusRequestDTO
@@ -509,7 +571,7 @@ namespace Server.Tests.Tests.Unit
             };
 
             _repositoryMock
-                .Setup(r => r.GetByIdAsync(1))
+                .Setup(r => r.GetByIdWithReferralAsync(1))
                 .ReturnsAsync(appointment);
 
             _repositoryMock
@@ -551,7 +613,7 @@ namespace Server.Tests.Tests.Unit
             };
 
             _repositoryMock
-                .Setup(r => r.GetByIdAsync(1))
+                .Setup(r => r.GetByIdWithReferralAsync(1))
                 .ReturnsAsync(appointment);
 
             _repositoryMock

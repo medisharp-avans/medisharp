@@ -31,6 +31,8 @@ namespace Server.Repositories.InterFaces
         /// <exception cref="Server.Exceptions.SlotUnavailableException">Thrown when the requested time slot was just taken by another appointment.</exception>
         Task<Appointment> CreateWithReferralAsync(CreateAppointmentDTO appointment, CreateReferralRequestDTO referral);
 
+        Task<Appointment?> GetByIdWithReferralAsync(int id);
+
         /// <summary>
         /// Updates the status of an existing appointment.
         /// </summary>

@@ -35,7 +35,7 @@ namespace Server.Tests.TestDb.QueryHelpers
         }
 
 
-        public static async Task<int> CreateAppointmentAsync(string patient, string specialist, DateTime start)
+        public static async Task<int> CreateAppointmentAsync(string patient, string specialist, DateTime start, AppointmentStatus status = AppointmentStatus.Ingepland)
         {
             var t = await TestDatabase.QueryAsync(@"
                 DECLARE @ref TABLE (Id int);
@@ -54,8 +54,17 @@ namespace Server.Tests.TestDb.QueryHelpers
                 new SqlParameter("@s", await SpecialistIdAsync(specialist)),
                 new SqlParameter("@st", start),
                 new SqlParameter("@spec", Specialism.KNO.ToString()),
-                new SqlParameter("@status", AppointmentStatus.Ingepland.ToString()));
+                new SqlParameter("@status", status.ToString()));
             return Convert.ToInt32(t.Rows[0][0]);
+        }
+
+        public static async Task<string> AppointmentStatusAsync(int appointmentId)
+        {
+            var t = await TestDatabase.QueryAsync(
+                "SELECT Status FROM Appointments WHERE Id = @id",
+                new SqlParameter("@id", appointmentId));
+
+            return t.Rows[0]["Status"].ToString()!;
         }
 
         public static async Task BlockSpecialistExternalAsync(string specialist, DateTime startLocal, DateTime endLocal)

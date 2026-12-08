@@ -140,7 +140,7 @@ namespace Server.Services
         /// <inheritdoc />
         public async Task UpdateAppointmentStatus(AppointmentUpdateStatusRequestDTO dto)
         {
-            var exiAppointment = await _repository.GetByIdAsync(dto.AppointmentId);
+            var exiAppointment = await _repository.GetByIdWithReferralAsync(dto.AppointmentId);
 
             if (exiAppointment == null)
                 throw new KeyNotFoundException("De afspraak die u probeert aan te passen, bestaat niet");

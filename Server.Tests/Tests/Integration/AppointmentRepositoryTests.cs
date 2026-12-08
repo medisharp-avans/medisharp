@@ -1,6 +1,8 @@
+
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Server.Exceptions;
+using Server.Models;
 using Server.Models.DTO.Requests;
 using Server.Models.Enums;
 using Server.Repositories;
@@ -11,7 +13,7 @@ using Server.Tests.TestDb.DataInitializers;
 namespace Server.Tests.Tests.Integration
 {
     /// <summary>
-    /// Integratietests voor CreateWithReferralAsync.
+    /// Integratietests voor CreateWithReferralAsync en GetAppointmentsForSpecialistAsync.
     /// HasOverlapAsync en IsWithinAvailabilityAsync zitten niet meer in AppointmentRepository;
     /// die worden getest in PlanningRepositoryAvailabilityTests.
     /// Gebruikt de seed: specialist 1 (KNO), patiënt 2 en huisarts 1.
@@ -56,6 +58,8 @@ namespace Server.Tests.Tests.Integration
         private static async Task<int> CountReferralsAsync() =>
             Convert.ToInt32((await TestDatabase.QueryAsync("SELECT COUNT(*) FROM Referrals")).Rows[0][0]);
 
+        #region CreateWithReferralAsync tests
+
         [TestMethod]
         public async Task CreateWithReferralAsync_ValidDtos_StoresAppointmentLinkedToNewReferral()
         {
@@ -97,7 +101,6 @@ namespace Server.Tests.Tests.Integration
             await _sut.CreateWithReferralAsync(AppointmentDto(), ReferralDto());
             var referralsBefore = await CountReferralsAsync();
 
-            // Verse context: de mislukte entiteiten van een eerdere poging blijven anders getrackt
             await using var context = TestDatabase.CreateDbContext();
             var second = new AppointmentRepository(context);
 
@@ -107,5 +110,86 @@ namespace Server.Tests.Tests.Integration
             Assert.Contains("Dit tijdslot is niet meer beschikbaar", exception.Message);
             Assert.AreEqual(referralsBefore, await CountReferralsAsync(), "Er is een wees-verwijzing achtergebleven.");
         }
+
+        #endregion
+
+        #region GetAppointmentsForSpecialistAsync tests
+
+
+        [TestMethod]
+        public async Task GetAppointmentsForSpecialistAsync_ExistingAppointments_ReturnsOnlyAppointmentsForSpecialistAndDateInOrder()
+        {
+            await _sut.CreateWithReferralAsync(
+                new CreateAppointmentDTO
+                {
+                    PatientId = 2,
+                    SpecialistId = 1,
+                    StartTime = new DateTime(2027, 1, 12, 10, 0, 0),
+                    EndTime = new DateTime(2027, 1, 12, 11, 0, 0)
+                },
+                ReferralDto());
+
+            await _sut.CreateWithReferralAsync(
+                new CreateAppointmentDTO
+                {
+                    PatientId = 2,
+                    SpecialistId = 1,
+                    StartTime = new DateTime(2027, 1, 12, 9, 0, 0),
+                    EndTime = new DateTime(2027, 1, 12, 10, 0, 0)
+                },
+                ReferralDto());
+
+            await _sut.CreateWithReferralAsync(
+                new CreateAppointmentDTO
+                {
+                    PatientId = 2,
+                    SpecialistId = 1,
+                    StartTime = new DateTime(2027, 1, 13, 10, 0, 0),
+                    EndTime = new DateTime(2027, 1, 13, 11, 0, 0)
+                },
+                ReferralDto());
+
+            var result = await _sut.GetAppointmentsForSpecialistAsync(
+                1,
+                new DateOnly(2027, 1, 12));
+
+            Assert.AreEqual(2, result.Count);
+            Assert.AreEqual(new DateTime(2027, 1, 12, 9, 0, 0), result[0].StartTime);
+            Assert.AreEqual(new DateTime(2027, 1, 12, 10, 0, 0), result[1].StartTime);
+        }
+
+
+        [TestMethod]
+        public async Task GetAppointmentsForSpecialistAsync_ExistingAppointment_ReturnsPatientAndUser()
+        {
+            await _sut.CreateWithReferralAsync(AppointmentDto(), ReferralDto());
+
+            var result = await _sut.GetAppointmentsForSpecialistAsync(
+                1,
+                new DateOnly(2027, 1, 12));
+
+            Assert.HasCount(1, result);
+            Assert.IsNotNull(result[0].Patient);
+            Assert.IsNotNull(result[0].Patient.User);
+
+            var patient = await DbContext.Set<Patient>()
+                .Include(p => p.User)
+                .SingleAsync(p => p.Id == 2);
+
+            Assert.AreEqual(patient.User.FullName, result[0].Patient.User.FullName);
+        }
+
+        [TestMethod]
+        public async Task GetAppointmentsForSpecialistAsync_NoAppointments_ReturnsEmptyList()
+        {
+            var result = await _sut.GetAppointmentsForSpecialistAsync(
+                1,
+                new DateOnly(2035, 6, 15));
+
+            Assert.IsNotNull(result);
+            Assert.AreEqual(0, result.Count);
+        }
+
+        #endregion
     }
 }

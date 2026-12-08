@@ -50,3 +50,20 @@ export interface ReferralListItem {
   urgency: string
   status: string
 }
+
+export enum AppointmentStatus {
+  Ingepland = 0,
+  Geannuleerd = 1,
+  Voltooid = 2,
+}
+
+export interface Appointment {
+  id: number
+  patientId: number
+  patientFullName?: string
+  specialistId: number
+  referralId: number | null
+  startTime: string
+  endTime: string
+  status: AppointmentStatus
+}
