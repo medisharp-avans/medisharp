@@ -5,9 +5,8 @@ import FormMessage from '@/components/forms/FormMessage.vue'
 import StepForm from '@/components/forms/StepForm.vue'
 import SummaryList from '@/components/forms/SummaryList.vue'
 import SelectField from '@/components/forms/SelectField.vue'
-import { computed, ref } from 'vue'
-import { useCreate } from '@/composables/api/useCreate'
-import { useFetch } from '@/composables/api/useFetch'
+import { computed, onMounted, ref } from 'vue'
+import { appointmentService } from '@/services/appointmentService'
 import { useLookup } from '@/composables/forms/useLookup'
 import { useFormMessage } from '@/composables/forms/useFormMessage'
 import { enumToOptions } from '@/utils/enumToOptions'
@@ -47,20 +46,29 @@ const emptyForm = () => ({
 })
 
 const form = ref(emptyForm())
+const patients = ref<Patient[]>([])
+const treatmentCodes = ref<TreatmentCode[]>([])
+const loading = ref(false)
 
 const { message, clear: clearMessage, success, error: showError, fail } = useFormMessage()
 
 const urgencyOptions = enumToOptions(ReferralUrgency)
 
-// Haal de behandelcodes op.
-// Het backend bepaalt het specialisme aan de hand van de ingelogde specialist.
-const { data: treatmentCodes } = useFetch<TreatmentCode[]>('Planning/treatmentcodes')
+onMounted(async () => {
+  try {
+    const [patientData, treatmentCodeData] = await Promise.all([
+      appointmentService.getPatients(),
+      appointmentService.getTreatmentCodes(),
+    ])
 
-const { data: patients } = useFetch<Patient[]>('Planning/search/patients')
+    patients.value = patientData
+    treatmentCodes.value = treatmentCodeData
+  } catch (error) {
+    fail(getErrorMessage(error), 'Er is iets misgegaan bij het ophalen van de gegevens.')
+  }
+})
 
-// Handmatig afspraak-endpoint
-const { create, loading } = useCreate('appointments/manual', { skipErrorRedirect: true })
-
+// Zoekvelden
 const {
   text: patientText,
   options: patientOptions,
@@ -127,7 +135,7 @@ const summaryItems = computed(() => [
 async function submit() {
   clearMessage()
 
-  if (!patient.value || !treatmentCode.value) {
+  if (!patient.value || patient.value.patientId === null || !treatmentCode.value) {
     showError('Kies een patiënt en behandelcode uit de lijst.')
     return
   }
@@ -137,26 +145,63 @@ async function submit() {
     return
   }
 
-  const result = await create({
-    patientId: patient.value.patientId,
-    startTime: form.value.startTime,
-    reason: form.value.reason,
-    questionnaire: form.value.questionnaire || null,
-    urgency: form.value.urgency,
-    treatmentCode: treatmentCode.value.code,
-  })
+  loading.value = true
 
-  if (result.error) {
-    fail(result.error, 'Er is iets misgegaan bij het opslaan van de afspraak.')
-    return
+  try {
+    await appointmentService.createManualAppointment({
+      patientId: patient.value.patientId,
+      startTime: form.value.startTime,
+      reason: form.value.reason,
+      questionnaire: form.value.questionnaire || null,
+      urgency: form.value.urgency,
+      treatmentCode: treatmentCode.value.code,
+    })
+
+    success('De afspraak is succesvol aangemaakt.')
+
+    form.value = emptyForm()
+    patientText.value = ''
+    codeText.value = ''
+    step.value = 0
+  } catch (error) {
+    fail(getErrorMessage(error), 'Er is iets misgegaan bij het opslaan van de afspraak.')
+  } finally {
+    loading.value = false
+  }
+}
+
+function getErrorMessage(error: unknown): string | undefined {
+  if (typeof error !== 'object' || error === null || !('response' in error)) {
+    return undefined
   }
 
-  success('De afspraak is succesvol aangemaakt.')
+  const response = error.response
 
-  form.value = emptyForm()
-  patientText.value = ''
-  codeText.value = ''
-  step.value = 0
+  if (typeof response !== 'object' || response === null || !('data' in response)) {
+    return undefined
+  }
+
+  const data = response.data
+
+  if (typeof data === 'string') {
+    return data
+  }
+
+  if (typeof data === 'object' && data !== null) {
+    if ('detail' in data && typeof data.detail === 'string') {
+      return data.detail
+    }
+
+    if ('title' in data && typeof data.title === 'string') {
+      return data.title
+    }
+
+    if ('message' in data && typeof data.message === 'string') {
+      return data.message
+    }
+  }
+
+  return undefined
 }
 </script>
 
@@ -164,7 +209,7 @@ async function submit() {
   <div class="mx-auto max-w-3xl p-6">
     <ContentCard>
       <template #title>Handmatige afspraak aanmaken</template>
-      <template #description> Velden zonder "optioneel" zijn verplicht. </template>
+      <template #description>Velden zonder "optioneel" zijn verplicht.</template>
 
       <FormMessage :message="message" class="mb-6" />
 
