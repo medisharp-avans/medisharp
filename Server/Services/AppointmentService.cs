@@ -25,6 +25,12 @@ namespace Server.Services
         /// <summary>A patient who cancels less than this before the start pays the costs (interview 2, 14:45).</summary>
         private static readonly TimeSpan FreeCancellationPeriod = TimeSpan.FromHours(24);
 
+        /// <summary>Roles that work with appointments: patients, specialists and hospital employees (not GPs or system administrators).</summary>
+        private static readonly UserRole[] AppointmentRoles = [UserRole.Patient, UserRole.Specialist, UserRole.Ziekenhuismedewerker];
+
+        /// <summary>Roles that may reschedule; patients may not (AFS-06, TC-AFS-06_3_3).</summary>
+        private static readonly UserRole[] RescheduleRoles = [UserRole.Specialist, UserRole.Ziekenhuismedewerker];
+
         /// <summary>Default period of the overview: from 30 days ago until 90 days from today.</summary>
         private const int OverviewDaysBack = 30;
         private const int OverviewDaysAhead = 90;
@@ -88,13 +94,13 @@ namespace Server.Services
         /// <inheritdoc />
         public async Task<CancelAppointmentResultDTO> CancelAppointmentAsync(int appointmentId, int userId, UserRole role, bool confirmLateCancellation)
         {
-            EnsureRoleMayManageAppointments(role, "U mag geen afspraken annuleren.");
+            EnsureRoleIsAllowed(role, AppointmentRoles, "annuleren");
 
             var appointment = await _repository.GetForChangeAsync(appointmentId)
                 ?? throw new KeyNotFoundException("De afspraak bestaat niet.");
 
             // Ownership is checked before the state, so a patient cannot find out anything about someone else's appointment.
-            await EnsureUserOwnsAppointmentAsync(appointment, userId, role, "U mag deze afspraak niet annuleren.");
+            await EnsureUserOwnsAppointmentAsync(appointment, userId, role);
 
             var now = DutchNow;
             EnsureAppointmentCanBeChanged(appointment, now, "geannuleerd");
@@ -168,13 +174,12 @@ namespace Server.Services
         /// </summary>
         private async Task<(Appointment Appointment, DateTime Now)> GetAppointmentToRescheduleAsync(int appointmentId, int userId, UserRole role)
         {
-            if (role is not (UserRole.Specialist or UserRole.Ziekenhuismedewerker))
-                throw new UnauthorizedAccessException("U mag geen afspraken verzetten.");
+            EnsureRoleIsAllowed(role, RescheduleRoles, "verzetten");
 
             var appointment = await _repository.GetForChangeAsync(appointmentId)
                 ?? throw new KeyNotFoundException("De afspraak bestaat niet.");
 
-            await EnsureUserOwnsAppointmentAsync(appointment, userId, role, "U mag deze afspraak niet verzetten.");
+            await EnsureUserOwnsAppointmentAsync(appointment, userId, role);
 
             var now = DutchNow;
             EnsureAppointmentCanBeChanged(appointment, now, "verzet");
@@ -207,11 +212,14 @@ namespace Server.Services
         private static bool IsLateCancellation(UserRole role, DateTime start, DateTime now) =>
             role == UserRole.Patient && start - now < FreeCancellationPeriod;
 
-        /// <summary>Only patients, specialists and hospital employees manage appointments; GPs and system administrators do not.</summary>
-        private static void EnsureRoleMayManageAppointments(UserRole role, string message)
+        /// <summary>Throws when the role of the user may not do this with appointments, for example a GP who wants to cancel.</summary>
+        /// <param name="role">The role of the logged-in user.</param>
+        /// <param name="allowedRoles">The roles that may do it.</param>
+        /// <param name="action">What the user wants to do, for the message: "bekijken", "annuleren" or "verzetten".</param>
+        private static void EnsureRoleIsAllowed(UserRole role, UserRole[] allowedRoles, string action)
         {
-            if (role is not (UserRole.Patient or UserRole.Specialist or UserRole.Ziekenhuismedewerker))
-                throw new UnauthorizedAccessException(message);
+            if (!allowedRoles.Contains(role))
+                throw new UnauthorizedAccessException($"U heeft geen toegang om afspraken te {action}.");
         }
 
         /// <summary>
@@ -219,7 +227,7 @@ namespace Server.Services
         /// </summary>
         private async Task<(int? PatientId, int? SpecialistId)> GetOwnerFilterAsync(int userId, UserRole role)
         {
-            EnsureRoleMayManageAppointments(role, "U mag geen afspraken inzien.");
+            EnsureRoleIsAllowed(role, AppointmentRoles, "bekijken");
 
             return role switch
             {
@@ -232,7 +240,7 @@ namespace Server.Services
         }
 
         /// <summary>A patient and a specialist may only change their own appointments; a hospital employee every appointment.</summary>
-        private async Task EnsureUserOwnsAppointmentAsync(Appointment appointment, int userId, UserRole role, string message)
+        private async Task EnsureUserOwnsAppointmentAsync(Appointment appointment, int userId, UserRole role)
         {
             var isOwner = role switch
             {
@@ -242,7 +250,7 @@ namespace Server.Services
             };
 
             if (!isOwner)
-                throw new UnauthorizedAccessException(message);
+                throw new UnauthorizedAccessException("U heeft geen toegang tot deze afspraak.");
         }
 
         /// <summary>Only planned appointments that have not started yet can be cancelled or rescheduled.</summary>
