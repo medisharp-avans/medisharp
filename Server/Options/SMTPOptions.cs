@@ -1,6 +1,6 @@
 using System.Net.Mail;
 
-namespace Server.Configuration
+namespace Server.Options
 {
     /// <summary>
     /// SMTP settings from the "Smtp" configuration section (one Purelymail account).

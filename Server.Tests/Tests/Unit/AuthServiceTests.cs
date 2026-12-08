@@ -7,7 +7,7 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Moq;
-using Server.Configuration;
+using Server.Options;
 using Server.Models;
 using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
@@ -110,7 +110,7 @@ namespace Server.Tests.Tests.Unit
                 .Callback<string, string, string>((to, _, body) => { _sentTo = to; _sentBody = body; })
                 .Returns(Task.CompletedTask);
             _clock = new FixedTimeProvider(Now);
-            _sut = new AuthService(_usersMock.Object, _refreshTokens, _hasherMock.Object, Options.Create(_jwt), _clock,
+            _sut = new AuthService(_usersMock.Object, _refreshTokens, _hasherMock.Object, Microsoft.Extensions.Options.Options.Create(_jwt), _clock,
                 _emailMock.Object, new MemoryCache(new MemoryCacheOptions()));
 
             _user = new User

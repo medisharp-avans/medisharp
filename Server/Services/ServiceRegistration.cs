@@ -1,7 +1,7 @@
 ﻿using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
-using Server.Configuration;
+using Server.Options;
 using Server.Data;
 using Server.Models;
 using Server.Services.Claims;

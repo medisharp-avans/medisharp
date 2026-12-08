@@ -1,7 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Server.Configuration;
+using Server.Options;
 using Server.Extensions;
 using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;

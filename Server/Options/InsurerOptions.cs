@@ -1,6 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 
-namespace Server.Configuration
+namespace Server.Options
 {
     /// <summary>
     /// Settings of the insurer claims API (Zorgverzekeraar Declaratie API) from the "Insurer" configuration section.

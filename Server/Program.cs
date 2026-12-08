@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
-using Server.Configuration;
+using Server.Options;
 using Server.Data;
 using Server.Exceptions;
 using Server.Repositories;

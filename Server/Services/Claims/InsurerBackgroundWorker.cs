@@ -1,5 +1,5 @@
 ﻿using Microsoft.Extensions.Options;
-using Server.Configuration;
+using Server.Options;
 using Server.Services.InterFaces;
 using Server.Services.InterFaces.Claims;
 

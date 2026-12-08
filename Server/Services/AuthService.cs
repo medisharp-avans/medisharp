@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
-using Server.Configuration;
+using Server.Options;
 using Server.Exceptions;
 using Server.Models;
 using Server.Models.DTO.Requests;

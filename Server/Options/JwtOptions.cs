@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Server.Configuration
+namespace Server.Options
 {
     /// <summary>
     /// JWT settings from the "Jwt" configuration section.
