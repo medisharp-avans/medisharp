@@ -16,6 +16,22 @@ namespace Server.Repositories
         private const int UniqueConstraintViolation = 2627;
 
         /// <inheritdoc />
+        public async Task<List<Appointment>> GetAppointmentsForSpecialistAsync(int specialistId, DateOnly date)
+        {
+            var startOfDay = date.ToDateTime(TimeOnly.MinValue);
+            var startOfNextDay = startOfDay.AddDays(1);
+
+            return await _dbSet
+                .AsNoTracking()
+                .Where(a =>
+                    a.SpecialistId == specialistId &&
+                    a.StartTime >= startOfDay &&
+                    a.StartTime < startOfNextDay)
+                .OrderBy(a => a.StartTime)
+                .ToListAsync();
+        }
+
+        /// <inheritdoc />
         public async Task<Appointment> CreateAsync(CreateAppointmentDTO dto)
         {
             var appointment = new Appointment

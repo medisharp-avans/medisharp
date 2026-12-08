@@ -42,6 +42,18 @@ namespace Server.Services
         }
 
         /// <inheritdoc />
+        /// <exception cref="KeyNotFoundException">Thrown when the authenticated user is not associated with a specialist.</exception>
+        public async Task<List<Appointment>> GetAppointmentsForSpecialistAsync(int userId, DateOnly date)
+        {
+            var specialist = await GetSpecialistByUserIdAsync(userId);
+
+            if (specialist == null)
+                throw new KeyNotFoundException("De specialist bestaat niet.");
+
+            return await _repository.GetAppointmentsForSpecialistAsync(specialist.Id, date);
+        }
+
+        /// <inheritdoc />
         /// <exception cref="KeyNotFoundException">Thrown when the specified patient does not exist in the database.</exception>
         /// <exception cref="SlotUnavailableException">Thrown when no suitable specialist or available time slot can be found.</exception>
         public async Task<Appointment> CreateAutomaticAppointment(AppointmentManualRequestDTO dto)

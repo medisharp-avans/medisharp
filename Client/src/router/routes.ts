@@ -1,7 +1,7 @@
 import type { RouteRecordRaw } from 'vue-router'
 
 const routes: RouteRecordRaw[] = [
-  //Auth routes
+  // Auth routes
   {
     path: '/login',
     name: 'Login',
@@ -23,17 +23,21 @@ const routes: RouteRecordRaw[] = [
     meta: { title: 'Home', requiresAuth: true },
   },
   {
-    path: '/afspraken',
-    name: 'Appointments',
-    component: () => import('@/views/appointments/AppointmentsView.vue'),
-    meta: { title: 'Afspraken', requiresAuth: true },
-  },
-  {
     path: '/afspraken/nieuw-specialist',
     name: 'NewAppointmentSpecialist',
     component: () => import('@/views/appointments/AppointmentsFormSpecialist.vue'),
     meta: {
       title: 'Eigen afspraak maken',
+      requiresAuth: true,
+      roles: ['Specialist'],
+    },
+  },
+  {
+    path: '/afspraken/specialist',
+    name: 'AppointmentsSpecialist',
+    component: () => import('@/views/appointments/AppointmentsViewSpecialist.vue'),
+    meta: {
+      title: 'Afspraken',
       requiresAuth: true,
       roles: ['Specialist'],
     },
@@ -82,7 +86,11 @@ const routes: RouteRecordRaw[] = [
     path: '/declaraties',
     name: 'Claims',
     component: () => import('@/views/claims/ClaimsView.vue'),
-    meta: { title: 'Declaraties', requiresAuth: true },
+    meta: { 
+      title: 'Declaraties', 
+      requiresAuth: true,
+      roles: ['Administratiemedewerker']
+    },
   },
 
   // Error routes

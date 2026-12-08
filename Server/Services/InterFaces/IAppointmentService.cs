@@ -11,6 +11,15 @@ namespace Server.Services.InterFaces
     public interface IAppointmentService
     {
         /// <summary>
+        /// Retrieves all appointments belonging to the specialist associated with the specified user on a given date.
+        /// </summary>
+        /// <param name="userId">The ID of the authenticated user.</param>
+        /// <param name="date">The date on which the appointments must start.</param>
+        /// <returns>A list of the specialist's appointments on the specified date.</returns>
+        /// <exception cref="KeyNotFoundException">Thrown when the user is not associated with a specialist.</exception>
+        Task<List<Appointment>> GetAppointmentsForSpecialistAsync(int userId, DateOnly date);
+
+        /// <summary>
         /// Creates an appointment automatically by finding an available specialist and time slot.
         /// </summary>
         /// <param name="appointment">The request containing the patient, appointment and referral details.</param>

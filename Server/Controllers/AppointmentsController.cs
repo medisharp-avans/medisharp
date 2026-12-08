@@ -1,13 +1,12 @@
-
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Server.Controllers;
 using Server.Exceptions;
 using Server.Extensions;
 using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
 using Server.Models.Enums;
 using Server.Services.InterFaces;
+using System.ComponentModel.DataAnnotations;
 
 namespace Server.Controllers
 {
@@ -20,6 +19,43 @@ namespace Server.Controllers
     [Authorize]
     public class AppointmentsController(IAppointmentService service) : BaseApiController
     {
+        /// <summary>
+        /// Retrieves all appointments belonging to the authenticated specialist on the specified date.
+        /// </summary>
+        /// <param name="date">The date for which appointments must be retrieved.</param>
+        /// <returns>All appointments belonging to the authenticated specialist on the specified date.</returns>
+        /// <response code="200">The appointments were successfully retrieved.</response>
+        /// <response code="400">The required date is missing or invalid.</response>
+        /// <response code="401">The authenticated user could not be identified.</response>
+        /// <response code="404">The specialist could not be found.</response>
+        [HttpGet("today")]
+        [Authorize(Roles = nameof(UserRole.Specialist))]
+        public async Task<ActionResult<IEnumerable<AppointmentResponseDTO>>> GetAppointments(
+            [FromQuery, Required] DateOnly? date)
+        {
+            if (!User.TryGetUserId(out var userId))
+                return Unauthorized();
+
+            if (!ModelState.IsValid) return BadRequest(ModelState);
+
+            try
+            {
+                var appointments = await service.GetAppointmentsForSpecialistAsync(userId, date!.Value);
+
+                return Ok(appointments.Select(a => new AppointmentResponseDTO(
+                    a.Id,
+                    a.PatientId,
+                    a.SpecialistId,
+                    a.ReferralId,
+                    a.StartTime,
+                    a.EndTime,
+                    a.Status)));
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(ex.Message);
+            }
+        }
 
         /// <summary>
         /// Creates an appointment automatically by finding an available specialist and time slot.
@@ -39,6 +75,7 @@ namespace Server.Controllers
         {
             if (!User.TryGetUserId(out var userId))
                 return Unauthorized();
+
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
             try

@@ -6,6 +6,7 @@ import AppNavigationItem from '@/components/Layout/AppNavigationItem.vue'
 import {
   Home01Icon,
   Calendar03Icon,
+  CalendarCheckIn01Icon,
   MedicalFileIcon,
   FileExportIcon,
   UserGroupIcon,
@@ -18,10 +19,14 @@ const authStore = useAuthStore()
 
 const navigationItems = [
   { routeName: 'Home', label: 'Home', icon: Home01Icon },
-  { routeName: 'Appointments', label: 'Afspraken', icon: Calendar03Icon },
   {
     routeName: 'NewAppointmentSpecialist',
     label: 'Eigen afspraak maken',
+    icon: CalendarCheckIn01Icon,
+  },
+  {
+    routeName: 'AppointmentsSpecialist',
+    label: 'Afspraken ',
     icon: Calendar03Icon,
   },
   { routeName: 'MedicalFile', label: 'Medisch Dossier', icon: MedicalFileIcon },

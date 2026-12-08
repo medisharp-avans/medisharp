@@ -7,6 +7,14 @@ namespace Server.Repositories.InterFaces
     public interface IAppointmentRepository : IRepository<Appointment>
     {
         /// <summary>
+        /// Retrieves all appointments belonging to a specialist on the specified date.
+        /// </summary>
+        /// <param name="specialistId">The ID of the specialist whose appointments should be retrieved.</param>
+        /// <param name="date">The date on which the appointments must start.</param>
+        /// <returns>A list of appointments belonging to the specialist on the specified date, ordered by start time.</returns>
+        Task<List<Appointment>> GetAppointmentsForSpecialistAsync(int specialistId, DateOnly date);
+
+        /// <summary>
         /// Creates a new appointment for an existing referral specified by <paramref name="dto"/>.ReferralId.
         /// </summary>
         /// <param name="dto">The data transfer object containing appointment creation details.</param>
