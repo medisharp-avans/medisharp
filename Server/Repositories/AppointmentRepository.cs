@@ -140,6 +140,10 @@ namespace Server.Repositories
             }
         }
 
+        /// <inheritdoc />
+        public Task<T> InSerializableTransactionAsync<T>(Func<Task<T>> work) =>
+            throw new NotImplementedException();
+
         private static bool IsUniqueViolation(DbUpdateException ex) =>
             ex.InnerException is SqlException { Number: UniqueIndexViolation or UniqueConstraintViolation };
     }

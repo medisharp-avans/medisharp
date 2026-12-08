@@ -1,6 +1,7 @@
 using Moq;
 using Server.Exceptions;
 using Server.Models;
+using Server.Models.DTO.Responses;
 using Server.Models.Enums;
 using Server.Repositories.InterFaces;
 using Server.Services;
@@ -33,6 +34,8 @@ namespace Server.Tests.Tests.Unit
         private AppointmentService _sut = null!;
         private Appointment _appointment = null!;
         private List<(DateTime Start, DateTime End)> _busy = null!;
+        private bool _inTransaction;
+        private readonly List<string> _callsInTransaction = [];
 
         [TestInitialize]
         public void Setup()
@@ -65,11 +68,24 @@ namespace Server.Tests.Tests.Unit
 
             // The busy times of the specialist, without the appointment that is being moved (left out by its id).
             _busy = [];
+
+            _repositoryMock.Setup(r => r.SaveChangesAsync())
+                .Callback(() => { if (_inTransaction) _callsInTransaction.Add("save"); })
+                .Returns(Task.CompletedTask);
             _planningRepositoryMock
                 .Setup(r => r.GetBusyIntervalsExceptAsync(SpecialistId, 7, It.IsAny<DateTime>(), It.IsAny<DateTime>()))
+                .Callback(() => { if (_inTransaction) _callsInTransaction.Add("check"); })
                 .ReturnsAsync(() => _busy.ToList());
 
-            _repositoryMock.Setup(r => r.SaveChangesAsync()).Returns(Task.CompletedTask);
+            // The repository runs the work in a transaction; here it only records what happens inside it.
+            _repositoryMock
+                .Setup(r => r.InSerializableTransactionAsync(It.IsAny<Func<Task<RescheduleAppointmentResultDTO>>>()))
+                .Returns<Func<Task<RescheduleAppointmentResultDTO>>>(async work =>
+                {
+                    _inTransaction = true;
+                    try { return await work(); }
+                    finally { _inTransaction = false; }
+                });
         }
 
         private void VerifyNotSaved() =>
@@ -213,6 +229,16 @@ namespace Server.Tests.Tests.Unit
             Assert.AreEqual("Dit tijdslot is niet meer beschikbaar.", exception.Message);
             Assert.AreEqual(CurrentStart, _appointment.StartTime, "De oorspronkelijke afspraak moet ongewijzigd blijven.");
             VerifyNotSaved();
+        }
+
+        [TestMethod]
+        [TestCategory("TC-AFS-04b_2_1")]
+        public async Task Reschedule_ChecksAndSavesInOneTransaction()
+        {
+            await _sut.RescheduleAppointmentAsync(7, EmployeeUserId, UserRole.Ziekenhuismedewerker, NewStart);
+
+            // Controle en opslaan in één transactie: anders kunnen twee overlappende verzettingen (10:00 en 10:15) er allebei door.
+            CollectionAssert.AreEqual(new[] { "check", "save" }, _callsInTransaction);
         }
 
         [TestMethod]

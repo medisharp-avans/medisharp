@@ -2,7 +2,12 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Server.Exceptions;
 using Server.Models.Enums;
+using Moq;
 using Server.Repositories;
+using Server.Repositories.InterFaces;
+using Server.Services;
+using Server.Services.InterFaces;
+using Server.Tests.Utils;
 using Server.Tests.TestDb;
 using Server.Tests.TestDb.DataInitializers;
 using Server.Tests.TestDb.QueryHelpers;
@@ -87,6 +92,66 @@ namespace Server.Tests.Tests.Integration
             await MoveAsync(id, NewStart);
 
             Assert.AreEqual(NewStart, (await TimesAsync(id)).Start);
+        }
+
+        [TestMethod]
+        [TestCategory("TC-AFS-04b_2_1")]
+        public async Task Reschedule_TwoOverlappingSlotsAtTheSameMoment_OnlyOneSucceeds()
+        {
+            // Twee medewerkers verzetten tegelijk twee afspraken van Dr. De Vries naar 10:00 en 10:30 (overlappend, andere starttijd).
+            // Beide controles gebeuren voordat iemand opslaat; de unieke index vangt dit niet af.
+            var jan = await AfsAppointmentsQueries.CreateAppointmentAsync(Jan, DeVries, OldStart);
+            var piet = await AfsAppointmentsQueries.CreateAppointmentAsync(Piet, DeVries, OldStart.AddDays(1));
+            var target = new DateTime(2027, 1, 19, 10, 0, 0);
+
+            using var bothChecked = new CountdownEvent(2);
+            var results = await Task.WhenAll(
+                Task.Run(() => TryRescheduleAsync(jan, target, bothChecked)),
+                Task.Run(() => TryRescheduleAsync(piet, target.AddMinutes(30), bothChecked)));
+
+            Assert.AreEqual(1, results.Count(r => r == "verzet"), string.Join(", ", results));
+            Assert.AreEqual(1, results.Count(r => r == "bezet"), string.Join(", ", results));
+            var moved = await TestDatabase.QueryAsync(
+                "SELECT COUNT(*) FROM Appointments WHERE StartTime < @end AND EndTime > @start",
+                new SqlParameter("@start", target), new SqlParameter("@end", target.AddMinutes(90)));
+            Assert.AreEqual(1, Convert.ToInt32(moved.Rows[0][0]), "Er mogen geen twee overlappende afspraken zijn.");
+        }
+
+        /// <summary>
+        /// Reschedules one appointment with its own DbContext, like one HTTP request. After checking the busy times,
+        /// it waits until the other request has checked too, so both checks happen before either one saves.
+        /// </summary>
+        private static async Task<string> TryRescheduleAsync(int appointmentId, DateTime newStart, CountdownEvent bothChecked)
+        {
+            await using var context = TestDatabase.CreateDbContext();
+            var planning = new PlanningRepository(context);
+            var planningMock = new Mock<IPlanningRepository>();
+            planningMock
+                .Setup(r => r.GetBusyIntervalsExceptAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<DateTime>()))
+                .Returns<int, int, DateTime, DateTime>(async (specialist, excluded, from, to) =>
+                {
+                    var busy = await planning.GetBusyIntervalsExceptAsync(specialist, excluded, from, to);
+                    bothChecked.Signal();
+                    bothChecked.Wait(TimeSpan.FromSeconds(3));
+                    return busy;
+                });
+
+            var service = new AppointmentService(
+                new AppointmentRepository(context),
+                new Mock<IPlanningService>().Object,
+                planningMock.Object,
+                new Mock<ICalculateService>().Object,
+                FixedTimeProvider.AtDutchTime(new DateTime(2027, 1, 11, 12, 0, 0)));
+
+            try
+            {
+                await service.RescheduleAppointmentAsync(appointmentId, 0, UserRole.Ziekenhuismedewerker, newStart);
+                return "verzet";
+            }
+            catch (SlotUnavailableException)
+            {
+                return "bezet";
+            }
         }
 
         [TestMethod]
