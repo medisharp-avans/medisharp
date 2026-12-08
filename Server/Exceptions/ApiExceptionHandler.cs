@@ -27,7 +27,9 @@ namespace Server.Exceptions
             if (exception is EmailDeliveryException)
                 logger.LogError(exception, "Sending an email failed. Check the SMTP settings (SMTP__Username must be a full email address).");
             else if (status >= StatusCodes.Status500InternalServerError)
-                logger.LogError(exception, "Unhandled exception on {Method} {Path}.", httpContext.Request.Method, httpContext.Request.Path);
+                // Log the matched endpoint, not the raw request path: the path is user input (log forging)
+                // and can hold ids of patients (no personal data in logs, DoD 18).
+                logger.LogError(exception, "Unhandled exception on {Endpoint}.", httpContext.GetEndpoint()?.DisplayName ?? "unknown endpoint");
 
             httpContext.Response.StatusCode = status;
             return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
