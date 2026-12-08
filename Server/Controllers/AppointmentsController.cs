@@ -119,6 +119,7 @@ namespace Server.Controllers
         /// <response code="404">The specified appointment could not be found.</response>
         /// <response code="409">The appointment has already been claimed.</response>
         [HttpPut("status")]
+        [Authorize(Roles = nameof(UserRole.Specialist))]
         public async Task<ActionResult> CreateClaimLine([FromBody] AppointmentUpdateStatusRequestDTO dto)
         {
             if (!User.TryGetUserId(out var userId))
