@@ -12,7 +12,7 @@ namespace Server.Data.Configurations
             builder.HasKey(b => b.Id);
             builder.Property(b => b.Id).HasColumnName("id");
             builder.Property(b => b.SentById).HasColumnName("sent_by_id");
-            builder.Property(b => b.SentAt).HasColumnName("sent_at");
+            builder.Property(b => b.SubmittedAt).HasColumnName("submitted_at");
 
             builder.HasOne(b => b.SentBy).WithMany(h => h.SentClaimBatches).HasForeignKey(b => b.SentById).OnDelete(DeleteBehavior.NoAction);
         }

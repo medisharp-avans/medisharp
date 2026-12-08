@@ -8,7 +8,7 @@
         public int SentById { get; set; }
         public HospitalEmployee SentBy { get; set; } = null!;
 
-        public DateTime SentAt { get; set; }
+        public DateTime SubmittedAt { get; set; }
 
         public ICollection<Claim> Claims { get; set; } = new List<Claim>();
     }

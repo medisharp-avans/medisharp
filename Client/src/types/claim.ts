@@ -39,6 +39,16 @@ export type ClaimSortField =
   | 'CreatedAt'
   | 'LastModifiedAt'
 
+/** Query string of GET api/Claims (PagedQuery plus the status filter). */
+export interface ClaimOverviewQuery {
+  search?: string
+  status?: ClaimStatus
+  sortBy?: ClaimSortField
+  sortDescending?: boolean
+  page: number
+  pageSize: number
+}
+
 /** One row of GET api/Claims (Server.Models.DTO.Responses.ClaimOverviewDTO). */
 export interface ClaimOverview {
   id: number
@@ -53,4 +63,31 @@ export interface ClaimOverview {
   createdAt: string
   submittedAt: string | null
   lastModifiedAt: string
+}
+
+/** POST api/Claims/batches (Server.Models.DTO.Requests.SubmitClaimBatchRequestDTO). */
+export interface SubmitClaimBatchRequest {
+  claimIds: number[]
+}
+
+/** One treatment as it was sent to the insurer (ClaimSubmissionLineDTO). */
+export interface ClaimSubmissionLine {
+  treatmentCode: string
+  amount: number
+  performedAt: string
+}
+
+/** One claim as it was sent to the insurer (ClaimSubmissionDTO). */
+export interface ClaimSubmission {
+  claimId: number
+  policyNumber: string
+  lines: ClaimSubmissionLine[]
+  totalAmount: number
+}
+
+/** Answer of POST api/Claims/batches (ClaimBatchResultDTO): the new batch and what was sent. */
+export interface ClaimBatchResult {
+  batchId: number
+  submittedAt: string
+  claims: ClaimSubmission[]
 }

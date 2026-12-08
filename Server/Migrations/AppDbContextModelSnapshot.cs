@@ -85,47 +85,6 @@ namespace Server.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Server.Models.ExternalCalendarEvent", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<DateTime>("EndUtc")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("ExternalUid")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
-                    b.Property<bool>("IsAllDay")
-                        .HasColumnType("bit");
-
-                    b.Property<int>("SpecialistId")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime>("StartUtc")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("Title")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("SpecialistId", "ExternalUid")
-                        .IsUnique();
-
-                    b.ToTable("ExternalCalendarEvents", t =>
-                        {
-                            t.HasCheckConstraint("CK_ExternalCalendarEvents_EndUtc", "[EndUtc] > [StartUtc]");
-                        });
-                });
-
             modelBuilder.Entity("Server.Models.Claim", b =>
                 {
                     b.Property<int>("Id")
@@ -196,13 +155,13 @@ namespace Server.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<DateTime>("SentAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("sent_at");
-
                     b.Property<int>("SentById")
                         .HasColumnType("int")
                         .HasColumnName("sent_by_id");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("submitted_at");
 
                     b.HasKey("Id");
 
@@ -274,6 +233,47 @@ namespace Server.Migrations
                             t.HasCheckConstraint("CK_claim_lines_submission_count", "[submission_count] >= 0");
 
                             t.HasCheckConstraint("CK_claim_lines_submitted_amount", "[submitted_amount] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Server.Models.ExternalCalendarEvent", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("EndUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ExternalUid")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsAllDay")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("SpecialistId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("StartUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SpecialistId", "ExternalUid")
+                        .IsUnique();
+
+                    b.ToTable("ExternalCalendarEvents", t =>
+                        {
+                            t.HasCheckConstraint("CK_ExternalCalendarEvents_EndUtc", "[EndUtc] > [StartUtc]");
                         });
                 });
 
@@ -802,17 +802,6 @@ namespace Server.Migrations
                     b.Navigation("Specialist");
                 });
 
-            modelBuilder.Entity("Server.Models.ExternalCalendarEvent", b =>
-                {
-                    b.HasOne("Server.Models.Specialist", "Specialist")
-                        .WithMany()
-                        .HasForeignKey("SpecialistId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Specialist");
-                });
-
             modelBuilder.Entity("Server.Models.Claim", b =>
                 {
                     b.HasOne("Server.Models.ClaimBatch", "Batch")
@@ -866,6 +855,17 @@ namespace Server.Migrations
                     b.Navigation("Appointment");
 
                     b.Navigation("Claim");
+                });
+
+            modelBuilder.Entity("Server.Models.ExternalCalendarEvent", b =>
+                {
+                    b.HasOne("Server.Models.Specialist", "Specialist")
+                        .WithMany()
+                        .HasForeignKey("SpecialistId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Specialist");
                 });
 
             modelBuilder.Entity("Server.Models.GeneralPractitioner", b =>

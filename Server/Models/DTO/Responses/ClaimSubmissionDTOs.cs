@@ -3,7 +3,7 @@ namespace Server.Models.DTO.Responses
     /// <summary>
     /// Result of submitting a batch of claims to the insurer (DEC-01): the new batch and exactly what was sent.
     /// </summary>
-    public record ClaimBatchResultDTO(int BatchId, DateTime SentAt, List<ClaimSubmissionDTO> Claims);
+    public record ClaimBatchResultDTO(int BatchId, DateTime SubmittedAt, List<ClaimSubmissionDTO> Claims);
 
     /// <summary>
     /// One claim as it is sent to the insurer. Only what the insurer needs to pay: no BSN, address,
