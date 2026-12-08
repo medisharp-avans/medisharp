@@ -1,5 +1,10 @@
 import api from '@/services/api'
-import type { Patient, Specialist, TreatmentCode } from '@/types/appointment'
+import type {
+  Patient,
+  Specialist,
+  TreatmentCode,
+  SpecialistScheduleInterval,
+} from '@/types/appointment'
 
 export const appointmentService = {
   async getPatients(): Promise<Patient[]> {
@@ -49,6 +54,22 @@ export const appointmentService = {
       skipErrorRedirect: true,
     })
 
+    return response.data
+  },
+
+  async getSpecialistSchedule(
+    specialistId: number,
+    startDate: string,
+    endDate: string,
+    signal?: AbortSignal,
+  ): Promise<SpecialistScheduleInterval[]> {
+    const response = await api.get<SpecialistScheduleInterval[]>(
+      `planning/schedule/specialist/${specialistId}`,
+      {
+        params: { startDate, endDate },
+        signal,
+      },
+    )
     return response.data
   },
 }

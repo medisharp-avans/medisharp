@@ -2,9 +2,9 @@
 import { computed, ref, watch } from 'vue'
 import ContentCard from '@/components/Layout/ContentCard.vue'
 import SelectField from '@/components/forms/SelectField.vue'
+import { appointmentService } from '@/services/appointmentService'
 import { useFetch } from '@/composables/api/useFetch'
 import { messageOf } from '@/composables/api/types'
-import api from '@/services/api'
 import { Specialism, type Specialist, type SpecialistScheduleInterval } from '@/types/appointment'
 import { buildCalendarCells } from '@/utils/calendarCells'
 import { formatTime, toDateInputValue } from '@/utils/DateTime'
@@ -90,14 +90,12 @@ watch(
     scheduleError.value = null
 
     try {
-      const response = await api.get<SpecialistScheduleInterval[]>(
-        `Planning/schedule/specialist/${selectedSpecialistId}`,
-        {
-          params: { startDate, endDate },
-          signal: controller.signal,
-        },
+      unavailableIntervals.value = await appointmentService.getSpecialistSchedule(
+        selectedSpecialistId,
+        startDate,
+        endDate,
+        controller.signal,
       )
-      unavailableIntervals.value = response.data
     } catch (error) {
       if (controller.signal.aborted) return
       scheduleError.value = messageOf(error)

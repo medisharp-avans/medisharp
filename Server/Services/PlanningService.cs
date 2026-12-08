@@ -203,7 +203,7 @@ namespace Server.Services
         DateTime startTime,
         DateTime endTime)
         {
-            var intervals = await _repository.GetBusyIntervalsAsync(
+            var intervals = await repository.GetBusyIntervalsAsync(
                 specialistId,
                 startTime,
                 endTime);
