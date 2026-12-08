@@ -73,7 +73,7 @@ namespace Server.Controllers
         /// <response code="409">No suitable appointment time slot is available.</response>
         [HttpPost("automatic")]
         [Authorize(Roles = nameof(UserRole.Huisarts))]
-        public async Task<ActionResult<AppointmentResponseDTO>> PostAutomaticAppointment(AppointmentManualRequestDTO dto)
+        public async Task<ActionResult<AppointmentResponseDTO>> PostAutomaticAppointment(AppointmentAutomaticRequestDTO dto)
         {
             if (!User.TryGetUserId(out var userId))
                 return Unauthorized();

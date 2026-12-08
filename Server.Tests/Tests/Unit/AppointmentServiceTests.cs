@@ -49,7 +49,7 @@ namespace Server.Tests.Tests.Unit
 
             // Standaard succespad voor automatische afspraken.
             _planningServiceMock
-                .Setup(p => p.SetSpecialistForAppointment(It.IsAny<AppointmentManualRequestDTO>()))
+                .Setup(p => p.SetSpecialistForAppointment(It.IsAny<AppointmentAutomaticRequestDTO>()))
                 .ReturnsAsync(new SpecialistAppointmentDTO
                 {
                     SpecialistId = 2,
@@ -97,7 +97,7 @@ namespace Server.Tests.Tests.Unit
                 .ReturnsAsync(true);
         }
 
-        private static AppointmentManualRequestDTO CreateValidDto() => new()
+        private static AppointmentAutomaticRequestDTO CreateValidDto() => new()
         {
             PatientId = 1,
             Specialism = Specialism.KNO,
@@ -154,7 +154,7 @@ namespace Server.Tests.Tests.Unit
             var chosenEnd = new DateTime(2027, 1, 13, 14, 30, 0);
 
             _planningServiceMock
-                .Setup(p => p.SetSpecialistForAppointment(It.IsAny<AppointmentManualRequestDTO>()))
+                .Setup(p => p.SetSpecialistForAppointment(It.IsAny<AppointmentAutomaticRequestDTO>()))
                 .ReturnsAsync(new SpecialistAppointmentDTO
                 {
                     SpecialistId = 5,
@@ -222,7 +222,7 @@ namespace Server.Tests.Tests.Unit
         public async Task CreateAppointment_PlanningFindsNoSpecialist_ThrowsAndCreatesNothing()
         {
             _planningServiceMock
-                .Setup(p => p.SetSpecialistForAppointment(It.IsAny<AppointmentManualRequestDTO>()))
+                .Setup(p => p.SetSpecialistForAppointment(It.IsAny<AppointmentAutomaticRequestDTO>()))
                 .ThrowsAsync(new SlotUnavailableException("Geen beschikbare specialist gevonden."));
 
             await Assert.ThrowsAsync<SlotUnavailableException>(
@@ -235,7 +235,7 @@ namespace Server.Tests.Tests.Unit
         public async Task CreateAppointment_UnknownTreatmentCode_ThrowsAndCreatesNothing()
         {
             _planningServiceMock
-                .Setup(p => p.SetSpecialistForAppointment(It.IsAny<AppointmentManualRequestDTO>()))
+                .Setup(p => p.SetSpecialistForAppointment(It.IsAny<AppointmentAutomaticRequestDTO>()))
                 .ThrowsAsync(new KeyNotFoundException("Zorgcode ONBEKEND bestaat niet."));
 
             var dto = CreateValidDto();
