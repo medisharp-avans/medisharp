@@ -26,10 +26,8 @@ namespace Server.Services
         public async Task<Appointment> CreateAutomaticAppointment(AppointmentAutomaticRequestDTO dto)
         {
             var newDto = await planningService.SetSpecialistForAppointment(dto);
-            var patient = await planningRepository.GetByIdAsync(dto.PatientId);
-
-            if (patient == null)
-                throw new KeyNotFoundException("De patiënt bestaat niet.");
+            var patient = await planningRepository.GetByIdAsync(dto.PatientId) 
+                ?? throw new KeyNotFoundException("De patiënt bestaat niet.");
 
             return await repository.CreateWithReferralAsync(
                 new CreateAppointmentDTO
@@ -57,10 +55,8 @@ namespace Server.Services
         /// <exception cref="SlotUnavailableException">Thrown when the specialist is unavailable or the requested time slot is already occupied.</exception>
         public async Task<Appointment> CreateManualAppointment(CreateAppointmentWithReferralRequestDTO dto)
         {
-            var patient = await planningRepository.GetByIdAsync(dto.PatientId);
-
-            if (patient == null)
-                throw new KeyNotFoundException("De patiënt bestaat niet.");
+            var patient = await planningRepository.GetByIdAsync(dto.PatientId) 
+                ?? throw new KeyNotFoundException("De patiënt bestaat niet.");
 
             DateTime startTime = DateTime.SpecifyKind(
                 dto.StartTime,
