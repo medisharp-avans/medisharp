@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import api from '@/services/api'
+import { authService } from '@/services/authService'
 import type { AuthUser, LoginChallenge, LoginResponse, UserRole } from '@/types/authentication'
 
 export const ROLE_LABELS: Record<UserRole, string> = {
@@ -91,24 +91,14 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  async function login(email: string, password: string): Promise<LoginChallenge> {
-    // skipErrorRedirect: een 401 betekent hier "verkeerde gegevens", geen redirect naar /401.
-    const { data } = await api.post<LoginChallenge>(
-      'login',
-      { email, password },
-      { skipErrorRedirect: true, skipAuthRefresh: true },
-    )
-    return data
+  /** Stap 1: geeft de challenge terug; nog niet ingelogd. */
+  function login(email: string, password: string): Promise<LoginChallenge> {
+    return authService.login(email, password)
   }
 
   /** Stap 2: controleert de code uit de e-mail en slaat het JWT en de refresh token op. */
   async function verifyCode(challengeId: string, code: string): Promise<void> {
-    const { data } = await api.post<LoginResponse>(
-      'login/verify',
-      { challengeId, code },
-      { skipErrorRedirect: true, skipAuthRefresh: true },
-    )
-    applySession(data)
+    applySession(await authService.verifyCode(challengeId, code))
   }
 
   let pendingRefresh: Promise<boolean> | null = null
@@ -124,13 +114,9 @@ export const useAuthStore = defineStore('auth', () => {
       return Promise.resolve(false)
     }
 
-    pendingRefresh = api
-      .post<LoginResponse>(
-        'login/refresh',
-        { refreshToken: current },
-        { skipErrorRedirect: true, skipAuthRefresh: true },
-      )
-      .then(({ data }) => {
+    pendingRefresh = authService
+      .refresh(current)
+      .then((data) => {
         applySession(data)
         return true
       })
@@ -157,11 +143,7 @@ export const useAuthStore = defineStore('auth', () => {
     clearSession()
     if (!current) return
     try {
-      await api.post(
-        'logout',
-        { refreshToken: current },
-        { skipErrorRedirect: true, skipAuthRefresh: true },
-      )
+      await authService.logout(current)
     } catch {
       // Lokaal is de sessie al gewist; de token verloopt anders vanzelf.
     }
