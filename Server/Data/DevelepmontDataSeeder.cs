@@ -52,14 +52,18 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
     private static async Task SeedAsync(AppDbContext db, CancellationToken cancellationToken)
     {
         // ----- Users -----
+        // ----- Users -----
         var gpUser = CreateUser("huisarts", UserRole.Huisarts, 1, "Dr.", "Visser");
         var specialist1User = CreateUser("specialist-1", UserRole.Specialist, 2, "Dr.", "Jansen");
         var specialist2User = CreateUser("specialist-2", UserRole.Specialist, 3, "Dr.", "Bakker");
         var patient1User = CreateUser("patient-1", UserRole.Patient, 4, "Emma", "Testpersoon");
         var patient2User = CreateUser("patient-2", UserRole.Patient, 5, "Daan", "Testpersoon");
         var staffUser = CreateUser("medewerker", UserRole.Ziekenhuismedewerker, 6, "Sanne", "Medewerker");
+        var adminUser = CreateUser("administratie", UserRole.Administratiemedewerker, 7, "Mila", "Administratie");
+        var systemAdminUser = CreateUser("systeembeheerder", UserRole.Systeembeheerder, 8, "Sam", "Beheerder");
 
-        db.Users.AddRange(gpUser, specialist1User, specialist2User, patient1User, patient2User, staffUser);
+        db.Users.AddRange(gpUser, specialist1User, specialist2User, patient1User, patient2User, staffUser, adminUser, systemAdminUser);
+
         await db.SaveChangesAsync(cancellationToken);
 
         // ----- General practitioner and specialists -----
@@ -85,7 +89,8 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         var patient2 = CreatePatient(
             patient2User, gp, "000000002", "0687654321",
             "Voorbeeldlaan 2", "Nieuwegein",
-            hasInsurance: false);
+            hasInsurance: true,
+            policyNumber: "DEV-PATIENT-0001");
 
         db.Patients.AddRange(patient1, patient2);
 
@@ -112,6 +117,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
 
         await db.SaveChangesAsync(cancellationToken);
 
+        
         // ----- Completed appointments in the past for patient #1 -----
         // Each claim line needs its own appointment, because an appointment is claimed at most once.
         var today = DateTime.UtcNow.Date;

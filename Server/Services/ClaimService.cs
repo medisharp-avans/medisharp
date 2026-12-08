@@ -10,12 +10,12 @@ using Server.Services.InterFaces;
 
 namespace Server.Services
 {
-    public class ClaimService(IClaimRepository _repository) : IClaimService
+    public class ClaimService(IClaimRepository repository) : IClaimService
     {
         /// <inheritdoc />
         public async Task<PagedResult<ClaimOverviewDTO>> GetOverviewPageAsync(PagedQuery query, ClaimStatus? status = null)
         {
-            var (items, totalCount) = await _repository.GetOverviewPageAsync(query, status);
+            var (items, totalCount) = await repository.GetOverviewPageAsync(query, status);
 
             return new PagedResult<ClaimOverviewDTO>
             {
@@ -27,17 +27,17 @@ namespace Server.Services
         }
 
         /// <inheritdoc />
-        public Task<int> CountToReviewAsync() => _repository.CountToReviewAsync();
+        public Task<int> CountToReviewAsync() => repository.CountToReviewAsync();
 
         /// <inheritdoc />
         public async Task<Claim> AddClaimLineAsync(int appointmentId)
         {
-            var claimingAppointment = await _repository.GetClaimableAppointmentAsync(appointmentId)
+            var claimingAppointment = await repository.GetClaimableAppointmentAsync(appointmentId)
                 ?? throw new KeyNotFoundException("Afspraak waarvoor u een claim wilt maken bestaat niet.");
 
             var (policyNumber, amount) = GetClaimableDetails(claimingAppointment);
 
-            return await _repository.AddLineToOpenClaimAsync(
+            return await repository.AddLineToOpenClaimAsync(
                 claimingAppointment.PatientId, policyNumber, claimingAppointment.Id, amount);
         }
 
@@ -60,7 +60,7 @@ namespace Server.Services
                 throw new InvalidOperationException($"De afspraak heeft geen verwijzing met een behandeling en/of daarbijhorende behandelingsbedrag.");
 
             if (amount <= 0)
-                throw new InvalidOperationException($"De afspraak heeft geen positieve prijs.");
+                throw new InvalidOperationException($"De bijbehorende behandeling heeft geen positieve prijs.");
 
             return (appointment.PolicyNumber, amount);
         }
