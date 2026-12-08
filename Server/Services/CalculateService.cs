@@ -4,21 +4,14 @@ using Server.Services.InterFaces;
 
 namespace Server.Services
 {
-    public class CalculateService : ICalculateService
+    public class CalculateService(ITreatmentCodeRepository repository) : ICalculateService
     {
-        private readonly ITreatmentCodeRepository _repository;
-
-        public CalculateService(ITreatmentCodeRepository repository)
-        {
-            _repository = repository;
-        }
-
         /// <inheritdoc />
         public async Task<DateTime> CalculateAppointmentEndTime(
             DateTime startTime,
             string treatmentCode)
         {
-            var code = await _repository.GetByCodeAsync(treatmentCode);
+            var code = await repository.GetByCodeAsync(treatmentCode);
 
             if (code == null)
             {
