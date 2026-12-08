@@ -1,20 +1,25 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { AxiosError, AxiosHeaders } from 'axios'
 import { useRescheduleAppointment } from '@/composables/appointments/useRescheduleAppointment'
-import { getAvailableSlots, rescheduleAppointment } from '@/services/appointmentService'
+import { appointmentService } from '@/services/appointmentService'
 import type {
   AppointmentOverviewItem,
   RescheduleAppointmentResult,
 } from '@/types/appointmentOverview'
 
 vi.mock('@/services/appointmentService', () => ({
-  getAvailableSlots: vi.fn<typeof import('@/services/appointmentService').getAvailableSlots>(),
-  rescheduleAppointment:
-    vi.fn<typeof import('@/services/appointmentService').rescheduleAppointment>(),
+  appointmentService: {
+    getAvailableSlots:
+      vi.fn<typeof import('@/services/appointmentService').appointmentService.getAvailableSlots>(),
+    rescheduleAppointment:
+      vi.fn<
+        typeof import('@/services/appointmentService').appointmentService.rescheduleAppointment
+      >(),
+  },
 }))
 
-const slotsMock = vi.mocked(getAvailableSlots)
-const rescheduleMock = vi.mocked(rescheduleAppointment)
+const slotsMock = vi.mocked(appointmentService.getAvailableSlots)
+const rescheduleMock = vi.mocked(appointmentService.rescheduleAppointment)
 
 const item: AppointmentOverviewItem = {
   id: 7,

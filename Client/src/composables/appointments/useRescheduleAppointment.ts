@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { isAxiosError } from 'axios'
-import { getAvailableSlots, rescheduleAppointment } from '@/services/appointmentService'
+import { appointmentService } from '@/services/appointmentService'
 import { messageOf } from '@/composables/api/types'
 import { slotLabel } from '@/utils/appointmentFormat'
 import type {
@@ -35,7 +35,7 @@ export function useRescheduleAppointment(
     if (!target.value) return
     loadingSlots.value = true
     try {
-      slots.value = await getAvailableSlots(target.value.id)
+      slots.value = await appointmentService.getAvailableSlots(target.value.id)
     } catch (err) {
       slots.value = []
       error.value = messageOf(err)
@@ -68,7 +68,10 @@ export function useRescheduleAppointment(
     saving.value = true
     error.value = null
     try {
-      const result = await rescheduleAppointment(target.value.id, selectedStart.value)
+      const result = await appointmentService.rescheduleAppointment(
+        target.value.id,
+        selectedStart.value,
+      )
       target.value = null
       await onRescheduled(result)
     } catch (err) {

@@ -1,4 +1,5 @@
-﻿using Server.Exceptions;
+﻿
+using Server.Exceptions;
 using Server.Models;
 using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
@@ -12,13 +13,19 @@ namespace Server.Services
     /// Business logic for appointments: planning them automatically or manually (AFS-03, AFS-07),
     /// the appointments overview, cancelling (AFS-04a) and rescheduling (AFS-04b).
     /// </summary>
-    public class AppointmentService : IAppointmentService
+    /// <param name="repository">The repository used to create appointments and referrals.</param>
+    /// <param name="planningService">The service responsible for finding an available specialist and time slot.</param>
+    /// <param name="planningRepository">The repository used to retrieve patients and check specialist availability.</param>
+    /// <param name="calculateService">The service used to calculate appointment end times.</param>
+    /// <param name="timeProvider">The clock; <see cref="TimeProvider.System"/> when omitted. Tests pass a fixed clock.</param>
+    public class AppointmentService(
+        IAppointmentRepository repository,
+        IPlanningService planningService,
+        IPlanningRepository planningRepository,
+        ICalculateService calculateService,
+        TimeProvider? timeProvider = null) : IAppointmentService
     {
-        private readonly IAppointmentRepository _repository;
-        private readonly IPlanningRepository _planningRepository;
-        private readonly IPlanningService _planningService;
-        private readonly ICalculateService _calculateService;
-        private readonly TimeProvider _timeProvider;
+        private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
 
         private static readonly TimeZoneInfo DutchTimeZone =
             TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam");
@@ -37,28 +44,6 @@ namespace Server.Services
         private const int OverviewDaysAhead = 90;
         private const int MaxOverviewDays = 366;
 
-        /// <summary>
-        /// Initializes a new instance of the <see cref="AppointmentService"/> class.
-        /// </summary>
-        /// <param name="repository">The repository used to create appointments and referrals.</param>
-        /// <param name="planningService">The service responsible for finding an available specialist and time slot.</param>
-        /// <param name="planningRepository">The repository used to retrieve patients and check specialist availability.</param>
-        /// <param name="calculateService">The service used to calculate appointment end times.</param>
-        /// <param name="timeProvider">The clock; <see cref="TimeProvider.System"/> when omitted. Tests pass a fixed clock.</param>
-        public AppointmentService(
-            IAppointmentRepository repository,
-            IPlanningService planningService,
-            IPlanningRepository planningRepository,
-            ICalculateService calculateService,
-            TimeProvider? timeProvider = null)
-        {
-            _repository = repository;
-            _planningService = planningService;
-            _planningRepository = planningRepository;
-            _calculateService = calculateService;
-            _timeProvider = timeProvider ?? TimeProvider.System;
-        }
-
         /// <summary>The current time in Dutch local time, the same time zone as the appointment times.</summary>
         private DateTime DutchNow =>
             TimeZoneInfo.ConvertTimeFromUtc(_timeProvider.GetUtcNow().UtcDateTime, DutchTimeZone);
@@ -76,7 +61,7 @@ namespace Server.Services
                 throw new ArgumentException("Kies een periode van maximaal een jaar.");
 
             var (patientId, specialistId) = await GetOwnerFilterAsync(userId, role);
-            var items = await _repository.GetOverviewAsync(patientId, specialistId, periodStart, periodEnd);
+            var items = await repository.GetOverviewAsync(patientId, specialistId, periodStart, periodEnd);
 
             return items
                 .Select(item =>
@@ -97,7 +82,7 @@ namespace Server.Services
         {
             EnsureRoleIsAllowed(role, AppointmentRoles, "annuleren");
 
-            var appointment = await _repository.GetForChangeAsync(appointmentId)
+            var appointment = await repository.GetForChangeAsync(appointmentId)
                 ?? throw new KeyNotFoundException("De afspraak bestaat niet.");
 
             // Ownership is checked before the state, so a patient cannot find out anything about someone else's appointment.
@@ -115,7 +100,7 @@ namespace Server.Services
             // "TeLaatGeannuleerd" is the label DEC-04 uses to send the bill to the patient instead of the insurer (AC-DEC-04_3).
             appointment.Status = isLate ? AppointmentStatus.TeLaatGeannuleerd : AppointmentStatus.Geannuleerd;
 
-            await _repository.SaveChangesAsync();
+            await repository.SaveChangesAsync();
 
             return new CancelAppointmentResultDTO(appointment.Id, appointment.Status.ToString(), isLate);
         }
@@ -155,7 +140,7 @@ namespace Server.Services
                     "Kies een tijdslot vanaf morgen tot drie weken vooruit, op een werkdag tussen 09:00 en 17:00 en op een heel kwartier.");
 
             // Check and save in one transaction, so two overlapping reschedules at the same moment cannot both get through (AC-AFS-04b_2).
-            return await _repository.InSerializableTransactionAsync(async () =>
+            return await repository.InSerializableTransactionAsync(async () =>
             {
                 var busy = await GetBusyIntervalsExceptAsync(appointment, newStart, newEnd);
                 if (Overlaps(busy, newStart, newEnd))
@@ -163,7 +148,7 @@ namespace Server.Services
 
                 appointment.StartTime = newStart;
                 appointment.EndTime = newEnd;
-                await _repository.SaveChangesAsync();
+                await repository.SaveChangesAsync();
 
                 return new RescheduleAppointmentResultDTO(appointment.Id, appointment.StartTime, appointment.EndTime);
             });
@@ -177,7 +162,7 @@ namespace Server.Services
         {
             EnsureRoleIsAllowed(role, RescheduleRoles, "verzetten");
 
-            var appointment = await _repository.GetForChangeAsync(appointmentId)
+            var appointment = await repository.GetForChangeAsync(appointmentId)
                 ?? throw new KeyNotFoundException("De afspraak bestaat niet.");
 
             await EnsureUserOwnsAppointmentAsync(appointment, userId, role);
@@ -192,7 +177,7 @@ namespace Server.Services
         /// without the appointment that is being moved: it may overlap its own current time.
         /// </summary>
         private Task<List<(DateTime Start, DateTime End)>> GetBusyIntervalsExceptAsync(Appointment appointment, DateTime windowStart, DateTime windowEnd) =>
-            _planningRepository.GetBusyIntervalsExceptAsync(appointment.SpecialistId, appointment.Id, windowStart, windowEnd);
+            planningRepository.GetBusyIntervalsExceptAsync(appointment.SpecialistId, appointment.Id, windowStart, windowEnd);
 
         /// <summary>
         /// Appointment times are stored in Dutch local time without a time zone. A time in UTC (with "Z") or with an offset
@@ -232,9 +217,9 @@ namespace Server.Services
 
             return role switch
             {
-                UserRole.Patient => (await _repository.GetPatientIdByUserIdAsync(userId)
+                UserRole.Patient => (await repository.GetPatientIdByUserIdAsync(userId)
                     ?? throw new UnauthorizedAccessException("Er is geen patiënt gekoppeld aan dit account."), null),
-                UserRole.Specialist => (null, (await _planningRepository.GetSpecialistAsync(userId))?.Id
+                UserRole.Specialist => (null, (await planningRepository.GetSpecialistAsync(userId))?.Id
                     ?? throw new UnauthorizedAccessException("Er is geen specialist gekoppeld aan dit account.")),
                 _ => (null, null)
             };
@@ -245,8 +230,8 @@ namespace Server.Services
         {
             var isOwner = role switch
             {
-                UserRole.Patient => await _repository.GetPatientIdByUserIdAsync(userId) == appointment.PatientId,
-                UserRole.Specialist => (await _planningRepository.GetSpecialistAsync(userId))?.Id == appointment.SpecialistId,
+                UserRole.Patient => await repository.GetPatientIdByUserIdAsync(userId) == appointment.PatientId,
+                UserRole.Specialist => (await planningRepository.GetSpecialistAsync(userId))?.Id == appointment.SpecialistId,
                 _ => true
             };
 
@@ -270,15 +255,13 @@ namespace Server.Services
         /// <inheritdoc />
         /// <exception cref="KeyNotFoundException">Thrown when the specified patient does not exist in the database.</exception>
         /// <exception cref="SlotUnavailableException">Thrown when no suitable specialist or available time slot can be found.</exception>
-        public async Task<Appointment> CreateAutomaticAppointment(AppointmentManualRequestDTO dto)
+        public async Task<Appointment> CreateAutomaticAppointment(AppointmentAutomaticRequestDTO dto)
         {
-            var newDto = await _planningService.SetSpecialistForAppointment(dto);
-            var patient = await _planningRepository.GetByIdAsync(dto.PatientId);
+            var newDto = await planningService.SetSpecialistForAppointment(dto);
+            var patient = await planningRepository.GetByIdAsync(dto.PatientId) 
+                ?? throw new KeyNotFoundException("De patiënt bestaat niet.");
 
-            if (patient == null)
-                throw new KeyNotFoundException("De patiënt bestaat niet.");
-
-            return await _repository.CreateWithReferralAsync(
+            return await repository.CreateWithReferralAsync(
                 new CreateAppointmentDTO
                 {
                     PatientId = dto.PatientId,
@@ -289,7 +272,7 @@ namespace Server.Services
                 new CreateReferralRequestDTO
                 {
                     PatientId = dto.PatientId,
-                    GeneralPractitionerId = patient.GeneralPractitionerId ?? 0,
+                    GeneralPractitionerId = patient.GeneralPractitionerId!.Value,
                     Specialism = dto.Specialism!.Value,
                     PreferredSpecialistId = dto.PreferredSpecialistId,
                     Reason = dto.Reason,
@@ -304,18 +287,16 @@ namespace Server.Services
         /// <exception cref="SlotUnavailableException">Thrown when the specialist is unavailable or the requested time slot is already occupied.</exception>
         public async Task<Appointment> CreateManualAppointment(CreateAppointmentWithReferralRequestDTO dto)
         {
-            var patient = await _planningRepository.GetByIdAsync(dto.PatientId);
-
-            if (patient == null)
-                throw new KeyNotFoundException("De patiënt bestaat niet.");
+            var patient = await planningRepository.GetByIdAsync(dto.PatientId) 
+                ?? throw new KeyNotFoundException("De patiënt bestaat niet.");
 
             DateTime startTime = DateTime.SpecifyKind(
                 dto.StartTime,
                 DateTimeKind.Unspecified);
 
-            var endtime = await _calculateService.CalculateAppointmentEndTime(startTime, dto.TreatmentCode);
+            var endtime = await calculateService.CalculateAppointmentEndTime(startTime, dto.TreatmentCode);
 
-            bool isAvailable = await _planningService.IsSlotAvailableAsync(
+            bool isAvailable = await planningService.IsSlotAvailableAsync(
                 dto.SpecialistId!.Value,
                 startTime,
                 endtime);
@@ -324,7 +305,7 @@ namespace Server.Services
                 throw new SlotUnavailableException(
                     "Er is geen beschikbaar tijdslot voor u gevonden op het gegeven tijdstip");
 
-            return await _repository.CreateWithReferralAsync(
+            return await repository.CreateWithReferralAsync(
                 new CreateAppointmentDTO
                 {
                     PatientId = dto.PatientId,
@@ -335,7 +316,7 @@ namespace Server.Services
                 new CreateReferralRequestDTO
                 {
                     PatientId = dto.PatientId,
-                    GeneralPractitionerId = patient.GeneralPractitionerId ?? 0,
+                    GeneralPractitionerId = patient.GeneralPractitionerId!.Value,
                     Specialism = dto.Specialism!.Value,
                     PreferredSpecialistId = dto.SpecialistId,
                     Reason = dto.Reason,
@@ -348,7 +329,7 @@ namespace Server.Services
         /// <inheritdoc />
         public async Task<Appointment> CreateManualAppointmentAsSpecialistAsync(int userId, CreateAppointmentWithReferralRequestDTO dto)
         {
-            var specialist = await _planningRepository.GetSpecialistAsync(userId)
+            var specialist = await planningRepository.GetSpecialistAsync(userId)
                 ?? throw new KeyNotFoundException("De specialist bestaat niet.");
 
             dto.SpecialistId = specialist.Id;
@@ -360,7 +341,7 @@ namespace Server.Services
         /// <inheritdoc />
         public async Task<Specialist?> GetSpecialistByUserIdAsync(int userId)
         {
-            return await _planningRepository.GetSpecialistAsync(userId);
+            return await planningRepository.GetSpecialistAsync(userId);
         }
     }
 }

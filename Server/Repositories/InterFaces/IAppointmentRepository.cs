@@ -25,7 +25,7 @@ namespace Server.Repositories.InterFaces
 
         /// <summary>
         /// Retrieves an appointment that is about to be changed (cancelled or rescheduled), including its referral and treatment code.
-        /// The entity is tracked, so changes are saved with <see cref="SaveChangesAsync"/>.
+        /// The entity is tracked, so changes are saved with <c>SaveChangesAsync</c>.
         /// </summary>
         /// <param name="id">The id of the appointment.</param>
         /// <returns>The appointment, or <c>null</c> when it does not exist.</returns>
@@ -46,13 +46,6 @@ namespace Server.Repositories.InterFaces
         /// <param name="to">End of the period (Dutch local time, exclusive).</param>
         /// <returns>The overview rows, without the Can… flags (the service fills those in).</returns>
         Task<List<AppointmentOverviewItemDTO>> GetOverviewAsync(int? patientId, int? specialistId, DateTime from, DateTime to);
-
-        /// <summary>
-        /// Saves the changes of the tracked appointments, such as a new status (AFS-04a) or new times (AFS-04b).
-        /// When saving fails, nothing is saved and the half-done changes are forgotten, so the original appointment stays as it was.
-        /// </summary>
-        /// <exception cref="Server.Exceptions.SlotUnavailableException">The time slot was just taken by another appointment of the same specialist.</exception>
-        Task SaveChangesAsync();
 
         /// <summary>
         /// Runs <paramref name="work"/> in one serializable transaction, so a check on busy times and the save that follows it

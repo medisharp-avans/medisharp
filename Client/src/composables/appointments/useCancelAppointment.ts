@@ -1,5 +1,5 @@
 import { computed, ref } from 'vue'
-import { cancelAppointment } from '@/services/appointmentService'
+import { appointmentService } from '@/services/appointmentService'
 import { messageOf } from '@/composables/api/types'
 import { isLateCancellationConfirmationRequired } from '@/utils/appointmentFormat'
 import type { AppointmentOverviewItem, CancelAppointmentResult } from '@/types/appointmentOverview'
@@ -39,7 +39,7 @@ export function useCancelAppointment(
     loading.value = true
     error.value = null
     try {
-      const result = await cancelAppointment(target.value.id, isLate.value)
+      const result = await appointmentService.cancelAppointment(target.value.id, isLate.value)
       target.value = null
       await onCancelled(result)
     } catch (err) {

@@ -1,6 +1,5 @@
 ﻿using Microsoft.Data.SqlClient;
 using System.Data;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Server.Data;
 using Server.Exceptions;
@@ -126,8 +125,12 @@ namespace Server.Repositories
                 .ToListAsync();
         }
 
-        /// <inheritdoc />
-        public async Task SaveChangesAsync()
+        /// <summary>
+        /// Saves the changes of the tracked appointments, such as a new status (AFS-04a) or new times (AFS-04b).
+        /// When saving fails, nothing is saved and the half-done changes are forgotten, so the original appointment stays as it was.
+        /// </summary>
+        /// <exception cref="SlotUnavailableException">The time slot was just taken by another appointment of the same specialist.</exception>
+        public override async Task SaveChangesAsync()
         {
             try
             {

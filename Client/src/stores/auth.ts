@@ -1,7 +1,16 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import api from '@/services/api'
+import { authService } from '@/services/authService'
 import type { AuthUser, LoginChallenge, LoginResponse, UserRole } from '@/types/authentication'
+import {
+  EXPIRES_KEY,
+  REFRESH_EXPIRES_KEY,
+  REFRESH_KEY,
+  STORAGE_KEYS,
+  TOKEN_KEY,
+  USER_KEY,
+  toStorageEntries,
+} from './authSession'
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   Patient: 'Patiënt',
@@ -11,12 +20,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   Systeembeheerder: 'Systeembeheerder',
 }
 
-export const TOKEN_KEY = 'jwt_token'
-const EXPIRES_KEY = 'auth_expires_at'
-const REFRESH_KEY = 'refresh_token'
-const REFRESH_EXPIRES_KEY = 'refresh_expires_at'
-const USER_KEY = 'auth_user'
-const STORAGE_KEYS = [TOKEN_KEY, EXPIRES_KEY, REFRESH_KEY, REFRESH_EXPIRES_KEY, USER_KEY]
+export { TOKEN_KEY } from './authSession'
 
 /** Ververs het JWT als het binnen deze marge verloopt, zodat een request niet halverwege afloopt. */
 const REFRESH_MARGIN_MS = 30_000
@@ -68,11 +72,9 @@ export const useAuthStore = defineStore('auth', () => {
     refreshExpiresAt.value = data.refreshTokenExpiresAt
     user.value = data.user
     try {
-      sessionStorage.setItem(TOKEN_KEY, data.token)
-      sessionStorage.setItem(EXPIRES_KEY, data.expiresAt)
-      sessionStorage.setItem(REFRESH_KEY, data.refreshToken)
-      sessionStorage.setItem(REFRESH_EXPIRES_KEY, data.refreshTokenExpiresAt)
-      sessionStorage.setItem(USER_KEY, JSON.stringify(data.user))
+      for (const [key, value] of Object.entries(toStorageEntries(data))) {
+        sessionStorage.setItem(key, value)
+      }
     } catch {
       // Opslag niet beschikbaar: alleen ingelogd zolang de pagina open is.
     }
@@ -91,24 +93,14 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  async function login(email: string, password: string): Promise<LoginChallenge> {
-    // skipErrorRedirect: een 401 betekent hier "verkeerde gegevens", geen redirect naar /401.
-    const { data } = await api.post<LoginChallenge>(
-      'login',
-      { email, password },
-      { skipErrorRedirect: true, skipAuthRefresh: true },
-    )
-    return data
+  /** Stap 1: geeft de challenge terug; nog niet ingelogd. */
+  function login(email: string, password: string): Promise<LoginChallenge> {
+    return authService.login(email, password)
   }
 
   /** Stap 2: controleert de code uit de e-mail en slaat het JWT en de refresh token op. */
   async function verifyCode(challengeId: string, code: string): Promise<void> {
-    const { data } = await api.post<LoginResponse>(
-      'login/verify',
-      { challengeId, code },
-      { skipErrorRedirect: true, skipAuthRefresh: true },
-    )
-    applySession(data)
+    applySession(await authService.verifyCode(challengeId, code))
   }
 
   let pendingRefresh: Promise<boolean> | null = null
@@ -124,13 +116,9 @@ export const useAuthStore = defineStore('auth', () => {
       return Promise.resolve(false)
     }
 
-    pendingRefresh = api
-      .post<LoginResponse>(
-        'login/refresh',
-        { refreshToken: current },
-        { skipErrorRedirect: true, skipAuthRefresh: true },
-      )
-      .then(({ data }) => {
+    pendingRefresh = authService
+      .refresh(current)
+      .then((data) => {
         applySession(data)
         return true
       })
@@ -157,11 +145,7 @@ export const useAuthStore = defineStore('auth', () => {
     clearSession()
     if (!current) return
     try {
-      await api.post(
-        'logout',
-        { refreshToken: current },
-        { skipErrorRedirect: true, skipAuthRefresh: true },
-      )
+      await authService.logout(current)
     } catch {
       // Lokaal is de sessie al gewist; de token verloopt anders vanzelf.
     }
