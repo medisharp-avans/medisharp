@@ -6,13 +6,8 @@ using Server.Repositories.InterFaces;
 
 namespace Server.Repositories
 {
-    public class CalendarEventRepository : Repository<ExternalCalendarEvent>, ICalendarEventRepository
+    public class CalendarEventRepository(AppDbContext context) : Repository<ExternalCalendarEvent>(context), ICalendarEventRepository
     {
-        public CalendarEventRepository(AppDbContext context)
-            : base(context)
-        {
-        }
-
         /// <inheritdoc />
         public async Task<List<ExternalCalendarEvent>> GetBySpecialistAndRangeAsync(int specialistId, DateTime fromUtc, DateTime toUtc)
         {

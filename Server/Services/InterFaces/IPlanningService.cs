@@ -41,7 +41,7 @@ namespace Server.Services.InterFaces
         /// <returns>A <see cref="SpecialistAppointmentDTO"/> containing the selected specialist and appointment time.</returns>
         /// <exception cref="KeyNotFoundException">Thrown when the specified treatment code does not exist.</exception>
         /// <exception cref="Exceptions.SlotUnavailableException">Thrown when no suitable specialist or available time slot is found within the three-week search window.</exception>
-        Task<SpecialistAppointmentDTO> SetSpecialistForAppointment(AppointmentManualRequestDTO dto);
+        Task<SpecialistAppointmentDTO> SetSpecialistForAppointment(AppointmentAutomaticRequestDTO dto);
 
         /// <summary>
         /// Retrieves the specialist associated with the specified user.
