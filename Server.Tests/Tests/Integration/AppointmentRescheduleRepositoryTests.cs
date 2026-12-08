@@ -88,5 +88,20 @@ namespace Server.Tests.Tests.Integration
 
             Assert.AreEqual(NewStart, (await TimesAsync(id)).Start);
         }
+
+        [TestMethod]
+        [TestCategory("TC-AFS-04b_1_3")]
+        public async Task GetBusyIntervalsExcept_LeavesOutOnlyTheAppointmentWithThatId()
+        {
+            var moving = await AfsAppointmentsQueries.CreateAppointmentAsync(Jan, DeVries, OldStart);
+            await AfsAppointmentsQueries.CreateAppointmentAsync(Piet, DeVries, NewStart);
+            var deVriesId = await AfsAppointmentsQueries.SpecialistIdAsync(DeVries);
+
+            var busy = await new PlanningRepository(DbContext).GetBusyIntervalsExceptAsync(
+                deVriesId, moving, OldStart.Date, NewStart.Date.AddDays(1));
+
+            CollectionAssert.AreEqual(new[] { (NewStart, NewStart.AddHours(1)) }, busy.ToArray(),
+                "Alleen de afspraak die verzet wordt, telt niet als bezet; andere afspraken wel.");
+        }
     }
 }

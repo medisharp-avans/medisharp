@@ -63,10 +63,10 @@ namespace Server.Tests.Tests.Unit
             _planningRepositoryMock.Setup(r => r.GetSpecialistAsync(OtherSpecialistUserId))
                 .ReturnsAsync(new Specialist { Id = 3, UserId = OtherSpecialistUserId });
 
-            // The appointment itself is always one of the busy intervals of its specialist.
-            _busy = [(CurrentStart, CurrentStart.AddHours(1))];
+            // The busy times of the specialist, without the appointment that is being moved (left out by its id).
+            _busy = [];
             _planningRepositoryMock
-                .Setup(r => r.GetBusyIntervalsAsync(SpecialistId, It.IsAny<DateTime>(), It.IsAny<DateTime>()))
+                .Setup(r => r.GetBusyIntervalsExceptAsync(SpecialistId, 7, It.IsAny<DateTime>(), It.IsAny<DateTime>()))
                 .ReturnsAsync(() => _busy.ToList());
 
             _repositoryMock.Setup(r => r.SaveChangesAsync()).Returns(Task.CompletedTask);
@@ -273,7 +273,18 @@ namespace Server.Tests.Tests.Unit
         {
             await _sut.GetAvailableSlotsAsync(7, EmployeeUserId, UserRole.Ziekenhuismedewerker);
 
-            _planningRepositoryMock.Verify(r => r.GetBusyIntervalsAsync(It.Is<int>(id => id != SpecialistId), It.IsAny<DateTime>(), It.IsAny<DateTime>()), Times.Never);
+            _planningRepositoryMock.Verify(r => r.GetBusyIntervalsExceptAsync(It.Is<int>(id => id != SpecialistId), It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<DateTime>()), Times.Never);
+        }
+
+        [TestMethod]
+        [TestCategory("TC-AFS-04b_1_3")]
+        public async Task GetAvailableSlots_LeavesOutTheAppointmentItselfByItsId()
+        {
+            await _sut.GetAvailableSlotsAsync(7, EmployeeUserId, UserRole.Ziekenhuismedewerker);
+
+            // Niet op basis van tijden weghalen uit alle bezette tijden, maar de afspraak zelf (id 7) overslaan in de query.
+            _planningRepositoryMock.Verify(r => r.GetBusyIntervalsExceptAsync(SpecialistId, 7, It.IsAny<DateTime>(), It.IsAny<DateTime>()), Times.Once);
+            _planningRepositoryMock.Verify(r => r.GetBusyIntervalsAsync(It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<DateTime>()), Times.Never);
         }
 
         [TestMethod]

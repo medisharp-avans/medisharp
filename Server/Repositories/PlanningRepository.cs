@@ -86,6 +86,14 @@ namespace Server.Repositories
         }
 
         /// <inheritdoc />
+        public Task<List<(DateTime Start, DateTime End)>> GetBusyIntervalsExceptAsync(
+            int specialistId,
+            int excludedAppointmentId,
+            DateTime windowStart,
+            DateTime windowEnd) =>
+            throw new NotImplementedException();
+
+        /// <inheritdoc />
         public async Task<Specialist?> GetSpecialistAsync(int userId)
         {
             return await _context.Specialists.FirstOrDefaultAsync(x => x.UserId == userId);
