@@ -116,8 +116,10 @@ namespace Server.Repositories
                     StartTime = a.StartTime,
                     EndTime = a.EndTime,
                     Status = a.Status.ToString(),
-                    PatientName = a.Patient.User.FullName,
-                    SpecialistName = a.Specialist.User.FullName,
+                    // FirstName + LastName instead of the computed FullName, so the query only reads these two columns
+                    // and not the whole user row (with the password hash).
+                    PatientName = a.Patient.User.FirstName + " " + a.Patient.User.LastName,
+                    SpecialistName = a.Specialist.User.FirstName + " " + a.Specialist.User.LastName,
                     Specialism = a.Specialist.Specialism.ToString(),
                     Treatment = a.Referral != null ? a.Referral.TreatmentCodeDetails.Description : null
                 })
