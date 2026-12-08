@@ -89,7 +89,10 @@ namespace Server.Services
 
             var icsContent = preloadedIcs ?? await DownloadCalendarAsync(url);
 
-            var calendar = Calendar.Load(icsContent);
+            // Calendar.Load returns null when the content is not a valid iCalendar file.
+            var calendar = Calendar.Load(icsContent)
+                ?? throw new InvalidOperationException(
+                    "De agenda kon niet worden gelezen. Controleer de agendalink en koppel je agenda opnieuw.");
             var fromUtc = DateTime.UtcNow.AddMonths(-1);
             var toUtc = DateTime.UtcNow.AddMonths(6);
 
