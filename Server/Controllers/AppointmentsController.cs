@@ -37,7 +37,7 @@ namespace Server.Controllers
         [Authorize(Roles = nameof(UserRole.Huisarts))]
         public async Task<ActionResult<AppointmentResponseDTO>> PostAutomaticAppointment(AppointmentAutomaticRequestDTO dto)
         {
-            if (!User.TryGetUserId(out var userId))
+            if (!User.TryGetUserId(out _))
                 return Unauthorized();
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
