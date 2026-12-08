@@ -250,15 +250,7 @@ namespace Server.Controllers
 
             try
             {
-                var specialist = await service.GetSpecialistByUserIdAsync(userId);
-
-                if (specialist == null)
-                    return NotFound("De specialist bestaat niet.");
-
-                dto.SpecialistId = specialist.Id;
-                dto.Specialism = specialist.Specialism;
-
-                var a = await service.CreateManualAppointment(dto);
+                var a = await service.CreateManualAppointmentAsSpecialistAsync(userId, dto);
                 return Ok(new AppointmentResponseDTO(
                     a.Id, a.PatientId, a.SpecialistId, a.ReferralId, a.StartTime, a.EndTime, a.Status));
             }

@@ -345,8 +345,16 @@ namespace Server.Services
         }
 
         /// <inheritdoc />
-        public Task<Appointment> CreateManualAppointmentAsSpecialistAsync(int userId, CreateAppointmentWithReferralRequestDTO dto) =>
-            throw new NotImplementedException();
+        public async Task<Appointment> CreateManualAppointmentAsSpecialistAsync(int userId, CreateAppointmentWithReferralRequestDTO dto)
+        {
+            var specialist = await _planningRepository.GetSpecialistAsync(userId)
+                ?? throw new KeyNotFoundException("De specialist bestaat niet.");
+
+            dto.SpecialistId = specialist.Id;
+            dto.Specialism = specialist.Specialism;
+
+            return await CreateManualAppointment(dto);
+        }
 
         /// <inheritdoc />
         public async Task<Specialist?> GetSpecialistByUserIdAsync(int userId)
