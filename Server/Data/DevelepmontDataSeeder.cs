@@ -1,9 +1,10 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Server.Models;
+using Server.Models.Claims_and_invoices;
 using Server.Models.Enums;
 using Server.Models.Enums.Claims_and_invoices;
-using Server.Models.Claims_and_invoices;
+using Server.Services.InterFaces;
 
 namespace Server.Data;
 
@@ -34,11 +35,12 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        // Also removes leftovers from a previous run that did not shut down cleanly.
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var encryptionService = scope.ServiceProvider.GetRequiredService<IEncryptionService>();
+
         await RemoveSeedDataAsync(db, cancellationToken);
-        await SeedAsync(db, cancellationToken);
+        await SeedAsync(db, encryptionService, cancellationToken);
     }
 
     public async Task StopAsync(CancellationToken cancellationToken)
@@ -49,7 +51,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         await RemoveSeedDataAsync(db, cancellationToken);
     }
 
-    private static async Task SeedAsync(AppDbContext db, CancellationToken cancellationToken)
+    private static async Task SeedAsync(AppDbContext db, IEncryptionService encryptionService, CancellationToken cancellationToken)
     {
         // ----- Users -----
         // ----- Users -----
@@ -81,12 +83,14 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
 
         // ----- Patients (only patient #1 is insured) -----
         var patient1 = CreatePatient(
+            encryptionService,
             patient1User, gp, "000000001", "0612345678",
             "Teststraat 1", "Utrecht",
             hasInsurance: true,
             policyNumber: "DEV-PATIENT-0001");
 
         var patient2 = CreatePatient(
+            encryptionService,
             patient2User, gp, "000000002", "0687654321",
             "Voorbeeldlaan 2", "Nieuwegein",
             hasInsurance: true,
@@ -131,15 +135,16 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         await db.SaveChangesAsync(cancellationToken);
 
         // ----- Claims for the claims overview (DEC-01): 1x Processed, 1x ReadyToSend, 2x ToReview -----
-        var processedClaim = CreateClaim(patient1, ClaimStatus.Processed, createdDaysAgo: 9, lastModifiedDaysAgo: 8,
+        var processedClaim = CreateClaim(encryptionService, patient1, ClaimStatus.Processed, createdDaysAgo: 9, lastModifiedDaysAgo: 8,
             [CreateReimbursedClaimLine(pastConsult1, consult, reimbursedAmount: 50.00m, submittedDaysAgo: 8)],
             submittedDaysAgo: 8, reviewedBy: staff);
 
-        var readyToSendClaim = CreateClaim(patient1, ClaimStatus.ReadyToSend, createdDaysAgo: 6, lastModifiedDaysAgo: 5,
+        var readyToSendClaim = CreateClaim(encryptionService, patient1, ClaimStatus.ReadyToSend, createdDaysAgo: 6, lastModifiedDaysAgo: 5,
             [CreateClaimLine(pastCheck, check)], reviewedBy: staff);
 
         // Two treatment codes on one claim (AC-DEC-01_1): 45 + 75 = 120.
         var toReviewClaimTwoLines = CreateClaim(
+            encryptionService,
             patient1,
             ClaimStatus.ToReview,
             createdDaysAgo: 2,
@@ -147,6 +152,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             [CreateClaimLine(pastFollowUp2, followUp), CreateClaimLine(pastConsult2, consult)]);
 
         var toReviewClaimOneLine = CreateClaim(
+            encryptionService,
             patient1,
             ClaimStatus.ReadyToSend,
             createdDaysAgo: 9,
@@ -303,6 +309,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
     };
 
     private static Patient CreatePatient(
+        IEncryptionService encryptionService,
         User user,
         GeneralPractitioner gp,
         string bsn,
@@ -319,7 +326,9 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         City = city,
         GeneralPractitionerId = gp.Id,
         HasInsurance = hasInsurance,
-        PolicyNumber = policyNumber
+        EncryptedPolicyNumber = string.IsNullOrWhiteSpace(policyNumber)
+        ? null
+        : encryptionService.Encrypt(policyNumber, "PatientPolicyNumbers")
     };
 
     /// <summary>The code gets the DEV- prefix, so it is removed again with the rest of the seed data.</summary>
@@ -379,6 +388,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
     };
 
     private static Claim CreateClaim(
+        IEncryptionService encryptionService,
         Patient patient,
         ClaimStatus status,
         int createdDaysAgo,
@@ -389,11 +399,15 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
     {
         PatientId = patient.Id,
         ReviewedById = reviewedBy?.Id,
-        PolicyNumber = "DEV-POLIS-0001",
+        EncryptedPolicyNumber = encryptionService.Encrypt(
+        "DEV-POLIS-0001",
+        "ClaimPolicyNumbers"),
         Status = status,
         CreatedAt = DateTime.UtcNow.AddDays(-createdDaysAgo),
         LastModifiedAt = DateTime.UtcNow.AddDays(-lastModifiedDaysAgo),
-        SubmittedAt = submittedDaysAgo.HasValue ? DateTime.UtcNow.AddDays(-submittedDaysAgo.Value) : null,
+        SubmittedAt = submittedDaysAgo.HasValue
+        ? DateTime.UtcNow.AddDays(-submittedDaysAgo.Value)
+        : null,
         ClaimLines = claimLines
     };
 

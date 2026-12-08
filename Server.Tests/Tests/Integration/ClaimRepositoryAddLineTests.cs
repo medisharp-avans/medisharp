@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿
+using Microsoft.EntityFrameworkCore;
 using Server.Exceptions;
 using Server.Models;
 using Server.Models.Claims_and_invoices;
@@ -15,10 +16,11 @@ namespace Server.Tests.Tests.Integration
     /// These tests need a relational test database; the in-memory provider ignores unique and filtered indexes.
     /// </summary>
     [TestClass]
-    [TestCategory("DEC-01")] // replace with the requirement id of this feature
+    [TestCategory("DEC-01")]
     public class ClaimRepositoryAddLineTests : DatabaseTestBase
     {
         private const string PolicyNumber = "POLIS-TEST";
+        private const string ClaimPolicyNumberPurpose = "ClaimPolicyNumbers";
 
         private ClaimRepository _sut = null!;
 
@@ -30,13 +32,26 @@ namespace Server.Tests.Tests.Integration
         [TestInitialize]
         public void CreateSut()
         {
-            _sut = new ClaimRepository(DbContext);
+            _sut = new ClaimRepository(DbContext, TestEncryptionService.Instance);
         }
 
-        private Task<Claim> ClaimByPolicyAsync(string policyNumber) =>
+        private Task<int> PatientIdByEmailAsync(string email) =>
+            DbContext.Set<Patient>()
+                .Where(p => p.User.Email == email)
+                .Select(p => p.Id)
+                .SingleAsync(TestContext.CancellationToken);
+
+        private Task<Claim> ClaimByPatientAndStatusAsync(int patientId, ClaimStatus status) =>
             DbContext.Claims.AsNoTracking()
                 .Include(c => c.ClaimLines)
-                .SingleAsync(c => c.PolicyNumber == policyNumber, TestContext.CancellationToken);
+                .SingleAsync(
+                    c => c.PatientId == patientId && c.Status == status,
+                    TestContext.CancellationToken);
+
+        private string DecryptClaimPolicyNumber(string encryptedPolicyNumber) =>
+            TestEncryptionService.Instance.Decrypt(
+                encryptedPolicyNumber,
+                ClaimPolicyNumberPurpose);
 
         /// <summary>Creates an appointment for the patient. With a cost it gets a referral with a new treatment code.</summary>
         private async Task<Appointment> AddAppointmentAsync(int patientId, AppointmentStatus status, decimal? cost)
@@ -52,7 +67,7 @@ namespace Server.Tests.Tests.Integration
                     Code = "T" + Guid.NewGuid().ToString("N")[..9],
                     Description = "Test treatment",
                     Specialism = Specialism.Cardiologie,
-                    DurationInQuarters = 1, // the table requires more than 0
+                    DurationInQuarters = 1,
                     Cost = treatmentCost
                 };
                 referral = new Referral
@@ -89,7 +104,7 @@ namespace Server.Tests.Tests.Integration
         [TestMethod]
         public async Task GetClaimableAppointmentAsync_WithReferral_ReturnsPatientPolicyAndTreatmentCost()
         {
-            var patientId = (await ClaimByPolicyAsync("POLIS-BBB")).PatientId;
+            var patientId = await PatientIdByEmailAsync("emma.devries@test.nl");
             var patient = await DbContext.Set<Patient>().AsNoTracking()
                 .SingleAsync(p => p.Id == patientId, TestContext.CancellationToken);
             var appointment = await AddAppointmentAsync(patientId, AppointmentStatus.Voltooid, 80m);
@@ -99,8 +114,11 @@ namespace Server.Tests.Tests.Integration
             Assert.IsNotNull(result);
             Assert.AreEqual(patientId, result.PatientId);
             Assert.IsTrue(result.HasInsurance);
-            Assert.AreEqual("PATIENT-EMMA", patient.PolicyNumber);
-            Assert.AreEqual(patient.PolicyNumber, result.PolicyNumber);
+            Assert.AreEqual("PATIENT-EMMA",
+                TestEncryptionService.Instance.Decrypt(
+                    patient.EncryptedPolicyNumber!,
+                    "PatientPolicyNumbers"));
+            Assert.AreEqual(patient.EncryptedPolicyNumber, result.EncryptedPolicyNumber);
             Assert.AreEqual(AppointmentStatus.Voltooid, result.Status);
             Assert.AreEqual(80m, result.Amount);
         }
@@ -108,7 +126,7 @@ namespace Server.Tests.Tests.Integration
         [TestMethod]
         public async Task GetClaimableAppointmentAsync_WithoutReferral_ReturnsNoAmount()
         {
-            var patientId = (await ClaimByPolicyAsync("POLIS-BBB")).PatientId;
+            var patientId = await PatientIdByEmailAsync("emma.devries@test.nl");
             var appointment = await AddAppointmentAsync(patientId, AppointmentStatus.Voltooid, cost: null);
 
             var result = await _sut.GetClaimableAppointmentAsync(appointment.Id);
@@ -120,7 +138,8 @@ namespace Server.Tests.Tests.Integration
         [TestMethod]
         public async Task AddLineToOpenClaimAsync_PatientHasOpenClaim_AddsTheLineToThatClaim()
         {
-            var open = await ClaimByPolicyAsync("POLIS-BBB"); // ToReview, two lines
+            var patientId = await PatientIdByEmailAsync("emma.devries@test.nl");
+            var open = await ClaimByPatientAndStatusAsync(patientId, ClaimStatus.ToReview);
             var appointment = await AddAppointmentAsync(open.PatientId, AppointmentStatus.Voltooid, 80m);
             var claimsBefore = await DbContext.Claims.CountAsync(TestContext.CancellationToken);
 
@@ -129,7 +148,7 @@ namespace Server.Tests.Tests.Integration
             Assert.AreEqual(open.Id, result.Id);
             Assert.AreEqual(claimsBefore, await DbContext.Claims.CountAsync(TestContext.CancellationToken));
 
-            var stored = await ClaimByPolicyAsync("POLIS-BBB");
+            var stored = await ClaimByPatientAndStatusAsync(patientId, ClaimStatus.ToReview);
             Assert.HasCount(3, stored.ClaimLines);
             var line = stored.ClaimLines.Single(l => l.AppointmentId == appointment.Id);
             Assert.AreEqual(80m, line.SubmittedAmount);
@@ -140,16 +159,15 @@ namespace Server.Tests.Tests.Integration
         [TestMethod]
         public async Task AddLineToOpenClaimAsync_PatientHasProcessedAndOpenClaim_UsesTheOpenOne()
         {
-            // Jan has POLIS-AAA (Processed) and POLIS-DDD (ToReview).
-            var processed = await ClaimByPolicyAsync("POLIS-AAA");
-            var open = await ClaimByPolicyAsync("POLIS-DDD");
-            Assert.AreEqual(processed.PatientId, open.PatientId, "The seed is expected to give both claims to the same patient.");
+            var patientId = await PatientIdByEmailAsync("jan.jansen@test.nl");
+            var processed = await ClaimByPatientAndStatusAsync(patientId, ClaimStatus.Processed);
+            var open = await ClaimByPatientAndStatusAsync(patientId, ClaimStatus.ToReview);
             var appointment = await AddAppointmentAsync(open.PatientId, AppointmentStatus.Voltooid, 50m);
 
             var result = await _sut.AddLineToOpenClaimAsync(open.PatientId, PolicyNumber, appointment.Id, 50m);
 
             Assert.AreEqual(open.Id, result.Id);
-            var untouched = await ClaimByPolicyAsync("POLIS-AAA");
+            var untouched = await ClaimByPatientAndStatusAsync(patientId, ClaimStatus.Processed);
             Assert.AreEqual(processed.ClaimLines.Count, untouched.ClaimLines.Count);
             Assert.AreEqual(processed.LastModifiedAt, untouched.LastModifiedAt);
         }
@@ -157,17 +175,18 @@ namespace Server.Tests.Tests.Integration
         [TestMethod]
         public async Task AddLineToOpenClaimAsync_PatientHasNoOpenClaim_CreatesANewClaimAndLeavesTheReviewedOneAlone()
         {
-            var reviewed = await ClaimByPolicyAsync("POLIS-CCC"); // ReadyToSend, Piet has no open claim
+            var patientId = await PatientIdByEmailAsync("piet.bakker@test.nl");
+            var reviewed = await ClaimByPatientAndStatusAsync(patientId, ClaimStatus.ReadyToSend);
             var appointment = await AddAppointmentAsync(reviewed.PatientId, AppointmentStatus.Voltooid, 60m);
 
             var result = await _sut.AddLineToOpenClaimAsync(reviewed.PatientId, PolicyNumber, appointment.Id, 60m);
 
             Assert.AreNotEqual(reviewed.Id, result.Id);
             Assert.AreEqual(ClaimStatus.ToReview, result.Status);
-            Assert.AreEqual(PolicyNumber, result.PolicyNumber);
+            Assert.AreEqual(PolicyNumber, DecryptClaimPolicyNumber(result.EncryptedPolicyNumber));
             Assert.AreEqual(reviewed.PatientId, result.PatientId);
 
-            var untouched = await ClaimByPolicyAsync("POLIS-CCC");
+            var untouched = await ClaimByPatientAndStatusAsync(patientId, ClaimStatus.ReadyToSend);
             Assert.AreEqual(reviewed.ClaimLines.Count, untouched.ClaimLines.Count);
             Assert.AreEqual(reviewed.LastModifiedAt, untouched.LastModifiedAt);
         }
@@ -175,7 +194,8 @@ namespace Server.Tests.Tests.Integration
         [TestMethod]
         public async Task AddLineToOpenClaimAsync_TwoAppointmentsOfTheSamePatient_EndUpOnOneClaim()
         {
-            var reviewed = await ClaimByPolicyAsync("POLIS-CCC");
+            var patientId = await PatientIdByEmailAsync("piet.bakker@test.nl");
+            var reviewed = await ClaimByPatientAndStatusAsync(patientId, ClaimStatus.ReadyToSend);
             var first = await AddAppointmentAsync(reviewed.PatientId, AppointmentStatus.Voltooid, 60m);
             var second = await AddAppointmentAsync(reviewed.PatientId, AppointmentStatus.Voltooid, 40m);
 
@@ -183,18 +203,27 @@ namespace Server.Tests.Tests.Integration
             var two = await _sut.AddLineToOpenClaimAsync(reviewed.PatientId, PolicyNumber, second.Id, 40m);
 
             Assert.AreEqual(one.Id, two.Id);
-            Assert.AreEqual(2, await DbContext.ClaimLines.CountAsync(l => l.ClaimId == one.Id, TestContext.CancellationToken));
+            Assert.AreEqual(
+                2,
+                await DbContext.ClaimLines.CountAsync(
+                    l => l.ClaimId == one.Id,
+                    TestContext.CancellationToken));
         }
 
         [TestMethod]
         public async Task AddLineToOpenClaimAsync_AppointmentAlreadyClaimed_ThrowsAndAddsNothing()
         {
-            var open = await ClaimByPolicyAsync("POLIS-BBB");
+            var patientId = await PatientIdByEmailAsync("emma.devries@test.nl");
+            var open = await ClaimByPatientAndStatusAsync(patientId, ClaimStatus.ToReview);
             var claimedAppointmentId = open.ClaimLines.First().AppointmentId;
             var linesBefore = await DbContext.ClaimLines.CountAsync(TestContext.CancellationToken);
 
             await Assert.ThrowsExactlyAsync<AppointmentAlreadyClaimedException>(
-                () => _sut.AddLineToOpenClaimAsync(open.PatientId, PolicyNumber, claimedAppointmentId, 80m));
+                () => _sut.AddLineToOpenClaimAsync(
+                    open.PatientId,
+                    PolicyNumber,
+                    claimedAppointmentId,
+                    80m));
 
             Assert.AreEqual(linesBefore, await DbContext.ClaimLines.CountAsync(TestContext.CancellationToken));
         }
@@ -202,8 +231,9 @@ namespace Server.Tests.Tests.Integration
         [TestMethod]
         public async Task AddLineToOpenClaimAsync_InvalidPatientId_ThrowsDbUpdateException()
         {
+            var patientId = await PatientIdByEmailAsync("emma.devries@test.nl");
             var appointment = await AddAppointmentAsync(
-                (await ClaimByPolicyAsync("POLIS-BBB")).PatientId,
+                patientId,
                 AppointmentStatus.Voltooid,
                 80m);
 

@@ -7,7 +7,7 @@ namespace Server.Models.DTO
         int Id,
         int PatientId,
         bool HasInsurance,
-        string? PolicyNumber,
+        string? EncryptedPolicyNumber,
         AppointmentStatus Status,
         decimal? Amount);
 }

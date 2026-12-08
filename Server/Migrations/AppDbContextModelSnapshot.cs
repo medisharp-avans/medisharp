@@ -102,6 +102,11 @@ namespace Server.Migrations
                         .HasColumnType("datetime2")
                         .HasColumnName("created_at");
 
+                    b.Property<string>("EncryptedPolicyNumber")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<DateTime>("LastModifiedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("last_modified_at");
@@ -109,12 +114,6 @@ namespace Server.Migrations
                     b.Property<int>("PatientId")
                         .HasColumnType("int")
                         .HasColumnName("patient_id");
-
-                    b.Property<string>("PolicyNumber")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)")
-                        .HasColumnName("policy_number");
 
                     b.Property<int?>("ReviewedById")
                         .HasColumnType("int")
@@ -533,6 +532,10 @@ namespace Server.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<string>("EncryptedPolicyNumber")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<int?>("GeneralPractitionerId")
                         .HasColumnType("int");
 
@@ -545,10 +548,6 @@ namespace Server.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
-
-                    b.Property<string>("PolicyNumber")
-                        .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
 
                     b.Property<int>("UserId")
                         .HasColumnType("int");

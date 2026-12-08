@@ -7,13 +7,17 @@ using Server.Models.DTO.Common;
 using Server.Models.DTO.Responses;
 using Server.Models.Enums.Claims_and_invoices;
 using Server.Repositories.InterFaces;
+using Server.Services.InterFaces;
 using System.Linq.Expressions;
 
 namespace Server.Repositories
 {
-    public class ClaimRepository(AppDbContext context) : Repository<Claim>(context), IClaimRepository
+    public class ClaimRepository(
+        AppDbContext context,
+        IEncryptionService encryptionService) : Repository<Claim>(context), IClaimRepository
     {
         private const int MaxAddLineAttempts = 3;
+        private readonly string _purpose = "ClaimPolicyNumbers";
 
         /// <inheritdoc />
         public async Task<(List<ClaimOverviewDTO> Items, int TotalCount)> GetOverviewPageAsync(PagedQuery query, ClaimStatus? status = null)
@@ -47,7 +51,7 @@ namespace Server.Repositories
                 Id = c.Id,
                 PatientId = c.PatientId,
                 PatientName = c.Patient.User.FirstName + " " + c.Patient.User.LastName,
-                PolicyNumber = c.PolicyNumber,
+                PolicyNumber = c.EncryptedPolicyNumber,
                 Status = c.Status,
                 LineCount = c.ClaimLines.Count,
                 TotalAmount = c.ClaimLines.Sum(l => l.SubmittedAmount),
@@ -59,10 +63,10 @@ namespace Server.Repositories
                 LastModifiedAt = c.LastModifiedAt
             });
 
-        /// <summary>Keeps the rows whose claim number, patient, policy number or reviewer matches the search term.</summary>
+        /// <summary>Keeps the rows whose claim number, patient or reviewer matches the search term.</summary>
         private static IQueryable<ClaimOverviewDTO> ApplySearch(IQueryable<ClaimOverviewDTO> rows, string? search)
         {
-            var term = search?.Trim().TrimStart('#');
+            var term = search?.Trim();
             if (string.IsNullOrEmpty(term)) return rows;
 
             var isNumber = int.TryParse(term, out var claimId);
@@ -70,7 +74,6 @@ namespace Server.Repositories
             return rows.Where(r =>
                 (isNumber && r.Id == claimId) ||
                 r.PatientName.Contains(term) ||
-                r.PolicyNumber.Contains(term) ||
                 (r.ReviewedByName != null && r.ReviewedByName.Contains(term)));
         }
 
@@ -121,7 +124,7 @@ namespace Server.Repositories
                     Id: a.Id,
                     PatientId: a.PatientId,
                     HasInsurance: a.Patient.HasInsurance,
-                    PolicyNumber: a.Patient.PolicyNumber,
+                    EncryptedPolicyNumber: a.Patient.EncryptedPolicyNumber,
                     Status: a.Status,
                     Amount: a.Referral != null ? a.Referral.TreatmentCodeDetails.Cost : (decimal?)null))
                 .FirstOrDefaultAsync();
@@ -166,7 +169,12 @@ namespace Server.Repositories
 
             if (claim is null)
             {
-                claim = new Claim { PatientId = patientId, PolicyNumber = policyNumber };
+                claim = new Claim
+                {
+                    PatientId = patientId,
+                    EncryptedPolicyNumber = encryptionService.Encrypt(policyNumber, _purpose)
+                };
+
                 _context.Claims.Add(claim);
             }
 

@@ -1,8 +1,10 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
 using Server.Models;
 using Server.Models.Claims_and_invoices;
 using Server.Models.Enums;
 using Server.Models.Enums.Claims_and_invoices;
+using Server.Services.InterFaces;
 
 namespace Server.Tests.TestDb
 {
@@ -13,6 +15,8 @@ namespace Server.Tests.TestDb
     public static class TestDECDataInitializer
     {
         public static readonly DateTime Now = new(2026, 11, 26, 12, 0, 0, DateTimeKind.Utc);
+        public static readonly IEncryptionService EncryptionService =
+            TestEncryptionService.Instance;
 
         public static async Task SeedAsync(DbContext context)
         {
@@ -87,7 +91,7 @@ namespace Server.Tests.TestDb
             City = "Breda",
             GeneralPractitionerId = gp.Id,
             HasInsurance = true,
-            PolicyNumber = policyNumber
+            EncryptedPolicyNumber = EncryptionService.Encrypt(policyNumber, "PatientPolicyNumbers")
         };
 
         private static Claim CreateClaim(
@@ -99,7 +103,7 @@ namespace Server.Tests.TestDb
             params (Appointment Appointment, decimal Amount)[] lines) => new()
         {
             PatientId = patient.Id,
-            PolicyNumber = policyNumber,
+            EncryptedPolicyNumber = EncryptionService.Encrypt(policyNumber, "ClaimPolicyNumbers"),
             Status = status,
             ReviewedById = reviewedBy?.Id,
             CreatedAt = Now.AddDays(-10),

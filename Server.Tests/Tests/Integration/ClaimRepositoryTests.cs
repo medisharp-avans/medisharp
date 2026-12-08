@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿
+using Microsoft.EntityFrameworkCore;
 using Server.Models.DTO.Common;
 using Server.Models.Enums.Claims_and_invoices;
 using Server.Repositories;
@@ -24,13 +25,18 @@ namespace Server.Tests.Tests.Integration
         [TestInitialize]
         public void CreateSut()
         {
-            _sut = new ClaimRepository(DbContext);
+            _sut = new ClaimRepository(DbContext, TestEncryptionService.Instance);
         }
+
+        private string DecryptPolicyNumber(string encryptedPolicyNumber) =>
+            TestDECDataInitializer.EncryptionService.Decrypt(
+                encryptedPolicyNumber,
+                "ClaimPolicyNumbers");
 
         private async Task<string[]> PolicyNumbersAsync(PagedQuery query, ClaimStatus? status = null)
         {
             var (items, _) = await _sut.GetOverviewPageAsync(query, status);
-            return [.. items.Select(i => i.PolicyNumber)];
+            return [.. items.Select(i => DecryptPolicyNumber(i.PolicyNumber))];
         }
 
         [TestMethod]
@@ -38,13 +44,15 @@ namespace Server.Tests.Tests.Integration
         {
             // TC-DEC-01_2_2: 300 + 120 = 420.
             var (items, _) = await _sut.GetOverviewPageAsync(new PagedQuery());
-            var row = items.Single(i => i.PolicyNumber == "POLIS-BBB");
+            var row = items.Single(i => DecryptPolicyNumber(i.PolicyNumber) == "POLIS-BBB");
 
             Assert.AreEqual(2, row.LineCount);
             Assert.AreEqual(420m, row.TotalAmount);
             Assert.AreEqual("Emma de Vries", row.PatientName);
             Assert.IsNull(row.ReviewedByName);
-            Assert.AreEqual("Sanne Medewerker", items.Single(i => i.PolicyNumber == "POLIS-AAA").ReviewedByName);
+            Assert.AreEqual(
+                "Sanne Medewerker",
+                items.Single(i => DecryptPolicyNumber(i.PolicyNumber) == "POLIS-AAA").ReviewedByName);
         }
 
         [TestMethod]
@@ -58,7 +66,9 @@ namespace Server.Tests.Tests.Integration
         [DataRow(ClaimStatus.ToReview, new[] { "POLIS-DDD", "POLIS-BBB" })]
         [DataRow(ClaimStatus.ReadyToSend, new[] { "POLIS-CCC" })]
         [DataRow(ClaimStatus.Processed, new[] { "POLIS-AAA" })]
-        public async Task GetOverviewPageAsync_StatusFilter_ReturnsOnlyClaimsWithThatStatus(ClaimStatus status, string[] expected)
+        public async Task GetOverviewPageAsync_StatusFilter_ReturnsOnlyClaimsWithThatStatus(
+            ClaimStatus status,
+            string[] expected)
         {
             CollectionAssert.AreEqual(expected, await PolicyNumbersAsync(new PagedQuery(), status));
         }
@@ -66,10 +76,12 @@ namespace Server.Tests.Tests.Integration
         [TestMethod]
         public async Task GetOverviewPageAsync_StatusFilterAndSearch_CountsOnlyRowsMatchingBoth()
         {
-            var (items, totalCount) = await _sut.GetOverviewPageAsync(new PagedQuery { Search = "jansen" }, ClaimStatus.Processed);
+            var (items, totalCount) = await _sut.GetOverviewPageAsync(
+                new PagedQuery { Search = "jansen" },
+                ClaimStatus.Processed);
 
             Assert.AreEqual(1, totalCount);
-            Assert.AreEqual("POLIS-AAA", items.Single().PolicyNumber);
+            Assert.AreEqual("POLIS-AAA", DecryptPolicyNumber(items.Single().PolicyNumber));
         }
 
         [TestMethod]
@@ -99,34 +111,41 @@ namespace Server.Tests.Tests.Integration
 
         [TestMethod]
         [DataRow("jansen", new[] { "POLIS-DDD", "POLIS-AAA" })]
-        [DataRow("POLIS-CCC", new[] { "POLIS-CCC" })]
         [DataRow("sanne", new[] { "POLIS-AAA", "POLIS-CCC" })]
         [DataRow("   ", new[] { "POLIS-DDD", "POLIS-BBB", "POLIS-AAA", "POLIS-CCC" })]
         [DataRow("bestaat niet", new string[0])]
-        public async Task GetOverviewPageAsync_SearchesPatientPolicyAndReviewer_CaseInsensitive(string search, string[] expected)
+        public async Task GetOverviewPageAsync_SearchesPatientAndReviewer_CaseInsensitive(
+            string search,
+            string[] expected)
         {
-            CollectionAssert.AreEqual(expected, await PolicyNumbersAsync(new PagedQuery { Search = search }));
+            CollectionAssert.AreEqual(
+                expected,
+                await PolicyNumbersAsync(new PagedQuery { Search = search }));
         }
 
         [TestMethod]
         public async Task GetOverviewPageAsync_SearchOnClaimNumber_FindsThatClaim()
         {
             var claimId = await DbContext.Claims
-                .Where(c => c.PolicyNumber == "POLIS-BBB")
+                .Where(c => c.Patient.User.Email == "emma.devries@test.nl")
                 .Select(c => c.Id)
                 .SingleAsync(TestContext.CancellationToken);
 
             string[] expected = ["POLIS-BBB"];
-            CollectionAssert.AreEqual(expected, await PolicyNumbersAsync(new PagedQuery { Search = $"#{claimId}" }));
+
+            CollectionAssert.AreEqual(
+                expected,
+                await PolicyNumbersAsync(new PagedQuery { Search = claimId.ToString() }));
         }
 
         [TestMethod]
         public async Task GetOverviewPageAsync_ReturnsTheRequestedPageAndTheCounts()
         {
-            var (items, totalCount) = await _sut.GetOverviewPageAsync(new PagedQuery { Page = 2, PageSize = 3 });
+            var (items, totalCount) = await _sut.GetOverviewPageAsync(
+                new PagedQuery { Page = 2, PageSize = 3 });
 
             Assert.HasCount(1, items);
-            Assert.AreEqual("POLIS-CCC", items[0].PolicyNumber);
+            Assert.AreEqual("POLIS-CCC", DecryptPolicyNumber(items[0].PolicyNumber));
             Assert.AreEqual(4, totalCount);
         }
 
@@ -142,7 +161,9 @@ namespace Server.Tests.Tests.Integration
         public async Task GetOverviewPageAsync_UnknownSortColumn_UsesTheDefaultOrder()
         {
             string[] expected = ["POLIS-DDD", "POLIS-BBB", "POLIS-AAA", "POLIS-CCC"];
-            CollectionAssert.AreEqual(expected, await PolicyNumbersAsync(new PagedQuery { SortBy = "bestaat-niet" }));
+            CollectionAssert.AreEqual(
+                expected,
+                await PolicyNumbersAsync(new PagedQuery { SortBy = "bestaat-niet" }));
         }
 
         [TestMethod]

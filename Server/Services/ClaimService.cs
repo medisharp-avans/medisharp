@@ -10,12 +10,22 @@ using Server.Services.InterFaces;
 
 namespace Server.Services
 {
-    public class ClaimService(IClaimRepository repository) : IClaimService
+    public class ClaimService(IClaimRepository repository, IEncryptionService encryptionService) : IClaimService
     {
+        private const string PatientPolicyNumberPurpose = "PatientPolicyNumbers";
+        private const string ClaimPolicyNumberPurpose = "ClaimPolicyNumbers";
+
         /// <inheritdoc />
         public async Task<PagedResult<ClaimOverviewDTO>> GetOverviewPageAsync(PagedQuery query, ClaimStatus? status = null)
         {
             var (items, totalCount) = await repository.GetOverviewPageAsync(query, status);
+
+            items = items.Select(item => item with
+            {
+                PolicyNumber = string.IsNullOrWhiteSpace(item.PolicyNumber)
+            ? item.PolicyNumber
+            : encryptionService.Decrypt(item.PolicyNumber, ClaimPolicyNumberPurpose)
+            }).ToList();
 
             return new PagedResult<ClaimOverviewDTO>
             {
@@ -42,27 +52,31 @@ namespace Server.Services
         }
 
         /// <summary>
-        /// Checks that the appointment may be claimed and returns the policy number and the amount to submit.
+        /// Checks that the appointment may be claimed and returns the decrypted policy number and the amount to submit.
         /// The database has the final say on double claims (unique index), so that is not checked here.
         /// </summary>
-        private static (string PolicyNumber, decimal Amount) GetClaimableDetails(ClaimableAppointment appointment)
+        private (string PolicyNumber, decimal Amount) GetClaimableDetails(ClaimableAppointment appointment)
         {
             if (appointment.Status != AppointmentStatus.Voltooid)
-                throw new InvalidOperationException($"Afspraak is nog niet voldaan.");
+                throw new InvalidOperationException("Afspraak is nog niet voltooid.");
 
             if (!appointment.HasInsurance)
-                throw new InvalidOperationException($"The patiënt heeft geen verzekering.");
+                throw new InvalidOperationException("De patiënt heeft geen verzekering.");
 
-            if (string.IsNullOrWhiteSpace(appointment.PolicyNumber))
-                throw new InvalidOperationException($"The patiënt heeft geen policy nummer.");
+            if (string.IsNullOrWhiteSpace(appointment.EncryptedPolicyNumber))
+                throw new InvalidOperationException("De patiënt heeft geen polisnummer.");
 
             if (appointment.Amount is not { } amount)
-                throw new InvalidOperationException($"De afspraak heeft geen verwijzing met een behandeling en/of daarbijhorende behandelingsbedrag.");
+                throw new InvalidOperationException("De afspraak heeft geen verwijzing met een behandeling en/of daarbijhorend behandelingsbedrag.");
 
             if (amount <= 0)
-                throw new InvalidOperationException($"De bijbehorende behandeling heeft geen positieve prijs.");
+                throw new InvalidOperationException("De bijbehorende behandeling heeft geen positieve prijs.");
 
-            return (appointment.PolicyNumber, amount);
+            var policyNumber = encryptionService.Decrypt(
+                appointment.EncryptedPolicyNumber,
+                PatientPolicyNumberPurpose);
+
+            return (policyNumber, amount);
         }
     }
 }

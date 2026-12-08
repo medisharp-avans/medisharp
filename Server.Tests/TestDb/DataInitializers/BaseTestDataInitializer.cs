@@ -1,5 +1,6 @@
 ﻿
 using Microsoft.EntityFrameworkCore;
+using Server.Data;
 using Server.Models;
 using Server.Models.Enums;
 
@@ -26,9 +27,9 @@ namespace Server.Tests.TestDb.DataInitializers
         /// Creates and saves the shared users, patients, specialists,
         /// treatment codes and referrals.
         /// </summary>
-        protected async Task<TestSeedData> SeedBaseDataAsync(
-            DbContext context)
+        protected async Task<TestSeedData> SeedBaseDataAsync(DbContext context)
         {
+            var db = (AppDbContext)context;
             // Users
             var patientUser1 = TestDbInitializer.CreateUser(
                 "Jan", "Jansen",
@@ -126,7 +127,7 @@ namespace Server.Tests.TestDb.DataInitializers
                 City = "Utrecht",
                 GeneralPractitioner = generalPractitioner,
                 HasInsurance = true,
-                PolicyNumber = "PATIENT-1"
+                EncryptedPolicyNumber = TestEncryptionService.Encrypt(db, "PATIENT-1", "PatientPolicyNumbers")
             };
 
             var patient2 = new Patient
@@ -138,7 +139,7 @@ namespace Server.Tests.TestDb.DataInitializers
                 City = "Utrecht",
                 GeneralPractitioner = generalPractitioner,
                 HasInsurance = true,
-                PolicyNumber = "PATIENT-2"
+                EncryptedPolicyNumber = TestEncryptionService.Encrypt(db, "PATIENT-2", "PatientPolicyNumbers")
             };
 
             var patient3 = new Patient
@@ -150,7 +151,7 @@ namespace Server.Tests.TestDb.DataInitializers
                 City = "Utrecht",
                 GeneralPractitioner = generalPractitioner,
                 HasInsurance = true,
-                PolicyNumber = "PATIENT-3"
+                EncryptedPolicyNumber = TestEncryptionService.Encrypt(db, "PATIENT-2", "PatientPolicyNumbers")
             };
 
             context.Set<Patient>().AddRange(

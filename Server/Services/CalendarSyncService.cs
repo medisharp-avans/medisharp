@@ -15,16 +15,15 @@ namespace Server.Services
 {
     public class CalendarSyncService(
         IHttpClientFactory httpClientFactory,
-        IDataProtectionProvider protector,
+        IEncryptionService encryptionService,
         ICalendarConnectionRepository connectionRepository,
         ICalendarEventRepository eventRepository,
         IHostEnvironment environment) : IAgendaService
     {
-        private readonly IDataProtector _protector =
-            protector.CreateProtector("UserIcalUrls");
 
         private readonly bool _allowLocalTargets =
             environment.IsDevelopment() || environment.IsEnvironment("Testing");
+        private readonly string _purpose = "UserIcalUrls";
 
 
         public async Task SaveAndSyncUrlAsync(int userId, string rawUrl)
@@ -55,7 +54,7 @@ namespace Server.Services
                 throw new ArgumentException("Ongeldige iCal-link.", ex);
             }
 
-            var encryptedUrl = _protector.Protect(cleanUrl);
+            var encryptedUrl = encryptionService.Encrypt(cleanUrl, _purpose);
             var connection = await connectionRepository.GetConnectionUser(userId);
 
             if (connection == null)
@@ -75,7 +74,7 @@ namespace Server.Services
 
             try
             {
-                url = _protector.Unprotect(connection.EncryptedIcalUrl);
+                url = encryptionService.Decrypt(connection.EncryptedIcalUrl, _purpose);
             }
             catch (CryptographicException ex)
             {

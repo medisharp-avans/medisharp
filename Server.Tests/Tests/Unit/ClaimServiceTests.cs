@@ -1,4 +1,5 @@
-﻿using Moq;
+﻿
+using Moq;
 using Server.Exceptions;
 using Server.Models.Claims_and_invoices;
 using Server.Models.DTO;
@@ -8,6 +9,7 @@ using Server.Models.Enums;
 using Server.Models.Enums.Claims_and_invoices;
 using Server.Repositories.InterFaces;
 using Server.Services;
+using Server.Services.InterFaces;
 
 namespace Server.Tests.Tests.Unit
 {
@@ -24,21 +26,28 @@ namespace Server.Tests.Tests.Unit
         private const int PatientId = 3;
 
         private Mock<IClaimRepository> _repositoryMock = null!;
+        private Mock<IEncryptionService> _encryptionServiceMock = null!;
         private ClaimService _sut = null!;
 
         [TestInitialize]
         public void Setup()
         {
             _repositoryMock = new Mock<IClaimRepository>();
-            _sut = new ClaimService(_repositoryMock.Object);
+            _encryptionServiceMock = new Mock<IEncryptionService>();
+
+            _encryptionServiceMock
+                .Setup(e => e.Decrypt(It.IsAny<string>(), "PatientPolicyNumbers"))
+                .Returns((string value, string purpose) => value);
+
+            _sut = new ClaimService(_repositoryMock.Object, _encryptionServiceMock.Object);
         }
 
         private static ClaimableAppointment Claimable(
             AppointmentStatus status = AppointmentStatus.Voltooid,
             bool hasInsurance = true,
-            string? policyNumber = "POLIS-TEST",
+            string? encryptedPolicyNumber = "POLIS-TEST",
             decimal? amount = 80m) =>
-            new(AppointmentId, PatientId, hasInsurance, policyNumber, status, amount);
+            new(AppointmentId, PatientId, hasInsurance, encryptedPolicyNumber, status, amount);
 
         private void SetupAppointment(ClaimableAppointment? appointment) =>
             _repositoryMock.Setup(r => r.GetClaimableAppointmentAsync(AppointmentId)).ReturnsAsync(appointment);
@@ -56,7 +65,9 @@ namespace Server.Tests.Tests.Unit
 
             var result = await _sut.GetOverviewPageAsync(query);
 
-            Assert.AreSame(items, result.Items);
+            Assert.AreEqual(2, result.Items.Count);
+            Assert.AreEqual(11, result.Items[0].Id);
+            Assert.AreEqual(12, result.Items[1].Id);
             Assert.AreEqual(2, result.Page);
             Assert.AreEqual(10, result.PageSize);
             Assert.AreEqual(12, result.TotalCount);
@@ -85,8 +96,36 @@ namespace Server.Tests.Tests.Unit
 
             var result = await _sut.GetOverviewPageAsync(query, ClaimStatus.ReadyToSend);
 
-            Assert.AreSame(items, result.Items);
+            Assert.AreEqual(1, result.Items.Count);
+            Assert.AreEqual(1, result.Items[0].Id);
+            Assert.AreEqual(ClaimStatus.ReadyToSend, result.Items[0].Status);
             _repositoryMock.Verify(r => r.GetOverviewPageAsync(query, ClaimStatus.ReadyToSend), Times.Once);
+        }
+
+        [TestMethod]
+        public async Task GetOverviewPageAsync_DecryptsPolicyNumber()
+        {
+            var query = new PagedQuery();
+            List<ClaimOverviewDTO> items =
+            [
+                new() { Id = 1, PolicyNumber = "ENCRYPTED-POLIS" }
+            ];
+
+            _repositoryMock
+                .Setup(r => r.GetOverviewPageAsync(query, null))
+                .ReturnsAsync((items, 1));
+
+            _encryptionServiceMock
+                .Setup(e => e.Decrypt("ENCRYPTED-POLIS", "ClaimPolicyNumbers"))
+                .Returns("POLIS-123");
+
+            var result = await _sut.GetOverviewPageAsync(query);
+
+            Assert.AreEqual("POLIS-123", result.Items[0].PolicyNumber);
+
+            _encryptionServiceMock.Verify(
+                e => e.Decrypt("ENCRYPTED-POLIS", "ClaimPolicyNumbers"),
+                Times.Once);
         }
 
         [TestMethod]
@@ -101,7 +140,7 @@ namespace Server.Tests.Tests.Unit
         public async Task AddClaimLineAsync_FulfilledAppointment_UsesPatientPolicyAndAmountFromTheAppointment()
         {
             var claim = new Claim { Id = 5 };
-            SetupAppointment(Claimable(policyNumber: "POLIS-XYZ", amount: 125.50m));
+            SetupAppointment(Claimable(encryptedPolicyNumber: "POLIS-XYZ", amount: 125.50m));
             _repositoryMock
                 .Setup(r => r.AddLineToOpenClaimAsync(PatientId, "POLIS-XYZ", AppointmentId, 125.50m))
                 .ReturnsAsync(claim);
@@ -150,7 +189,7 @@ namespace Server.Tests.Tests.Unit
         [DataRow("   ")]
         public async Task AddClaimLineAsync_MissingPolicyNumber_ThrowsInvalidOperation(string? policyNumber)
         {
-            SetupAppointment(Claimable(policyNumber: policyNumber));
+            SetupAppointment(Claimable(encryptedPolicyNumber: policyNumber));
 
             await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => _sut.AddClaimLineAsync(AppointmentId));
 

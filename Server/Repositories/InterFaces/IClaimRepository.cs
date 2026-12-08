@@ -14,7 +14,7 @@ namespace Server.Repositories.InterFaces
     {
         /// <summary>
         /// Retrieves one page of the claims overview, after the search and the sort of <paramref name="query"/>.
-        /// SortBy accepts Id, Patient, PolicyNumber, Status, LineCount, TotalAmount, ReviewedBy, CreatedAt and LastModifiedAt.
+        /// SortBy accepts Id, Patient, EncryptedPolicyNumber, Status, LineCount, TotalAmount, ReviewedBy, CreatedAt and LastModifiedAt.
         /// </summary>
         /// <param name="query">Search, sort and paging options.</param>
         /// <param name="status">Only claims with this status; all claims when null.</param>
