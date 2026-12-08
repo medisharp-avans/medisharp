@@ -14,7 +14,7 @@ namespace Server.Controllers
     /// <summary>Login and information about the logged in user.</summary>
     [ApiController]
     [Route("api/")]
-    public class AuthenticationController(IAuthService authService, ILogger<AuthenticationController> logger) : ControllerBase
+    public class AuthenticationController(IAuthService authService, ILogger<AuthenticationController> logger) : BaseApiController
     {
         /// <summary>Step 1: checks email address and password and emails a verification code (PRI-04).</summary>
         /// <response code="200">Credentials correct; a code was sent. Continue with <c>POST /api/login/verify</c>.</response>

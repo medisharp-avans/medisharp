@@ -11,9 +11,8 @@ namespace Server.Controllers
     /// Claims (declaraties) for the hospital administration (user story DEC-01).
     /// </summary>
     [Route("api/[controller]")]
-    // TODO: login does not work yet. Replace [AllowAnonymous] with
-    // [Authorize(Roles = nameof(UserRole.Administratiemedewerker))] once it does (AC-DEC-01_3).
-    [AllowAnonymous]
+    // Only the hospital administration handles claims (AC-DEC-01_3).
+    [Authorize(Roles = nameof(UserRole.Administratiemedewerker))]
     public class ClaimsController(IClaimService _service) : BaseApiController
     {
         /// <summary>

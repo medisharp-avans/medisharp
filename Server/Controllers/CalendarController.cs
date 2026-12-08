@@ -14,7 +14,7 @@ namespace Server.Controllers
     [ApiController]
     [Route("api/calendar")]
     [Authorize]
-    public class CalendarController(IAgendaService service) : ControllerBase
+    public class CalendarController(IAgendaService service) : BaseApiController
     {
 
         /// <summary>
