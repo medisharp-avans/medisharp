@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import ContentCard from '@/components/Layout/ContentCard.vue'
 import FormMessage from '@/components/forms/FormMessage.vue'
 import ConfirmDialog from '@/components/elements/ConfirmDialog.vue'
+import BaseButton from '@/components/elements/BaseButton.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useFormMessage } from '@/composables/forms/useFormMessage'
 import SelectField from '@/components/forms/SelectField.vue'
@@ -157,26 +158,24 @@ onMounted(loadAppointments)
               </td>
               <td class="py-3">
                 <div class="flex flex-wrap gap-2">
-                  <button
+                  <BaseButton
                     v-if="item.canCancel"
-                    type="button"
+                    variant="danger"
                     :data-testid="`appointment-cancel-${item.id}`"
                     :aria-label="`Afspraak op ${appointmentDescription(item)} annuleren`"
-                    class="inline-flex min-h-11 items-center rounded-md border border-red-700 px-3 py-2 text-sm font-medium text-red-800 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
                     @click="cancellation.start(item)"
                   >
                     Annuleren
-                  </button>
-                  <button
+                  </BaseButton>
+                  <BaseButton
                     v-if="item.canReschedule"
-                    type="button"
+                    variant="secondary"
                     :data-testid="`appointment-reschedule-${item.id}`"
                     :aria-label="`Afspraak op ${appointmentDescription(item)} verzetten`"
-                    class="inline-flex min-h-11 items-center rounded-md border border-blue-700 px-3 py-2 text-sm font-medium text-blue-800 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
                     @click="reschedule.start(item)"
                   >
                     Verzetten
-                  </button>
+                  </BaseButton>
                   <span v-if="!item.canCancel && !item.canReschedule" class="sr-only">
                     Geen acties mogelijk
                   </span>
