@@ -43,7 +43,7 @@ namespace Server.Tests.Tests.Integration
             var duration = appointment!.EndTime - appointment.StartTime;
             appointment.StartTime = newStart;
             appointment.EndTime = newStart + duration;
-            await _sut.SaveRescheduleAsync(appointment);
+            await _sut.SaveChangesAsync();
         }
 
         [TestMethod]

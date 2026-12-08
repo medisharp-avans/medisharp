@@ -25,7 +25,7 @@ namespace Server.Repositories.InterFaces
 
         /// <summary>
         /// Retrieves an appointment that is about to be changed (cancelled or rescheduled), including its referral and treatment code.
-        /// The entity is tracked, so changes are saved with <see cref="SaveCancellationAsync"/>.
+        /// The entity is tracked, so changes are saved with <see cref="SaveChangesAsync"/>.
         /// </summary>
         /// <param name="id">The id of the appointment.</param>
         /// <returns>The appointment, or <c>null</c> when it does not exist.</returns>
@@ -48,19 +48,10 @@ namespace Server.Repositories.InterFaces
         Task<List<AppointmentOverviewItemDTO>> GetOverviewAsync(int? patientId, int? specialistId, DateTime from, DateTime to);
 
         /// <summary>
-        /// Saves the new status ("Geannuleerd" or "TeLaatGeannuleerd") of a tracked appointment.
-        /// The invoice for a late cancellation is made by DEC-04 from that status (AC-DEC-04_3).
+        /// Saves the changes of the tracked appointments, such as a new status (AFS-04a) or new times (AFS-04b).
+        /// When saving fails, nothing is saved and the half-done changes are forgotten, so the original appointment stays as it was.
         /// </summary>
-        /// <param name="appointment">The tracked appointment with its new status.</param>
-        Task SaveCancellationAsync(Appointment appointment);
-
-        /// <summary>
-        /// Saves the new start and end time of a tracked appointment (AFS-04b).
-        /// When another appointment of the same specialist took that start time at the same moment,
-        /// nothing is saved and the original appointment stays as it was.
-        /// </summary>
-        /// <param name="appointment">The tracked appointment with its new times.</param>
-        /// <exception cref="Server.Exceptions.SlotUnavailableException">The time slot was just taken by another appointment.</exception>
-        Task SaveRescheduleAsync(Appointment appointment);
+        /// <exception cref="Server.Exceptions.SlotUnavailableException">The time slot was just taken by another appointment of the same specialist.</exception>
+        Task SaveChangesAsync();
     }
 }

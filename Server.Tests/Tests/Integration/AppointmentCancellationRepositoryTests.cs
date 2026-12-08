@@ -47,7 +47,7 @@ namespace Server.Tests.Tests.Integration
         {
             var appointment = await _sut.GetForChangeAsync(appointmentId);
             appointment!.Status = status;
-            await _sut.SaveCancellationAsync(appointment);
+            await _sut.SaveChangesAsync();
         }
 
         private static CreateAppointmentDTO AppointmentDto(int patientId, int specialistId) => new()

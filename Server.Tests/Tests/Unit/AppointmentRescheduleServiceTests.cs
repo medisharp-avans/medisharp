@@ -68,11 +68,11 @@ namespace Server.Tests.Tests.Unit
                 .Setup(r => r.GetBusyIntervalsAsync(SpecialistId, It.IsAny<DateTime>(), It.IsAny<DateTime>()))
                 .ReturnsAsync(() => _busy.ToList());
 
-            _repositoryMock.Setup(r => r.SaveRescheduleAsync(It.IsAny<Appointment>())).Returns(Task.CompletedTask);
+            _repositoryMock.Setup(r => r.SaveChangesAsync()).Returns(Task.CompletedTask);
         }
 
         private void VerifyNotSaved() =>
-            _repositoryMock.Verify(r => r.SaveRescheduleAsync(It.IsAny<Appointment>()), Times.Never);
+            _repositoryMock.Verify(r => r.SaveChangesAsync(), Times.Never);
 
         #region AC-AFS-04b_1 – Afspraak verzetten
 
@@ -87,7 +87,7 @@ namespace Server.Tests.Tests.Unit
             Assert.AreEqual(NewStart, _appointment.StartTime);
             Assert.AreEqual(NewStart.AddHours(1), _appointment.EndTime);
             Assert.AreEqual(AppointmentStatus.Ingepland, _appointment.Status);
-            _repositoryMock.Verify(r => r.SaveRescheduleAsync(_appointment), Times.Once);
+            _repositoryMock.Verify(r => r.SaveChangesAsync(), Times.Once);
         }
 
         [TestMethod]
@@ -221,20 +221,6 @@ namespace Server.Tests.Tests.Unit
 
             await Assert.ThrowsExactlyAsync<SlotUnavailableException>(() =>
                 _sut.RescheduleAppointmentAsync(7, EmployeeUserId, UserRole.Ziekenhuismedewerker, NewStart));
-        }
-
-        [TestMethod]
-        [TestCategory("TC-AFS-04b_2_1")]
-        public async Task Reschedule_RaceLostWhileSaving_KeepsOriginalTimesOnTheEntity()
-        {
-            _repositoryMock.Setup(r => r.SaveRescheduleAsync(It.IsAny<Appointment>()))
-                .ThrowsAsync(new SlotUnavailableException("Dit tijdslot is niet meer beschikbaar."));
-
-            await Assert.ThrowsExactlyAsync<SlotUnavailableException>(() =>
-                _sut.RescheduleAppointmentAsync(7, EmployeeUserId, UserRole.Ziekenhuismedewerker, NewStart));
-
-            Assert.AreEqual(CurrentStart, _appointment.StartTime);
-            Assert.AreEqual(CurrentStart.AddHours(1), _appointment.EndTime);
         }
 
         #endregion

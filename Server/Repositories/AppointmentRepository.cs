@@ -121,22 +121,7 @@ namespace Server.Repositories
         }
 
         /// <inheritdoc />
-        public async Task SaveCancellationAsync(Appointment appointment)
-        {
-            try
-            {
-                await _context.SaveChangesAsync();
-            }
-            catch
-            {
-                // Nothing was saved; forget the half-done changes, so the context can be used again.
-                _context.ChangeTracker.Clear();
-                throw;
-            }
-        }
-
-        /// <inheritdoc />
-        public async Task SaveRescheduleAsync(Appointment appointment)
+        public async Task SaveChangesAsync()
         {
             try
             {
@@ -146,6 +131,12 @@ namespace Server.Repositories
             {
                 _context.ChangeTracker.Clear();
                 throw new SlotUnavailableException("Dit tijdslot is niet meer beschikbaar.", ex);
+            }
+            catch
+            {
+                // Nothing was saved; forget the half-done changes, so the context can be used again.
+                _context.ChangeTracker.Clear();
+                throw;
             }
         }
 

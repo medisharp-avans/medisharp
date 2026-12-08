@@ -111,7 +111,7 @@ namespace Server.Services
             // "TeLaatGeannuleerd" is the label DEC-04 uses to send the bill to the patient instead of the insurer (AC-DEC-04_3).
             appointment.Status = isLate ? AppointmentStatus.TeLaatGeannuleerd : AppointmentStatus.Geannuleerd;
 
-            await _repository.SaveCancellationAsync(appointment);
+            await _repository.SaveChangesAsync();
 
             return new CancelAppointmentResultDTO(appointment.Id, appointment.Status.ToString(), isLate);
         }
@@ -166,20 +166,11 @@ namespace Server.Services
             if (Overlaps(busy, newStart, newEnd))
                 throw new SlotUnavailableException("Dit tijdslot is niet meer beschikbaar.");
 
-            var (oldStart, oldEnd) = (appointment.StartTime, appointment.EndTime);
             appointment.StartTime = newStart;
             appointment.EndTime = newEnd;
 
-            try
-            {
-                // The unique index stops a booking of the same slot at the same moment (AC-AFS-04b_2).
-                await _repository.SaveRescheduleAsync(appointment);
-            }
-            catch (SlotUnavailableException)
-            {
-                (appointment.StartTime, appointment.EndTime) = (oldStart, oldEnd);
-                throw;
-            }
+            // The unique index stops a booking of the same slot at the same moment (AC-AFS-04b_2).
+            await _repository.SaveChangesAsync();
 
             return new RescheduleAppointmentResultDTO(appointment.Id, appointment.StartTime, appointment.EndTime);
         }
