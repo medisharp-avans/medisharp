@@ -1,4 +1,5 @@
 ﻿
+using Server.Models.Claims;
 using Server.Models.Enums;
 
 namespace Server.Models

@@ -4,7 +4,9 @@ using Microsoft.Extensions.Options;
 using Server.Configuration;
 using Server.Data;
 using Server.Models;
+using Server.Services.Claims;
 using Server.Services.InterFaces;
+using Server.Services.InterFaces.Claims;
 
 namespace Server.Services
 {

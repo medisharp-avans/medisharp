@@ -1,6 +1,8 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Server.Models;
+using Server.Models.Claims;
 using Server.Models.Enums;
+using Server.Models.Enums.Claims;
 
 namespace Server.Tests.TestDb
 {
