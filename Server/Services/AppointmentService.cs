@@ -133,7 +133,7 @@ namespace Server.Services
         {
             var (appointment, now) = await GetAppointmentToRescheduleAsync(appointmentId, userId, role);
 
-            newStart = DateTime.SpecifyKind(newStart, DateTimeKind.Unspecified);
+            newStart = ToDutchTime(newStart);
             var duration = appointment.EndTime - appointment.StartTime;
             var newEnd = newStart + duration;
 
@@ -187,6 +187,17 @@ namespace Server.Services
         /// </summary>
         private Task<List<(DateTime Start, DateTime End)>> GetBusyIntervalsExceptAsync(Appointment appointment, DateTime windowStart, DateTime windowEnd) =>
             _planningRepository.GetBusyIntervalsExceptAsync(appointment.SpecialistId, appointment.Id, windowStart, windowEnd);
+
+        /// <summary>
+        /// Appointment times are stored in Dutch local time without a time zone. A time in UTC (with "Z") or with an offset
+        /// is converted to Dutch time first; a time without a time zone is already Dutch time.
+        /// </summary>
+        private static DateTime ToDutchTime(DateTime time) => time.Kind switch
+        {
+            DateTimeKind.Utc => DateTime.SpecifyKind(TimeZoneInfo.ConvertTimeFromUtc(time, DutchTimeZone), DateTimeKind.Unspecified),
+            DateTimeKind.Local => DateTime.SpecifyKind(TimeZoneInfo.ConvertTimeFromUtc(time.ToUniversalTime(), DutchTimeZone), DateTimeKind.Unspecified),
+            _ => time
+        };
 
         /// <summary>[start, end) overlaps a busy interval. Back-to-back appointments do not overlap.</summary>
         private static bool Overlaps(List<(DateTime Start, DateTime End)> busy, DateTime start, DateTime end) =>
