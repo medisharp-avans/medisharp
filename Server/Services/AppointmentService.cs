@@ -345,6 +345,10 @@ namespace Server.Services
         }
 
         /// <inheritdoc />
+        public Task<Appointment> CreateManualAppointmentAsSpecialistAsync(int userId, CreateAppointmentWithReferralRequestDTO dto) =>
+            throw new NotImplementedException();
+
+        /// <inheritdoc />
         public async Task<Specialist?> GetSpecialistByUserIdAsync(int userId)
         {
             return await _planningRepository.GetSpecialistAsync(userId);

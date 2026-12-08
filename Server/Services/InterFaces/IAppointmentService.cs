@@ -33,6 +33,17 @@ namespace Server.Services.InterFaces
         Task<Appointment> CreateManualAppointment(CreateAppointmentWithReferralRequestDTO dto);
 
         /// <summary>
+        /// Creates a manual appointment for the logged-in specialist (AFS-07): the specialist and specialism
+        /// are taken from their account, not from the request.
+        /// </summary>
+        /// <param name="userId">The id of the logged-in specialist user.</param>
+        /// <param name="dto">The patient, start time and referral details.</param>
+        /// <returns>The created appointment.</returns>
+        /// <exception cref="KeyNotFoundException">There is no specialist linked to this account, or the patient does not exist.</exception>
+        /// <exception cref="Exceptions.SlotUnavailableException">The requested time slot is unavailable.</exception>
+        Task<Appointment> CreateManualAppointmentAsSpecialistAsync(int userId, CreateAppointmentWithReferralRequestDTO dto);
+
+        /// <summary>
         /// Retrieves the appointments the user may see: a patient their own, a specialist their own,
         /// a hospital employee all of them. Each row says whether the user may cancel or reschedule it now.
         /// </summary>

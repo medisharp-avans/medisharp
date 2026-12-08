@@ -385,6 +385,40 @@ namespace Server.Tests.Tests.Unit
 
         #endregion
 
+        #region Manual appointment by the logged-in specialist
+
+        [TestMethod]
+        public async Task CreateManualAppointmentAsSpecialist_TakesSpecialistAndSpecialismFromTheAccount()
+        {
+            _planningRepositoryMock.Setup(r => r.GetSpecialistAsync(20))
+                .ReturnsAsync(new Specialist { Id = 5, UserId = 20, Specialism = Specialism.Cardiologie });
+            var dto = CreateValidManualDto();
+            dto.SpecialistId = null;
+            dto.Specialism = null;
+
+            await _sut.CreateManualAppointmentAsSpecialistAsync(20, dto);
+
+            _planningServiceMock.Verify(p => p.IsSlotAvailableAsync(5, Start, End), Times.Once);
+            _repositoryMock.Verify(r => r.CreateWithReferralAsync(
+                It.Is<CreateAppointmentDTO>(a => a.SpecialistId == 5),
+                It.Is<CreateReferralRequestDTO>(r => r.Specialism == Specialism.Cardiologie && r.PreferredSpecialistId == 5)),
+                Times.Once);
+        }
+
+        [TestMethod]
+        public async Task CreateManualAppointmentAsSpecialist_UserWithoutSpecialist_ThrowsAndCreatesNothing()
+        {
+            _planningRepositoryMock.Setup(r => r.GetSpecialistAsync(99)).ReturnsAsync((Specialist?)null);
+
+            var exception = await Assert.ThrowsExactlyAsync<KeyNotFoundException>(
+                () => _sut.CreateManualAppointmentAsSpecialistAsync(99, CreateValidManualDto()));
+
+            Assert.AreEqual("De specialist bestaat niet.", exception.Message);
+            VerifyNothingCreated();
+        }
+
+        #endregion
+
         #region Specialist lookup tests
 
         [TestMethod]
