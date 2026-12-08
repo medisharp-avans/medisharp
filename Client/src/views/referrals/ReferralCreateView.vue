@@ -364,7 +364,7 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
           <SearchableMultiSelect
             id="patient-name"
             v-model:search="nameQuery"
-            label="Bestaande patiënt zoeken op voor- of achternaam"
+            label="Eigen patiënt zoeken op voor- of achternaam"
             :options="patientOptions"
             :search-message="lookupMessage"
             :maxlength="200"

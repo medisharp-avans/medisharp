@@ -13,6 +13,7 @@ namespace Server.Models
 
         public string? PhoneNumber { get; set; }
 
+        /// <summary>The structured name used in referrals, including for patients with an account.</summary>
         public string? FirstName { get; set; }
 
         public string? NamePrefix { get; set; }
@@ -23,6 +24,7 @@ namespace Server.Models
 
         public string? HouseNumber { get; set; }
 
+        /// <summary>Contact email before an account is linked. A linked account provides the current email.</summary>
         public string? Email { get; set; }
 
         public string Address { get; set; } = string.Empty;

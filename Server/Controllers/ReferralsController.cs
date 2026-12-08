@@ -75,7 +75,7 @@ public class ReferralsController(IReferralIntakeService service) : ControllerBas
         return Ok(await service.GetOpenReferralsAsync(page, ownerUserId, cancellationToken));
     }
 
-    /// <summary>Finds up to five patients by name. The search term stays in the request body.</summary>
+    /// <summary>Finds up to five patients of the signed-in GP by name.</summary>
     [HttpPost("patient-lookup")]
     [Authorize(Roles = nameof(UserRole.Huisarts))]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
@@ -84,8 +84,11 @@ public class ReferralsController(IReferralIntakeService service) : ControllerBas
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<ReferralPatientSearchDTO>> FindPatients(PatientLookupDTO request,
-        CancellationToken cancellationToken) =>
-        Ok(await service.FindPatientsByNameAsync(request.Query, cancellationToken));
+        CancellationToken cancellationToken)
+    {
+        if (UserId is not int userId) return Forbid();
+        return Ok(await service.FindPatientsByNameAsync(request.Query, userId, cancellationToken));
+    }
 
     /// <summary>Returns the medication and allergy choices stored in the catalogue.</summary>
     [HttpGet("options")]
@@ -95,11 +98,13 @@ public class ReferralsController(IReferralIntakeService service) : ControllerBas
 
     /// <summary>Lists the specialisms in the treatment catalogue.</summary>
     [HttpGet("/api/treatments/specialties")]
+    [Authorize(Roles = nameof(UserRole.Huisarts))]
     public async Task<ActionResult<IReadOnlyList<string>>> GetSpecialisms(CancellationToken cancellationToken) =>
         Ok(await service.GetSpecialismsAsync(cancellationToken));
 
     /// <summary>Lists treatment codes for the selected specialism.</summary>
     [HttpGet("/api/treatments")]
+    [Authorize(Roles = nameof(UserRole.Huisarts))]
     public async Task<ActionResult<IReadOnlyList<TreatmentCodeDTO>>> GetTreatments(
         [FromQuery, Required(ErrorMessage = "Kies een specialisme"), StringLength(100)] string specialism,
         CancellationToken cancellationToken) =>

@@ -19,18 +19,21 @@ namespace Server.Repositories
             _context.GeneralPractitioners.Where(gp => gp.UserId == userId)
                 .Select(gp => (int?)gp.Id).SingleOrDefaultAsync(cancellationToken);
 
-        /// <summary>Returns the first five patients by surname and first name. A sixth match indicates there are more.</summary>
-        public async Task<ReferralPatientSearchDTO> FindPatientsByNameAsync(string name, CancellationToken cancellationToken)
+        /// <summary>Returns up to five patients assigned to the GP, sorted by surname and first name.</summary>
+        public async Task<ReferralPatientSearchDTO> FindPatientsByNameAsync(
+            string name, int gpUserId, CancellationToken cancellationToken)
         {
             const int limit = 5;
             var matches = await _context.Patients.AsNoTracking()
+                .Where(patient => patient.GeneralPractitioner != null &&
+                    patient.GeneralPractitioner.UserId == gpUserId)
                 .Select(patient => new
                 {
                     patient.Id, patient.Bsn, patient.NamePrefix,
                     patient.PostalCode, patient.HouseNumber, patient.PhoneNumber,
                     FirstName = patient.FirstName ?? (patient.User == null ? null : patient.User.FirstName),
                     LastName = patient.LastName ?? (patient.User == null ? null : patient.User.LastName),
-                    Email = patient.Email ?? (patient.User == null ? "" : patient.User.Email)
+                    Email = patient.User != null ? patient.User.Email : patient.Email ?? ""
                 })
                 .Where(patient => patient.LastName != null && patient.FirstName != null &&
                     (patient.LastName.StartsWith(name) ||
@@ -130,7 +133,7 @@ namespace Server.Repositories
                 (stored.LastName is not null && !SameText(stored.NamePrefix, submitted.NamePrefix)) ||
                 !MatchesIfKnown(WithoutSpaces(stored.PostalCode), WithoutSpaces(submitted.PostalCode)) ||
                 !MatchesIfKnown(WithoutSpaces(stored.HouseNumber), WithoutSpaces(submitted.HouseNumber)) ||
-                !MatchesIfKnown(stored.Email ?? stored.User?.Email, submitted.Email) ||
+                !MatchesIfKnown(stored.User?.Email ?? stored.Email, submitted.Email) ||
                 (submitted.PhoneNumber is not null &&
                     !MatchesIfKnown(PhoneDigits(stored.PhoneNumber), PhoneDigits(submitted.PhoneNumber))))
             {
@@ -146,7 +149,7 @@ namespace Server.Repositories
             stored.PostalCode ??= submitted.PostalCode;
             stored.HouseNumber ??= submitted.HouseNumber;
             stored.PhoneNumber ??= submitted.PhoneNumber;
-            stored.Email ??= stored.User?.Email ?? submitted.Email;
+            if (stored.User is null) stored.Email ??= submitted.Email;
         }
 
         private static bool MatchesIfKnown(string? stored, string? submitted) =>

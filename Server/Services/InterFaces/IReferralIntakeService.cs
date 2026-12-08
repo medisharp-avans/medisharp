@@ -10,7 +10,7 @@ public interface IReferralIntakeService
         CancellationToken cancellationToken = default);
     Task<CreateReferralResult> CreateWithAttachmentsAsync(CreateReferralIntakeDTO request, int userId,
         IReadOnlyList<IFormFile> files, CancellationToken cancellationToken);
-    Task<ReferralPatientSearchDTO> FindPatientsByNameAsync(string query, CancellationToken cancellationToken);
+    Task<ReferralPatientSearchDTO> FindPatientsByNameAsync(string query, int userId, CancellationToken cancellationToken);
     Task<IReadOnlyList<ReferralListItemDTO>> GetOpenReferralsAsync(
         int page, int? ownerUserId, CancellationToken cancellationToken);
     Task<ReferralOptionsDTO> GetOptionsAsync(CancellationToken cancellationToken);

@@ -118,9 +118,9 @@ public class ReferralIntakeService(IReferralRepository repository, ITreatmentCod
     }
 
     /// <inheritdoc />
-    public Task<ReferralPatientSearchDTO> FindPatientsByNameAsync(string query, CancellationToken cancellationToken) =>
+    public Task<ReferralPatientSearchDTO> FindPatientsByNameAsync(string query, int userId, CancellationToken cancellationToken) =>
         repository.FindPatientsByNameAsync(
-            string.Join(' ', query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)), cancellationToken);
+            string.Join(' ', query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)), userId, cancellationToken);
 
     /// <inheritdoc />
     public Task<IReadOnlyList<ReferralListItemDTO>> GetOpenReferralsAsync(

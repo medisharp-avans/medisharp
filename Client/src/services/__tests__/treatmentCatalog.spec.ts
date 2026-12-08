@@ -1,9 +1,15 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
+import { useAuthStore } from '@/stores/auth'
 import { getSpecialisms, getTreatments } from '../treatmentCatalog'
 import { resetApiTransport, useApiTransport } from './mockApiTransport'
 
-beforeEach(() => setActivePinia(createPinia()))
+beforeEach(() => {
+  setActivePinia(createPinia())
+  const auth = useAuthStore()
+  auth.token = 'test-token'
+  auth.expiresAt = new Date(Date.now() + 120_000).toISOString()
+})
 afterEach(resetApiTransport)
 
 it('haalt de specialismen op via de bestaande API-client', async () => {
@@ -13,6 +19,9 @@ it('haalt de specialismen op via de bestaande API-client', async () => {
   expect(request).toHaveBeenCalledWith(
     '/api/treatments/specialties',
     expect.objectContaining({ method: 'GET' }),
+  )
+  expect(new Headers(request.mock.lastCall?.[1]?.headers).get('Authorization')).toBe(
+    'Bearer test-token',
   )
 })
 
@@ -28,6 +37,9 @@ it('haalt codes voor het gekozen specialisme op en behoudt verschillende codes m
   expect(request).toHaveBeenCalledWith(
     '/api/treatments?specialism=KNO',
     expect.objectContaining({ signal }),
+  )
+  expect(new Headers(request.mock.lastCall?.[1]?.headers).get('Authorization')).toBe(
+    'Bearer test-token',
   )
 })
 
