@@ -183,12 +183,8 @@ namespace Server.Services
         /// The busy times of the specialist (appointments and private calendar events) in the window,
         /// without the appointment that is being moved: it may overlap its own current time.
         /// </summary>
-        private async Task<List<(DateTime Start, DateTime End)>> GetBusyIntervalsExceptAsync(Appointment appointment, DateTime windowStart, DateTime windowEnd)
-        {
-            var busy = await _planningRepository.GetBusyIntervalsAsync(appointment.SpecialistId, windowStart, windowEnd);
-            busy.Remove((appointment.StartTime, appointment.EndTime));
-            return busy;
-        }
+        private Task<List<(DateTime Start, DateTime End)>> GetBusyIntervalsExceptAsync(Appointment appointment, DateTime windowStart, DateTime windowEnd) =>
+            _planningRepository.GetBusyIntervalsExceptAsync(appointment.SpecialistId, appointment.Id, windowStart, windowEnd);
 
         /// <summary>[start, end) overlaps a busy interval. Back-to-back appointments do not overlap.</summary>
         private static bool Overlaps(List<(DateTime Start, DateTime End)> busy, DateTime start, DateTime end) =>
