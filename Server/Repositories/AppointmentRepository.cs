@@ -1,4 +1,6 @@
 ﻿using Microsoft.Data.SqlClient;
+using System.Data;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Server.Data;
 using Server.Exceptions;
@@ -15,6 +17,8 @@ namespace Server.Repositories
         // SQL Server: 2601 = unique index geschonden, 2627 = unique constraint geschonden
         private const int UniqueIndexViolation = 2601;
         private const int UniqueConstraintViolation = 2627;
+        // 1205 = deadlock: two serializable transactions wanted the same time slot; one of them is stopped.
+        private const int Deadlock = 1205;
 
         /// <inheritdoc />
         public async Task<Appointment> CreateAsync(CreateAppointmentDTO dto)
@@ -127,7 +131,7 @@ namespace Server.Repositories
             {
                 await _context.SaveChangesAsync();
             }
-            catch (DbUpdateException ex) when (IsUniqueViolation(ex))
+            catch (Exception ex) when (IsUniqueViolation(ex) || IsDeadlock(ex))
             {
                 _context.ChangeTracker.Clear();
                 throw new SlotUnavailableException("Dit tijdslot is niet meer beschikbaar.", ex);
@@ -141,10 +145,36 @@ namespace Server.Repositories
         }
 
         /// <inheritdoc />
-        public Task<T> InSerializableTransactionAsync<T>(Func<Task<T>> work) =>
-            throw new NotImplementedException();
+        public async Task<T> InSerializableTransactionAsync<T>(Func<Task<T>> work)
+        {
+            // Serializable keeps the rows that the busy-time check read locked until the end,
+            // so another request cannot book an overlapping time in between. Without a commit, everything is rolled back.
+            await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+            try
+            {
+                var result = await work();
+                await transaction.CommitAsync();
+                return result;
+            }
+            catch (Exception ex) when (IsDeadlock(ex))
+            {
+                _context.ChangeTracker.Clear();
+                throw new SlotUnavailableException("Dit tijdslot is niet meer beschikbaar.", ex);
+            }
+        }
 
-        private static bool IsUniqueViolation(DbUpdateException ex) =>
-            ex.InnerException is SqlException { Number: UniqueIndexViolation or UniqueConstraintViolation };
+        private static bool IsUniqueViolation(Exception ex) =>
+            ex is DbUpdateException { InnerException: SqlException { Number: UniqueIndexViolation or UniqueConstraintViolation } };
+
+        /// <summary>True when SQL Server stopped this transaction as deadlock victim; EF may wrap that error in other exceptions.</summary>
+        private static bool IsDeadlock(Exception? ex)
+        {
+            for (; ex != null; ex = ex.InnerException)
+            {
+                if (ex is SqlException { Number: Deadlock })
+                    return true;
+            }
+            return false;
+        }
     }
 }

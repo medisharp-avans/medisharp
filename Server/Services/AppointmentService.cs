@@ -147,17 +147,19 @@ namespace Server.Services
                 throw new ArgumentException(
                     "Kies een tijdslot vanaf morgen tot drie weken vooruit, op een werkdag tussen 09:00 en 17:00 en op een heel kwartier.");
 
-            var busy = await GetBusyIntervalsExceptAsync(appointment, newStart, newEnd);
-            if (Overlaps(busy, newStart, newEnd))
-                throw new SlotUnavailableException("Dit tijdslot is niet meer beschikbaar.");
+            // Check and save in one transaction, so two overlapping reschedules at the same moment cannot both get through (AC-AFS-04b_2).
+            return await _repository.InSerializableTransactionAsync(async () =>
+            {
+                var busy = await GetBusyIntervalsExceptAsync(appointment, newStart, newEnd);
+                if (Overlaps(busy, newStart, newEnd))
+                    throw new SlotUnavailableException("Dit tijdslot is niet meer beschikbaar.");
 
-            appointment.StartTime = newStart;
-            appointment.EndTime = newEnd;
+                appointment.StartTime = newStart;
+                appointment.EndTime = newEnd;
+                await _repository.SaveChangesAsync();
 
-            // The unique index stops a booking of the same slot at the same moment (AC-AFS-04b_2).
-            await _repository.SaveChangesAsync();
-
-            return new RescheduleAppointmentResultDTO(appointment.Id, appointment.StartTime, appointment.EndTime);
+                return new RescheduleAppointmentResultDTO(appointment.Id, appointment.StartTime, appointment.EndTime);
+            });
         }
 
         /// <summary>
