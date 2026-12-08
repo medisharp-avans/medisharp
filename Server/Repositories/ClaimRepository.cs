@@ -32,6 +32,39 @@ namespace Server.Repositories
         public Task<int> CountToReviewAsync() =>
             _context.Claims.CountAsync(c => c.Status == ClaimStatus.ToReview);
 
+        /// <inheritdoc />
+        public Task<List<Claim>> GetForSubmissionAsync(IReadOnlyCollection<int> claimIds) =>
+            _context.Claims
+                .Include(c => c.ClaimLines)
+                    .ThenInclude(l => l.Appointment)
+                        .ThenInclude(a => a.Referral!)
+                            .ThenInclude(r => r.TreatmentCodeDetails)
+                .Where(c => claimIds.Contains(c.Id))
+                .AsSplitQuery()
+                .ToListAsync();
+
+        /// <inheritdoc />
+        public Task<HospitalEmployee?> GetHospitalEmployeeByUserIdAsync(int userId) =>
+            _context.HospitalEmployees.SingleOrDefaultAsync(e => e.UserId == userId);
+
+        /// <inheritdoc />
+        public Task<List<ClaimLine>> GetLinesAwaitingInsurerAsync() =>
+            _context.ClaimLines
+                .Include(l => l.Appointment)
+                    .ThenInclude(a => a.Referral)
+                .Include(l => l.Claim)
+                    .ThenInclude(c => c.ClaimLines)
+                .Where(l => l.Status == ClaimLineStatus.Pending && l.SubmittedAt != null)
+                .OrderBy(l => l.SubmittedAt).ThenBy(l => l.Id)
+                .AsSplitQuery()
+                .ToListAsync();
+
+        /// <inheritdoc />
+        public async Task AddBatchAsync(ClaimBatch batch)
+        {
+            await _context.ClaimBatches.AddAsync(batch);
+        }
+
         /// <summary>
         /// One overview row per claim, with the number of lines, the total and the reviewer.
         /// The full name of a user is not a database column, so it is built from FirstName and LastName here;

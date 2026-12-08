@@ -228,6 +228,8 @@ namespace Server.Migrations
                         {
                             t.HasCheckConstraint("CK_claim_lines_reimbursed_amount", "[reimbursed_amount] IS NULL OR [reimbursed_amount] BETWEEN 0 AND [submitted_amount]");
 
+                            t.HasCheckConstraint("CK_claim_lines_rejection_reason", "[rejection_reason] IS NULL OR [rejection_reason] IN (N'PolicyCondition', N'MaximumReached', N'InvalidPolicyNumber', N'InvalidRequest')");
+
                             t.HasCheckConstraint("CK_claim_lines_status", "[status] IN (N'Pending', N'Reimbursed', N'PartiallyReimbursed', N'Rejected')");
 
                             t.HasCheckConstraint("CK_claim_lines_submission_count", "[submission_count] >= 0");

@@ -1,5 +1,7 @@
 ﻿using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
+using Server.Configuration;
 using Server.Data;
 using Server.Models;
 using Server.Services.InterFaces;
@@ -42,6 +44,21 @@ namespace Server.Services
             services.AddScoped<IAppointmentService, AppointmentService>();
             services.AddScoped<IPlanningService, PlanningService>();
             services.AddScoped<IClaimService, ClaimService>();
+
+            // Insurer API (DEC-01). InsurerOptions.UseFake picks the stand-in, because the real API does not exist yet.
+            services.AddHttpClient<HttpInsurerClient>((provider, client) =>
+            {
+                var insurer = provider.GetRequiredService<IOptions<InsurerOptions>>().Value;
+                client.BaseAddress = new Uri(insurer.BaseUrl.TrimEnd('/') + "/");
+                client.Timeout = TimeSpan.FromSeconds(insurer.TimeoutSeconds);
+            });
+            services.AddSingleton<FakeInsurerClient>();
+            services.AddScoped<IInsurerClient>(provider =>
+                provider.GetRequiredService<IOptions<InsurerOptions>>().Value.UseFake
+                    ? provider.GetRequiredService<FakeInsurerClient>()
+                    : provider.GetRequiredService<HttpInsurerClient>());
+            services.AddScoped<IClaimProcessingService, ClaimProcessingService>();
+            services.AddHostedService<InsurerBackgroundWorker>();
 
             services.AddMemoryCache();
             services.AddScoped<IEmailService, EmailService>();

@@ -50,6 +50,12 @@ namespace Server
                 .ValidateDataAnnotations()
                 .ValidateOnStart();
 
+            // Insurer API for submitted claims (DEC-01): base URL, fake or real client, and how often lines are sent.
+            builder.Services.AddOptions<InsurerOptions>()
+                .Bind(builder.Configuration.GetSection(InsurerOptions.SectionName))
+                .ValidateDataAnnotations()
+                .ValidateOnStart();
+
             builder.Services.Configure<SMTPOptions>(builder.Configuration.GetSection(SMTPOptions.SectionName));
 
             // Rate limit on the login endpoints against brute force and mass sending of verification emails.
