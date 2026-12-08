@@ -40,13 +40,42 @@ jobs:
 
   client-quality:
     name: client (Lighthouse & axe)
+    # Only when the faster jobs pass, so a broken build does not waste minutes on browser checks.
+    needs: [client, server]
     runs-on: ubuntu-latest
-    needs: client
+    env:
+      ConnectionStrings__DefaultConnection: ${{ vars.CI_DB_CONNECTION }};Password=${{ secrets.CI_MSSQL_SA_PASSWORD }}
+      # Read by the preview server (vite.config.ts), which forwards /api to the API.
+      API_URL: https://localhost:5071
+      # Read by the API and by e2e/auth.ts: the API writes the login emails here and the
+      # checks read the 2FA code from them, the same way as the end-to-end tests.
+      SMTP__PickupDirectory: ${{ github.workspace }}/test-mails
+      MAIL_PICKUP_DIR: ${{ github.workspace }}/test-mails
+    # Most pages need a login, so the checks need the API with its development seed users,
+    # and the API needs a database. Same SQL Server as the e2e job.
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_PID: Developer
+          MSSQL_SA_PASSWORD: ${{ secrets.CI_MSSQL_SA_PASSWORD }}
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P $MSSQL_SA_PASSWORD -C -Q 'SELECT 1' || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+          --health-start-period 30s
     defaults:
       run:
         working-directory: Client
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -55,12 +84,32 @@ jobs:
       - run: npm ci
       - id: build
         run: npm run build
-      # Both checks start their own preview server.
+      # Kestrel needs a development certificate for https://localhost:5071 (it does not have to be trusted).
+      - run: dotnet dev-certs https
+      - run: dotnet build Server/Server.slnx --configuration Release
+        working-directory: .
+      # Development: the API creates the seed users (DevelopmentDataSeeder) the checks log in with.
+      # '--no-launch-profile' keeps the connection string from 'env' above.
+      - name: Start API
+        working-directory: .
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+          # The checks log in once per page, more often than the login rate limit (5 per minute) allows.
+          RateLimit__Enabled: "false"
+        run: |
+          dotnet run --project Server --no-build -c Release \
+            --no-launch-profile --urls https://localhost:5071 > api.log 2>&1 &
+          timeout 120 bash -c 'until curl -sk https://localhost:5071 > /dev/null; do sleep 2; done'
+      # Both checks start their own preview server and log in through it.
       - run: npm run test:lighthouse
       # Run axe even when Lighthouse fails (but not when the build failed),
       # so both reports are always available.
       - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: npm run test:a11y
+      # On failure, the output of the API usually tells why (for example a failed login).
+      - if: failure()
+        working-directory: .
+        run: tail -n 50 api.log
       - name: Upload Lighthouse reports
         if: always()
         uses: actions/upload-artifact@v4

@@ -6,7 +6,7 @@ import ConfirmDialog from '@/components/elements/ConfirmDialog.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useFormMessage } from '@/composables/forms/useFormMessage'
 import { useCancelAppointment } from '@/composables/appointments/useCancelAppointment'
-import { getAppointments } from '@/services/appointmentService'
+import { appointmentService } from '@/services/appointmentService'
 import { messageOf } from '@/composables/api/types'
 import {
   appointmentDescription,
@@ -41,7 +41,7 @@ async function loadAppointments() {
   loading.value = true
   loadError.value = null
   try {
-    appointments.value = await getAppointments()
+    appointments.value = await appointmentService.getAppointments()
   } catch (err) {
     loadError.value = messageOf(err)
   } finally {

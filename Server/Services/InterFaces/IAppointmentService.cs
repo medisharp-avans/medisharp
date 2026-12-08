@@ -16,7 +16,7 @@ namespace Server.Services.InterFaces
         /// </summary>
         /// <param name="appointment">The request containing the patient, appointment and referral details.</param>
         /// <returns>The newly created <see cref="Appointment"/> entity.</returns>
-        Task<Appointment> CreateAutomaticAppointment(AppointmentManualRequestDTO appointment);
+        Task<Appointment> CreateAutomaticAppointment(AppointmentAutomaticRequestDTO appointment);
 
         /// <summary>
         /// Retrieves the specialist associated with the specified user.

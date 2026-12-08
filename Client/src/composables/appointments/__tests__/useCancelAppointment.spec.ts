@@ -1,14 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { AxiosError, AxiosHeaders } from 'axios'
 import { useCancelAppointment } from '@/composables/appointments/useCancelAppointment'
-import { cancelAppointment } from '@/services/appointmentService'
+import { appointmentService } from '@/services/appointmentService'
 import type { AppointmentOverviewItem, CancelAppointmentResult } from '@/types/appointmentOverview'
 
 vi.mock('@/services/appointmentService', () => ({
-  cancelAppointment: vi.fn<typeof import('@/services/appointmentService').cancelAppointment>(),
+  appointmentService: {
+    cancelAppointment:
+      vi.fn<typeof import('@/services/appointmentService').appointmentService.cancelAppointment>(),
+  },
 }))
 
-const cancelMock = vi.mocked(cancelAppointment)
+const cancelMock = vi.mocked(appointmentService.cancelAppointment)
 
 function item(overrides: Partial<AppointmentOverviewItem> = {}): AppointmentOverviewItem {
   return {
