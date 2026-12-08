@@ -61,8 +61,8 @@ describe('AuditTrailView', () => {
     await flushPromises()
     expect(get).toHaveBeenCalledTimes(1)
 
-    await wrapper.find('[data-testid="audit-filter-patient"]').setValue(' Jansen ')
-    await wrapper.find('[data-testid="audit-filter-user"]').setValue('devries@test.nl')
+    await wrapper.find('[data-testid="audit-filter-patient"] input').setValue(' Jansen ')
+    await wrapper.find('[data-testid="audit-filter-user"] input').setValue('devries@test.nl')
     await wrapper.find('[data-testid="audit-filter-action"]').setValue('Inzien')
     await flushPromises()
     expect(get).toHaveBeenCalledTimes(1)
@@ -83,7 +83,7 @@ describe('AuditTrailView', () => {
     const wrapper = mount(AuditTrailView)
     await flushPromises()
 
-    await wrapper.find('[data-testid="audit-filter-to"]').setValue('2027-01-12')
+    await wrapper.find('[data-testid="audit-filter-to"] input').setValue('2027-01-12')
     await wrapper.find('[data-testid="audit-filters"]').trigger('submit')
     await flushPromises()
 

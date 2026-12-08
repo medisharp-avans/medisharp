@@ -2,7 +2,12 @@
 import { computed, reactive, ref } from 'vue'
 import { useFetch } from '@/composables/api/useFetch'
 import ContentCard from '@/components/Layout/ContentCard.vue'
+import BaseButton from '@/components/elements/BaseButton.vue'
 import PrimaryButton from '@/components/elements/PrimaryButton.vue'
+import BaseInput from '@/components/elements/BaseInput.vue'
+import FormMessage from '@/components/forms/FormMessage.vue'
+import SelectField from '@/components/forms/SelectField.vue'
+import type { FormMessageData } from '@/composables/forms/useFormMessage'
 import { ROLE_LABELS } from '@/stores/auth'
 import {
   AUDIT_ACTIONS,
@@ -24,6 +29,17 @@ const form = reactive({
 const query = ref<AuditLogQuery>({ page: 1, pageSize: PAGE_SIZE })
 
 const { data, loading, error } = useFetch<AuditLogPage>('auditlogs', () => ({ ...query.value }))
+
+const actionOptions: { value: AuditAction | ''; label: string }[] = [
+  { value: '', label: 'Alle acties' },
+  ...AUDIT_ACTIONS.map((action) => ({ value: action, label: action })),
+]
+
+const errorMessage = computed<FormMessageData | null>(() =>
+  error.value
+    ? { type: 'error', text: `De audit trail kon niet worden geladen. ${error.value}` }
+    : null,
+)
 
 const totalPages = computed(() =>
   data.value ? Math.max(1, Math.ceil(data.value.totalCount / data.value.pageSize)) : 1,
@@ -81,64 +97,31 @@ function roleLabel(role: string): string {
       data-testid="audit-filters"
       @submit.prevent="search"
     >
-      <div>
-        <label for="audit-patient" class="block text-sm font-medium">Patiënt</label>
-        <input
-          id="audit-patient"
-          v-model="form.patient"
-          data-testid="audit-filter-patient"
-          type="search"
-          maxlength="100"
-          placeholder="Naam of e-mailadres"
-          class="mt-1 w-full rounded-md border bg-white px-3 py-2"
-        />
-      </div>
-      <div>
-        <label for="audit-user" class="block text-sm font-medium">Gebruiker</label>
-        <input
-          id="audit-user"
-          v-model="form.user"
-          data-testid="audit-filter-user"
-          type="search"
-          maxlength="100"
-          placeholder="Naam of e-mailadres"
-          class="mt-1 w-full rounded-md border bg-white px-3 py-2"
-        />
-      </div>
-      <div>
-        <label for="audit-action" class="block text-sm font-medium">Actie</label>
-        <select
-          id="audit-action"
-          v-model="form.action"
-          data-testid="audit-filter-action"
-          class="mt-1 w-full cursor-pointer rounded-md border bg-white px-3 py-2"
-        >
-          <option value="">Alle acties</option>
-          <option v-for="action in AUDIT_ACTIONS" :key="action" :value="action">
-            {{ action }}
-          </option>
-        </select>
-      </div>
-      <div>
-        <label for="audit-from" class="block text-sm font-medium">Vanaf</label>
-        <input
-          id="audit-from"
-          v-model="form.from"
-          data-testid="audit-filter-from"
-          type="date"
-          class="mt-1 w-full rounded-md border bg-white px-3 py-2"
-        />
-      </div>
-      <div>
-        <label for="audit-to" class="block text-sm font-medium">Tot en met</label>
-        <input
-          id="audit-to"
-          v-model="form.to"
-          data-testid="audit-filter-to"
-          type="date"
-          class="mt-1 w-full rounded-md border bg-white px-3 py-2"
-        />
-      </div>
+      <BaseInput
+        v-model="form.patient"
+        label="Patiënt"
+        type="search"
+        :maxlength="100"
+        placeholder="Naam of e-mailadres"
+        data-testid="audit-filter-patient"
+      />
+      <BaseInput
+        v-model="form.user"
+        label="Gebruiker"
+        type="search"
+        :maxlength="100"
+        placeholder="Naam of e-mailadres"
+        data-testid="audit-filter-user"
+      />
+      <SelectField
+        id="audit-action"
+        v-model="form.action"
+        label="Actie"
+        :options="actionOptions"
+        data-testid="audit-filter-action"
+      />
+      <BaseInput v-model="form.from" label="Vanaf" type="date" data-testid="audit-filter-from" />
+      <BaseInput v-model="form.to" label="Tot en met" type="date" data-testid="audit-filter-to" />
       <div class="flex items-end">
         <PrimaryButton data-testid="audit-search" :loading="loading" loading-label="Zoeken...">
           Zoeken
@@ -146,9 +129,9 @@ function roleLabel(role: string): string {
       </div>
     </form>
 
-    <p v-if="error" role="alert" class="mt-6 text-sm font-medium text-red-700">
-      De audit trail kon niet worden geladen. {{ error }}
-    </p>
+    <div v-if="errorMessage" class="mt-6">
+      <FormMessage :message="errorMessage" testid="audit-error" />
+    </div>
 
     <p
       v-else-if="data && data.items.length === 0"
@@ -201,27 +184,25 @@ function roleLabel(role: string): string {
         aria-label="Paginering audit trail"
         class="mt-4 flex items-center justify-between gap-4 text-sm"
       >
-        <button
-          type="button"
-          class="min-h-11 cursor-pointer rounded-md border border-gray-400 bg-white px-4 disabled:cursor-not-allowed disabled:opacity-50"
+        <BaseButton
+          variant="secondary"
           :disabled="data.page <= 1 || loading"
           data-testid="audit-previous"
           @click="goToPage(data.page - 1)"
         >
           Vorige
-        </button>
+        </BaseButton>
         <span data-testid="audit-page">
           Pagina {{ data.page }} van {{ totalPages }} ({{ data.totalCount }} regels)
         </span>
-        <button
-          type="button"
-          class="min-h-11 cursor-pointer rounded-md border border-gray-400 bg-white px-4 disabled:cursor-not-allowed disabled:opacity-50"
+        <BaseButton
+          variant="secondary"
           :disabled="data.page >= totalPages || loading"
           data-testid="audit-next"
           @click="goToPage(data.page + 1)"
         >
           Volgende
-        </button>
+        </BaseButton>
       </nav>
     </div>
   </ContentCard>

@@ -39,15 +39,18 @@ namespace Server.Tests.PageModels
         // Filters
         // =========================================================
 
+        // BaseInput puts the data-testid on its wrapper, so the input is found inside it (SelectField puts it on the select)
+        private static By InputIn(string testId) => By.CssSelector($"[data-testid='{testId}'] input");
+
         public AuditTrailPage FilterPatient(string text)
         {
-            Type(TestId("audit-filter-patient"), text, "filter Patiënt");
+            Type(InputIn("audit-filter-patient"), text, "filter Patiënt");
             return this;
         }
 
         public AuditTrailPage FilterUser(string text)
         {
-            Type(TestId("audit-filter-user"), text, "filter Gebruiker");
+            Type(InputIn("audit-filter-user"), text, "filter Gebruiker");
             return this;
         }
 
@@ -61,8 +64,8 @@ namespace Server.Tests.PageModels
         /// <summary>Vult de datumvelden "Vanaf" en "Tot en met" (een datuminput accepteert geen getypte tekst in elke locale).</summary>
         public AuditTrailPage FilterPeriod(DateTime? from, DateTime? to)
         {
-            SetDate(TestId("audit-filter-from"), from, "filter Vanaf");
-            SetDate(TestId("audit-filter-to"), to, "filter Tot en met");
+            SetDate(InputIn("audit-filter-from"), from, "filter Vanaf");
+            SetDate(InputIn("audit-filter-to"), to, "filter Tot en met");
             return this;
         }
 

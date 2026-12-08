@@ -7,13 +7,23 @@ const model = defineModel<string>({ default: '' })
 const props = withDefaults(
   defineProps<{
     label: string
-    type?: 'text' | 'email' | 'password' | 'tel'
+    type?: 'text' | 'email' | 'password' | 'tel' | 'search' | 'date'
     autocomplete?: string
+    placeholder?: string
+    maxlength?: number
     required?: boolean
     disabled?: boolean
     error?: string | null
   }>(),
-  { type: 'text', autocomplete: 'off', required: false, disabled: false, error: null },
+  {
+    type: 'text',
+    autocomplete: 'off',
+    placeholder: undefined,
+    maxlength: undefined,
+    required: false,
+    disabled: false,
+    error: null,
+  },
 )
 
 const id = useId()
@@ -31,6 +41,8 @@ const errorId = `${id}-error`
       v-model="model"
       :type="props.type"
       :autocomplete="props.autocomplete"
+      :placeholder="props.placeholder"
+      :maxlength="props.maxlength"
       :required="props.required"
       :disabled="props.disabled"
       :aria-invalid="props.error ? 'true' : undefined"
