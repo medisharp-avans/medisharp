@@ -21,9 +21,11 @@ import { claimService } from '@/services/claimService'
 import {
   ClaimStatus,
   claimStatusOptions,
+  claimSubmitBlockTexts,
   type ClaimOverview,
   type ClaimOverviewQuery,
   type ClaimSortField,
+  type ClaimSubmitBlock,
 } from '@/types/claim'
 import type { PagedResult } from '@/types/pagination'
 
@@ -190,6 +192,7 @@ watch(claims, (rows) => {
 })
 
 // ----- Why the selection cannot be submitted (shown as a tooltip on the disabled button) -----
+// The server decides per claim whether it may be submitted (submitBlock); here it is only put into words.
 const numbers = (list: ClaimOverview[]) => {
   const ids = list.map((c) => c.id)
   return ids.length === 1 ? `${ids[0]}` : `${ids.slice(0, -1).join(', ')} en ${ids[ids.length - 1]}`
@@ -199,19 +202,14 @@ const submitBlockedReason = computed<string | null>(() => {
   const selection = [...selectedClaims.value.values()]
   if (selection.length === 0) return 'Selecteer eerst declaraties die klaar zijn om te versturen.'
 
-  const reasons: string[] = []
-  const alreadySubmitted = selection.filter((c) => c.submittedAt !== null)
-  const notReady = selection.filter(
-    (c) => c.submittedAt === null && c.status !== ClaimStatus.ReadyToSend,
-  )
-  if (alreadySubmitted.length === 1)
-    reasons.push(`Declaratie ${numbers(alreadySubmitted)} is al ingediend.`)
-  else if (alreadySubmitted.length > 1)
-    reasons.push(`Declaraties ${numbers(alreadySubmitted)} zijn al ingediend.`)
-  if (notReady.length === 1)
-    reasons.push(`Declaratie ${numbers(notReady)} is nog niet klaar om te versturen.`)
-  else if (notReady.length > 1)
-    reasons.push(`Declaraties ${numbers(notReady)} zijn nog niet klaar om te versturen.`)
+  const reasons = (Object.keys(claimSubmitBlockTexts) as ClaimSubmitBlock[]).flatMap((block) => {
+    const blocked = selection.filter((c) => c.submitBlock === block)
+    if (blocked.length === 0) return []
+    const { one, many } = claimSubmitBlockTexts[block]
+    return blocked.length === 1
+      ? [`Declaratie ${numbers(blocked)} ${one}.`]
+      : [`Declaraties ${numbers(blocked)} ${many}.`]
+  })
 
   return reasons.length > 0 ? reasons.join(' ') : null
 })
@@ -255,7 +253,7 @@ const currency = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: '
 const formatAmount = (amount: number) => currency.format(amount)
 const formatDate = (value: string) =>
   new Date(value).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' })
-// In the user's own time zone, with its abbreviation (e.g. "do 3 dec 2026, 11:15 CET").
+// Weekday, date and time, e.g. "do 3 dec 2026, 11:15".
 const formatDateTime = (value: string) =>
   new Date(value).toLocaleString('nl-NL', {
     weekday: 'short',

@@ -100,6 +100,19 @@ namespace Server.Tests.Tests.Integration.Claims
         }
 
         [TestMethod]
+        public async Task GetOverviewPageAsync_TellsPerClaimWhetherItMayBeSubmitted()
+        {
+            var (items, _) = await _sut.GetOverviewPageAsync(new PagedQuery());
+            var blocks = items.ToDictionary(i => i.PolicyNumber, i => i.SubmitBlock);
+
+            Assert.AreEqual(ClaimSubmitBlock.AlreadySubmitted, blocks["POLIS-AAA"]);
+            Assert.AreEqual(ClaimSubmitBlock.AlreadySubmitted, blocks["POLIS-BBB"]);
+            // Ready to send, but the test appointments have no referral and so no treatment code.
+            Assert.AreEqual(ClaimSubmitBlock.TreatmentWithoutCode, blocks["POLIS-CCC"]);
+            Assert.AreEqual(ClaimSubmitBlock.NotReadyToSend, blocks["POLIS-DDD"]);
+        }
+
+        [TestMethod]
         [DataRow(false, new[] { "POLIS-AAA", "POLIS-BBB", "POLIS-CCC", "POLIS-DDD" })]
         [DataRow(true, new[] { "POLIS-BBB", "POLIS-AAA", "POLIS-CCC", "POLIS-DDD" })]
         public async Task GetOverviewPageAsync_SortOnSubmittedAt_KeepsClaimsThatWereNeverSubmittedLast(bool descending, string[] expected)

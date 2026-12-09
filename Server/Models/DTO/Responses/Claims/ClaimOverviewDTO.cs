@@ -1,4 +1,6 @@
-﻿using Server.Models.Enums;
+﻿using System.Text.Json.Serialization;
+using Server.Models.Claims;
+using Server.Models.Enums;
 using Server.Models.Enums.Claims;
 
 namespace Server.Models.DTO.Responses.Claims
@@ -24,5 +26,20 @@ namespace Server.Models.DTO.Responses.Claims
         public DateTime CreatedAt { get; init; }
         public DateTime? SubmittedAt { get; init; }
         public DateTime LastModifiedAt { get; init; }
+
+        /// <summary>In a batch already; only used to work out SubmitBlock.</summary>
+        [JsonIgnore]
+        public bool IsSubmitted { get; init; }
+
+        /// <summary>A line belongs to an appointment without a treatment code; only used to work out SubmitBlock.</summary>
+        [JsonIgnore]
+        public bool HasTreatmentWithoutCode { get; init; }
+
+        /// <summary>
+        /// Why the claim may not be sent to the insurer, or null when it may. The server decides this,
+        /// so the client can disable the submit button and explain why without its own copy of the rule.
+        /// </summary>
+        public ClaimSubmitBlock? SubmitBlock =>
+            ClaimSubmissionRules.BlockOf(IsSubmitted, Status, LineCount, HasTreatmentWithoutCode);
     }
 }

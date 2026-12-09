@@ -87,7 +87,10 @@ namespace Server.Repositories.Claims
                 ReviewedByName = c.ReviewedBy != null ? c.ReviewedBy.User.FirstName + " " + c.ReviewedBy.User.LastName : null,
                 CreatedAt = c.CreatedAt,
                 SubmittedAt = c.SubmittedAt,
-                LastModifiedAt = c.LastModifiedAt
+                LastModifiedAt = c.LastModifiedAt,
+                IsSubmitted = c.BatchId != null || c.SubmittedAt != null,
+                // A referral always has a treatment code, so a line without a referral is a line without a code.
+                HasTreatmentWithoutCode = c.ClaimLines.Any(l => l.Appointment.Referral == null)
             });
 
         /// <summary>Keeps the rows whose claim number, patient, policy number or reviewer matches the search term.</summary>

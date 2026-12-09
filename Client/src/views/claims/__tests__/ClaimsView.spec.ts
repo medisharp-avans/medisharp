@@ -31,6 +31,7 @@ const claim = (
   createdAt: '2026-11-20T09:00:00Z',
   submittedAt: null,
   lastModifiedAt: '2026-11-21T09:00:00Z',
+  submitBlock: null,
   ...overrides,
 })
 
@@ -100,7 +101,7 @@ describe('ClaimsView', () => {
     expect(wrapper.find('[data-testid="claim-reviewed-by-2"]').text()).toBe('')
   })
 
-  it('shows when a claim was submitted, with the weekday, time and time zone, and nothing when it was not', async () => {
+  it('shows when a claim was submitted, with the weekday and time, and nothing when it was not', async () => {
     getOverview.mockResolvedValue(
       pageOf([
         claim(1, ClaimStatus.Processed, { submittedAt: '2026-12-03T10:15:00Z' }),
@@ -155,23 +156,28 @@ describe('ClaimsView', () => {
     expect(wrapper.find('[data-testid="tooltip"]').exists()).toBe(false)
   })
 
-  it('disables the submit button and explains why when a selected claim may not be sent', async () => {
+  it('disables the submit button and explains why when the server says a selected claim may not be sent', async () => {
     getOverview.mockResolvedValue(
       pageOf([
         claim(1, ClaimStatus.ReadyToSend),
-        claim(2, ClaimStatus.ToReview),
-        claim(3, ClaimStatus.Processed),
-        claim(4, ClaimStatus.ReadyToSend, { submittedAt: '2026-12-08T10:00:00Z' }),
+        claim(2, ClaimStatus.ToReview, { submitBlock: 'NotReadyToSend' }),
+        claim(3, ClaimStatus.Processed, { submitBlock: 'NotReadyToSend' }),
+        claim(4, ClaimStatus.ReadyToSend, {
+          submittedAt: '2026-12-08T10:00:00Z',
+          submitBlock: 'AlreadySubmitted',
+        }),
+        claim(5, ClaimStatus.ReadyToSend, { submitBlock: 'TreatmentWithoutCode' }),
       ]),
     )
     const wrapper = await mountView()
 
-    for (const id of [1, 2, 3, 4])
+    for (const id of [1, 2, 3, 4, 5])
       await wrapper.find(`[data-testid="claim-select-${id}"]`).trigger('change')
 
     expect(wrapper.find('[data-testid="claims-submit-batch"]').attributes('disabled')).toBeDefined()
     expect(wrapper.find('[data-testid="tooltip"]').text()).toBe(
-      'Declaratie 4 is al ingediend. Declaraties 2 en 3 zijn nog niet klaar om te versturen.',
+      'Declaratie 4 is al ingediend. Declaraties 2 en 3 zijn nog niet klaar om te versturen. ' +
+        'Declaratie 5 heeft een behandeling zonder behandelcode.',
     )
     expect(
       wrapper.find('[data-testid="claims-clear-selection"]').attributes('disabled'),
@@ -180,6 +186,7 @@ describe('ClaimsView', () => {
     await wrapper.find('[data-testid="claim-select-2"]').trigger('change')
     await wrapper.find('[data-testid="claim-select-3"]').trigger('change')
     await wrapper.find('[data-testid="claim-select-4"]').trigger('change')
+    await wrapper.find('[data-testid="claim-select-5"]').trigger('change')
     expect(
       wrapper.find('[data-testid="claims-submit-batch"]').attributes('disabled'),
     ).toBeUndefined()

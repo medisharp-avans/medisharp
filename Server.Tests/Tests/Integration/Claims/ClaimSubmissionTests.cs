@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Server.Models;
 using Server.Models.Claims;
+using Server.Models.DTO.Common;
 using Server.Models.DTO.Responses;
 using Server.Models.DTO.Responses.Claims;
 using Server.Models.Enums;
@@ -372,6 +373,26 @@ namespace Server.Tests.Tests.Integration.Claims
             // Act + Assert
             await Assert.ThrowsAsync<InvalidOperationException>(() => _sut.SubmitBatchAsync([readyId, toReviewId], _staff.UserId));
             await AssertNothingSubmittedAsync(readyId, toReviewId);
+        }
+
+        [TestMethod]
+        [TestCategory("TC-DEC-01_5_4")]
+        public async Task GetOverviewPageAsync_TellsTheClientWhichClaimsMayBeSubmitted()
+        {
+            // Arrange
+            await CreateConsultClaimAsync("D-01");
+            await CreateConsultClaimAsync("POLIS-CONTROLE", ClaimStatus.ToReview);
+            var submittedId = await CreateConsultClaimAsync("D-02");
+            await _sut.SubmitBatchAsync([submittedId], _staff.UserId);
+
+            // Act
+            var overview = await _sut.GetOverviewPageAsync(new PagedQuery());
+            var blocks = overview.Items.ToDictionary(c => c.PolicyNumber, c => c.SubmitBlock);
+
+            // Assert: the same rule as SubmitBatchAsync
+            Assert.IsNull(blocks["D-01"]);
+            Assert.AreEqual(ClaimSubmitBlock.NotReadyToSend, blocks["POLIS-CONTROLE"]);
+            Assert.AreEqual(ClaimSubmitBlock.AlreadySubmitted, blocks["D-02"]);
         }
 
         #endregion

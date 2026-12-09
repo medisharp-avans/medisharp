@@ -64,6 +64,29 @@ export interface ClaimOverview {
   createdAt: string
   submittedAt: string | null
   lastModifiedAt: string
+  /** Why the claim may not be sent to the insurer, or null when it may. Decided by the server. */
+  submitBlock: ClaimSubmitBlock | null
+}
+
+/** Mirrors Server.Models.Enums.Claims.ClaimSubmitBlock (serialized as text). */
+export type ClaimSubmitBlock =
+  'AlreadySubmitted' | 'NotReadyToSend' | 'NoTreatments' | 'TreatmentWithoutCode'
+
+/**
+ * Dutch wording of each reason, for one claim and for several, e.g. "Declaratie 4 is al ingediend."
+ * The order is the order in which the reasons are shown.
+ */
+export const claimSubmitBlockTexts: Record<ClaimSubmitBlock, { one: string; many: string }> = {
+  AlreadySubmitted: { one: 'is al ingediend', many: 'zijn al ingediend' },
+  NotReadyToSend: {
+    one: 'is nog niet klaar om te versturen',
+    many: 'zijn nog niet klaar om te versturen',
+  },
+  NoTreatments: { one: 'heeft geen behandelingen', many: 'hebben geen behandelingen' },
+  TreatmentWithoutCode: {
+    one: 'heeft een behandeling zonder behandelcode',
+    many: 'hebben een behandeling zonder behandelcode',
+  },
 }
 
 /** POST api/Claims/batches (Server.Models.DTO.Requests.SubmitClaimBatchRequestDTO). */

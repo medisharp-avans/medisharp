@@ -79,20 +79,17 @@ namespace Server.Services.Claims
             return new ClaimBatchResultDTO(batch.Id, now, [.. claims.Select(ToSubmission)]);
         }
 
-        /// <summary>Throws when a claim may not be sent to the insurer.</summary>
+        /// <summary>Throws when a claim may not be sent to the insurer (the rule itself is in ClaimSubmissionRules).</summary>
         private static void EnsureCanBeSubmitted(Claim claim)
         {
-            if (claim.BatchId != null || claim.SubmittedAt != null)
-                throw new InvalidOperationException($"Declaratie {claim.Id} is al ingediend.");
+            var block = ClaimSubmissionRules.BlockOf(
+                isSubmitted: claim.BatchId != null || claim.SubmittedAt != null,
+                claim.Status,
+                claim.ClaimLines.Count,
+                hasTreatmentWithoutCode: claim.ClaimLines.Any(l => l.Appointment.Referral?.TreatmentCodeDetails == null));
 
-            if (claim.Status != ClaimStatus.ReadyToSend)
-                throw new InvalidOperationException($"Declaratie {claim.Id} is nog niet klaar om te versturen.");
-
-            if (claim.ClaimLines.Count == 0)
-                throw new InvalidOperationException($"Declaratie {claim.Id} heeft geen behandelingen.");
-
-            if (claim.ClaimLines.Any(l => l.Appointment.Referral?.TreatmentCodeDetails == null))
-                throw new InvalidOperationException($"Declaratie {claim.Id} heeft een behandeling zonder behandelcode.");
+            if (block is { } reason)
+                throw new InvalidOperationException(ClaimSubmissionRules.MessageFor(claim.Id, reason));
         }
 
         private static TreatmentCode TreatmentCodeOf(ClaimLine line) => line.Appointment.Referral!.TreatmentCodeDetails;
