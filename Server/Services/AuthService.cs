@@ -206,12 +206,14 @@ namespace Server.Services
 
         public async Task<bool> ResetPasswordAsync(ResetPasswordRequestDTO request)
         {
-            var user = await users.GetByPasswordResetTokenHashAsync(HashHex(request.Token.Trim()));
+            var tokenHash = HashHex(request.Token.Trim());
+            var user = await users.GetByPasswordResetTokenHashAsync(tokenHash);
             var now = timeProvider.GetUtcNow().UtcDateTime;
             if (user is null || !user.IsActive || user.PasswordResetTokenExpiresAt is null || now >= user.PasswordResetTokenExpiresAt)
                 return false;
 
-            await users.ResetPasswordAsync(user, passwordHasher.HashPassword(user, request.NewPassword));
+            if (!await users.ConsumePasswordResetTokenAsync(tokenHash, passwordHasher.HashPassword(user, request.NewPassword), now))
+                return false;
 
             // Whoever knew the old password must not stay logged in.
             await refreshTokens.RevokeAllByUserAsync(user.Id, now);

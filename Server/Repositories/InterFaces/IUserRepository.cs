@@ -23,9 +23,12 @@ namespace Server.Repositories.InterFaces
         Task<User?> GetByPasswordResetTokenHashAsync(string tokenHash);
 
         /// <summary>
-        /// Stores the new password, lifts the block, sets the counter of wrong passwords back to zero and removes the reset token, so the link works once.
+        /// Uses up the reset token: when an active user still has this token and it has not expired at <paramref name="now"/>,
+        /// stores the new password, lifts the block, sets the counter of wrong passwords back to zero and removes the token.
+        /// Check and update are one database statement, so when the same link is used twice at the same moment only one succeeds.
         /// </summary>
-        Task ResetPasswordAsync(User user, string passwordHash);
+        /// <returns><c>true</c> when this call used up the token; <c>false</c> when it was already used, expired or unknown.</returns>
+        Task<bool> ConsumePasswordResetTokenAsync(string tokenHash, string passwordHash, DateTime now);
 
         /// <summary>True when the user exists and is blocked. Reads only that column.</summary>
         Task<bool> IsLockedOutAsync(int userId);

@@ -57,14 +57,21 @@ namespace Server.Repositories
             return await _dbSet.FirstOrDefaultAsync(u => u.PasswordResetTokenHash == tokenHash);
         }
 
-        public async Task ResetPasswordAsync(User user, string passwordHash)
+        public async Task<bool> ConsumePasswordResetTokenAsync(string tokenHash, string passwordHash, DateTime now)
         {
-            user.PasswordHash = passwordHash;
-            user.IsLockedOut = false;
-            user.FailedLoginAttempts = 0;
-            user.PasswordResetTokenHash = null;
-            user.PasswordResetTokenExpiresAt = null;
-            await _context.SaveChangesAsync();
+            var affected = await _dbSet
+                .Where(u => u.PasswordResetTokenHash == tokenHash
+                         && u.IsActive
+                         && u.PasswordResetTokenExpiresAt != null
+                         && u.PasswordResetTokenExpiresAt > now)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(u => u.PasswordHash, passwordHash)
+                    .SetProperty(u => u.IsLockedOut, false)
+                    .SetProperty(u => u.FailedLoginAttempts, 0)
+                    .SetProperty(u => u.PasswordResetTokenHash, (string?)null)
+                    .SetProperty(u => u.PasswordResetTokenExpiresAt, (DateTime?)null));
+
+            return affected == 1;
         }
 
         public async Task<bool> IsLockedOutAsync(int userId)
