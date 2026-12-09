@@ -84,6 +84,15 @@ export const useAuthStore = defineStore('auth', () => {
   /** Gezet als de server meldt dat het account geblokkeerd is; de sessie is dan al gewist. */
   const accountLocked = ref(false)
 
+  const pendingResetEmail = ref<string | null>(null)
+
+  /** Geeft het doorgegeven e-mailadres één keer terug en wist het daarna. */
+  function takePendingResetEmail(): string {
+    const value = pendingResetEmail.value ?? ''
+    pendingResetEmail.value = null
+    return value
+  }
+
   const hasValidAccessToken = computed(
     () => !!token.value && (!expiresAt.value || isFuture(expiresAt.value)),
   )
@@ -253,6 +262,8 @@ export const useAuthStore = defineStore('auth', () => {
     refreshExpiresAt,
     user,
     accountLocked,
+    pendingResetEmail,
+    takePendingResetEmail,
     isAuthenticated,
     roleLabel,
     login,

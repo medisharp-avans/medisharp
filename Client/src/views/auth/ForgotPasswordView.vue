@@ -1,17 +1,15 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import axios from 'axios'
-import { RouterLink, useRoute } from 'vue-router'
+import { RouterLink } from 'vue-router'
 import AuthLayout from '@/components/Layout/AuthLayout.vue'
 import BaseInput from '@/components/elements/BaseInput.vue'
 import BaseButton from '@/components/elements/BaseButton.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
-const route = useRoute()
 
-// Het e-mailadres van het inlogscherm, zodat de gebruiker het niet opnieuw hoeft te typen.
-const email = ref(typeof route.query.email === 'string' ? route.query.email : '')
+const email = ref(auth.takePendingResetEmail())
 const emailError = ref<string | null>(null)
 const error = ref<string | null>(null)
 const success = ref<string | null>(null)

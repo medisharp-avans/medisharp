@@ -113,6 +113,10 @@ async function onSubmit() {
   }
 }
 
+function passEmailToReset() {
+  auth.pendingResetEmail = email.value.trim() || null
+}
+
 async function resendCode() {
   error.value = null
   success.value = null
@@ -208,9 +212,10 @@ async function resendCode() {
       </button>
       <RouterLink
         v-if="locked"
-        :to="{ name: 'ForgotPassword', query: { email: email.trim() || undefined } }"
+        :to="{ name: 'ForgotPassword' }"
         class="inline-flex items-center justify-center px-5 py-3 bg-white hover:bg-gray-100 text-gray-900 border border-gray-200 font-medium text-sm rounded-xl shadow-sm transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-gray-400"
         data-testid="login-reset-password"
+        @click="passEmailToReset"
       >
         Nieuw wachtwoord instellen
       </RouterLink>
@@ -218,9 +223,10 @@ async function resendCode() {
 
     <template v-if="!challenge" #footer>
       <RouterLink
-        :to="{ name: 'ForgotPassword', query: { email: email.trim() || undefined } }"
+        :to="{ name: 'ForgotPassword' }"
         class="font-medium text-blue-600 hover:underline"
         data-testid="login-forgot-password"
+        @click="passEmailToReset"
       >
         Wachtwoord vergeten?
       </RouterLink>
