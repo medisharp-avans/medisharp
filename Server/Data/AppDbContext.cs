@@ -19,6 +19,8 @@ namespace Server.Data
         public DbSet<TreatmentCode> TreatmentCodes { get; set; }
         public DbSet<ExternalCalendarEvent> ExternalCalendarEvents { get; set; }
         public DbSet<RefreshToken> RefreshTokens { get; set; }
+        public DbSet<Attachment> Attachments { get; set; }
+        public DbSet<ReferralOption> ReferralOptions { get; set; }
         public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
 
 
