@@ -10,9 +10,9 @@ using Server.Services.InterFaces;
 
 namespace Server.Services;
 
-/// <summary>Validates referrals, stages attachments and loads data for the referral form.</summary>
+/// <summary>Validates referrals, stages attachments, plans the first appointment and loads data for the referral form.</summary>
 public class ReferralIntakeService(IReferralRepository repository, ITreatmentCodeRepository treatments,
-    IConfiguration configuration) : IReferralIntakeService
+    IAppointmentService appointments, IConfiguration configuration) : IReferralIntakeService
 {
     private const long PerFileLimit = 10 * 1024 * 1024;
     private const long TotalLimit = 25 * 1024 * 1024;
@@ -101,6 +101,10 @@ public class ReferralIntakeService(IReferralRepository repository, ITreatmentCod
 
             await repository.AddIntakeAsync(patient, referral, cancellationToken);
             committed = true;
+
+            // AFS-03: the system plans the appointment itself. Without a free slot the referral stays open.
+            // The GP only gets the status back, not when the hospital appointment is (data minimisation).
+            await appointments.ScheduleReferralAsync(referral, cancellationToken);
             return new CreateReferralResult
             {
                 Referral = new CreatedReferralDTO(referral.Id, referral.Status,

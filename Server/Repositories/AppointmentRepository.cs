@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Server.Data;
 using Server.Exceptions;
 using Server.Models;
+using Server.Models.DTO;
 using Server.Models.DTO.Requests;
 using Server.Models.Enums;
 using Server.Repositories.InterFaces;
@@ -70,6 +71,39 @@ namespace Server.Repositories
             }
             catch (DbUpdateException ex) when (IsUniqueViolation(ex))
             {
+                throw new SlotUnavailableException("Dit tijdslot is niet meer beschikbaar.", ex);
+            }
+
+            return appointment;
+        }
+
+        /// <inheritdoc />
+        public async Task<Appointment> CreateForReferralAsync(Referral referral, SpecialistAppointmentDTO slot,
+            CancellationToken cancellationToken = default)
+        {
+            var previousStatus = referral.Status;
+            var appointment = new Appointment
+            {
+                PatientId = referral.PatientId,
+                SpecialistId = slot.SpecialistId,
+                StartTime = slot.StartTime,
+                EndTime = slot.EndTime,
+                Status = AppointmentStatus.Ingepland,
+                Referral = referral
+            };
+            referral.Status = "Ingepland";
+            _context.Appointments.Add(appointment);
+
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException ex) when (IsUniqueViolation(ex))
+            {
+                // Undo the pending changes so the referral stays open and a retry starts clean.
+                _context.Entry(appointment).State = EntityState.Detached;
+                referral.Status = previousStatus;
+                _context.Entry(referral).State = EntityState.Unchanged;
                 throw new SlotUnavailableException("Dit tijdslot is niet meer beschikbaar.", ex);
             }
 

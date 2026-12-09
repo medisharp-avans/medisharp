@@ -1,4 +1,5 @@
 ﻿using Server.Models;
+using Server.Models.DTO;
 using Server.Models.DTO.Requests;
 
 namespace Server.Repositories.InterFaces
@@ -21,5 +22,17 @@ namespace Server.Repositories.InterFaces
         /// <returns>The newly created <see cref="Appointment"/> entity.</returns>
         /// <exception cref="Server.Exceptions.SlotUnavailableException">Thrown when the requested time slot was just taken by another appointment.</exception>
         Task<Appointment> CreateWithReferralAsync(CreateAppointmentDTO appointment, CreateReferralRequestDTO referral);
+
+        /// <summary>
+        /// Creates the appointment for an already saved referral and sets the referral's status to "Ingepland"
+        /// in the same save, so both change together or not at all.
+        /// </summary>
+        /// <param name="referral">The saved (tracked) referral the appointment belongs to.</param>
+        /// <param name="slot">The specialist and time slot found by the planner.</param>
+        /// <param name="cancellationToken">Cancels the save.</param>
+        /// <returns>The newly created <see cref="Appointment"/> entity.</returns>
+        /// <exception cref="Server.Exceptions.SlotUnavailableException">Thrown when the time slot was just taken by another appointment.</exception>
+        Task<Appointment> CreateForReferralAsync(Referral referral, SpecialistAppointmentDTO slot,
+            CancellationToken cancellationToken = default);
     }
 }

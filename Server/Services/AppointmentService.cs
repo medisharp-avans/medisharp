@@ -1,6 +1,7 @@
 ﻿
 using Server.Exceptions;
 using Server.Models;
+using Server.Models.DTO;
 using Server.Models.DTO.Requests;
 using Server.Repositories.InterFaces;
 using Server.Services.InterFaces;
@@ -20,6 +21,8 @@ namespace Server.Services
         IPlanningRepository planningRepository,
         ICalculateService calculateService) : IAppointmentService
     {
+        private const int MaxScheduleAttempts = 3;
+
         /// <inheritdoc />
         /// <exception cref="KeyNotFoundException">Thrown when the specified patient does not exist in the database.</exception>
         /// <exception cref="SlotUnavailableException">Thrown when no suitable specialist or available time slot can be found.</exception>
@@ -92,6 +95,47 @@ namespace Server.Services
                     Urgency = dto.Urgency,
                     TreatmentCode = dto.TreatmentCode
                 });
+        }
+
+        /// <inheritdoc />
+        public async Task<Appointment?> ScheduleReferralAsync(Referral referral,
+            CancellationToken cancellationToken = default)
+        {
+            var request = new AppointmentAutomaticRequestDTO
+            {
+                PatientId = referral.PatientId,
+                Specialism = referral.Specialism,
+                PreferredSpecialistId = referral.PreferredSpecialistId,
+                Reason = referral.Reason,
+                Urgency = referral.Urgency,
+                TreatmentCode = referral.TreatmentCode
+            };
+
+            // Another request can take the same slot between finding and saving it; then look again.
+            for (var attempt = 1; ; attempt++)
+            {
+                SpecialistAppointmentDTO slot;
+                try
+                {
+                    slot = await planningService.SetSpecialistForAppointment(request);
+                }
+                catch (SlotUnavailableException)
+                {
+                    return null;
+                }
+
+                try
+                {
+                    return await repository.CreateForReferralAsync(referral, slot, cancellationToken);
+                }
+                catch (SlotUnavailableException) when (attempt < MaxScheduleAttempts)
+                {
+                }
+                catch (SlotUnavailableException)
+                {
+                    return null;
+                }
+            }
         }
 
         /// <inheritdoc />
