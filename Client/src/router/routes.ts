@@ -55,8 +55,22 @@ const routes: RouteRecordRaw[] = [
     meta: {
       title: 'Verwijsbrieven',
       requiresAuth: true,
-      roles: ['Huisarts'],
+      roles: ['Huisarts', 'Ziekenhuismedewerker'],
     },
+    children: [
+      {
+        path: 'open',
+        name: 'OpenReferrals',
+        component: () => import('@/views/referrals/OpenReferralsView.vue'),
+        meta: { roles: ['Huisarts', 'Ziekenhuismedewerker'] },
+      },
+      {
+        path: 'nieuw',
+        name: 'ReferralCreate',
+        component: () => import('@/views/referrals/ReferralCreateView.vue'),
+        meta: { roles: ['Huisarts'] },
+      },
+    ],
   },
   {
     path: '/patienten',

@@ -41,12 +41,13 @@ namespace Server.Tests.Tests.Unit
         }
 
         [TestMethod]
-        public void Map_UnexpectedException_Gives500WithoutDetails()
+        public void Map_UnexpectedException_Gives500WithAFixedMessage()
         {
             var (status, _, detail) = ApiExceptionHandler.Map(new NullReferenceException("Object reference not set"));
 
             Assert.AreEqual(StatusCodes.Status500InternalServerError, status);
-            Assert.IsNull(detail, "Internal error messages may not reach the user.");
+            Assert.AreEqual("De aanvraag kon niet worden verwerkt. Probeer het later opnieuw.", detail,
+                "Internal error messages may not reach the user.");
         }
 
         [TestMethod]

@@ -23,7 +23,7 @@ defineProps<{
     >
       <div class="flex items-center gap-2">
         <HugeiconsIcon :icon="icon" class="w-6 h-6" aria-hidden="true" />
-        <slot></slot>
+        <span class="min-w-0 break-words"><slot></slot></span>
       </div>
     </RouterLink>
   </li>

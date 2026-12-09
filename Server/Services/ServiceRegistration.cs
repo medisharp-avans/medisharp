@@ -64,6 +64,9 @@ namespace Server.Services
                     : provider.GetRequiredService<HttpInsurerClient>());
             services.AddHostedService<InsurerBackgroundWorker>();
 
+            // HUI: general practitioner (GP) portal
+            services.AddScoped<IReferralIntakeService, ReferralIntakeService>();
+
             // PRI: login with email code and password
             services.AddScoped<IAuthService, AuthService>();
             services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();

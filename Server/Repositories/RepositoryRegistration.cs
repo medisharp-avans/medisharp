@@ -24,6 +24,7 @@ namespace Server.Repositories
 
             // AFS: appointments, planning and calendar sync
             repositories.AddScoped<IAppointmentRepository, AppointmentRepository>();
+            repositories.AddScoped<IReferralRepository, ReferralRepository>();
             repositories.AddScoped<IPlanningRepository, PlanningRepository>();
             repositories.AddScoped<ICalendarEventRepository, CalendarEventRepository>();
             repositories.AddScoped<ICalendarConnectionRepository, CalendarConnectionRepository>();

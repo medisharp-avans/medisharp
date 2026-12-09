@@ -15,7 +15,7 @@ namespace Server.Exceptions
     /// <item><term><see cref="SlotUnavailableException"/></term><description>409: the time slot is taken.</description></item>
     /// <item><term><see cref="InvalidOperationException"/></term><description>409: not allowed in the current state.</description></item>
     /// <item><term><see cref="EmailDeliveryException"/></term><description>503: the email could not be sent (logged).</description></item>
-    /// <item><term>anything else</term><description>500 without details (logged).</description></item>
+    /// <item><term>anything else</term><description>500 with a fixed message and the trace id; only the exception type is logged.</description></item>
     /// </list>
     /// </remarks>
     public class ApiExceptionHandler(IProblemDetailsService problemDetailsService, ILogger<ApiExceptionHandler> logger) : IExceptionHandler
@@ -27,16 +27,21 @@ namespace Server.Exceptions
             if (exception is EmailDeliveryException)
                 logger.LogError(exception, "Sending an email failed. Check the SMTP settings (SMTP__Username must be a full email address).");
             else if (status >= StatusCodes.Status500InternalServerError)
-                // Log the matched endpoint, not the raw request path: the path is user input (log forging)
-                // and can hold ids of patients (no personal data in logs, DoD 18).
-                logger.LogError(exception, "Unhandled exception on {Endpoint}.", httpContext.GetEndpoint()?.DisplayName ?? "unknown endpoint");
+                // Only the exception type, the matched endpoint and the trace id: the exception text and the raw
+                // request path can contain patient values (no personal data in logs, DoD 18).
+                logger.LogError("An unexpected API error occurred ({ExceptionType}) on {Endpoint}. TraceId: {TraceId}",
+                    exception.GetType().Name, httpContext.GetEndpoint()?.DisplayName ?? "unknown endpoint", httpContext.TraceIdentifier);
+
+            var problem = new ProblemDetails { Status = status, Title = title, Detail = detail };
+            if (status >= StatusCodes.Status500InternalServerError)
+                problem.Extensions["traceId"] = httpContext.TraceIdentifier;
 
             httpContext.Response.StatusCode = status;
             return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
             {
                 HttpContext = httpContext,
                 Exception = exception,
-                ProblemDetails = new ProblemDetails { Status = status, Title = title, Detail = detail }
+                ProblemDetails = problem
             });
         }
 
@@ -49,7 +54,8 @@ namespace Server.Exceptions
             InvalidOperationException => (StatusCodes.Status409Conflict, "Niet mogelijk", exception.Message),
             EmailDeliveryException => (StatusCodes.Status503ServiceUnavailable, "E-mail niet verstuurd",
                 "De verificatiecode kon niet worden verstuurd. Probeer het later opnieuw."),
-            _ => (StatusCodes.Status500InternalServerError, "Er is iets misgegaan", null)
+            _ => (StatusCodes.Status500InternalServerError, "Er is iets misgegaan",
+                "De aanvraag kon niet worden verwerkt. Probeer het later opnieuw.")
         };
     }
 }

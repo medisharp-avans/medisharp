@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // Zijnavigatie met de hoofdpagina's; een item verschijnt alleen als de rol van de gebruiker de route mag openen.
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import AppNavigationItem from '@/components/Layout/AppNavigationItem.vue'
@@ -35,17 +36,19 @@ const navigationItems = [
   { routeName: 'Claims', label: 'Declaraties', icon: Invoice01Icon },
 ]
 
-const visibleNavigationItems = navigationItems.filter((item) => {
-  const route = router.getRoutes().find((route) => route.name === item.routeName)
+const visibleNavigationItems = computed(() =>
+  navigationItems.filter((item) => {
+    const route = router.getRoutes().find((route) => route.name === item.routeName)
 
-  if (!route) return false
+    if (!route) return false
 
-  const allowedRoles = route.meta.roles
+    const allowedRoles = route.meta.roles
 
-  if (!allowedRoles) return true
+    if (!allowedRoles) return true
 
-  return !!authStore.user && allowedRoles.includes(authStore.user.role)
-})
+    return !!authStore.user && allowedRoles.includes(authStore.user.role)
+  }),
+)
 </script>
 
 <template>
