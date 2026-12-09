@@ -51,7 +51,8 @@ namespace Server.Services
                 PickupDirectoryLocation = directory
             };
             await client.SendMailAsync(message);
-            logger.LogInformation("Email to {To} written to {Directory}", to, directory);
+            if (logger.IsEnabled(LogLevel.Information))
+                logger.LogInformation("Email to {To} written to {Directory}", to, directory);
         }
 
         // Quoted-printable keeps the text (and the login code) readable in the .eml file.

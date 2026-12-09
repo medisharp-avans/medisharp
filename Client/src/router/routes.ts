@@ -96,7 +96,10 @@ const routes: RouteRecordRaw[] = [
     path: '/declaraties',
     name: 'Claims',
     component: () => import('@/views/claims/ClaimsView.vue'),
-    meta: { title: 'Declaraties', requiresAuth: true, roles: ['Administratiemedewerker'] },
+    meta: {
+      title: 'Declaraties',
+      requiresAuth: true,
+      roles: ['Administratiemedewerker'] },
   },
 
   // Error routes

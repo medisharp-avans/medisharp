@@ -45,6 +45,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         if (await HasSubmittedReferralsAsync(db, cancellationToken))
         {
             await UpdatePreservedDemoPatientsAsync(db, cancellationToken);
+            await EnsureAdministrationEmployeeAsync(db, cancellationToken);
             return;
         }
 
@@ -76,31 +77,51 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             (Email: "dev-patient-1@example.test", OldBsn: "000000001", Bsn: EmmaTestBsn, PostalCode: EmmaTestPostalCode, HouseNumber: "1"),
             (Email: "dev-patient-2@example.test", OldBsn: "000000002", Bsn: DaanTestBsn, PostalCode: DaanTestPostalCode, HouseNumber: "2")
         };
-        foreach (var update in updates)
+        foreach (var (email, oldBsn, bsn, postalCode, houseNumber) in updates)
         {
             var patient = await db.Patients.SingleOrDefaultAsync(p => p.User != null &&
-                p.User.Email == update.Email && (p.Bsn == update.OldBsn || p.Bsn == update.Bsn), cancellationToken);
+                p.User.Email == email && (p.Bsn == oldBsn || p.Bsn == bsn), cancellationToken);
             if (patient is null) continue;
 
-            if (patient.Bsn == update.OldBsn &&
-                !await db.Patients.AnyAsync(p => p.Bsn == update.Bsn, cancellationToken))
-                patient.Bsn = update.Bsn;
-            patient.PostalCode ??= update.PostalCode;
-            patient.HouseNumber ??= update.HouseNumber;
+            if (patient.Bsn == oldBsn &&
+                !await db.Patients.AnyAsync(p => p.Bsn == bsn, cancellationToken))
+                patient.Bsn = bsn;
+            patient.PostalCode ??= postalCode;
+            patient.HouseNumber ??= houseNumber;
         }
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    // The administration account was added after some local databases were already preserved;
+    // create it there too, so the claims overview (DEC-01) can be used without a reset.
+    private static async Task EnsureAdministrationEmployeeAsync(AppDbContext db, CancellationToken cancellationToken)
+    {
+        var email = $"{UserEmailPrefix}administratie{UserEmailDomain}";
+        var user = await db.Users.SingleOrDefaultAsync(u => u.Email == email, cancellationToken);
+        if (user is null)
+        {
+            user = CreateUser("administratie", UserRole.Administratiemedewerker, "Anna", "Administratie");
+            db.Users.Add(user);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        if (!await db.HospitalEmployees.AnyAsync(e => e.UserId == user.Id, cancellationToken))
+        {
+            db.HospitalEmployees.Add(new HospitalEmployee { UserId = user.Id, Department = "Administratie" });
+            await db.SaveChangesAsync(cancellationToken);
+        }
     }
 
     private static async Task SeedAsync(AppDbContext db, CancellationToken cancellationToken)
     {
         // ----- Users -----
-        var gpUser = CreateUser("huisarts", UserRole.Huisarts, 1, "Dr.", "Visser");
-        var specialist1User = CreateUser("specialist-1", UserRole.Specialist, 2, "Dr.", "Jansen");
-        var specialist2User = CreateUser("specialist-2", UserRole.Specialist, 3, "Dr.", "Bakker");
-        var patient1User = CreateUser("patient-1", UserRole.Patient, 4, "Emma", "Testpersoon");
-        var patient2User = CreateUser("patient-2", UserRole.Patient, 5, "Daan", "Testpersoon");
-        var staffUser = CreateUser("medewerker", UserRole.Ziekenhuismedewerker, 6, "Sanne", "Medewerker");
-        var administrationUser = CreateUser("administratie", UserRole.Administratiemedewerker, 7, "Anna", "Administratie");
+        var gpUser = CreateUser("huisarts", UserRole.Huisarts, "Dr.", "Visser");
+        var specialist1User = CreateUser("specialist-1", UserRole.Specialist, "Dr.", "Jansen");
+        var specialist2User = CreateUser("specialist-2", UserRole.Specialist, "Dr.", "Bakker");
+        var patient1User = CreateUser("patient-1", UserRole.Patient, "Emma", "Testpersoon");
+        var patient2User = CreateUser("patient-2", UserRole.Patient, "Daan", "Testpersoon");
+        var staffUser = CreateUser("medewerker", UserRole.Ziekenhuismedewerker, "Sanne", "Medewerker");
+        var administrationUser = CreateUser("administratie", UserRole.Administratiemedewerker, "Anna", "Administratie");
 
         db.Users.AddRange(gpUser, specialist1User, specialist2User, patient1User, patient2User, staffUser, administrationUser);
         await db.SaveChangesAsync(cancellationToken);
@@ -334,7 +355,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
 
     // ===== Helpers to create the seed entities =====
 
-    private static User CreateUser(string name, UserRole role, int number, string firstName, string lastName) => new()
+    private static User CreateUser(string name, UserRole role, string firstName, string lastName) => new()
     {
         FirstName = firstName,
         LastName = lastName,
