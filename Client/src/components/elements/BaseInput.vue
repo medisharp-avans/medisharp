@@ -8,7 +8,7 @@ const props = withDefaults(
   defineProps<{
     label: string
     id?: string
-    type?: 'text' | 'email' | 'password' | 'tel' | 'search'
+    type?: 'text' | 'email' | 'password' | 'tel' | 'search' | 'date'
     hint?: string
     maxlength?: number
     inputmode?: 'text' | 'numeric' | 'email' | 'tel'
