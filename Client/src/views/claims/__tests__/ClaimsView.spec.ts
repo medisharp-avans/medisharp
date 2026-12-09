@@ -256,6 +256,23 @@ describe('ClaimsView', () => {
     expect(getToReviewCount).toHaveBeenCalledTimes(1)
   })
 
+  it('goes back to page 1 after submitting a batch', async () => {
+    getOverview.mockResolvedValue(pageOf([claim(21, ClaimStatus.ReadyToSend)], { totalPages: 2 }))
+    submitBatch.mockResolvedValue({ batchId: 8, submittedAt: '2026-12-09T15:00:00Z', claims: [] })
+    const wrapper = await mountView()
+    await wrapper.find('[data-testid="pagination-next"]').trigger('click')
+    await flushPromises()
+    expect(params().page).toBe(2)
+    getOverview.mockClear()
+
+    await wrapper.find('[data-testid="claim-select-21"]').trigger('change')
+    await wrapper.find('[data-testid="claims-submit-batch"]').trigger('click')
+    await flushPromises()
+
+    expect(getOverview).toHaveBeenCalledTimes(1)
+    expect(params().page).toBe(1)
+  })
+
   it('shows why the server refused the batch and keeps the selection', async () => {
     getOverview.mockResolvedValue(pageOf([claim(4, ClaimStatus.ReadyToSend)]))
     submitBatch.mockRejectedValue(new Error('Declaratie 4 heeft geen behandelingen.'))

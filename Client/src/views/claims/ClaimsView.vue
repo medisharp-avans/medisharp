@@ -248,7 +248,10 @@ async function submitSelection() {
       `Batch ${batch.batchId} met ${count} ${count === 1 ? 'declaratie' : 'declaraties'} ingediend bij de verzekeraar.`,
     )
     clearSelection()
-    await Promise.all([loadClaims(), loadToReviewCount()])
+    // Back to page 1 to see the result; changing the page reloads the list through the query watcher.
+    if (page.value !== 1) page.value = 1
+    else await loadClaims()
+    await loadToReviewCount()
   } catch (err) {
     // The server explains why, e.g. "Declaratie 4 is nog niet klaar om te versturen."
     submitMessage.error(messageOf(err))
