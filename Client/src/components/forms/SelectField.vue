@@ -11,6 +11,7 @@ const props = defineProps<{
   options: { value: T; label: string }[]
   placeholder?: string
   hint?: string
+  error?: string
   optional?: boolean
   required?: boolean
 }>()
@@ -29,8 +30,9 @@ function onChange(event: Event) {
     :id="id"
     :label="label"
     :hint="hint"
+    :error="error"
     :optional="optional"
-    v-slot="{ id: fieldId, describedBy }"
+    v-slot="{ id: fieldId, describedBy, invalid }"
   >
     <select
       v-bind="$attrs"
@@ -38,6 +40,7 @@ function onChange(event: Event) {
       :value="modelValue"
       :required="required"
       :aria-describedby="describedBy"
+      :aria-invalid="invalid || undefined"
       class="mt-1 w-full cursor-pointer rounded-md border bg-white px-3 py-2 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500"
       @change="onChange"
     >

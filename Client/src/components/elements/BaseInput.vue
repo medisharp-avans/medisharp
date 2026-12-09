@@ -1,13 +1,17 @@
 <script setup lang="ts">
 // Invoerveld met label en optionele foutmelding. Waarde via v-model.
-import { useId } from 'vue'
+import { computed, useId } from 'vue'
 
 const model = defineModel<string>({ default: '' })
 
 const props = withDefaults(
   defineProps<{
     label: string
-    type?: 'text' | 'email' | 'password' | 'tel' | 'date'
+    id?: string
+    type?: 'text' | 'email' | 'password' | 'tel' | 'search' | 'date'
+    hint?: string
+    maxlength?: number
+    inputmode?: 'text' | 'numeric' | 'email' | 'tel'
     autocomplete?: string
     required?: boolean
     disabled?: boolean
@@ -16,8 +20,15 @@ const props = withDefaults(
   { type: 'text', autocomplete: 'off', required: false, disabled: false, error: null },
 )
 
-const id = useId()
-const errorId = `${id}-error`
+const generatedId = useId()
+const id = computed(() => props.id ?? generatedId)
+const errorId = computed(() => `${id.value}-error`)
+const hintId = computed(() => `${id.value}-hint`)
+const describedBy = computed(
+  () =>
+    [props.hint && hintId.value, props.error && errorId.value].filter(Boolean).join(' ') ||
+    undefined,
+)
 </script>
 
 <template>
@@ -30,11 +41,13 @@ const errorId = `${id}-error`
       :id="id"
       v-model="model"
       :type="props.type"
+      :maxlength="props.maxlength"
+      :inputmode="props.inputmode"
       :autocomplete="props.autocomplete"
       :required="props.required"
       :disabled="props.disabled"
       :aria-invalid="props.error ? 'true' : undefined"
-      :aria-describedby="props.error ? errorId : undefined"
+      :aria-describedby="describedBy"
       :class="[
         'w-full px-4 py-3 text-sm rounded-xl border bg-white text-gray-900 placeholder-gray-400 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:bg-gray-100 disabled:text-gray-400',
         props.error
@@ -42,6 +55,9 @@ const errorId = `${id}-error`
           : 'border-gray-200 focus-visible:ring-blue-500',
       ]"
     />
-    <p v-if="props.error" :id="errorId" class="text-sm text-red-600">{{ props.error }}</p>
+    <p v-if="props.hint" :id="hintId" class="text-sm text-gray-600">{{ props.hint }}</p>
+    <p v-if="props.error" :id="errorId" role="alert" class="text-sm text-red-600">
+      {{ props.error }}
+    </p>
   </div>
 </template>

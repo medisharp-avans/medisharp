@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Server.Data;
 using Server.Models;
@@ -48,6 +48,7 @@ namespace Server.Services
             services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
             services.AddScoped<IAuthService, AuthService>();
             services.AddScoped<IEncryptionService, EncryptionService>();
+            services.AddScoped<IReferralIntakeService, ReferralIntakeService>();
             return services;
         }
     }
