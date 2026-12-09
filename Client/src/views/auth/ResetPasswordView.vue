@@ -30,7 +30,7 @@ function validate(): boolean {
   fieldErrors.value = {
     password: !password.value
       ? 'Nieuw wachtwoord is verplicht.'
-      : length < 8 || length > 128
+      : length < PASSWORD_MIN_LENGTH || length > MAX_LENGTH
         ? `Het wachtwoord moet minimaal ${PASSWORD_MIN_LENGTH} en maximaal ${MAX_LENGTH} tekens lang zijn.`
         : null,
     confirmation:
