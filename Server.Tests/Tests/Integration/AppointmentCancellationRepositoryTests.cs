@@ -134,6 +134,25 @@ namespace Server.Tests.Tests.Integration
         }
 
         [TestMethod]
+        [TestCategory("TC-AFS-04a_5_1")]
+        public async Task SaveChanges_TwoCancellationsAtTheSameTime_OnlyTheFirstOneIsSaved()
+        {
+            // A patient (late, so costs) and an employee (free) both opened the planned appointment.
+            var id = await AfsAppointmentsQueries.CreateAppointmentAsync(Jan, DeVries, Start);
+            await using var employeeContext = TestDatabase.CreateDbContext();
+            var employeeRepository = new AppointmentRepository(employeeContext);
+            var byPatient = await _sut.GetForChangeAsync(id);
+            var byEmployee = await employeeRepository.GetForChangeAsync(id);
+
+            byPatient!.Status = AppointmentStatus.TeLaatGeannuleerd;
+            await _sut.SaveChangesAsync();
+            byEmployee!.Status = AppointmentStatus.Geannuleerd;
+
+            await Assert.ThrowsExactlyAsync<AppointmentNotChangeableException>(() => employeeRepository.SaveChangesAsync());
+            Assert.AreEqual("TeLaatGeannuleerd", await StatusAsync(id));
+        }
+
+        [TestMethod]
         public async Task GetForChange_LoadsReferralWithTreatmentCost()
         {
             var id = await AfsAppointmentsQueries.CreateAppointmentAsync(Jan, DeVries, Start);
