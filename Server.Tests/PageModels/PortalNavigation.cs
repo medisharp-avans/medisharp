@@ -1,4 +1,5 @@
 ﻿using OpenQA.Selenium;
+using Server.Tests.Utils;
 
 namespace Server.Tests.PageModels
 {
@@ -7,6 +8,8 @@ namespace Server.Tests.PageModels
     {
         public void GoToHome() => Click(By.Id("HomeRoute-link"), "menu Home");
         public void GoToAppointments() => Click(By.Id("AppointmentsRoute-link"), "menu Afspraken");
+        public void GoToNewAppointment() => Click(By.Id("NewAppointmentRoute-link"), "menu Afspraak aanmaken");
+        public void GoToNewAppointmentSpecialist() => Click(By.Id("NewAppointmentSpecialistRoute-link"), "menu Afspraak aanmaken Specialist");
         public void GoToMedicalFile() => Click(By.Id("MedicalFileRoute-link"), "menu Medisch Dossier");
         public void GoToReferrals() => Click(By.Id("ReferralsRoute-link"), "menu Verwijsbrieven");
         public void GoToPatients() => Click(By.Id("PatientsRoute-link"), "menu Patiënten");
