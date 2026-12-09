@@ -28,6 +28,12 @@ export const claimService = {
     return data
   },
 
+  /** The most claims one batch may hold (set by the server). */
+  async getMaxBatchSize(): Promise<number> {
+    const { data } = await api.get<number>(endpoints.claims.maxBatchSize)
+    return data
+  },
+
   /**
    * Submits the claims to the insurer as one batch. No error redirect: a refused batch
    * (400/404/409) comes back as ProblemDetails with a reason the page shows to the user.

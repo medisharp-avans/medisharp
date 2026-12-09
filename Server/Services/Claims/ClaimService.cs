@@ -39,6 +39,8 @@ namespace Server.Services.Claims
                 throw new ArgumentException("Selecteer minstens één declaratie om in te dienen.", nameof(claimIds));
 
             var ids = claimIds.Distinct().ToList();
+            if (ids.Count > ClaimSubmissionRules.MaxClaimsPerBatch)
+                throw new ArgumentException(ClaimSubmissionRules.TooManyClaimsMessage(ids.Count), nameof(claimIds));
 
             var employee = await _repository.GetHospitalEmployeeByUserIdAsync(sentByUserId)
                 ?? throw new InvalidOperationException("Alleen een medewerker van de administratie kan declaraties indienen.");

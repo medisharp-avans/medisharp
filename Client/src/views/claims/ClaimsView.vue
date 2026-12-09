@@ -99,6 +99,18 @@ async function loadToReviewCount() {
 
 onMounted(loadToReviewCount)
 
+// The most claims per batch comes from the server. Without it the button does not check the size,
+// and the server still refuses a batch that is too big.
+const maxBatchSize = ref<number | null>(null)
+
+onMounted(async () => {
+  try {
+    maxBatchSize.value = await claimService.getMaxBatchSize()
+  } catch {
+    maxBatchSize.value = null
+  }
+})
+
 const claims = computed(() => result.value?.items ?? [])
 
 // Wait until the user stops typing, so not every key press sends a request.
@@ -202,7 +214,14 @@ const submitBlockedReason = computed<string | null>(() => {
   const selection = [...selectedClaims.value.values()]
   if (selection.length === 0) return 'Selecteer eerst declaraties die klaar zijn om te versturen.'
 
-  const reasons = (Object.keys(claimSubmitBlockTexts) as ClaimSubmitBlock[]).flatMap((block) => {
+  const tooMany =
+    maxBatchSize.value !== null && selection.length > maxBatchSize.value
+      ? [
+          `Een batch mag maximaal ${maxBatchSize.value} declaraties bevatten; er zijn er ${selection.length} geselecteerd.`,
+        ]
+      : []
+
+  const blocks = (Object.keys(claimSubmitBlockTexts) as ClaimSubmitBlock[]).flatMap((block) => {
     const blocked = selection.filter((c) => c.submitBlock === block)
     if (blocked.length === 0) return []
     const { one, many } = claimSubmitBlockTexts[block]
@@ -211,6 +230,7 @@ const submitBlockedReason = computed<string | null>(() => {
       : [`Declaraties ${numbers(blocked)} ${many}.`]
   })
 
+  const reasons = [...tooMany, ...blocks]
   return reasons.length > 0 ? reasons.join(' ') : null
 })
 

@@ -38,6 +38,13 @@ describe('claimService', () => {
     expect(get).toHaveBeenCalledWith('Claims/to-review-count')
   })
 
+  it('gets the maximum number of claims per batch', async () => {
+    get.mockResolvedValue({ data: 10 })
+
+    await expect(claimService.getMaxBatchSize()).resolves.toBe(10)
+    expect(get).toHaveBeenCalledWith('Claims/batches/max-size')
+  })
+
   it('submits the claims as one batch without the error redirect', async () => {
     const batch = { batchId: 7, submittedAt: '2026-12-08T10:00:00Z', claims: [] }
     post.mockResolvedValue({ data: batch })

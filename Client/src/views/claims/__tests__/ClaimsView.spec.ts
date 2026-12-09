@@ -8,6 +8,7 @@ vi.mock('@/services/claimService', () => ({
   claimService: {
     getOverview: vi.fn<(...args: unknown[]) => unknown>(),
     getToReviewCount: vi.fn<(...args: unknown[]) => unknown>(),
+    getMaxBatchSize: vi.fn<(...args: unknown[]) => unknown>(),
     submitBatch: vi.fn<(...args: unknown[]) => unknown>(),
   },
 }))
@@ -49,6 +50,7 @@ const pageOf = (
 
 const getOverview = vi.mocked(claimService.getOverview)
 const getToReviewCount = vi.mocked(claimService.getToReviewCount)
+const getMaxBatchSize = vi.mocked(claimService.getMaxBatchSize)
 const submitBatch = vi.mocked(claimService.submitBatch)
 
 /** The query of the most recent overview request. */
@@ -65,6 +67,7 @@ describe('ClaimsView', () => {
   beforeEach(() => {
     getOverview.mockReset().mockResolvedValue(pageOf([]))
     getToReviewCount.mockReset().mockResolvedValue(0)
+    getMaxBatchSize.mockReset().mockResolvedValue(10)
     submitBatch.mockReset()
   })
 
@@ -187,6 +190,30 @@ describe('ClaimsView', () => {
     await wrapper.find('[data-testid="claim-select-3"]').trigger('change')
     await wrapper.find('[data-testid="claim-select-4"]').trigger('change')
     await wrapper.find('[data-testid="claim-select-5"]').trigger('change')
+    expect(
+      wrapper.find('[data-testid="claims-submit-batch"]').attributes('disabled'),
+    ).toBeUndefined()
+  })
+
+  it('disables the submit button when more claims are selected than the server allows in one batch', async () => {
+    getMaxBatchSize.mockResolvedValue(2)
+    getOverview.mockResolvedValue(
+      pageOf([
+        claim(1, ClaimStatus.ReadyToSend),
+        claim(2, ClaimStatus.ReadyToSend),
+        claim(3, ClaimStatus.ReadyToSend),
+      ]),
+    )
+    const wrapper = await mountView()
+
+    await wrapper.find('[data-testid="claims-select-page"]').trigger('change')
+
+    expect(wrapper.find('[data-testid="claims-submit-batch"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.find('[data-testid="tooltip"]').text()).toBe(
+      'Een batch mag maximaal 2 declaraties bevatten; er zijn er 3 geselecteerd.',
+    )
+
+    await wrapper.find('[data-testid="claim-select-3"]').trigger('change')
     expect(
       wrapper.find('[data-testid="claims-submit-batch"]').attributes('disabled'),
     ).toBeUndefined()

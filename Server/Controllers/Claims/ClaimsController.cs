@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Server.Extensions;
+using Server.Models.Claims;
 using Server.Models.DTO.Common;
 using Server.Models.DTO.Requests;
 using Server.Models.DTO.Requests.Claims;
@@ -50,12 +51,24 @@ namespace Server.Controllers.Claims
         }
 
         /// <summary>
+        /// The most claims one batch may hold, so the client can explain a too big selection
+        /// before it is sent. SubmitBatch refuses a bigger batch anyway.
+        /// </summary>
+        /// <response code="200">Returns the maximum number of claims per batch.</response>
+        [HttpGet("batches/max-size")]
+        [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
+        public ActionResult<int> GetMaxBatchSize()
+        {
+            return Ok(ClaimSubmissionRules.MaxClaimsPerBatch);
+        }
+
+        /// <summary>
         /// Submits the selected claims to the insurer as one batch. Each line is sent with the fixed price of its
         /// treatment code. When one claim cannot be sent, the whole batch is refused and nothing changes.
         /// </summary>
         /// <param name="request">The ids of the selected claims.</param>
         /// <response code="200">The new batch and exactly what was sent to the insurer.</response>
-        /// <response code="400">No claims selected.</response>
+        /// <response code="400">No claims selected, or more than the maximum per batch.</response>
         /// <response code="401">Not logged in.</response>
         /// <response code="404">A selected claim does not exist.</response>
         /// <response code="409">A selected claim is not ready to send, was already submitted or has no treatments.</response>

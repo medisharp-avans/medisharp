@@ -347,19 +347,16 @@ namespace Server.Tests.Tests.Integration.Claims
 
         [TestMethod]
         [TestCategory("TC-DEC-01_5_3")]
-        public async Task SubmitBatchAsync_AllTwentyFive_SendsAllInOneBatch()
+        public async Task SubmitBatchAsync_MoreThanTheMaximumOfTen_IsRefusedAndChangesNothing()
         {
-            // Arrange
+            // Arrange: one more than the maximum agreed with the client
             var all = await CreateBatchClaimsAsync();
+            var selected = all.Take(ClaimSubmissionRules.MaxClaimsPerBatch + 1).ToArray();
 
-            // Act
-            var result = await _sut.SubmitBatchAsync(all, _staff.UserId);
-
-            // Assert
-            Assert.HasCount(BatchClaimCount, result.Claims);
-            Assert.AreEqual(1, await BatchCountAsync());
-            Assert.AreEqual(0, await DbContext.Claims.AsNoTracking()
-                .CountAsync(c => all.Contains(c.Id) && c.BatchId == null, TestContext.CancellationToken));
+            // Act + Assert
+            var error = await Assert.ThrowsAsync<ArgumentException>(() => _sut.SubmitBatchAsync(selected, _staff.UserId));
+            StringAssert.StartsWith(error.Message, "Een batch mag maximaal 10 declaraties bevatten; er zijn er 11 geselecteerd.");
+            await AssertNothingSubmittedAsync(all);
         }
 
         [TestMethod]

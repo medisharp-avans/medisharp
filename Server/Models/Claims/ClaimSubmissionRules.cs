@@ -9,6 +9,13 @@ namespace Server.Models.Claims
     /// </summary>
     public static class ClaimSubmissionRules
     {
+        /// <summary>The most claims one batch may hold, as agreed with the client (DEC-01).</summary>
+        public const int MaxClaimsPerBatch = 10;
+
+        /// <summary>The message for a selection that is too big (Dutch, it ends up in the client).</summary>
+        public static string TooManyClaimsMessage(int count) =>
+            $"Een batch mag maximaal {MaxClaimsPerBatch} declaraties bevatten; er zijn er {count} geselecteerd.";
+
         /// <summary>Returns why the claim may not be submitted, or null when it may.</summary>
         public static ClaimSubmitBlock? BlockOf(bool isSubmitted, ClaimStatus status, int lineCount, bool hasTreatmentWithoutCode)
         {

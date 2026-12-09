@@ -8,6 +8,7 @@ export const endpoints = {
     overview: 'Claims',
     toReviewCount: 'Claims/to-review-count',
     submitBatch: 'Claims/batches',
+    maxBatchSize: 'Claims/batches/max-size',
   },
   planning: {
     patients: 'Planning/search/patients',
