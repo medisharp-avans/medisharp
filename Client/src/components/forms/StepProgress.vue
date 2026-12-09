@@ -29,7 +29,7 @@ function circleClass(index: number) {
     <div class="h-2 w-full overflow-hidden rounded-full bg-gray-200" aria-hidden="true">
       <div
         class="h-full rounded-full bg-blue-600 transition-all duration-300 motion-reduce:transition-none"
-        :style="{ width: `${((current) / steps.length) * 100}%` }"
+        :style="{ width: `${(current / steps.length) * 100}%` }"
         data-testid="step-progress-bar"
       />
     </div>
