@@ -20,6 +20,13 @@ namespace Server.Services.InterFaces
         /// <returns>The page, with the paging numbers.</returns>
         Task<PagedResult<ClaimOverviewDTO>> GetOverviewPageAsync(PagedQuery query, ClaimStatus? status = null);
 
+        /// <summary>
+        /// Retrieves one claim with its claim lines for the claim details dialog.
+        /// </summary>
+        /// <param name="claimId">The claim number.</param>
+        /// <returns>The claim details, or null when the claim does not exist.</returns>
+        Task<ClaimDetailsDTO?> GetDetailsAsync(int claimId);
+
         /// <summary>Counts all claims that still need to be reviewed.</summary>
         Task<int> CountToReviewAsync();
 

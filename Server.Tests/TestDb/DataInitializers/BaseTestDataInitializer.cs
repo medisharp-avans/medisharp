@@ -151,7 +151,7 @@ namespace Server.Tests.TestDb.DataInitializers
                 City = "Utrecht",
                 GeneralPractitioner = generalPractitioner,
                 HasInsurance = true,
-                EncryptedPolicyNumber = TestEncryptionService.Encrypt(db, "PATIENT-2", "PatientPolicyNumbers")
+                EncryptedPolicyNumber = TestEncryptionService.Encrypt(db, "PATIENT-3", "PatientPolicyNumbers")
             };
 
             context.Set<Patient>().AddRange(

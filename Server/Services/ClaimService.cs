@@ -37,6 +37,24 @@ namespace Server.Services
         }
 
         /// <inheritdoc />
+        public async Task<ClaimDetailsDTO?> GetDetailsAsync(int claimId)
+        {
+            var claim = await repository.GetDetailsAsync(claimId);
+
+            if (claim is null)
+                return null;
+
+            return claim with
+            {
+                PolicyNumber = string.IsNullOrWhiteSpace(claim.PolicyNumber)
+                    ? claim.PolicyNumber
+                    : encryptionService.Decrypt(
+                        claim.PolicyNumber,
+                        ClaimPolicyNumberPurpose)
+            };
+        }
+
+        /// <inheritdoc />
         public Task<int> CountToReviewAsync() => repository.CountToReviewAsync();
 
         /// <inheritdoc />

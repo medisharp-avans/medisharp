@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Server.Extensions;
 using Server.Models.DTO.Common;
 using Server.Models.DTO.Responses;
 using Server.Models.Enums;
@@ -12,9 +13,7 @@ namespace Server.Controllers
     /// Claims (declaraties) for the hospital administration (user story DEC-01).
     /// </summary>
     [Route("api/[controller]")]
-    // TODO: login does not work yet. Replace [AllowAnonymous] with
-    // [Authorize(Roles = nameof(UserRole.Administratiemedewerker))] once it does (AC-DEC-01_3).
-    [AllowAnonymous]
+
     public class ClaimsController(IClaimService _service) : BaseApiController
     {
         /// <summary>
@@ -34,6 +33,28 @@ namespace Server.Controllers
             [FromQuery] ClaimStatus? status = null)
         {
             return Ok(await _service.GetOverviewPageAsync(query, status));
+        }
+
+        /// <summary>
+        /// Retrieves one claim with all its claim lines.
+        /// </summary>
+        /// <param name="id">The claim number.</param>
+        /// <response code="200">Returns the claim details.</response>
+        /// <response code="404">The claim does not exist.</response>
+        [HttpGet("{id:int}")]
+        [ProducesResponseType(typeof(ClaimDetailsDTO), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<ClaimDetailsDTO>> GetDetails(int id)
+        {
+            if (!User.TryGetUserId(out var userId))
+                return Unauthorized();
+
+            var claim = await _service.GetDetailsAsync(id);
+
+            if (claim is null)
+                return NotFound();
+
+            return Ok(claim);
         }
 
         /// <summary>Counts all claims that still need to be reviewed, for the notice above the overview.</summary>
