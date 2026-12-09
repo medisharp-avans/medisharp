@@ -99,7 +99,8 @@ const routes: RouteRecordRaw[] = [
     meta: {
       title: 'Declaraties',
       requiresAuth: true,
-      roles: ['Administratiemedewerker'] },
+      roles: ['Administratiemedewerker'],
+    },
   },
 
   // Error routes
