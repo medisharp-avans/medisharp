@@ -19,6 +19,8 @@ namespace Server.Data;
 ///  - 1 appointment for referral #1 on the next workday at 09:00
 ///  - 5 completed appointments in the past for patient #1, claimed in 4 claims
 ///    (2x ToReview, 1x ReadyToSend, 1x Processed) for the claims overview (DEC-01)
+///  - 6 more completed appointments for patient #1, each in its own ReadyToSend claim,
+///    so batches can be submitted to the (fake) insurer several times while testing
 /// </summary>
 public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : IHostedService
 {
@@ -221,6 +223,22 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             [CreateClaimLine(pastFollowUp1, followUp)]);
 
         db.Claims.AddRange(processedClaim, readyToSendClaim, toReviewClaimTwoLines, toReviewClaimOneLine);
+        await db.SaveChangesAsync(cancellationToken);
+
+        // ----- Extra ReadyToSend claims, so batches can be submitted several times while testing -----
+        TreatmentCode[] extraTreatments = [consult, followUp, check, consult, followUp, check];
+        for (var i = 0; i < extraTreatments.Length; i++)
+        {
+            var treatment = extraTreatments[i];
+            var daysAgo = 12 + (i * 3);
+            var appointment = await CreateCompletedAppointmentAsync(db, patient1, gp, specialist1, treatment,
+                today.AddDays(-daysAgo).AddHours(10), cancellationToken);
+            db.Appointments.Add(appointment);
+            await db.SaveChangesAsync(cancellationToken);
+
+            db.Claims.Add(CreateClaim(patient1, ClaimStatus.ReadyToSend, createdDaysAgo: daysAgo - 1, lastModifiedDaysAgo: daysAgo - 2,
+                [CreateClaimLine(appointment, treatment)], reviewedBy: staff));
+        }
         await db.SaveChangesAsync(cancellationToken);
     }
 

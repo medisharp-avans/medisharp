@@ -334,4 +334,31 @@ describe('ClaimsView', () => {
 
     expect(wrapper.find('[data-testid="claims-error"]').exists()).toBe(true)
   })
+
+  it('refreshes the list and the to-review count in the background, e.g. after the insurer processed a claim', async () => {
+    vi.useFakeTimers()
+    getOverview.mockResolvedValue(pageOf([claim(1, ClaimStatus.ReadyToSend)]))
+    const wrapper = await mountView()
+    getOverview.mockResolvedValue(pageOf([claim(1, ClaimStatus.Processed)]))
+    getToReviewCount.mockClear()
+
+    vi.advanceTimersByTime(15_000)
+    await flushPromises()
+
+    expect(getToReviewCount).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('[data-testid="claims-table"]').text()).toContain('Verwerkt')
+  })
+
+  it('keeps showing the list when a background refresh fails', async () => {
+    vi.useFakeTimers()
+    getOverview.mockResolvedValue(pageOf([claim(1, ClaimStatus.ReadyToSend)]))
+    const wrapper = await mountView()
+    getOverview.mockRejectedValue(new Error('Er is iets misgegaan.'))
+
+    vi.advanceTimersByTime(15_000)
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="claims-error"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="claims-table"]').text()).toContain('Klaar om te versturen')
+  })
 })

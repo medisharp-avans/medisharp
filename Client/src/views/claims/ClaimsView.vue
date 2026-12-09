@@ -16,6 +16,7 @@ import ClaimStatusBadge from '@/components/claims/ClaimStatusBadge.vue'
 import FormMessage from '@/components/forms/FormMessage.vue'
 import { messageOf } from '@/composables/api/types'
 import { useFormMessage } from '@/composables/forms/useFormMessage'
+import { usePolling } from '@/composables/general/usePolling'
 import { claimService } from '@/services/claimService'
 import {
   ClaimStatus,
@@ -28,6 +29,8 @@ import type { PagedResult } from '@/types/pagination'
 
 const PAGE_SIZE = 20
 const SEARCH_DELAY_MS = 300
+/** The insurer handles submitted claims in the background; refresh this often to show their new status. */
+const REFRESH_INTERVAL_MS = 15_000
 
 const searchInput = ref('')
 /** Only claims with this status; null shows all claims. */
@@ -54,24 +57,31 @@ const query = computed<ClaimOverviewQuery>(() => ({
 // Cancels the previous request, so a slow old answer never overwrites a newer one.
 let controller: AbortController | null = null
 
-async function loadClaims() {
+/**
+ * A background refresh shows no loading state and keeps the current list when it fails,
+ * so the table does not flicker or disappear while the user is working with it.
+ */
+async function loadClaims(background = false) {
   controller?.abort()
   controller = new AbortController()
   const signal = controller.signal
 
-  loading.value = true
-  error.value = null
+  if (!background) {
+    loading.value = true
+    error.value = null
+  }
   try {
     result.value = await claimService.getOverview(query.value, signal)
+    error.value = null
   } catch (err) {
-    if (axios.isCancel(err)) return
+    if (axios.isCancel(err) || background) return
     error.value = messageOf(err)
   } finally {
-    if (!signal.aborted) loading.value = false
+    if (!signal.aborted && !background) loading.value = false
   }
 }
 
-watch(query, loadClaims, { immediate: true })
+watch(query, () => loadClaims(), { immediate: true })
 
 // Separate request: the banner counts all claims to review, not only the ones on this page.
 const toReviewCount = ref<number | null>(null)
@@ -227,6 +237,12 @@ async function submitSelection() {
     submitting.value = false
   }
 }
+
+// Skipped while the user's own request is still running, so a refresh never cancels it.
+usePolling(() => {
+  if (loading.value || submitting.value) return
+  return Promise.all([loadClaims(true), loadToReviewCount()])
+}, REFRESH_INTERVAL_MS)
 
 function openClaim(claim: ClaimOverview) {
   // TODO: open the claim details page once it exists.
