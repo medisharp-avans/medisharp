@@ -35,6 +35,7 @@ namespace Server.Tests.Tests.Unit
         private AppointmentService _sut = null!;
 
         private Appointment _savedAppointment = null!;
+        private Appointment? _arrangedAppointment;
         private bool _saved;
 
         [TestInitialize]
@@ -59,11 +60,11 @@ namespace Server.Tests.Tests.Unit
 
             _saved = false;
             _repositoryMock
-                .Setup(r => r.SaveCancellationAsync(It.IsAny<Appointment>()))
-                .Callback<Appointment>(a =>
+                .Setup(r => r.SaveChangesAsync())
+                .Callback(() =>
                 {
                     _saved = true;
-                    _savedAppointment = a;
+                    _savedAppointment = _arrangedAppointment!;
                 })
                 .Returns(Task.CompletedTask);
         }
@@ -82,6 +83,7 @@ namespace Server.Tests.Tests.Unit
             };
 
             _repositoryMock.Setup(r => r.GetForChangeAsync(7)).ReturnsAsync(appointment);
+            _arrangedAppointment = appointment;
             return appointment;
         }
 

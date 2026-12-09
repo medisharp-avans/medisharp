@@ -93,7 +93,7 @@ namespace Server.Services
             // "TeLaatGeannuleerd" is the label DEC-04 uses to send the bill to the patient instead of the insurer (AC-DEC-04_3).
             appointment.Status = isLate ? AppointmentStatus.TeLaatGeannuleerd : AppointmentStatus.Geannuleerd;
 
-            await repository.SaveCancellationAsync(appointment);
+            await repository.SaveChangesAsync();
 
             return new CancelAppointmentResultDTO(appointment.Id, appointment.Status.ToString(), isLate);
         }

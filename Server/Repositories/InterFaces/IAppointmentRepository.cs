@@ -25,7 +25,7 @@ namespace Server.Repositories.InterFaces
 
         /// <summary>
         /// Retrieves an appointment that is about to be changed (cancelled or rescheduled), including its referral and treatment code.
-        /// The entity is tracked, so changes are saved with <see cref="SaveCancellationAsync"/>.
+        /// The entity is tracked, so changes are saved with <c>SaveChangesAsync</c>.
         /// </summary>
         /// <param name="id">The id of the appointment.</param>
         /// <returns>The appointment, or <c>null</c> when it does not exist.</returns>
@@ -46,12 +46,5 @@ namespace Server.Repositories.InterFaces
         /// <param name="to">End of the period (Dutch local time, exclusive).</param>
         /// <returns>The overview rows, without the Can… flags (the service fills those in).</returns>
         Task<List<AppointmentOverviewItemDTO>> GetOverviewAsync(int? patientId, int? specialistId, DateTime from, DateTime to);
-
-        /// <summary>
-        /// Saves the new status ("Geannuleerd" or "TeLaatGeannuleerd") of a tracked appointment.
-        /// The invoice for a late cancellation is made by DEC-04 from that status (AC-DEC-04_3).
-        /// </summary>
-        /// <param name="appointment">The tracked appointment with its new status.</param>
-        Task SaveCancellationAsync(Appointment appointment);
     }
 }

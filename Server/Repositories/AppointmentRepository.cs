@@ -120,8 +120,12 @@ namespace Server.Repositories
                 .ToListAsync();
         }
 
-        /// <inheritdoc />
-        public async Task SaveCancellationAsync(Appointment appointment)
+        /// <summary>
+        /// Saves the changes to tracked appointments, for example the new status of a cancelled appointment
+        /// ("Geannuleerd" or "TeLaatGeannuleerd", which DEC-04 uses for the invoice, AC-DEC-04_3).
+        /// When saving fails, the half-done changes are forgotten, so the context can be used again.
+        /// </summary>
+        public override async Task SaveChangesAsync()
         {
             try
             {
