@@ -118,9 +118,20 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         db.GeneralPractitioners.Add(gp);
         db.Specialists.AddRange(specialist1, specialist2);
 
-        // ----- Hospital employee who reviews claims -----
-        var staff = new HospitalEmployee { UserId = staffUser.Id, Department = "Administratie" };
-        db.HospitalEmployees.Add(staff);
+        // ----- Hospital employees -----
+        var staff = new HospitalEmployee
+        {
+            UserId = staffUser.Id,
+            Department = "Administratie"
+        };
+
+        var admin = new HospitalEmployee
+        {
+            UserId = adminUser.Id,
+            Department = "Administratie"
+        };
+
+        db.HospitalEmployees.AddRange(staff, admin);
         await db.SaveChangesAsync(cancellationToken);
 
         // ----- Patients (only patient #1 is insured) -----

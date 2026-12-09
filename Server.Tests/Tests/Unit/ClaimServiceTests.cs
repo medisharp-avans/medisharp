@@ -4,6 +4,7 @@ using Server.Exceptions;
 using Server.Models.Claims_and_invoices;
 using Server.Models.DTO;
 using Server.Models.DTO.Common;
+using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
 using Server.Models.Enums;
 using Server.Models.Enums.Claims_and_invoices;
@@ -14,9 +15,9 @@ using Server.Services.InterFaces;
 namespace Server.Tests.Tests.Unit
 {
     /// <summary>
-    /// Covers the paging numbers of the claims overview (DEC-01) and the rules for putting a fulfilled
-    /// appointment on a claim. The search and sort themselves, and the database guarantees, are tested
-    /// against the database in ClaimRepositoryTests and ClaimRepositoryAddLineTests.
+    /// Covers the claims overview paging, claim status updates and the rules for adding
+    /// a fulfilled appointment to a claim. Repository search, sorting and database
+    /// guarantees are tested separately against the test database.
     /// </summary>
     [TestClass]
     [TestCategory("DEC-01")]
@@ -24,6 +25,9 @@ namespace Server.Tests.Tests.Unit
     {
         private const int AppointmentId = 7;
         private const int PatientId = 3;
+        private const int UserId = 10;
+        private const int HospitalEmployeeId = 20;
+        private const int ClaimId = 5;
 
         private Mock<IClaimRepository> _repositoryMock = null!;
         private Mock<IEncryptionService> _encryptionServiceMock = null!;
@@ -246,6 +250,72 @@ namespace Server.Tests.Tests.Unit
                 () => _sut.AddClaimLineAsync(AppointmentId));
 
             Assert.AreEqual("Databasefout", exception.Message);
+        }
+
+        [TestMethod]
+        public async Task UpdateClaimStatus_InvalidStatus_ThrowsArgumentException()
+        {
+            var status = new UpdateClaimStatusRequestDTO
+            {
+                Status = (ClaimStatus)999
+            };
+
+            await Assert.ThrowsExactlyAsync<ArgumentException>(
+                () => _sut.UpdateClaimStatus(ClaimId, UserId, status));
+
+            _repositoryMock.Verify(
+                r => r.GetHospitalEmployeeIdByUserIdAsync(It.IsAny<int>()),
+                Times.Never);
+
+            _repositoryMock.Verify(
+                r => r.UpdateStatus(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<ClaimStatus>()),
+                Times.Never);
+        }
+
+        [TestMethod]
+        [DataRow(ClaimStatus.Processed)]
+        [DataRow(ClaimStatus.HandledManually)]
+        public async Task UpdateClaimStatus_UnsupportedStatus_ThrowsArgumentException(ClaimStatus statusValue)
+        {
+            var status = new UpdateClaimStatusRequestDTO
+            {
+                Status = statusValue
+            };
+
+            await Assert.ThrowsExactlyAsync<ArgumentException>(
+                () => _sut.UpdateClaimStatus(ClaimId, UserId, status));
+
+            _repositoryMock.Verify(
+                r => r.GetHospitalEmployeeIdByUserIdAsync(It.IsAny<int>()),
+                Times.Never);
+
+            _repositoryMock.Verify(
+                r => r.UpdateStatus(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<ClaimStatus>()),
+                Times.Never);
+        }
+
+        [TestMethod]
+        public async Task UpdateClaimStatus_UserIsNotHospitalEmployee_ThrowsUnauthorizedAccessException()
+        {
+            var status = new UpdateClaimStatusRequestDTO
+            {
+                Status = ClaimStatus.ReadyToSend
+            };
+
+            _repositoryMock
+                .Setup(r => r.GetHospitalEmployeeIdByUserIdAsync(UserId))
+                .ReturnsAsync((int?)null);
+
+            await Assert.ThrowsExactlyAsync<UnauthorizedAccessException>(
+                () => _sut.UpdateClaimStatus(ClaimId, UserId, status));
+
+            _repositoryMock.Verify(
+                r => r.GetHospitalEmployeeIdByUserIdAsync(UserId),
+                Times.Once);
+
+            _repositoryMock.Verify(
+                r => r.UpdateStatus(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<ClaimStatus>()),
+                Times.Never);
         }
     }
 }

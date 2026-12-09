@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { formatDate, formatTime } from '../dateFormat'
+import { formatDate, formatTime, formatDateTime } from '../dateFormat'
 
 vi.mock('@/composables/general/useDateNavigation', () => ({
   useDateNavigation: () => ({
@@ -28,6 +28,12 @@ describe('formatDate', () => {
     expect(result).toBe('8 december 2026')
   })
 
+  it('returns a dash for a null value', () => {
+    const result = formatDate(null)
+
+    expect(result).toBe('—')
+  })
+
   it('returns a dash for an invalid date', () => {
     const result = formatDate('ongeldige-datum')
 
@@ -44,5 +50,25 @@ describe('formatDate', () => {
     const result = formatDate('2026-12-32')
 
     expect(result).toBe('—')
+  })
+})
+
+describe('formatDateTime', () => {
+  it('formats a valid date and time together', () => {
+    const result = formatDateTime('2026-12-08T09:05:00')
+
+    expect(result).toBe('8 december 2026 09:05')
+  })
+
+  it('returns a dash for a null value', () => {
+    const result = formatDateTime(null)
+
+    expect(result).toBe('—')
+  })
+
+  it('returns a dash for an invalid date', () => {
+    const result = formatDateTime('ongeldige-datum')
+
+    expect(result).toBe('— NaN:NaN')
   })
 })

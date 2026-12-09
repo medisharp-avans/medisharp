@@ -2,6 +2,7 @@
 using Server.Models.Claims_and_invoices;
 using Server.Models.DTO;
 using Server.Models.DTO.Common;
+using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
 using Server.Models.Enums;
 using Server.Models.Enums.Claims_and_invoices;
@@ -67,6 +68,27 @@ namespace Server.Services
 
             return await repository.AddLineToOpenClaimAsync(
                 claimingAppointment.PatientId, policyNumber, claimingAppointment.Id, amount);
+        }
+
+        /// <inheritdoc />
+        public async Task UpdateClaimStatus(int claimId, int userId, UpdateClaimStatusRequestDTO status)
+        {
+            if (!Enum.IsDefined(status.Status))
+                throw new ArgumentException("Ongeldige claimstatus.");
+
+            if (status.Status != ClaimStatus.ToReview &&
+                status.Status != ClaimStatus.ReadyToSend)
+            {
+                throw new ArgumentException("Deze claimstatus mag niet handmatig worden ingesteld.");
+            }
+
+            var employeeId = await repository.GetHospitalEmployeeIdByUserIdAsync(userId);
+
+            if (employeeId is null)
+                throw new UnauthorizedAccessException("De ingelogde gebruiker is geen ziekenhuismedewerker.");
+
+
+            await repository.UpdateStatus(claimId, employeeId!.Value, status.Status);
         }
 
         /// <summary>

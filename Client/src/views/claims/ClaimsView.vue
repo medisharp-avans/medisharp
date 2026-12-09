@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// Overview of all claims (DEC-01). Search, sort and paging happen on the server.
-// Without a sort column the server puts the claims to review first.
 import { computed, ref, watch } from 'vue'
 import { HugeiconsIcon } from '@hugeicons/vue'
 import { AlertCircleIcon, FilterRemoveIcon, FolderAddIcon } from '@hugeicons/core-free-icons'
@@ -11,6 +9,7 @@ import SearchField from '@/components/elements/SearchField.vue'
 import SelectionBar from '@/components/elements/SelectionBar.vue'
 import SortableColumnHeader from '@/components/elements/SortableColumnHeader.vue'
 import ClaimStatusBadge from '@/components/claims/ClaimStatusBadge.vue'
+import ClaimDetailsDialog from '@/components/claims/ClaimDetailsDialog.vue'
 import { useFetch } from '@/composables/api/useFetch'
 import { endpoints } from '@/services/endpoints'
 import {
@@ -20,6 +19,8 @@ import {
   type ClaimSortField,
 } from '@/types/claim'
 import type { PagedResult } from '@/types/pagination'
+import { formatDate } from '@/utils/dateFormat'
+import { formatAmount } from '@/utils/numberformat'
 
 const PAGE_SIZE = 20
 const SEARCH_DELAY_MS = 300
@@ -31,6 +32,15 @@ const search = ref('')
 const sortBy = ref<ClaimSortField | null>(null)
 const sortDescending = ref(false)
 const page = ref(1)
+const selectedClaimId = ref<number | null>(null)
+
+function openClaim(claim: ClaimOverview) {
+  selectedClaimId.value = claim.id
+}
+
+function closeClaimDetails() {
+  selectedClaimId.value = null
+}
 
 const {
   data: result,
@@ -128,17 +138,6 @@ function clearSelection() {
 function addSelectionToBatch() {
   // TODO (AC-DEC-01_5): add the selected claims to a batch.
 }
-
-function openClaim(claim: ClaimOverview) {
-  // TODO: open the claim details page once it exists.
-  void claim
-}
-
-// ----- Formatting -----
-const currency = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' })
-const formatAmount = (amount: number) => currency.format(amount)
-const formatDate = (value: string) =>
-  new Date(value).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' })
 
 const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToReview
 </script>
@@ -322,5 +321,11 @@ const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToRevi
         label="Paginering declaraties"
       />
     </template>
+
+    <ClaimDetailsDialog
+      v-if="selectedClaimId !== null"
+      :claim-id="selectedClaimId"
+      @close="closeClaimDetails"
+    />
   </section>
 </template>

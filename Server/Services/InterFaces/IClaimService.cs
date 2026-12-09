@@ -1,6 +1,7 @@
 ﻿using Server.Exceptions;
 using Server.Models.Claims_and_invoices;
 using Server.Models.DTO.Common;
+using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
 using Server.Models.Enums.Claims_and_invoices;
 
@@ -43,5 +44,25 @@ namespace Server.Services.InterFaces
         /// The appointment is not fulfilled, or has no referral with a treatment price to claim.
         /// </exception>
         Task<Claim> AddClaimLineAsync(int appointmentId);
+
+        /// <summary>
+        /// Updates the status of a claim when the requested status is part of the review workflow.
+        /// Resolves the hospital employee associated with the user account before updating the claim.
+        /// </summary>
+        /// <param name="claimId">The ID of the claim to update.</param>
+        /// <param name="userId">The ID of the logged-in user.</param>
+        /// <param name="status">The requested claim status.</param>
+        /// <exception cref="ArgumentException">
+        /// The requested status is invalid or cannot be manually assigned.
+        /// </exception>
+        /// <exception cref="UnauthorizedAccessException">
+        /// The user is not associated with a hospital employee.
+        /// </exception>
+        /// <exception cref="KeyNotFoundException">The claim does not exist.</exception>
+        /// <exception cref="InvalidOperationException">
+        /// The claim cannot be updated because its current status does not allow changes,
+        /// or the requested status is already its current status.
+        /// </exception>
+        Task UpdateClaimStatus(int claimId, int userId, UpdateClaimStatusRequestDTO status);
     }
 }

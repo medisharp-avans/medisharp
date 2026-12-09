@@ -37,6 +37,46 @@ namespace Server.Repositories
         }
 
         /// <inheritdoc />
+        public Task<ClaimDetailsDTO?> GetDetailsAsync(int claimId) =>
+            _context.Claims
+                .AsNoTracking()
+                .Where(c => c.Id == claimId)
+                .Select(c => new ClaimDetailsDTO
+                {
+                    Id = c.Id,
+                    PatientName = c.Patient.User.FirstName + " " + c.Patient.User.LastName,
+                    PolicyNumber = c.EncryptedPolicyNumber,
+                    Status = c.Status,
+                    ReviewedByName = c.ReviewedBy != null
+                        ? c.ReviewedBy.User.FirstName + " " + c.ReviewedBy.User.LastName
+                        : null,
+                    CreatedAt = c.CreatedAt,
+                    SubmittedAt = c.SubmittedAt,
+                    LastModifiedAt = c.LastModifiedAt,
+                    ClaimLines = c.ClaimLines
+                        .OrderBy(l => l.Appointment.StartTime)
+                        .Select(l => new ClaimLineDetailsDTO
+                        {
+                            TreatmentDescription = l.Appointment.Referral != null
+                                ? l.Appointment.Referral.TreatmentCodeDetails.Description
+                                : string.Empty,
+                            TreatmentCode = l.Appointment.Referral != null
+                                ? l.Appointment.Referral.TreatmentCodeDetails.Code
+                                : string.Empty,
+                            AppointmentStartTime = l.Appointment.StartTime,
+                            AppointmentEndTime = l.Appointment.EndTime,
+                            SubmittedAmount = l.SubmittedAmount,
+                            ReimbursedAmount = l.ReimbursedAmount,
+                            Status = l.Status,
+                            RejectionReason = l.RejectionReason,
+                            SubmissionCount = l.SubmissionCount,
+                            SubmittedAt = l.SubmittedAt
+                        })
+                        .ToList()
+                })
+                .FirstOrDefaultAsync();
+
+        /// <inheritdoc />
         public Task<int> CountToReviewAsync() =>
             _context.Claims.CountAsync(c => c.Status == ClaimStatus.ToReview);
 
@@ -117,6 +157,15 @@ namespace Server.Repositories
             _context.ClaimLines.AnyAsync(l => l.AppointmentId == appointmentId);
 
         /// <inheritdoc />
+        public Task<int?> GetHospitalEmployeeIdByUserIdAsync(int userId)
+        {
+            return _context.HospitalEmployees
+                .Where(e => e.UserId == userId)
+                .Select(e => (int?)e.Id)
+                .FirstOrDefaultAsync();
+        }
+
+        /// <inheritdoc />
         public Task<ClaimableAppointment?> GetClaimableAppointmentAsync(int appointmentId) =>
             _context.Appointments.AsNoTracking()
                 .Where(a => a.Id == appointmentId)
@@ -184,6 +233,38 @@ namespace Server.Repositories
 
             await _context.SaveChangesAsync();
             return claim;
+        }
+
+        /// <inheritdoc />
+        public async Task UpdateStatus(int claimId, int hospitalUserId, ClaimStatus status)
+        {
+            var claim = await this.GetByIdAsync(claimId);
+
+            if (claim is null)
+                throw new KeyNotFoundException("De claim die u probeert aan te passen kan niet worden gevonden.");
+
+            if (claim.Status != ClaimStatus.ToReview &&
+                claim.Status != ClaimStatus.ReadyToSend)
+            {
+                throw new InvalidOperationException("Deze claim kan niet meer worden aangepast.");
+            }
+
+            if (claim.Status == status)
+                throw new InvalidOperationException("De claim heeft deze status al.");
+
+            if (status == ClaimStatus.ReadyToSend)
+            {
+                claim.ReviewedById = hospitalUserId;
+            }
+            else
+            {
+                claim.ReviewedById = null;
+            }
+
+            claim.Status = status;
+            claim.LastModifiedAt = DateTime.UtcNow;
+
+            await _context.SaveChangesAsync();
         }
     }
 }

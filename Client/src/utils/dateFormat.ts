@@ -9,14 +9,24 @@ export function formatTime(dateTime: string): string {
   }).format(new Date(dateTime))
 }
 
-export function formatDate(value: string): string {
-  if (!isValidDate(value)) return '—'
+export function formatDate(value: string | null): string {
+  if (!value) return '—'
 
-  const [year, month, day] = value.split('-').map(Number)
+  const date = value.split('T')[0]
+
+  if (!date || !isValidDate(date)) return '—'
+
+  const [year, month, day] = date.split('-').map(Number)
 
   if (!year || !month || !day) return '—'
 
   return new Intl.DateTimeFormat('nl-NL', {
     dateStyle: 'long',
   }).format(new Date(year, month - 1, day))
+}
+
+export function formatDateTime(value: string | null): string {
+  if (!value) return '—'
+
+  return `${formatDate(value)} ${formatTime(value)}`
 }

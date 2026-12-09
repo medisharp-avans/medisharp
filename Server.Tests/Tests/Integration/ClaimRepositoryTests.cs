@@ -39,6 +39,21 @@ namespace Server.Tests.Tests.Integration
             return [.. items.Select(i => DecryptPolicyNumber(i.PolicyNumber))];
         }
 
+        private async Task<int> GetHospitalEmployeeIdAsync()
+        {
+            return await DbContext.HospitalEmployees
+                .Select(e => e.Id)
+                .SingleAsync(TestContext.CancellationToken);
+        }
+
+        private async Task<int> GetClaimIdAsync(string patientEmail, ClaimStatus status)
+        {
+            return await DbContext.Claims
+                .Where(c => c.Patient.User.Email == patientEmail && c.Status == status)
+                .Select(c => c.Id)
+                .SingleAsync(TestContext.CancellationToken);
+        }
+
         [TestMethod]
         public async Task GetOverviewPageAsync_CountsAndSumsTheLines_AndLeavesReviewerEmptyWhenNotReviewed()
         {
@@ -170,6 +185,92 @@ namespace Server.Tests.Tests.Integration
         public async Task CountToReviewAsync_CountsAllClaimsToReview()
         {
             Assert.AreEqual(2, await _sut.CountToReviewAsync());
+        }
+
+        [TestMethod]
+        public async Task GetHospitalEmployeeIdByUserIdAsync_ExistingUser_ReturnsHospitalEmployeeId()
+        {
+            var employee = await DbContext.HospitalEmployees
+                .SingleAsync(TestContext.CancellationToken);
+
+            var result = await _sut.GetHospitalEmployeeIdByUserIdAsync(employee.UserId);
+
+            Assert.AreEqual(employee.Id, result);
+        }
+
+        [TestMethod]
+        public async Task GetHospitalEmployeeIdByUserIdAsync_NonExistingUser_ReturnsNull()
+        {
+            var result = await _sut.GetHospitalEmployeeIdByUserIdAsync(int.MaxValue);
+
+            Assert.IsNull(result);
+        }
+
+        [TestMethod]
+        public async Task UpdateStatus_ToReadyToSend_UpdatesStatusAndReviewer()
+        {
+            var claimId = await GetClaimIdAsync("emma.devries@test.nl", ClaimStatus.ToReview);
+            var employeeId = await GetHospitalEmployeeIdAsync();
+
+            var originalLastModifiedAt = await DbContext.Claims
+                .Where(c => c.Id == claimId)
+                .Select(c => c.LastModifiedAt)
+                .SingleAsync(TestContext.CancellationToken);
+
+            await _sut.UpdateStatus(claimId, employeeId, ClaimStatus.ReadyToSend);
+
+            var updatedClaim = await DbContext.Claims
+                .AsNoTracking()
+                .SingleAsync(c => c.Id == claimId, TestContext.CancellationToken);
+
+            Assert.AreEqual(ClaimStatus.ReadyToSend, updatedClaim.Status);
+            Assert.AreEqual(employeeId, updatedClaim.ReviewedById);
+            Assert.IsTrue(updatedClaim.LastModifiedAt >= originalLastModifiedAt);
+        }
+
+        [TestMethod]
+        public async Task UpdateStatus_ToReview_UpdatesStatusAndClearsReviewer()
+        {
+            var claimId = await GetClaimIdAsync("piet.bakker@test.nl", ClaimStatus.ReadyToSend);
+            var employeeId = await GetHospitalEmployeeIdAsync();
+
+            await _sut.UpdateStatus(claimId, employeeId, ClaimStatus.ToReview);
+
+            var updatedClaim = await DbContext.Claims
+                .AsNoTracking()
+                .SingleAsync(c => c.Id == claimId, TestContext.CancellationToken);
+
+            Assert.AreEqual(ClaimStatus.ToReview, updatedClaim.Status);
+            Assert.IsNull(updatedClaim.ReviewedById);
+        }
+
+        [TestMethod]
+        public async Task UpdateStatus_NonExistingClaim_ThrowsKeyNotFoundException()
+        {
+            var employeeId = await GetHospitalEmployeeIdAsync();
+
+            await Assert.ThrowsExactlyAsync<KeyNotFoundException>(
+                () => _sut.UpdateStatus(int.MaxValue, employeeId, ClaimStatus.ReadyToSend));
+        }
+
+        [TestMethod]
+        public async Task UpdateStatus_ProcessedClaim_ThrowsInvalidOperationException()
+        {
+            var claimId = await GetClaimIdAsync("jan.jansen@test.nl", ClaimStatus.Processed);
+            var employeeId = await GetHospitalEmployeeIdAsync();
+
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(
+                () => _sut.UpdateStatus(claimId, employeeId, ClaimStatus.ToReview));
+        }
+
+        [TestMethod]
+        public async Task UpdateStatus_SameStatus_ThrowsInvalidOperationException()
+        {
+            var claimId = await GetClaimIdAsync("emma.devries@test.nl", ClaimStatus.ToReview);
+            var employeeId = await GetHospitalEmployeeIdAsync();
+
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(
+                () => _sut.UpdateStatus(claimId, employeeId, ClaimStatus.ToReview));
         }
     }
 }

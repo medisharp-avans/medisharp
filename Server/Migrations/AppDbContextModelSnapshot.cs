@@ -85,6 +85,40 @@ namespace Server.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Server.Models.Attachment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(127)
+                        .HasColumnType("nvarchar(127)");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<int>("ReferralId")
+                        .HasColumnType("int");
+
+                    b.Property<long>("SizeInBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReferralId");
+
+                    b.ToTable("Attachments");
+                });
+
             modelBuilder.Entity("Server.Models.Claims_and_invoices.Claim", b =>
                 {
                     b.Property<int>("Id")
@@ -103,6 +137,9 @@ namespace Server.Migrations
                         .HasColumnName("created_at");
 
                     b.Property<string>("EncryptedPolicyNumber")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<DateTime>("LastModifiedAt")
                         .HasColumnType("datetime2")
@@ -417,39 +454,6 @@ namespace Server.Migrations
                             t.HasCheckConstraint("CK_payment_reminders_sequence_number", "[sequence_number] BETWEEN 1 AND 2");
                         });
                 });
-            modelBuilder.Entity("Server.Models.Attachment", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("ContentType")
-                        .IsRequired()
-                        .HasMaxLength(127)
-                        .HasColumnType("nvarchar(127)");
-
-                    b.Property<string>("FileName")
-                        .IsRequired()
-                        .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)");
-
-                    b.Property<int>("ReferralId")
-                        .HasColumnType("int");
-
-                    b.Property<long>("SizeInBytes")
-                        .HasColumnType("bigint");
-
-                    b.Property<string>("StorageKey")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ReferralId");
-
-                    b.ToTable("Attachments");
-                });
 
             modelBuilder.Entity("Server.Models.ExternalCalendarEvent", b =>
                 {
@@ -562,14 +566,14 @@ namespace Server.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
-                    b.Property<string>("EncryptedPolicyNumber")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
                     b.Property<string>("Email")
                         .IsConcurrencyToken()
                         .HasMaxLength(254)
                         .HasColumnType("nvarchar(254)");
+
+                    b.Property<string>("EncryptedPolicyNumber")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<string>("FirstName")
                         .IsConcurrencyToken()
@@ -1874,6 +1878,17 @@ namespace Server.Migrations
                     b.Navigation("Specialist");
                 });
 
+            modelBuilder.Entity("Server.Models.Attachment", b =>
+                {
+                    b.HasOne("Server.Models.Referral", "Referral")
+                        .WithMany("Attachments")
+                        .HasForeignKey("ReferralId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Referral");
+                });
+
             modelBuilder.Entity("Server.Models.Claims_and_invoices.Claim", b =>
                 {
                     b.HasOne("Server.Models.Claims_and_invoices.ClaimBatch", "Batch")
@@ -1968,16 +1983,6 @@ namespace Server.Migrations
                         .IsRequired();
 
                     b.Navigation("Invoice");
-                });
-            modelBuilder.Entity("Server.Models.Attachment", b =>
-                {
-                    b.HasOne("Server.Models.Referral", "Referral")
-                        .WithMany("Attachments")
-                        .HasForeignKey("ReferralId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Referral");
                 });
 
             modelBuilder.Entity("Server.Models.ExternalCalendarEvent", b =>

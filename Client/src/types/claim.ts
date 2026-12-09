@@ -1,3 +1,28 @@
+/** Mirrors Server.Models.Enums.Claims_and_invoices.ClaimLineStatus. */
+export enum ClaimLineStatus {
+  Pending = 0,
+  Reimbursed = 1,
+  PartiallyReimbursed = 2,
+  Rejected = 3,
+}
+
+/** Dutch labels for claim line statuses. */
+export const claimLineStatusLabels: Record<ClaimLineStatus, string> = {
+  [ClaimLineStatus.Pending]: 'In afwachting',
+  [ClaimLineStatus.Reimbursed]: 'Volledig vergoed',
+  [ClaimLineStatus.PartiallyReimbursed]: 'Gedeeltelijk vergoed',
+  [ClaimLineStatus.Rejected]: 'Afgewezen',
+}
+
+/** Tailwind classes for claim line status badges. */
+export const claimLineStatusClasses: Record<ClaimLineStatus, string> = {
+  [ClaimLineStatus.Pending]: 'bg-amber-100 text-amber-900 border-amber-300',
+  [ClaimLineStatus.Reimbursed]: 'bg-green-100 text-green-900 border-green-200',
+  [ClaimLineStatus.PartiallyReimbursed]: 'bg-blue-100 text-blue-900 border-blue-200',
+  [ClaimLineStatus.Rejected]: 'bg-red-100 text-red-900 border-red-200',
+}
+
+
 /** Mirrors Server.Models.Enums.ClaimStatus (serialized as a number). */
 export enum ClaimStatus {
   ToReview = 0,
@@ -53,4 +78,32 @@ export interface ClaimOverview {
   createdAt: string
   submittedAt: string | null
   lastModifiedAt: string
+}
+
+
+/** Details of GET api/Claims/{id} (ClaimDetailsDTO). */
+export interface ClaimDetails {
+  id: number
+  patientName: string
+  policyNumber: string
+  status: ClaimStatus
+  reviewedByName: string | null
+  createdAt: string
+  submittedAt: string | null
+  lastModifiedAt: string
+  claimLines: ClaimLineDetails[]
+}
+
+/** One treatment within a claim (ClaimLineDetailsDTO). */
+export interface ClaimLineDetails {
+  treatmentDescription: string
+  treatmentCode: string
+  appointmentStartTime: string
+  appointmentEndTime: string
+  submittedAmount: number
+  reimbursedAmount: number | null
+  status: ClaimLineStatus
+  rejectionReason: string | null
+  submissionCount: number
+  submittedAt: string | null
 }

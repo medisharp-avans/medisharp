@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Server.Extensions;
 using Server.Models.DTO.Common;
+using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
 using Server.Models.Enums;
 using Server.Models.Enums.Claims_and_invoices;
@@ -64,6 +65,51 @@ namespace Server.Controllers
         public async Task<ActionResult<int>> GetToReviewCount()
         {
             return Ok(await _service.CountToReviewAsync());
+        }
+
+        /// <summary>
+        /// Updates the status of a claim when the requested status is allowed in the review workflow.
+        /// </summary>
+        /// <param name="claimId">The ID of the claim to update.</param>
+        /// <param name="status">The requested claim status.</param>
+        /// <returns>
+        /// No content when the status is successfully updated; otherwise, an appropriate HTTP error response.
+        /// </returns>
+        /// <response code="204">The claim status was successfully updated.</response>
+        /// <response code="400">The request contains invalid data or an unsupported claim status.</response>
+        /// <response code="401">The user is not authenticated.</response>
+        /// <response code="403">The user is not associated with a hospital employee.</response>
+        /// <response code="404">The claim does not exist.</response>
+        /// <response code="409">The claim cannot be updated in its current state, or already has the requested status.</response>
+        [HttpPut("{claimId:int}/status")]
+        public async Task<ActionResult> UpdateClaimStatus(int claimId, [FromBody] UpdateClaimStatusRequestDTO status)
+        {
+            if (!User.TryGetUserId(out var userId))
+                return Unauthorized();
+
+            if (!ModelState.IsValid) return BadRequest();
+
+            try
+            {
+                await _service.UpdateClaimStatus(claimId, userId, status);
+                return NoContent();
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(ex.Message);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Forbid();
+            }
         }
     }
 }
