@@ -29,7 +29,6 @@ const item: AppointmentOverviewItem = {
   patientName: 'Jan Jansen',
   specialistName: 'Dr. De Vries',
   specialism: 'KNO',
-  treatment: null,
   canCancel: true,
   canReschedule: true,
   cancellationIsLate: false,

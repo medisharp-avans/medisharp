@@ -18,9 +18,6 @@ namespace Server.Models.DTO.Responses
         public string SpecialistName { get; init; } = string.Empty;
         public string Specialism { get; init; } = string.Empty;
 
-        /// <summary>Description of the treatment code of the referral, when there is one.</summary>
-        public string? Treatment { get; init; }
-
         /// <summary>True when the caller may cancel this appointment now (planned and not started yet).</summary>
         public bool CanCancel { get; init; }
 

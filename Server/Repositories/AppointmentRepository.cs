@@ -119,22 +119,30 @@ namespace Server.Repositories
                     // and not the whole user row (with the password hash).
                     PatientName = a.Patient.User.FirstName + " " + a.Patient.User.LastName,
                     SpecialistName = a.Specialist.User.FirstName + " " + a.Specialist.User.LastName,
-                    Specialism = a.Specialist.Specialism.ToString(),
-                    Treatment = a.Referral != null ? a.Referral.TreatmentCodeDetails.Description : null
+                    Specialism = a.Specialist.Specialism.ToString()
                 })
                 .ToListAsync();
         }
 
         /// <summary>
         /// Saves the changes of the tracked appointments, such as a new status (AFS-04a) or new times (AFS-04b).
+        /// A late cancellation is stored as "TeLaatGeannuleerd", which DEC-04 uses for the invoice (AC-DEC-04_3).
         /// When saving fails, nothing is saved and the half-done changes are forgotten, so the original appointment stays as it was.
         /// </summary>
+        /// <exception cref="AppointmentNotChangeableException">The appointment was changed by someone else after it was read.</exception>
         /// <exception cref="SlotUnavailableException">The time slot was just taken by another appointment of the same specialist.</exception>
         public override async Task SaveChangesAsync()
         {
             try
             {
                 await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException ex)
+            {
+                // The status changed after it was read, for example because someone else cancelled it at the same time.
+                _context.ChangeTracker.Clear();
+                throw new AppointmentNotChangeableException(
+                    "Deze afspraak is net door iemand anders gewijzigd. Vernieuw de pagina en probeer het opnieuw.", ex);
             }
             catch (Exception ex) when (IsUniqueViolation(ex) || IsDeadlock(ex))
             {

@@ -22,7 +22,6 @@ function item(overrides: Partial<AppointmentOverviewItem> = {}): AppointmentOver
     patientName: 'Jan Jansen',
     specialistName: 'Dr. De Vries',
     specialism: 'KNO',
-    treatment: null,
     canCancel: true,
     canReschedule: false,
     cancellationIsLate: false,
