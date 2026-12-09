@@ -100,6 +100,22 @@ describe('ClaimsView', () => {
     expect(wrapper.find('[data-testid="claim-reviewed-by-2"]').text()).toBe('')
   })
 
+  it('shows when a claim was submitted, with the weekday, time and time zone, and nothing when it was not', async () => {
+    getOverview.mockResolvedValue(
+      pageOf([
+        claim(1, ClaimStatus.Processed, { submittedAt: '2026-12-03T10:15:00Z' }),
+        claim(2, ClaimStatus.ToReview),
+      ]),
+    )
+    const wrapper = await mountView()
+
+    const submitted = wrapper.find('[data-testid="claim-submitted-at-1"]').text()
+    expect(submitted).toMatch(/3 dec\.? 2026/)
+    expect(submitted).toMatch(/^do\.? /)
+    expect(submitted).toMatch(/\d{2}:\d{2}$/)
+    expect(wrapper.find('[data-testid="claim-submitted-at-2"]').text()).toBe('')
+  })
+
   it('formats the total amount in euros', async () => {
     getOverview.mockResolvedValue(pageOf([claim(1, ClaimStatus.ToReview, { totalAmount: 420 })]))
     const wrapper = await mountView()

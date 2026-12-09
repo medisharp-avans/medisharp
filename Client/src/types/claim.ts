@@ -37,6 +37,7 @@ export type ClaimSortField =
   | 'TotalAmount'
   | 'ReviewedBy'
   | 'CreatedAt'
+  | 'SubmittedAt'
   | 'LastModifiedAt'
 
 /** Query string of GET api/Claims (PagedQuery plus the status filter). */

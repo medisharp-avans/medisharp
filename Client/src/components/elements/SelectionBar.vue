@@ -21,7 +21,7 @@ const hasSelection = computed(() => props.count > 0)
 
 <template>
   <div
-    class="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 transition-colors"
+    class="relative mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 transition-colors"
     :class="hasSelection ? 'border-blue-200 bg-blue-50' : 'border-gray-200 bg-white'"
   >
     <p

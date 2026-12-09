@@ -123,6 +123,7 @@ const columns: { field: ClaimSortField; label: string; alignRight?: boolean }[] 
   { field: 'TotalAmount', label: 'Totaalbedrag', alignRight: true },
   { field: 'ReviewedBy', label: 'Gecontroleerd door' },
   { field: 'CreatedAt', label: 'Aangemaakt' },
+  { field: 'SubmittedAt', label: 'Ingediend op' },
   { field: 'LastModifiedAt', label: 'Laatst gewijzigd' },
 ]
 
@@ -254,6 +255,16 @@ const currency = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: '
 const formatAmount = (amount: number) => currency.format(amount)
 const formatDate = (value: string) =>
   new Date(value).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' })
+// In the user's own time zone, with its abbreviation (e.g. "do 3 dec 2026, 11:15 CET").
+const formatDateTime = (value: string) =>
+  new Date(value).toLocaleString('nl-NL', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
 
 const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToReview
 </script>
@@ -433,6 +444,12 @@ const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToRevi
                 {{ claim.reviewedByName ?? '' }}
               </td>
               <td class="px-4 py-3 whitespace-nowrap">{{ formatDate(claim.createdAt) }}</td>
+              <td
+                class="px-4 py-3 whitespace-nowrap"
+                :data-testid="`claim-submitted-at-${claim.id}`"
+              >
+                {{ claim.submittedAt ? formatDateTime(claim.submittedAt) : '' }}
+              </td>
               <td class="px-4 py-3 whitespace-nowrap">{{ formatDate(claim.lastModifiedAt) }}</td>
             </tr>
           </tbody>

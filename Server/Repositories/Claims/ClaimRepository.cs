@@ -125,6 +125,10 @@ namespace Server.Repositories.Claims
                 "totalamount" => Order(rows, r => r.TotalAmount, descending),
                 "reviewedby" => Order(rows, r => r.ReviewedByName, descending),
                 "createdat" => Order(rows, r => r.CreatedAt, descending),
+                // Claims that were never submitted have no date; keep them at the bottom in both directions.
+                "submittedat" => descending
+                    ? rows.OrderBy(r => r.SubmittedAt == null).ThenByDescending(r => r.SubmittedAt)
+                    : rows.OrderBy(r => r.SubmittedAt == null).ThenBy(r => r.SubmittedAt),
                 "lastmodifiedat" => Order(rows, r => r.LastModifiedAt, descending),
                 _ => rows
                     .OrderBy(r => r.Status == ClaimStatus.ToReview ? 0 : 1)

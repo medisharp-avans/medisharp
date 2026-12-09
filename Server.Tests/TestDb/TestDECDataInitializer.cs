@@ -62,8 +62,9 @@ namespace Server.Tests.TestDb
 
             // Claims
             context.Set<Claim>().AddRange(
-                CreateClaim("POLIS-AAA", jan, ClaimStatus.Processed, lastModifiedDaysAgo: 0, staff, (appointments[0], 75m)),
-                CreateClaim("POLIS-BBB", emma, ClaimStatus.ToReview, lastModifiedDaysAgo: 5, null, (appointments[1], 300m), (appointments[2], 120m)),
+                Submitted(CreateClaim("POLIS-AAA", jan, ClaimStatus.Processed, lastModifiedDaysAgo: 0, staff, (appointments[0], 75m)), daysAgo: 8),
+                // Submitted before, then rejected by the insurer and back to review.
+                Submitted(CreateClaim("POLIS-BBB", emma, ClaimStatus.ToReview, lastModifiedDaysAgo: 5, null, (appointments[1], 300m), (appointments[2], 120m)), daysAgo: 3),
                 CreateClaim("POLIS-CCC", piet, ClaimStatus.ReadyToSend, lastModifiedDaysAgo: 1, staff, (appointments[3], 45m)),
                 CreateClaim("POLIS-DDD", jan, ClaimStatus.ToReview, lastModifiedDaysAgo: 1, null, (appointments[4], 35m)));
             await context.SaveChangesAsync();
@@ -105,5 +106,11 @@ namespace Server.Tests.TestDb
             LastModifiedAt = Now.AddDays(-lastModifiedDaysAgo),
             ClaimLines = [.. lines.Select(l => new ClaimLine { AppointmentId = l.Appointment.Id, SubmittedAmount = l.Amount })]
         };
+
+        private static Claim Submitted(Claim claim, int daysAgo)
+        {
+            claim.SubmittedAt = Now.AddDays(-daysAgo);
+            return claim;
+        }
     }
 }

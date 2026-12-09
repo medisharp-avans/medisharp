@@ -100,6 +100,18 @@ namespace Server.Tests.Tests.Integration.Claims
         }
 
         [TestMethod]
+        [DataRow(false, new[] { "POLIS-AAA", "POLIS-BBB", "POLIS-CCC", "POLIS-DDD" })]
+        [DataRow(true, new[] { "POLIS-BBB", "POLIS-AAA", "POLIS-CCC", "POLIS-DDD" })]
+        public async Task GetOverviewPageAsync_SortOnSubmittedAt_KeepsClaimsThatWereNeverSubmittedLast(bool descending, string[] expected)
+        {
+            CollectionAssert.AreEqual(expected, await PolicyNumbersAsync(new PagedQuery
+            {
+                SortBy = "SubmittedAt",
+                SortDescending = descending
+            }));
+        }
+
+        [TestMethod]
         [DataRow("jansen", new[] { "POLIS-DDD", "POLIS-AAA" })]
         [DataRow("POLIS-CCC", new[] { "POLIS-CCC" })]
         [DataRow("sanne", new[] { "POLIS-AAA", "POLIS-CCC" })]
