@@ -114,8 +114,7 @@ namespace Server.Repositories
                     Status = a.Status.ToString(),
                     PatientName = a.Patient.User.FullName,
                     SpecialistName = a.Specialist.User.FullName,
-                    Specialism = a.Specialist.Specialism.ToString(),
-                    Treatment = a.Referral != null ? a.Referral.TreatmentCodeDetails.Description : null
+                    Specialism = a.Specialist.Specialism.ToString()
                 })
                 .ToListAsync();
         }
