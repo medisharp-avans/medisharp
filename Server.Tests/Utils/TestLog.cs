@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using OpenQA.Selenium;
 using Serilog;
 using Serilog.Core;
@@ -12,10 +13,38 @@ namespace Server.Tests.Utils
     /// </summary>
     public static class TestLog
     {
+        public static void ConfigureApiLogging(ILoggingBuilder logging, ILoggerProvider? provider)
+        {
+            logging.ClearProviders().AddConsole()
+                .AddFilter("Microsoft.EntityFrameworkCore", Microsoft.Extensions.Logging.LogLevel.Warning);
+            if (provider is not null) logging.AddProvider(provider);
+        }
+
+        /// <summary>Collects application messages for tests that check whether sensitive input leaks.</summary>
+        public class CapturedApiLog : ILoggerProvider
+        {
+            public System.Collections.Concurrent.ConcurrentQueue<string> Messages { get; } = new();
+            public Microsoft.Extensions.Logging.ILogger CreateLogger(string categoryName) => new CaptureLogger(Messages);
+            public void Dispose() { }
+
+            private class CaptureLogger(System.Collections.Concurrent.ConcurrentQueue<string> messages)
+                : Microsoft.Extensions.Logging.ILogger
+            {
+                public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+                public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+                public void Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel, EventId eventId,
+                    TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+                {
+                    messages.Enqueue(formatter(state, exception));
+                    if (exception is not null) messages.Enqueue(exception.ToString());
+                }
+            }
+        }
+
         private const string Template = "{Timestamp:HH:mm:ss} [{Level:u3}] {Message:lj}{NewLine}{Exception}";
 
         /// <summary>The Serilog logger, for messages that are not a test step.</summary>
-        public static ILogger Logger { get; }
+        public static Serilog.ILogger Logger { get; }
 
         /// <summary>The TestLogs folder in the build output of the test project.</summary>
         public static string LogDirectory { get; } = Path.Combine(AppContext.BaseDirectory, "TestLogs");

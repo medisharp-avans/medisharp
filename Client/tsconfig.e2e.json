@@ -2,7 +2,7 @@
   "extends": "./tsconfig.app.json",
 
   // Node scripts for Lighthouse/axe. They import the Vue router, so they reuse
-  // the app config (path aliases, .vue types) with Node types instead of DOM.
+  // the app config (including DOM types for the imported views) plus Node types.
   "include": ["e2e/**/*.ts", "env.d.ts"],
   "exclude": [],
 

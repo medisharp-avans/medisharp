@@ -1,8 +1,17 @@
 import { computed, ref } from 'vue'
 import axios from 'axios'
 import { defineStore } from 'pinia'
-import api from '@/services/api'
+import { authService } from '@/services/authService'
 import type { AuthUser, LoginChallenge, LoginResponse, UserRole } from '@/types/authentication'
+import {
+  EXPIRES_KEY,
+  REFRESH_EXPIRES_KEY,
+  REFRESH_KEY,
+  STORAGE_KEYS,
+  TOKEN_KEY,
+  USER_KEY,
+  toStorageEntries,
+} from './authSession'
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   Patient: 'Patiënt',
@@ -12,12 +21,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   Systeembeheerder: 'Systeembeheerder',
 }
 
-export const TOKEN_KEY = 'jwt_token'
-const EXPIRES_KEY = 'auth_expires_at'
-const REFRESH_KEY = 'refresh_token'
-const REFRESH_EXPIRES_KEY = 'refresh_expires_at'
-const USER_KEY = 'auth_user'
-const STORAGE_KEYS = [TOKEN_KEY, EXPIRES_KEY, REFRESH_KEY, REFRESH_EXPIRES_KEY, USER_KEY]
+export { TOKEN_KEY } from './authSession'
 
 /**
  * True als de server de request weigerde omdat het account geblokkeerd is (423 Locked, BEH-03).
@@ -89,11 +93,9 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = data.user
     accountLocked.value = false
     try {
-      sessionStorage.setItem(TOKEN_KEY, data.token)
-      sessionStorage.setItem(EXPIRES_KEY, data.expiresAt)
-      sessionStorage.setItem(REFRESH_KEY, data.refreshToken)
-      sessionStorage.setItem(REFRESH_EXPIRES_KEY, data.refreshTokenExpiresAt)
-      sessionStorage.setItem(USER_KEY, JSON.stringify(data.user))
+      for (const [key, value] of Object.entries(toStorageEntries(data))) {
+        sessionStorage.setItem(key, value)
+      }
     } catch {
       // Opslag niet beschikbaar: alleen ingelogd zolang de pagina open is.
     }
@@ -112,24 +114,14 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  async function login(email: string, password: string): Promise<LoginChallenge> {
-    // skipErrorRedirect: een 401 betekent hier "verkeerde gegevens", geen redirect naar /401.
-    const { data } = await api.post<LoginChallenge>(
-      'login',
-      { email, password },
-      { skipErrorRedirect: true, skipAuthRefresh: true },
-    )
-    return data
+  /** Stap 1: geeft de challenge terug; nog niet ingelogd. */
+  function login(email: string, password: string): Promise<LoginChallenge> {
+    return authService.login(email, password)
   }
 
   /** Stap 2: controleert de code uit de e-mail en slaat het JWT en de refresh token op. */
   async function verifyCode(challengeId: string, code: string): Promise<void> {
-    const { data } = await api.post<LoginResponse>(
-      'login/verify',
-      { challengeId, code },
-      { skipErrorRedirect: true, skipAuthRefresh: true },
-    )
-    applySession(data)
+    applySession(await authService.verifyCode(challengeId, code))
   }
 
   let pendingRefresh: Promise<boolean> | null = null
@@ -145,13 +137,9 @@ export const useAuthStore = defineStore('auth', () => {
       return Promise.resolve(false)
     }
 
-    pendingRefresh = api
-      .post<LoginResponse>(
-        'login/refresh',
-        { refreshToken: current },
-        { skipErrorRedirect: true, skipAuthRefresh: true },
-      )
-      .then(({ data }) => {
+    pendingRefresh = authService
+      .refresh(current)
+      .then((data) => {
         applySession(data)
         return true
       })
@@ -185,7 +173,7 @@ export const useAuthStore = defineStore('auth', () => {
    */
   async function checkAccountAccess(): Promise<boolean> {
     try {
-      await api.get('/api/me', { skipErrorRedirect: true })
+      await authService.me()
     } catch (err) {
       if (isAccountLockedError(err)) {
         markAccountLocked()
@@ -197,20 +185,12 @@ export const useAuthStore = defineStore('auth', () => {
 
   /** Vraagt een e-mail aan met een link om een nieuw wachtwoord in te stellen (BEH-03). */
   async function forgotPassword(email: string): Promise<void> {
-    await api.post(
-      '/api/password/forgot',
-      { email },
-      { skipErrorRedirect: true, skipAuthRefresh: true },
-    )
+    await authService.forgotPassword(email)
   }
 
   /** Stelt het nieuwe wachtwoord in met de token uit de link; heft ook een blokkade op (AC-BEH-03_2). */
   async function resetPassword(token: string, newPassword: string): Promise<void> {
-    await api.post(
-      '/api/password/reset',
-      { token, newPassword },
-      { skipErrorRedirect: true, skipAuthRefresh: true },
-    )
+    await authService.resetPassword(token, newPassword)
     // Alle sessies zijn op de server beëindigd; een eventuele oude sessie hier ook.
     clearSession()
     accountLocked.value = false
@@ -222,11 +202,7 @@ export const useAuthStore = defineStore('auth', () => {
     clearSession()
     if (!current) return
     try {
-      await api.post(
-        'logout',
-        { refreshToken: current },
-        { skipErrorRedirect: true, skipAuthRefresh: true },
-      )
+      await authService.logout(current)
     } catch {
       // Lokaal is de sessie al gewist; de token verloopt anders vanzelf.
     }

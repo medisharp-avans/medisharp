@@ -3,7 +3,7 @@ using Server.Tests.PageModels;
 using Server.Tests.TestDb;
 using Server.Tests.Utils;
 
-namespace Server.Tests.EndToEnd
+namespace Server.Tests.Tests.EndToEnd
 {
     [TestClass]
     public class BEH_03_Tests : EndToEndTestBase

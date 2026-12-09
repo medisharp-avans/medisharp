@@ -1,10 +1,12 @@
-import axios from 'axios'
+import axios, { AxiosError } from 'axios'
 import router from '../router'
 import { useAuthStore } from '@/stores/auth'
 
 declare module 'axios' {
   interface AxiosRequestConfig {
     skipErrorRedirect?: boolean
+    /** Laat beschermde verzoeken uitsluitend met een geldige sessie vertrekken. */
+    requiresAuth?: boolean
     /** Geen JWT meesturen en niet verversen (voor de login-, refresh- en logout-endpoints zelf). */
     skipAuthRefresh?: boolean
     /** Intern: deze request is al een keer opnieuw geprobeerd na een refresh. */
@@ -28,6 +30,7 @@ api.interceptors.request.use(async (config) => {
     if (!config.skipErrorRedirect) router.push({ name: 'AccountLocked' })
     return Promise.reject(new axios.CanceledError('Account geblokkeerd'))
   }
+  if (!token && config.requiresAuth) throw new AxiosError('Inloggen vereist', 'ERR_AUTH_REQUIRED')
   if (token) config.headers.Authorization = `Bearer ${token}`
   return config
 })
@@ -39,7 +42,7 @@ api.interceptors.response.use(
 
     // Geen response: netwerkfout of server is down
     if (!error.response) {
-      if (error.request) router.push({ name: '500' })
+      if (error.request && !error.config?.skipErrorRedirect) router.push({ name: '500' })
       return Promise.reject(error)
     }
 

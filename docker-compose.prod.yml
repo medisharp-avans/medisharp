@@ -43,9 +43,12 @@ services:
       SMTP__Username: "${SMTP_USERNAME:?Set SMTP_USERNAME in .env}"
       SMTP__Password: "${SMTP_PASSWORD:?Set SMTP_PASSWORD in .env}"
       PasswordReset__ClientUrl: "${CLIENT_URL:?Set CLIENT_URL in .env}"
+      Attachments__StoragePath: /app/attachments
       # Only used when ASPNETCORE_ENVIRONMENT=Staging (see README 2.8).
       AcceptanceAccounts__EmailTemplate: "${ACCEPTANCE_EMAIL_TEMPLATE:-}"
       AcceptanceAccounts__Password: "${ACCEPTANCE_PASSWORD:-}"
+    volumes:
+      - referral_attachments:/app/attachments
     networks:
       - backend
       - frontend
@@ -75,3 +78,4 @@ networks:
 
 volumes:
   mssql_data:
+  referral_attachments:

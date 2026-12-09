@@ -23,6 +23,11 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
     private const string UserEmailPrefix = "dev-";
     private const string UserEmailDomain = "@example.test";
     private const string TreatmentCodePrefix = "DEV-";
+    // Official RvIG test numbers: https://www.rvig.nl/aansluiting-testen-toetsen-bsn
+    private const string EmmaTestBsn = "999994396";
+    private const string DaanTestBsn = "999994931";
+    private const string EmmaTestPostalCode = "1230 OO";
+    private const string DaanTestPostalCode = "1240 II";
 
     /// <summary>Password of every seeded user, e.g. log in as "dev-seed-huisarts" (development only).</summary>
     public const string DevPassword = "DevWachtwoord123!";
@@ -34,6 +39,12 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
+        if (await HasSubmittedReferralsAsync(db, cancellationToken))
+        {
+            await UpdatePreservedDemoPatientsAsync(db, cancellationToken);
+            return;
+        }
+
         // Also removes leftovers from a previous run that did not shut down cleanly.
         await RemoveSeedDataAsync(db, cancellationToken);
         await SeedAsync(db, cancellationToken);
@@ -44,7 +55,37 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        await RemoveSeedDataAsync(db, cancellationToken);
+        if (!await HasSubmittedReferralsAsync(db, cancellationToken))
+            await RemoveSeedDataAsync(db, cancellationToken);
+    }
+
+    // Keep demo accounts and patients once a manually submitted referral depends on them.
+    private static Task<bool> HasSubmittedReferralsAsync(AppDbContext db, CancellationToken cancellationToken) =>
+        db.Referrals.AnyAsync(referral => referral.MedicalInformation != null &&
+            (referral.GeneralPractitioner.User.Email.StartsWith(UserEmailPrefix) ||
+             (referral.Patient.User != null && referral.Patient.User.Email.StartsWith(UserEmailPrefix))), cancellationToken);
+
+    // Update only the original demo records, in place, so their IDs and referrals remain linked.
+    private static async Task UpdatePreservedDemoPatientsAsync(AppDbContext db, CancellationToken cancellationToken)
+    {
+        var updates = new[]
+        {
+            (Email: "dev-patient-1@example.test", OldBsn: "000000001", Bsn: EmmaTestBsn, PostalCode: EmmaTestPostalCode, HouseNumber: "1"),
+            (Email: "dev-patient-2@example.test", OldBsn: "000000002", Bsn: DaanTestBsn, PostalCode: DaanTestPostalCode, HouseNumber: "2")
+        };
+        foreach (var update in updates)
+        {
+            var patient = await db.Patients.SingleOrDefaultAsync(p => p.User != null &&
+                p.User.Email == update.Email && (p.Bsn == update.OldBsn || p.Bsn == update.Bsn), cancellationToken);
+            if (patient is null) continue;
+
+            if (patient.Bsn == update.OldBsn &&
+                !await db.Patients.AnyAsync(p => p.Bsn == update.Bsn, cancellationToken))
+                patient.Bsn = update.Bsn;
+            patient.PostalCode ??= update.PostalCode;
+            patient.HouseNumber ??= update.HouseNumber;
+        }
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     private static async Task SeedAsync(AppDbContext db, CancellationToken cancellationToken)
@@ -73,8 +114,10 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         var patient1 = new Patient
         {
             UserId = patient1User.Id,
-            Bsn = "000000001",
+            Bsn = EmmaTestBsn,
             PhoneNumber = "0612345678",
+            PostalCode = EmmaTestPostalCode,
+            HouseNumber = "1",
             Address = "Teststraat 1",
             City = "Utrecht",
             GeneralPractitionerId = gp.Id,
@@ -84,8 +127,10 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         var patient2 = new Patient
         {
             UserId = patient2User.Id,
-            Bsn = "000000002",
+            Bsn = DaanTestBsn,
             PhoneNumber = "0687654321",
+            PostalCode = DaanTestPostalCode,
+            HouseNumber = "2",
             Address = "Voorbeeldlaan 2",
             City = "Nieuwegein",
             GeneralPractitionerId = gp.Id,
@@ -158,7 +203,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         };
 
         db.Referrals.AddRange(referral1, referral2);
-        await db.SaveChangesAsync(cancellationToken);        
+        await db.SaveChangesAsync(cancellationToken);
 
         // ----- Appointment for referral #1 (DEV-CONSULT = 4 quarters = 1 hour) -----
         var appointmentDay = NextWorkday(1);
@@ -185,7 +230,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             .ToListAsync(cancellationToken);
 
         var seededPatientIds = await db.Patients
-            .Where(p => seededUserIds.Contains(p.UserId))
+            .Where(p => p.UserId.HasValue && seededUserIds.Contains(p.UserId.Value))
             .Select(p => p.Id)
             .ToListAsync(cancellationToken);
 

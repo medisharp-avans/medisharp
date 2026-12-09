@@ -337,7 +337,7 @@ describe('useAuthStore', () => {
       await auth.forgotPassword('jan@example.com')
 
       expect(post).toHaveBeenCalledWith(
-        '/api/password/forgot',
+        'password/forgot',
         { email: 'jan@example.com' },
         { skipErrorRedirect: true, skipAuthRefresh: true },
       )
@@ -351,7 +351,7 @@ describe('useAuthStore', () => {
       await auth.resetPassword('token-uit-mail', 'NieuwWachtwoord1!')
 
       expect(post).toHaveBeenCalledWith(
-        '/api/password/reset',
+        'password/reset',
         { token: 'token-uit-mail', newPassword: 'NieuwWachtwoord1!' },
         { skipErrorRedirect: true, skipAuthRefresh: true },
       )

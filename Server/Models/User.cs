@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 ﻿
 using Server.Models.Enums;
 
