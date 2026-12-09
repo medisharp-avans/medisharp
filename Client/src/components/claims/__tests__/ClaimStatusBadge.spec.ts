@@ -18,4 +18,11 @@ describe('ClaimStatusBadge', () => {
     expect(wrapper.text()).toBe('Verwerkt')
     expect(wrapper.find('svg').exists()).toBe(false)
   })
+
+  it('shows a submitted claim as Ingediend while the insurer has not answered yet', () => {
+    const wrapper = mount(ClaimStatusBadge, { props: { status: ClaimStatus.Submitted } })
+
+    expect(wrapper.text()).toBe('Ingediend')
+    expect(wrapper.classes()).toContain('bg-purple-100')
+  })
 })

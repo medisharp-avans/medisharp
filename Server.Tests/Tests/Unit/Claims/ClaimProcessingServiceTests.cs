@@ -40,7 +40,7 @@ namespace Server.Tests.Tests.Unit.Claims
         /// <summary>A submitted claim with one pending line per amount, each with its own treatment code.</summary>
         private static Claim SubmittedClaim(string policyNumber, params decimal[] amounts)
         {
-            var claim = new Claim { Id = 1, PolicyNumber = policyNumber, Status = ClaimStatus.ReadyToSend };
+            var claim = new Claim { Id = 1, PolicyNumber = policyNumber, Status = ClaimStatus.Submitted };
             var number = 0;
             foreach (var amount in amounts)
             {
@@ -174,7 +174,7 @@ namespace Server.Tests.Tests.Unit.Claims
             Assert.AreEqual(0, answered);
             Assert.AreEqual(ClaimLineStatus.Pending, claim.ClaimLines.Single().Status);
             Assert.IsNull(claim.ClaimLines.Single().ReimbursedAmount);
-            Assert.AreEqual(ClaimStatus.ReadyToSend, claim.Status);
+            Assert.AreEqual(ClaimStatus.Submitted, claim.Status);
             _repositoryMock.Verify(r => r.SaveChangesAsync(), Times.Never);
         }
 
@@ -189,7 +189,7 @@ namespace Server.Tests.Tests.Unit.Claims
 
             Assert.AreEqual(ClaimLineStatus.Reimbursed, claim.ClaimLines.First().Status);
             Assert.AreEqual(ClaimLineStatus.Pending, claim.ClaimLines.Last().Status);
-            Assert.AreEqual(ClaimStatus.ReadyToSend, claim.Status);
+            Assert.AreEqual(ClaimStatus.Submitted, claim.Status);
         }
 
         [TestMethod]

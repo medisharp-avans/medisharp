@@ -85,7 +85,41 @@ namespace Server.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Server.Models.Claim", b =>
+            modelBuilder.Entity("Server.Models.Attachment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(127)
+                        .HasColumnType("nvarchar(127)");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<int>("ReferralId")
+                        .HasColumnType("int");
+
+                    b.Property<long>("SizeInBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReferralId");
+
+                    b.ToTable("Attachments");
+                });
+
+            modelBuilder.Entity("Server.Models.Claims.Claim", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -140,13 +174,13 @@ namespace Server.Migrations
 
                     b.ToTable("claims", null, t =>
                         {
-                            t.HasCheckConstraint("CK_claims_status", "[status] IN (N'ToReview', N'ReadyToSend', N'Processed', N'HandledManually')");
+                            t.HasCheckConstraint("CK_claims_status", "[status] IN (N'ToReview', N'ReadyToSend', N'Submitted', N'Processed', N'HandledManually')");
 
                             t.HasCheckConstraint("CK_claims_submitted_at", "[submitted_at] IS NULL OR [submitted_at] >= [created_at]");
                         });
                 });
 
-            modelBuilder.Entity("Server.Models.ClaimBatch", b =>
+            modelBuilder.Entity("Server.Models.Claims.ClaimBatch", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -170,7 +204,7 @@ namespace Server.Migrations
                     b.ToTable("claim_batches", (string)null);
                 });
 
-            modelBuilder.Entity("Server.Models.ClaimLine", b =>
+            modelBuilder.Entity("Server.Models.Claims.ClaimLine", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -237,38 +271,209 @@ namespace Server.Migrations
                             t.HasCheckConstraint("CK_claim_lines_submitted_amount", "[submitted_amount] >= 0");
                         });
                 });
-            modelBuilder.Entity("Server.Models.Attachment", b =>
+
+            modelBuilder.Entity("Server.Models.Claims.HospitalEmployee", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("int")
+                        .HasColumnName("id");
 
-                    b.Property<string>("ContentType")
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Department")
                         .IsRequired()
-                        .HasMaxLength(127)
-                        .HasColumnType("nvarchar(127)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("department");
 
-                    b.Property<string>("FileName")
-                        .IsRequired()
-                        .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)");
-
-                    b.Property<int>("ReferralId")
-                        .HasColumnType("int");
-
-                    b.Property<long>("SizeInBytes")
-                        .HasColumnType("bigint");
-
-                    b.Property<string>("StorageKey")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
+                    b.Property<int>("UserId")
+                        .HasColumnType("int")
+                        .HasColumnName("user_id");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ReferralId");
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_hospital_employees_user_id");
 
-                    b.ToTable("Attachments");
+                    b.ToTable("hospital_employees", (string)null);
+                });
+
+            modelBuilder.Entity("Server.Models.Claims.Invoice", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateOnly>("DueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("due_date");
+
+                    b.Property<DateOnly>("InvoiceDate")
+                        .HasColumnType("date")
+                        .HasColumnName("invoice_date");
+
+                    b.Property<string>("InvoiceNumber")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("invoice_number");
+
+                    b.Property<DateOnly?>("PaidAt")
+                        .HasColumnType("date")
+                        .HasColumnName("paid_at");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InvoiceNumber")
+                        .IsUnique()
+                        .HasDatabaseName("UX_invoices_invoice_number");
+
+                    b.ToTable("invoices", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_invoices_due_date", "[due_date] >= [invoice_date]");
+
+                            t.HasCheckConstraint("CK_invoices_reason", "[reason] IN (N'NoInsurer', N'LateCancellation', N'NotReimbursed')");
+
+                            t.HasCheckConstraint("CK_invoices_status", "[status] IN (N'Open', N'Paid', N'SentToCollection', N'WrittenOff')");
+                        });
+                });
+
+            modelBuilder.Entity("Server.Models.Claims.InvoiceLine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<int>("AppointmentId")
+                        .HasColumnType("int")
+                        .HasColumnName("appointment_id");
+
+                    b.Property<int>("InvoiceId")
+                        .HasColumnType("int")
+                        .HasColumnName("invoice_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppointmentId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_invoice_lines_appointment_id");
+
+                    b.HasIndex("InvoiceId");
+
+                    b.ToTable("invoice_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_invoice_lines_amount", "[amount] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Server.Models.Claims.PaymentPlan", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("InstallmentAmount")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)")
+                        .HasColumnName("installment_amount");
+
+                    b.Property<int>("InvoiceId")
+                        .HasColumnType("int")
+                        .HasColumnName("invoice_id");
+
+                    b.Property<int>("NumberOfInstallments")
+                        .HasColumnType("int")
+                        .HasColumnName("number_of_installments");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.Property<string>("Terms")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("terms");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InvoiceId")
+                        .IsUnique();
+
+                    b.ToTable("payment_plans", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_payment_plans_installment_amount", "[installment_amount] > 0");
+
+                            t.HasCheckConstraint("CK_payment_plans_number_of_installments", "[number_of_installments] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Server.Models.Claims.PaymentReminder", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasColumnName("channel");
+
+                    b.Property<int>("InvoiceId")
+                        .HasColumnType("int")
+                        .HasColumnName("invoice_id");
+
+                    b.Property<DateTime>("SentAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("sent_at");
+
+                    b.Property<int>("SequenceNumber")
+                        .HasColumnType("int")
+                        .HasColumnName("sequence_number");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InvoiceId", "SequenceNumber")
+                        .IsUnique()
+                        .HasDatabaseName("UX_payment_reminders_invoice_id_sequence_number");
+
+                    b.ToTable("payment_reminders", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_payment_reminders_channel", "[channel] IN (N'Email', N'Phone')");
+
+                            t.HasCheckConstraint("CK_payment_reminders_sequence_number", "[sequence_number] BETWEEN 1 AND 2");
+                        });
                 });
 
             modelBuilder.Entity("Server.Models.ExternalCalendarEvent", b =>
@@ -329,125 +534,6 @@ namespace Server.Migrations
                         .IsUnique();
 
                     b.ToTable("GeneralPractitioners");
-                });
-
-            modelBuilder.Entity("Server.Models.HospitalEmployee", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasColumnName("id");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Department")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
-                        .HasColumnName("department");
-
-                    b.Property<int>("UserId")
-                        .HasColumnType("int")
-                        .HasColumnName("user_id");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("UserId")
-                        .IsUnique()
-                        .HasDatabaseName("UX_hospital_employees_user_id");
-
-                    b.ToTable("hospital_employees", (string)null);
-                });
-
-            modelBuilder.Entity("Server.Models.Invoice", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasColumnName("id");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<DateOnly>("DueDate")
-                        .HasColumnType("date")
-                        .HasColumnName("due_date");
-
-                    b.Property<DateOnly>("InvoiceDate")
-                        .HasColumnType("date")
-                        .HasColumnName("invoice_date");
-
-                    b.Property<string>("InvoiceNumber")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasColumnName("invoice_number");
-
-                    b.Property<DateOnly?>("PaidAt")
-                        .HasColumnType("date")
-                        .HasColumnName("paid_at");
-
-                    b.Property<string>("Reason")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)")
-                        .HasColumnName("reason");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
-                        .HasColumnName("status");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("InvoiceNumber")
-                        .IsUnique()
-                        .HasDatabaseName("UX_invoices_invoice_number");
-
-                    b.ToTable("invoices", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_invoices_due_date", "[due_date] >= [invoice_date]");
-
-                            t.HasCheckConstraint("CK_invoices_reason", "[reason] IN (N'NoInsurer', N'LateCancellation', N'NotReimbursed')");
-
-                            t.HasCheckConstraint("CK_invoices_status", "[status] IN (N'Open', N'Paid', N'SentToCollection', N'WrittenOff')");
-                        });
-                });
-
-            modelBuilder.Entity("Server.Models.InvoiceLine", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasColumnName("id");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<decimal>("Amount")
-                        .HasPrecision(10, 2)
-                        .HasColumnType("decimal(10,2)")
-                        .HasColumnName("amount");
-
-                    b.Property<int>("AppointmentId")
-                        .HasColumnType("int")
-                        .HasColumnName("appointment_id");
-
-                    b.Property<int>("InvoiceId")
-                        .HasColumnType("int")
-                        .HasColumnName("invoice_id");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("AppointmentId")
-                        .IsUnique()
-                        .HasDatabaseName("UX_invoice_lines_appointment_id");
-
-                    b.HasIndex("InvoiceId");
-
-                    b.ToTable("invoice_lines", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_invoice_lines_amount", "[amount] >= 0");
-                        });
                 });
 
             modelBuilder.Entity("Server.Models.Patient", b =>
@@ -535,91 +621,6 @@ namespace Server.Migrations
                     b.ToTable("Patients", t =>
                         {
                             t.HasCheckConstraint("CK_Patients_Bsn", "LEN([Bsn]) = 9 AND [Bsn] NOT LIKE '%[^0-9]%'");
-                        });
-                });
-
-            modelBuilder.Entity("Server.Models.PaymentPlan", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasColumnName("id");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<decimal>("InstallmentAmount")
-                        .HasPrecision(10, 2)
-                        .HasColumnType("decimal(10,2)")
-                        .HasColumnName("installment_amount");
-
-                    b.Property<int>("InvoiceId")
-                        .HasColumnType("int")
-                        .HasColumnName("invoice_id");
-
-                    b.Property<int>("NumberOfInstallments")
-                        .HasColumnType("int")
-                        .HasColumnName("number_of_installments");
-
-                    b.Property<DateOnly>("StartDate")
-                        .HasColumnType("date")
-                        .HasColumnName("start_date");
-
-                    b.Property<string>("Terms")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("terms");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("InvoiceId")
-                        .IsUnique();
-
-                    b.ToTable("payment_plans", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_payment_plans_installment_amount", "[installment_amount] > 0");
-
-                            t.HasCheckConstraint("CK_payment_plans_number_of_installments", "[number_of_installments] > 0");
-                        });
-                });
-
-            modelBuilder.Entity("Server.Models.PaymentReminder", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasColumnName("id");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Channel")
-                        .IsRequired()
-                        .HasMaxLength(10)
-                        .HasColumnType("nvarchar(10)")
-                        .HasColumnName("channel");
-
-                    b.Property<int>("InvoiceId")
-                        .HasColumnType("int")
-                        .HasColumnName("invoice_id");
-
-                    b.Property<DateTime>("SentAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("sent_at");
-
-                    b.Property<int>("SequenceNumber")
-                        .HasColumnType("int")
-                        .HasColumnName("sequence_number");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("InvoiceId", "SequenceNumber")
-                        .IsUnique()
-                        .HasDatabaseName("UX_payment_reminders_invoice_id_sequence_number");
-
-                    b.ToTable("payment_reminders", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_payment_reminders_channel", "[channel] IN (N'Email', N'Phone')");
-
-                            t.HasCheckConstraint("CK_payment_reminders_sequence_number", "[sequence_number] BETWEEN 1 AND 2");
                         });
                 });
 
@@ -1864,9 +1865,20 @@ namespace Server.Migrations
                     b.Navigation("Specialist");
                 });
 
-            modelBuilder.Entity("Server.Models.Claim", b =>
+            modelBuilder.Entity("Server.Models.Attachment", b =>
                 {
-                    b.HasOne("Server.Models.ClaimBatch", "Batch")
+                    b.HasOne("Server.Models.Referral", "Referral")
+                        .WithMany("Attachments")
+                        .HasForeignKey("ReferralId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Referral");
+                });
+
+            modelBuilder.Entity("Server.Models.Claims.Claim", b =>
+                {
+                    b.HasOne("Server.Models.Claims.ClaimBatch", "Batch")
                         .WithMany("Claims")
                         .HasForeignKey("BatchId")
                         .OnDelete(DeleteBehavior.NoAction);
@@ -1877,7 +1889,7 @@ namespace Server.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
-                    b.HasOne("Server.Models.HospitalEmployee", "ReviewedBy")
+                    b.HasOne("Server.Models.Claims.HospitalEmployee", "ReviewedBy")
                         .WithMany("ReviewedClaims")
                         .HasForeignKey("ReviewedById")
                         .OnDelete(DeleteBehavior.NoAction);
@@ -1889,9 +1901,9 @@ namespace Server.Migrations
                     b.Navigation("ReviewedBy");
                 });
 
-            modelBuilder.Entity("Server.Models.ClaimBatch", b =>
+            modelBuilder.Entity("Server.Models.Claims.ClaimBatch", b =>
                 {
-                    b.HasOne("Server.Models.HospitalEmployee", "SentBy")
+                    b.HasOne("Server.Models.Claims.HospitalEmployee", "SentBy")
                         .WithMany("SentClaimBatches")
                         .HasForeignKey("SentById")
                         .OnDelete(DeleteBehavior.NoAction)
@@ -1900,15 +1912,15 @@ namespace Server.Migrations
                     b.Navigation("SentBy");
                 });
 
-            modelBuilder.Entity("Server.Models.ClaimLine", b =>
+            modelBuilder.Entity("Server.Models.Claims.ClaimLine", b =>
                 {
                     b.HasOne("Server.Models.Appointment", "Appointment")
                         .WithOne()
-                        .HasForeignKey("Server.Models.ClaimLine", "AppointmentId")
+                        .HasForeignKey("Server.Models.Claims.ClaimLine", "AppointmentId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
-                    b.HasOne("Server.Models.Claim", "Claim")
+                    b.HasOne("Server.Models.Claims.Claim", "Claim")
                         .WithMany("ClaimLines")
                         .HasForeignKey("ClaimId")
                         .OnDelete(DeleteBehavior.NoAction)
@@ -1917,17 +1929,58 @@ namespace Server.Migrations
                     b.Navigation("Appointment");
 
                     b.Navigation("Claim");
-                }
-            );
-            modelBuilder.Entity("Server.Models.Attachment", b =>
+                });
+
+            modelBuilder.Entity("Server.Models.Claims.HospitalEmployee", b =>
                 {
-                    b.HasOne("Server.Models.Referral", "Referral")
-                        .WithMany("Attachments")
-                        .HasForeignKey("ReferralId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                    b.HasOne("Server.Models.User", "User")
+                        .WithOne("HospitalEmployeeDetails")
+                        .HasForeignKey("Server.Models.Claims.HospitalEmployee", "UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
-                    b.Navigation("Referral");
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Server.Models.Claims.InvoiceLine", b =>
+                {
+                    b.HasOne("Server.Models.Appointment", "Appointment")
+                        .WithOne()
+                        .HasForeignKey("Server.Models.Claims.InvoiceLine", "AppointmentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Server.Models.Claims.Invoice", "Invoice")
+                        .WithMany("InvoiceLines")
+                        .HasForeignKey("InvoiceId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Appointment");
+
+                    b.Navigation("Invoice");
+                });
+
+            modelBuilder.Entity("Server.Models.Claims.PaymentPlan", b =>
+                {
+                    b.HasOne("Server.Models.Claims.Invoice", "Invoice")
+                        .WithOne("PaymentPlan")
+                        .HasForeignKey("Server.Models.Claims.PaymentPlan", "InvoiceId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Invoice");
+                });
+
+            modelBuilder.Entity("Server.Models.Claims.PaymentReminder", b =>
+                {
+                    b.HasOne("Server.Models.Claims.Invoice", "Invoice")
+                        .WithMany("PaymentReminders")
+                        .HasForeignKey("InvoiceId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Invoice");
                 });
 
             modelBuilder.Entity("Server.Models.ExternalCalendarEvent", b =>
@@ -1952,36 +2005,6 @@ namespace Server.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("Server.Models.HospitalEmployee", b =>
-                {
-                    b.HasOne("Server.Models.User", "User")
-                        .WithOne("HospitalEmployeeDetails")
-                        .HasForeignKey("Server.Models.HospitalEmployee", "UserId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
-
-                    b.Navigation("User");
-                });
-
-            modelBuilder.Entity("Server.Models.InvoiceLine", b =>
-                {
-                    b.HasOne("Server.Models.Appointment", "Appointment")
-                        .WithOne()
-                        .HasForeignKey("Server.Models.InvoiceLine", "AppointmentId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
-
-                    b.HasOne("Server.Models.Invoice", "Invoice")
-                        .WithMany("InvoiceLines")
-                        .HasForeignKey("InvoiceId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
-
-                    b.Navigation("Appointment");
-
-                    b.Navigation("Invoice");
-                });
-
             modelBuilder.Entity("Server.Models.Patient", b =>
                 {
                     b.HasOne("Server.Models.GeneralPractitioner", "GeneralPractitioner")
@@ -1997,28 +2020,6 @@ namespace Server.Migrations
                     b.Navigation("GeneralPractitioner");
 
                     b.Navigation("User");
-                });
-
-            modelBuilder.Entity("Server.Models.PaymentPlan", b =>
-                {
-                    b.HasOne("Server.Models.Invoice", "Invoice")
-                        .WithOne("PaymentPlan")
-                        .HasForeignKey("Server.Models.PaymentPlan", "InvoiceId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
-
-                    b.Navigation("Invoice");
-                });
-
-            modelBuilder.Entity("Server.Models.PaymentReminder", b =>
-                {
-                    b.HasOne("Server.Models.Invoice", "Invoice")
-                        .WithMany("PaymentReminders")
-                        .HasForeignKey("InvoiceId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
-
-                    b.Navigation("Invoice");
                 });
 
             modelBuilder.Entity("Server.Models.Referral", b =>
@@ -2077,14 +2078,30 @@ namespace Server.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("Server.Models.Claim", b =>
+            modelBuilder.Entity("Server.Models.Claims.Claim", b =>
                 {
                     b.Navigation("ClaimLines");
                 });
 
-            modelBuilder.Entity("Server.Models.ClaimBatch", b =>
+            modelBuilder.Entity("Server.Models.Claims.ClaimBatch", b =>
                 {
                     b.Navigation("Claims");
+                });
+
+            modelBuilder.Entity("Server.Models.Claims.HospitalEmployee", b =>
+                {
+                    b.Navigation("ReviewedClaims");
+
+                    b.Navigation("SentClaimBatches");
+                });
+
+            modelBuilder.Entity("Server.Models.Claims.Invoice", b =>
+                {
+                    b.Navigation("InvoiceLines");
+
+                    b.Navigation("PaymentPlan");
+
+                    b.Navigation("PaymentReminders");
                 });
 
             modelBuilder.Entity("Server.Models.GeneralPractitioner", b =>
@@ -2092,22 +2109,6 @@ namespace Server.Migrations
                     b.Navigation("Patients");
 
                     b.Navigation("Referrals");
-                });
-
-            modelBuilder.Entity("Server.Models.HospitalEmployee", b =>
-                {
-                    b.Navigation("ReviewedClaims");
-
-                    b.Navigation("SentClaimBatches");
-                });
-
-            modelBuilder.Entity("Server.Models.Invoice", b =>
-                {
-                    b.Navigation("InvoiceLines");
-
-                    b.Navigation("PaymentPlan");
-
-                    b.Navigation("PaymentReminders");
                 });
 
             modelBuilder.Entity("Server.Models.Patient", b =>

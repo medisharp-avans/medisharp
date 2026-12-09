@@ -61,6 +61,8 @@ namespace Server.Services.Claims
             foreach (var claim in claims)
             {
                 claim.Batch = batch;
+                // AC-DEC-01_6: "Ingediend" until the insurer answered all lines (ClaimProcessingService).
+                claim.Status = ClaimStatus.Submitted;
                 claim.SubmittedAt = now;
                 claim.LastModifiedAt = now;
 

@@ -411,6 +411,7 @@ namespace Server.Tests.Tests.Integration.Claims
             {
                 var claim = await StoredClaimAsync(id);
                 Assert.AreEqual(result.BatchId, claim.BatchId, $"{claim.PolicyNumber} is not in the batch.");
+                Assert.AreEqual(ClaimStatus.Submitted, claim.Status, $"{claim.PolicyNumber} is not marked as submitted.");
                 Assert.IsNotNull(claim.SubmittedAt, $"{claim.PolicyNumber} has no submit date.");
                 foreach (var line in claim.ClaimLines)
                 {

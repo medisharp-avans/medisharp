@@ -2,14 +2,16 @@
 export enum ClaimStatus {
   ToReview = 0,
   ReadyToSend = 1,
-  Processed = 2,
-  HandledManually = 3,
+  Submitted = 2,
+  Processed = 3,
+  HandledManually = 4,
 }
 
 /** Dutch labels shown to the user. */
 export const claimStatusLabels: Record<ClaimStatus, string> = {
   [ClaimStatus.ToReview]: 'Te controleren',
   [ClaimStatus.ReadyToSend]: 'Klaar om te versturen',
+  [ClaimStatus.Submitted]: 'Ingediend',
   [ClaimStatus.Processed]: 'Verwerkt',
   [ClaimStatus.HandledManually]: 'Handmatig afgehandeld',
 }
@@ -23,6 +25,7 @@ export const claimStatusOptions = (
 export const claimStatusClasses: Record<ClaimStatus, string> = {
   [ClaimStatus.ToReview]: 'bg-amber-100 text-amber-900 border-amber-300',
   [ClaimStatus.ReadyToSend]: 'bg-blue-100 text-blue-900 border-blue-200',
+  [ClaimStatus.Submitted]: 'bg-purple-100 text-purple-900 border-purple-200',
   [ClaimStatus.Processed]: 'bg-green-100 text-green-900 border-green-200',
   [ClaimStatus.HandledManually]: 'bg-gray-100 text-gray-800 border-gray-200',
 }

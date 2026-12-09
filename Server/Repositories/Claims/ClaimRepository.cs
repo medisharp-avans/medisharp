@@ -123,7 +123,8 @@ namespace Server.Repositories.Claims
                 "status" => Order(rows, r =>
                     r.Status == ClaimStatus.ToReview ? 0 :
                     r.Status == ClaimStatus.ReadyToSend ? 1 :
-                    r.Status == ClaimStatus.Processed ? 2 : 3, descending),
+                    r.Status == ClaimStatus.Submitted ? 2 :
+                    r.Status == ClaimStatus.Processed ? 3 : 4, descending),
                 "linecount" => Order(rows, r => r.LineCount, descending),
                 "totalamount" => Order(rows, r => r.TotalAmount, descending),
                 "reviewedby" => Order(rows, r => r.ReviewedByName, descending),

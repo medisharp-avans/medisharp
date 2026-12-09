@@ -9,6 +9,9 @@
         /// <summary>Reviewed and ready to be sent in the next batch.</summary>
         ReadyToSend,
 
+        /// <summary>Sent to the insurer in a batch, waiting for its answer (AC-DEC-01_6).</summary>
+        Submitted,
+
         /// <summary>Handled by the insurer.</summary>
         Processed,
 
