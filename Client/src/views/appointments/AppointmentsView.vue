@@ -33,6 +33,14 @@ const authStore = useAuthStore()
 const role = computed(() => authStore.user?.role)
 const columns = computed(() => counterpartColumns(role.value))
 
+/**
+ * On small screens every row is shown as a card: the cells are stacked and each one gets its
+ * column name in front of it (from data-label), because the table headers are hidden there.
+ * From md up it is a normal table again.
+ */
+const cellClass =
+  'flex gap-3 py-1 before:w-28 before:shrink-0 before:font-semibold before:content-[attr(data-label)] md:table-cell md:py-3 md:pr-4 md:before:content-none'
+
 const description = computed(() =>
   role.value === 'Ziekenhuismedewerker'
     ? 'Alle afspraken van de afgelopen 30 en de komende 90 dagen.'
@@ -108,15 +116,15 @@ onMounted(loadAppointments)
         Er zijn geen afspraken in deze periode.
       </p>
 
-      <div v-else class="overflow-x-auto">
+      <div v-else class="md:overflow-x-auto">
         <table
-          class="w-full min-w-xl border-collapse text-left text-sm"
+          class="block w-full border-collapse text-left text-sm md:table md:min-w-xl"
           data-testid="appointments-table"
         >
           <caption class="sr-only">
             Afspraken, gesorteerd op datum
           </caption>
-          <thead>
+          <thead class="hidden md:table-header-group">
             <tr class="border-b border-gray-300">
               <th scope="col" class="py-2 pr-4 font-semibold">Datum</th>
               <th scope="col" class="py-2 pr-4 font-semibold">Tijd</th>
@@ -131,23 +139,27 @@ onMounted(loadAppointments)
               <th scope="col" class="py-2 font-semibold">Acties</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody class="block space-y-3 md:table-row-group">
             <tr
               v-for="item in appointments"
               :key="item.id"
               :data-testid="`appointment-row-${item.id}`"
-              class="border-b border-gray-200 align-middle"
+              class="block rounded-lg border border-gray-200 p-3 align-middle md:table-row md:rounded-none md:border-0 md:border-b md:p-0"
             >
-              <td class="py-3 pr-4">{{ formatAppointmentDate(item.startTime) }}</td>
-              <td class="py-3 pr-4 whitespace-nowrap">
+              <td :class="cellClass" data-label="Datum">
+                {{ formatAppointmentDate(item.startTime) }}
+              </td>
+              <td :class="cellClass" class="whitespace-nowrap" data-label="Tijd">
                 {{ formatAppointmentTime(item.startTime, item.endTime) }}
               </td>
-              <td v-if="columns.includes('patient')" class="py-3 pr-4">{{ item.patientName }}</td>
-              <td v-if="columns.includes('specialist')" class="py-3 pr-4">
+              <td v-if="columns.includes('patient')" :class="cellClass" data-label="Patiënt">
+                {{ item.patientName }}
+              </td>
+              <td v-if="columns.includes('specialist')" :class="cellClass" data-label="Specialist">
                 {{ item.specialistName }}
               </td>
-              <td class="py-3 pr-4">{{ item.specialism }}</td>
-              <td class="py-3 pr-4">
+              <td :class="cellClass" data-label="Specialisme">{{ item.specialism }}</td>
+              <td :class="cellClass" data-label="Status">
                 <span
                   :data-testid="`appointment-status-${item.id}`"
                   class="inline-block rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap"
@@ -156,7 +168,7 @@ onMounted(loadAppointments)
                   {{ statusLabel(item.status) }}
                 </span>
               </td>
-              <td class="py-3">
+              <td class="block pt-3 md:table-cell md:py-3">
                 <div class="flex flex-wrap gap-2">
                   <BaseButton
                     v-if="item.canCancel"
