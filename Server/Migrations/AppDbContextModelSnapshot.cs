@@ -85,6 +85,40 @@ namespace Server.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Server.Models.Attachment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(127)
+                        .HasColumnType("nvarchar(127)");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<int>("ReferralId")
+                        .HasColumnType("int");
+
+                    b.Property<long>("SizeInBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReferralId");
+
+                    b.ToTable("Attachments");
+                });
+
             modelBuilder.Entity("Server.Models.AuditLog", b =>
                 {
                     b.Property<long>("Id")
@@ -229,6 +263,16 @@ namespace Server.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<string>("Email")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(254)
+                        .HasColumnType("nvarchar(254)");
+
+                    b.Property<string>("FirstName")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<int?>("GeneralPractitionerId")
                         .HasColumnType("int");
 
@@ -237,12 +281,32 @@ namespace Server.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(true);
 
-                    b.Property<string>("PhoneNumber")
-                        .IsRequired()
+                    b.Property<string>("HouseNumber")
+                        .IsConcurrencyToken()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
-                    b.Property<int>("UserId")
+                    b.Property<string>("LastName")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("NamePrefix")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("PhoneNumber")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("PostalCode")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)");
+
+                    b.Property<int?>("UserId")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
@@ -252,8 +316,11 @@ namespace Server.Migrations
 
                     b.HasIndex("GeneralPractitionerId");
 
+                    b.HasIndex("LastName");
+
                     b.HasIndex("UserId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[UserId] IS NOT NULL");
 
                     b.ToTable("Patients", t =>
                         {
@@ -269,6 +336,9 @@ namespace Server.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Allergies")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
@@ -276,6 +346,12 @@ namespace Server.Migrations
 
                     b.Property<int>("GeneralPractitionerId")
                         .HasColumnType("int");
+
+                    b.Property<string>("MedicalInformation")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Medication")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<int>("PatientId")
                         .HasColumnType("int");
@@ -290,8 +366,7 @@ namespace Server.Migrations
 
                     b.Property<string>("Reason")
                         .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Specialism")
                         .IsRequired()
@@ -326,7 +401,91 @@ namespace Server.Migrations
 
                     b.HasIndex("TreatmentCode");
 
+                    b.HasIndex("Status", "CreatedAt");
+
                     b.ToTable("Referrals");
+                });
+
+            modelBuilder.Entity("Server.Models.ReferralOption", b =>
+                {
+                    b.Property<string>("Category")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Category", "Name");
+
+                    b.ToTable("ReferralOptions");
+
+                    b.HasData(
+                        new
+                        {
+                            Category = "Medication",
+                            Name = "Amoxicilline"
+                        },
+                        new
+                        {
+                            Category = "Medication",
+                            Name = "Ibuprofen"
+                        },
+                        new
+                        {
+                            Category = "Medication",
+                            Name = "Metformine"
+                        },
+                        new
+                        {
+                            Category = "Medication",
+                            Name = "Omeprazol"
+                        },
+                        new
+                        {
+                            Category = "Medication",
+                            Name = "Paracetamol"
+                        },
+                        new
+                        {
+                            Category = "Allergy",
+                            Name = "Amoxicilline"
+                        },
+                        new
+                        {
+                            Category = "Allergy",
+                            Name = "Huisstofmijt"
+                        },
+                        new
+                        {
+                            Category = "Allergy",
+                            Name = "Kippenei"
+                        },
+                        new
+                        {
+                            Category = "Allergy",
+                            Name = "Koemelk"
+                        },
+                        new
+                        {
+                            Category = "Allergy",
+                            Name = "Latex"
+                        },
+                        new
+                        {
+                            Category = "Allergy",
+                            Name = "Pinda"
+                        },
+                        new
+                        {
+                            Category = "Allergy",
+                            Name = "Sesamzaad"
+                        },
+                        new
+                        {
+                            Category = "Allergy",
+                            Name = "Soja"
+                        });
                 });
 
             modelBuilder.Entity("Server.Models.RefreshToken", b =>
@@ -428,6 +587,908 @@ namespace Server.Migrations
 
                             t.HasCheckConstraint("CK_TreatmentCodes_DurationInQuarters", "[DurationInQuarters] > 0");
                         });
+
+                    b.HasData(
+                        new
+                        {
+                            Code = "Z0001",
+                            Cost = 144m,
+                            Description = "Consult hart",
+                            DurationInQuarters = 3,
+                            IsActive = true,
+                            Specialism = "Cardiologie"
+                        },
+                        new
+                        {
+                            Code = "Z0002",
+                            Cost = 51m,
+                            Description = "Consult huid",
+                            DurationInQuarters = 3,
+                            IsActive = true,
+                            Specialism = "Dermatologie"
+                        },
+                        new
+                        {
+                            Code = "Z0003",
+                            Cost = 117m,
+                            Description = "Consult longen",
+                            DurationInQuarters = 2,
+                            IsActive = true,
+                            Specialism = "Longgeneeskunde"
+                        },
+                        new
+                        {
+                            Code = "Z0004",
+                            Cost = 114m,
+                            Description = "Consult ogen",
+                            DurationInQuarters = 3,
+                            IsActive = true,
+                            Specialism = "Oogheelkunde"
+                        },
+                        new
+                        {
+                            Code = "Z0005",
+                            Cost = 65m,
+                            Description = "Consult oren",
+                            DurationInQuarters = 3,
+                            IsActive = true,
+                            Specialism = "KNO"
+                        },
+                        new
+                        {
+                            Code = "Z0006",
+                            Cost = 1084m,
+                            Description = "Operatie knie",
+                            DurationInQuarters = 2,
+                            IsActive = true,
+                            Specialism = "Orthopedie"
+                        },
+                        new
+                        {
+                            Code = "Z0007",
+                            Cost = 2909m,
+                            Description = "Operatie heup",
+                            DurationInQuarters = 3,
+                            IsActive = true,
+                            Specialism = "Orthopedie"
+                        },
+                        new
+                        {
+                            Code = "Z0008",
+                            Cost = 2572m,
+                            Description = "Operatie hart",
+                            DurationInQuarters = 4,
+                            IsActive = true,
+                            Specialism = "Cardiologie"
+                        },
+                        new
+                        {
+                            Code = "Z0009",
+                            Cost = 2739m,
+                            Description = "Operatie huid",
+                            DurationInQuarters = 4,
+                            IsActive = true,
+                            Specialism = "Chirurgie"
+                        },
+                        new
+                        {
+                            Code = "Z0010",
+                            Cost = 2903m,
+                            Description = "Operatie rug",
+                            DurationInQuarters = 3,
+                            IsActive = true,
+                            Specialism = "Orthopedie"
+                        },
+                        new
+                        {
+                            Code = "Z0011",
+                            Cost = 187m,
+                            Description = "Controle hart",
+                            DurationInQuarters = 3,
+                            IsActive = true,
+                            Specialism = "Cardiologie"
+                        },
+                        new
+                        {
+                            Code = "Z0012",
+                            Cost = 172m,
+                            Description = "Controle huid",
+                            DurationInQuarters = 4,
+                            IsActive = true,
+                            Specialism = "Dermatologie"
+                        },
+                        new
+                        {
+                            Code = "Z0013",
+                            Cost = 72m,
+                            Description = "Controle longen",
+                            DurationInQuarters = 3,
+                            IsActive = true,
+                            Specialism = "Longgeneeskunde"
+                        },
+                        new
+                        {
+                            Code = "Z0014",
+                            Cost = 96m,
+                            Description = "Controle ogen",
+                            DurationInQuarters = 3,
+                            IsActive = true,
+                            Specialism = "Oogheelkunde"
+                        },
+                        new
+                        {
+                            Code = "Z0015",
+                            Cost = 150m,
+                            Description = "Controle oren",
+                            DurationInQuarters = 4,
+                            IsActive = true,
+                            Specialism = "KNO"
+                        },
+                        new
+                        {
+                            Code = "Z0016",
+                            Cost = 609m,
+                            Description = "MRI-scan hoofd",
+                            DurationInQuarters = 2,
+                            IsActive = true,
+                            Specialism = "Radiologie"
+                        },
+                        new
+                        {
+                            Code = "Z0017",
+                            Cost = 223m,
+                            Description = "MRI-scan knie",
+                            DurationInQuarters = 3,
+                            IsActive = true,
+                            Specialism = "Radiologie"
+                        },
+                        new
+                        {
+                            Code = "Z0018",
+                            Cost = 314m,
+                            Description = "MRI-scan rug",
+                            DurationInQuarters = 3,
+                            IsActive = true,
+                            Specialism = "Radiologie"
+                        },
+                        new
+                        {
+                            Code = "Z0019",
+                            Cost = 728m,
+                            Description = "MRI-scan hart",
+                            DurationInQuarters = 2,
+                            IsActive = true,
+                            Specialism = "Radiologie"
+                        },
+                        new
+                        {
+                            Code = "Z0020",
+                            Cost = 395m,
+                            Description = "MRI-scan buik",
+                            DurationInQuarters = 2,
+                            IsActive = true,
+                            Specialism = "Radiologie"
+                        },
+                        new
+                        {
+                            Code = "Z0021",
+                            Cost = 682m,
+                            Description = "CT-scan hoofd",
+                            DurationInQuarters = 3,
+                            IsActive = true,
+                            Specialism = "Radiologie"
+                        },
+                        new
+                        {
+                            Code = "Z0022",
+                            Cost = 616m,
+                            Description = "CT-scan knie",
+                            DurationInQuarters = 3,
+                            IsActive = true,
+                            Specialism = "Radiologie"
+                        },
+                        new
+                        {
+                            Code = "Z0023",
+                            Cost = 378m,
+                            Description = "CT-scan rug",
+                            DurationInQuarters = 3,
+                            IsActive = true,
+                            Specialism = "Radiologie"
+                        },
+                        new
+                        {
+                            Code = "Z0024",
+                            Cost = 793m,
+                            Description = "CT-scan hart",
+                            DurationInQuarters = 3,
+                            IsActive = true,
+                            Specialism = "Radiologie"
+                        },
+                        new
+                        {
+                            Code = "Z0025",
+                            Cost = 448m,
+                            Description = "CT-scan buik",
+                            DurationInQuarters = 4,
+                            IsActive = true,
+                            Specialism = "Radiologie"
+                        },
+                        new
+                        {
+                            Code = "Z0026",
+                            Cost = 55m,
+                            Description = "Bloedonderzoek algemeen",
+                            DurationInQuarters = 1,
+                            IsActive = true,
+                            Specialism = "Laboratoriumgeneeskunde"
+                        },
+                        new
+                        {
+                            Code = "Z0027",
+                            Cost = 92m,
+                            Description = "Bloedonderzoek hormonen",
+                            DurationInQuarters = 2,
+                            IsActive = true,
+                            Specialism = "Laboratoriumgeneeskunde"
+                        },
+                        new
+                        {
+                            Code = "Z0028",
+                            Cost = 71m,
+                            Description = "Bloedonderzoek infecties",
+                            DurationInQuarters = 1,
+                            IsActive = true,
+                            Specialism = "Laboratoriumgeneeskunde"
+                        },
+                        new
+                        {
+                            Code = "Z0029",
+                            Cost = 98m,
+                            Description = "Bloedonderzoek suiker",
+                            DurationInQuarters = 4,
+                            IsActive = true,
+                            Specialism = "Laboratoriumgeneeskunde"
+                        },
+                        new
+                        {
+                            Code = "Z0030",
+                            Cost = 38m,
+                            Description = "Bloedonderzoek cholesterol",
+                            DurationInQuarters = 3,
+                            IsActive = true,
+                            Specialism = "Laboratoriumgeneeskunde"
+                        },
+                        new
+                        {
+                            Code = "Z0031",
+                            Cost = 43m,
+                            Description = "Fysiotherapie knie",
+                            DurationInQuarters = 1,
+                            IsActive = true,
+                            Specialism = "Revalidatiegeneeskunde"
+                        },
+                        new
+                        {
+                            Code = "Z0032",
+                            Cost = 70m,
+                            Description = "Fysiotherapie rug",
+                            DurationInQuarters = 3,
+                            IsActive = true,
+                            Specialism = "Revalidatiegeneeskunde"
+                        },
+                        new
+                        {
+                            Code = "Z0033",
+                            Cost = 101m,
+                            Description = "Fysiotherapie schouder",
+                            DurationInQuarters = 2,
+                            IsActive = true,
+                            Specialism = "Revalidatiegeneeskunde"
+                        },
+                        new
+                        {
+                            Code = "Z0034",
+                            Cost = 103m,
+                            Description = "Fysiotherapie heup",
+                            DurationInQuarters = 4,
+                            IsActive = true,
+                            Specialism = "Revalidatiegeneeskunde"
+                        },
+                        new
+                        {
+                            Code = "Z0035",
+                            Cost = 93m,
+                            Description = "Fysiotherapie nek",
+                            DurationInQuarters = 1,
+                            IsActive = true,
+                            Specialism = "Revalidatiegeneeskunde"
+                        },
+                        new
+                        {
+                            Code = "Z0036",
+                            Cost = 123m,
+                            Description = "Psychologisch gesprek depressie",
+                            DurationInQuarters = 4,
+                            IsActive = true,
+                            Specialism = "Psychiatrie"
+                        },
+                        new
+                        {
+                            Code = "Z0037",
+                            Cost = 132m,
+                            Description = "Psychologisch gesprek angst",
+                            DurationInQuarters = 3,
+                            IsActive = true,
+                            Specialism = "Psychiatrie"
+                        },
+                        new
+                        {
+                            Code = "Z0038",
+                            Cost = 72m,
+                            Description = "Psychologisch gesprek trauma",
+                            DurationInQuarters = 1,
+                            IsActive = true,
+                            Specialism = "Psychiatrie"
+                        },
+                        new
+                        {
+                            Code = "Z0039",
+                            Cost = 172m,
+                            Description = "Psychologisch gesprek burn-out",
+                            DurationInQuarters = 3,
+                            IsActive = true,
+                            Specialism = "Psychiatrie"
+                        },
+                        new
+                        {
+                            Code = "Z0040",
+                            Cost = 135m,
+                            Description = "Psychologisch gesprek stress",
+                            DurationInQuarters = 4,
+                            IsActive = true,
+                            Specialism = "Psychiatrie"
+                        },
+                        new
+                        {
+                            Code = "Z0041",
+                            Cost = 32m,
+                            Description = "Vaccinatie griep",
+                            DurationInQuarters = 3,
+                            IsActive = true,
+                            Specialism = "Algemeen"
+                        },
+                        new
+                        {
+                            Code = "Z0042",
+                            Cost = 57m,
+                            Description = "Vaccinatie hepatitis",
+                            DurationInQuarters = 2,
+                            IsActive = true,
+                            Specialism = "Algemeen"
+                        },
+                        new
+                        {
+                            Code = "Z0043",
+                            Cost = 61m,
+                            Description = "Vaccinatie tetanus",
+                            DurationInQuarters = 1,
+                            IsActive = true,
+                            Specialism = "Algemeen"
+                        },
+                        new
+                        {
+                            Code = "Z0044",
+                            Cost = 45m,
+                            Description = "Vaccinatie covid",
+                            DurationInQuarters = 2,
+                            IsActive = true,
+                            Specialism = "Algemeen"
+                        },
+                        new
+                        {
+                            Code = "Z0045",
+                            Cost = 30m,
+                            Description = "Vaccinatie HPV",
+                            DurationInQuarters = 4,
+                            IsActive = true,
+                            Specialism = "Algemeen"
+                        },
+                        new
+                        {
+                            Code = "Z0046",
+                            Cost = 55m,
+                            Description = "Wondverzorging arm",
+                            DurationInQuarters = 2,
+                            IsActive = true,
+                            Specialism = "Chirurgie"
+                        },
+                        new
+                        {
+                            Code = "Z0047",
+                            Cost = 111m,
+                            Description = "Wondverzorging been",
+                            DurationInQuarters = 2,
+                            IsActive = true,
+                            Specialism = "Chirurgie"
+                        },
+                        new
+                        {
+                            Code = "Z0048",
+                            Cost = 33m,
+                            Description = "Wondverzorging hoofd",
+                            DurationInQuarters = 2,
+                            IsActive = true,
+                            Specialism = "Chirurgie"
+                        },
+                        new
+                        {
+                            Code = "Z0049",
+                            Cost = 56m,
+                            Description = "Wondverzorging buik",
+                            DurationInQuarters = 4,
+                            IsActive = true,
+                            Specialism = "Chirurgie"
+                        },
+                        new
+                        {
+                            Code = "Z0050",
+                            Cost = 103m,
+                            Description = "Wondverzorging rug",
+                            DurationInQuarters = 4,
+                            IsActive = true,
+                            Specialism = "Chirurgie"
+                        },
+                        new
+                        {
+                            Code = "Z0051",
+                            Cost = 100m,
+                            Description = "Fysiotherapie rug",
+                            DurationInQuarters = 1,
+                            IsActive = true,
+                            Specialism = "Revalidatiegeneeskunde"
+                        },
+                        new
+                        {
+                            Code = "Z0052",
+                            Cost = 79m,
+                            Description = "Fysiotherapie schouder",
+                            DurationInQuarters = 4,
+                            IsActive = true,
+                            Specialism = "Revalidatiegeneeskunde"
+                        },
+                        new
+                        {
+                            Code = "Z0053",
+                            Cost = 130m,
+                            Description = "Wondverzorging rug",
+                            DurationInQuarters = 4,
+                            IsActive = true,
+                            Specialism = "Chirurgie"
+                        },
+                        new
+                        {
+                            Code = "Z0054",
+                            Cost = 76m,
+                            Description = "Vaccinatie HPV",
+                            DurationInQuarters = 4,
+                            IsActive = true,
+                            Specialism = "Algemeen"
+                        },
+                        new
+                        {
+                            Code = "Z0055",
+                            Cost = 59m,
+                            Description = "Vaccinatie hepatitis",
+                            DurationInQuarters = 1,
+                            IsActive = true,
+                            Specialism = "Algemeen"
+                        },
+                        new
+                        {
+                            Code = "Z0056",
+                            Cost = 105m,
+                            Description = "Psychologisch gesprek stress",
+                            DurationInQuarters = 1,
+                            IsActive = true,
+                            Specialism = "Psychiatrie"
+                        },
+                        new
+                        {
+                            Code = "Z0057",
+                            Cost = 126m,
+                            Description = "Consult ogen",
+                            DurationInQuarters = 1,
+                            IsActive = true,
+                            Specialism = "Oogheelkunde"
+                        },
+                        new
+                        {
+                            Code = "Z0058",
+                            Cost = 2829m,
+                            Description = "Operatie rug",
+                            DurationInQuarters = 1,
+                            IsActive = true,
+                            Specialism = "Orthopedie"
+                        },
+                        new
+                        {
+                            Code = "Z0059",
+                            Cost = 222m,
+                            Description = "MRI-scan buik",
+                            DurationInQuarters = 2,
+                            IsActive = true,
+                            Specialism = "Radiologie"
+                        },
+                        new
+                        {
+                            Code = "Z0060",
+                            Cost = 69m,
+                            Description = "Controle huid",
+                            DurationInQuarters = 3,
+                            IsActive = true,
+                            Specialism = "Dermatologie"
+                        },
+                        new
+                        {
+                            Code = "Z0061",
+                            Cost = 616m,
+                            Description = "MRI-scan hoofd",
+                            DurationInQuarters = 1,
+                            IsActive = true,
+                            Specialism = "Radiologie"
+                        },
+                        new
+                        {
+                            Code = "Z0062",
+                            Cost = 181m,
+                            Description = "Controle longen",
+                            DurationInQuarters = 4,
+                            IsActive = true,
+                            Specialism = "Longgeneeskunde"
+                        },
+                        new
+                        {
+                            Code = "Z0063",
+                            Cost = 68m,
+                            Description = "Bloedonderzoek algemeen",
+                            DurationInQuarters = 4,
+                            IsActive = true,
+                            Specialism = "Laboratoriumgeneeskunde"
+                        },
+                        new
+                        {
+                            Code = "Z0064",
+                            Cost = 65m,
+                            Description = "Wondverzorging arm",
+                            DurationInQuarters = 2,
+                            IsActive = true,
+                            Specialism = "Chirurgie"
+                        },
+                        new
+                        {
+                            Code = "Z0065",
+                            Cost = 1272m,
+                            Description = "Operatie hart",
+                            DurationInQuarters = 4,
+                            IsActive = true,
+                            Specialism = "Cardiologie"
+                        },
+                        new
+                        {
+                            Code = "Z0066",
+                            Cost = 72m,
+                            Description = "Consult huid",
+                            DurationInQuarters = 2,
+                            IsActive = true,
+                            Specialism = "Dermatologie"
+                        },
+                        new
+                        {
+                            Code = "Z0067",
+                            Cost = 64m,
+                            Description = "Psychologisch gesprek angst",
+                            DurationInQuarters = 4,
+                            IsActive = true,
+                            Specialism = "Psychiatrie"
+                        },
+                        new
+                        {
+                            Code = "Z0068",
+                            Cost = 719m,
+                            Description = "CT-scan knie",
+                            DurationInQuarters = 1,
+                            IsActive = true,
+                            Specialism = "Radiologie"
+                        },
+                        new
+                        {
+                            Code = "Z0069",
+                            Cost = 96m,
+                            Description = "Wondverzorging been",
+                            DurationInQuarters = 1,
+                            IsActive = true,
+                            Specialism = "Chirurgie"
+                        },
+                        new
+                        {
+                            Code = "Z0070",
+                            Cost = 2818m,
+                            Description = "Operatie huid",
+                            DurationInQuarters = 4,
+                            IsActive = true,
+                            Specialism = "Chirurgie"
+                        },
+                        new
+                        {
+                            Code = "Z0071",
+                            Cost = 73m,
+                            Description = "Consult hart",
+                            DurationInQuarters = 2,
+                            IsActive = true,
+                            Specialism = "Cardiologie"
+                        },
+                        new
+                        {
+                            Code = "Z0072",
+                            Cost = 110m,
+                            Description = "Consult oren",
+                            DurationInQuarters = 4,
+                            IsActive = true,
+                            Specialism = "KNO"
+                        },
+                        new
+                        {
+                            Code = "Z0073",
+                            Cost = 42m,
+                            Description = "Bloedonderzoek cholesterol",
+                            DurationInQuarters = 3,
+                            IsActive = true,
+                            Specialism = "Laboratoriumgeneeskunde"
+                        },
+                        new
+                        {
+                            Code = "Z0074",
+                            Cost = 192m,
+                            Description = "Controle hart",
+                            DurationInQuarters = 4,
+                            IsActive = true,
+                            Specialism = "Cardiologie"
+                        },
+                        new
+                        {
+                            Code = "Z0075",
+                            Cost = 80m,
+                            Description = "Vaccinatie griep",
+                            DurationInQuarters = 4,
+                            IsActive = true,
+                            Specialism = "Algemeen"
+                        },
+                        new
+                        {
+                            Code = "Z0076",
+                            Cost = 482m,
+                            Description = "CT-scan rug",
+                            DurationInQuarters = 4,
+                            IsActive = true,
+                            Specialism = "Radiologie"
+                        },
+                        new
+                        {
+                            Code = "Z0077",
+                            Cost = 52m,
+                            Description = "Bloedonderzoek hormonen",
+                            DurationInQuarters = 2,
+                            IsActive = true,
+                            Specialism = "Laboratoriumgeneeskunde"
+                        },
+                        new
+                        {
+                            Code = "Z0078",
+                            Cost = 47m,
+                            Description = "Vaccinatie covid",
+                            DurationInQuarters = 2,
+                            IsActive = true,
+                            Specialism = "Algemeen"
+                        },
+                        new
+                        {
+                            Code = "Z0079",
+                            Cost = 104m,
+                            Description = "Psychologisch gesprek trauma",
+                            DurationInQuarters = 1,
+                            IsActive = true,
+                            Specialism = "Psychiatrie"
+                        },
+                        new
+                        {
+                            Code = "Z0080",
+                            Cost = 781m,
+                            Description = "MRI-scan hart",
+                            DurationInQuarters = 2,
+                            IsActive = true,
+                            Specialism = "Radiologie"
+                        },
+                        new
+                        {
+                            Code = "Z0081",
+                            Cost = 118m,
+                            Description = "Fysiotherapie heup",
+                            DurationInQuarters = 2,
+                            IsActive = true,
+                            Specialism = "Revalidatiegeneeskunde"
+                        },
+                        new
+                        {
+                            Code = "Z0082",
+                            Cost = 441m,
+                            Description = "MRI-scan knie",
+                            DurationInQuarters = 1,
+                            IsActive = true,
+                            Specialism = "Radiologie"
+                        },
+                        new
+                        {
+                            Code = "Z0083",
+                            Cost = 184m,
+                            Description = "Psychologisch gesprek burn-out",
+                            DurationInQuarters = 4,
+                            IsActive = true,
+                            Specialism = "Psychiatrie"
+                        },
+                        new
+                        {
+                            Code = "Z0084",
+                            Cost = 453m,
+                            Description = "CT-scan buik",
+                            DurationInQuarters = 2,
+                            IsActive = true,
+                            Specialism = "Radiologie"
+                        },
+                        new
+                        {
+                            Code = "Z0085",
+                            Cost = 76m,
+                            Description = "Consult longen",
+                            DurationInQuarters = 2,
+                            IsActive = true,
+                            Specialism = "Longgeneeskunde"
+                        },
+                        new
+                        {
+                            Code = "Z0086",
+                            Cost = 572m,
+                            Description = "CT-scan hoofd",
+                            DurationInQuarters = 4,
+                            IsActive = true,
+                            Specialism = "Radiologie"
+                        },
+                        new
+                        {
+                            Code = "Z0087",
+                            Cost = 69m,
+                            Description = "Fysiotherapie knie",
+                            DurationInQuarters = 1,
+                            IsActive = true,
+                            Specialism = "Revalidatiegeneeskunde"
+                        },
+                        new
+                        {
+                            Code = "Z0088",
+                            Cost = 66m,
+                            Description = "Wondverzorging buik",
+                            DurationInQuarters = 4,
+                            IsActive = true,
+                            Specialism = "Chirurgie"
+                        },
+                        new
+                        {
+                            Code = "Z0089",
+                            Cost = 598m,
+                            Description = "MRI-scan rug",
+                            DurationInQuarters = 4,
+                            IsActive = true,
+                            Specialism = "Radiologie"
+                        },
+                        new
+                        {
+                            Code = "Z0090",
+                            Cost = 159m,
+                            Description = "Psychologisch gesprek depressie",
+                            DurationInQuarters = 2,
+                            IsActive = true,
+                            Specialism = "Psychiatrie"
+                        },
+                        new
+                        {
+                            Code = "Z0091",
+                            Cost = 1128m,
+                            Description = "Operatie knie",
+                            DurationInQuarters = 3,
+                            IsActive = true,
+                            Specialism = "Orthopedie"
+                        },
+                        new
+                        {
+                            Code = "Z0092",
+                            Cost = 102m,
+                            Description = "Fysiotherapie nek",
+                            DurationInQuarters = 4,
+                            IsActive = true,
+                            Specialism = "Revalidatiegeneeskunde"
+                        },
+                        new
+                        {
+                            Code = "Z0093",
+                            Cost = 501m,
+                            Description = "CT-scan hart",
+                            DurationInQuarters = 1,
+                            IsActive = true,
+                            Specialism = "Radiologie"
+                        },
+                        new
+                        {
+                            Code = "Z0094",
+                            Cost = 167m,
+                            Description = "Controle ogen",
+                            DurationInQuarters = 2,
+                            IsActive = true,
+                            Specialism = "Oogheelkunde"
+                        },
+                        new
+                        {
+                            Code = "Z0095",
+                            Cost = 48m,
+                            Description = "Bloedonderzoek suiker",
+                            DurationInQuarters = 1,
+                            IsActive = true,
+                            Specialism = "Laboratoriumgeneeskunde"
+                        },
+                        new
+                        {
+                            Code = "Z0096",
+                            Cost = 138m,
+                            Description = "Controle oren",
+                            DurationInQuarters = 1,
+                            IsActive = true,
+                            Specialism = "KNO"
+                        },
+                        new
+                        {
+                            Code = "Z0097",
+                            Cost = 46m,
+                            Description = "Wondverzorging hoofd",
+                            DurationInQuarters = 1,
+                            IsActive = true,
+                            Specialism = "Chirurgie"
+                        },
+                        new
+                        {
+                            Code = "Z0098",
+                            Cost = 46m,
+                            Description = "Vaccinatie tetanus",
+                            DurationInQuarters = 1,
+                            IsActive = true,
+                            Specialism = "Algemeen"
+                        },
+                        new
+                        {
+                            Code = "Z0099",
+                            Cost = 738m,
+                            Description = "Operatie heup",
+                            DurationInQuarters = 1,
+                            IsActive = true,
+                            Specialism = "Orthopedie"
+                        },
+                        new
+                        {
+                            Code = "Z0100",
+                            Cost = 37m,
+                            Description = "Bloedonderzoek infecties",
+                            DurationInQuarters = 4,
+                            IsActive = true,
+                            Specialism = "Laboratoriumgeneeskunde"
+                        });
                 });
 
             modelBuilder.Entity("Server.Models.User", b =>
@@ -508,6 +1569,17 @@ namespace Server.Migrations
                     b.Navigation("Specialist");
                 });
 
+            modelBuilder.Entity("Server.Models.Attachment", b =>
+                {
+                    b.HasOne("Server.Models.Referral", "Referral")
+                        .WithMany("Attachments")
+                        .HasForeignKey("ReferralId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Referral");
+                });
+
             modelBuilder.Entity("Server.Models.ExternalCalendarEvent", b =>
                 {
                     b.HasOne("Server.Models.Specialist", "Specialist")
@@ -540,8 +1612,7 @@ namespace Server.Migrations
                     b.HasOne("Server.Models.User", "User")
                         .WithOne("PatientDetails")
                         .HasForeignKey("Server.Models.Patient", "UserId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("GeneralPractitioner");
 
@@ -621,6 +1692,8 @@ namespace Server.Migrations
             modelBuilder.Entity("Server.Models.Referral", b =>
                 {
                     b.Navigation("Appointment");
+
+                    b.Navigation("Attachments");
                 });
 
             modelBuilder.Entity("Server.Models.Specialist", b =>

@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Server.Data;
 using Server.Data.Interceptors;
@@ -52,6 +52,7 @@ namespace Server.Services
             services.AddScoped<ICurrentUserService, CurrentUserService>();
             services.AddScoped<AuditSaveChangesInterceptor>();
             services.AddScoped<IAuditService, AuditService>();
+            services.AddScoped<IReferralIntakeService, ReferralIntakeService>();
             return services;
         }
     }

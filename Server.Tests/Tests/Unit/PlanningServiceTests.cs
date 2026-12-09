@@ -65,7 +65,7 @@ namespace Server.Tests.Tests.Unit
             SetupSpecialistsOfSpecialism();
         }
 
-        private static AppointmentManualRequestDTO Dto(int? preferredSpecialistId = null) => new()
+        private static AppointmentAutomaticRequestDTO Dto(int? preferredSpecialistId = null) => new()
         {
             PatientId = 1,
             Specialism = Specialism.KNO,

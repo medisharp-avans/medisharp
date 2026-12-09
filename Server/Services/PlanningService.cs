@@ -1,5 +1,4 @@
-﻿
-using Server.Exceptions;
+﻿using Server.Exceptions;
 using Server.Models;
 using Server.Models.DTO;
 using Server.Models.DTO.Requests;
@@ -13,7 +12,11 @@ namespace Server.Services
     /// Provides planning functionality for retrieving patients and specialists
     /// and finding available appointment time slots.
     /// </summary>
-    public class PlanningService : IPlanningService
+    /// <param name="repository">The repository used to retrieve planning data and specialist availability.</param>
+    /// <param name="calculateService">The service used to calculate appointment durations.</param>
+    public class PlanningService(
+        IPlanningRepository repository,
+        ICalculateService calculateService) : IPlanningService
     {
         private static readonly TimeZoneInfo DutchTimeZone =
             TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam");
@@ -44,30 +47,30 @@ namespace Server.Services
         /// <inheritdoc />
         public async Task<List<TreatmentCode>> GetCodesBySpecialist(string spec)
         {
-            return await _repository.GetCodesBySpecialism(spec);
+            return await repository.GetCodesBySpecialism(spec);
         }
 
         /// <inheritdoc />
         public async Task<List<PlanningResponseDTO>> GetSpecialistsBySpecialism(string spec)
         {
-            return await _repository.GetSpecialistsBySpecialism(spec);
+            return await repository.GetSpecialistsBySpecialism(spec);
         }
 
         /// <inheritdoc />
         public async Task<Specialist?> GetSpecialismByUserId(int userId)
         {
-            return await _repository.GetSpecialistAsync(userId);
+            return await repository.GetSpecialistAsync(userId);
         }
 
         /// <inheritdoc />
         /// <exception cref="KeyNotFoundException">Thrown when the specified treatment code does not exist.</exception>
         /// <exception cref="SlotUnavailableException">Thrown when no suitable specialist or available time slot is found within the three-week search window.</exception>
-        public async Task<SpecialistAppointmentDTO> SetSpecialistForAppointment(AppointmentManualRequestDTO dto)
+        public async Task<SpecialistAppointmentDTO> SetSpecialistForAppointment(AppointmentAutomaticRequestDTO dto)
         {
             // Step 1: Determine the exact appointment duration based on the treatment code's quarter-hour units.
             // Throws KeyNotFoundException if the treatment code does not exist.
             var baseReference = DateTime.Today;
-            var calculatedEnd = await _calculateService.CalculateAppointmentEndTime(baseReference, dto.TreatmentCode);
+            var calculatedEnd = await calculateService.CalculateAppointmentEndTime(baseReference, dto.TreatmentCode);
             var duration = calculatedEnd - baseReference;
 
             // Step 2: Build the ordered list of candidate specialists.
@@ -136,7 +139,7 @@ namespace Server.Services
         {
             // Fetch all combined busy intervals (internal appointments + external iCal events) in one query
             // to avoid N+1 database calls inside the time-slot loop.
-            var busyIntervals = await _repository.GetBusyIntervalsAsync(specialistId, windowStart, windowEnd);
+            var busyIntervals = await repository.GetBusyIntervalsAsync(specialistId, windowStart, windowEnd);
 
             // Iterate day by day through the 3-week (21-day) window.
             for (int dayOffset = 0; dayOffset < 21; dayOffset++)
@@ -206,7 +209,7 @@ namespace Server.Services
             if (!IsValidAppointmentTime(startTime, endTime, windowStart, windowEnd))
                 return false;
 
-            return !await _repository.HasOverlapAsync(
+            return !await repository.HasOverlapAsync(
                 specialistId,
                 startTime,
                 endTime);
