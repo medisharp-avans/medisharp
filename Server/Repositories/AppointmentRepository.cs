@@ -125,11 +125,19 @@ namespace Server.Repositories
         /// ("Geannuleerd" or "TeLaatGeannuleerd", which DEC-04 uses for the invoice, AC-DEC-04_3).
         /// When saving fails, the half-done changes are forgotten, so the context can be used again.
         /// </summary>
+        /// <exception cref="AppointmentNotChangeableException">Thrown when the appointment was changed by someone else after it was read.</exception>
         public override async Task SaveChangesAsync()
         {
             try
             {
                 await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException ex)
+            {
+                // The status changed after it was read, for example because someone else cancelled it at the same time.
+                _context.ChangeTracker.Clear();
+                throw new AppointmentNotChangeableException(
+                    "Deze afspraak is net door iemand anders gewijzigd. Vernieuw de pagina en probeer het opnieuw.", ex);
             }
             catch
             {

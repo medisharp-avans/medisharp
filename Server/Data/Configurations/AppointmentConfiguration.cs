@@ -38,8 +38,11 @@ namespace Server.Data.Configurations
                 .HasFilter("[Status] <> N'Geannuleerd' AND [Status] <> N'TeLaatGeannuleerd'");
 
             // A fixed length instead of nvarchar(max), because the filtered unique index above reads this column.
+            // Concurrency token: an update only succeeds while the status is still what was read, so two people
+            // cancelling the same appointment at the same time cannot both succeed (CR 2.6).
             builder.Property(a => a.Status)
                 .IsRequired()
+                .IsConcurrencyToken()
                 .HasMaxLength(30)
                 .HasConversion<string>();
         }
