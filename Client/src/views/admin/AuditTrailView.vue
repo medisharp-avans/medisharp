@@ -91,7 +91,7 @@ function roleLabel(role: string): string {
 </script>
 
 <template>
-  <ContentCard max-width="4xl">
+  <ContentCard max-width="7xl">
     <template #title>Audit trail</template>
     <template #description>
       Wie heeft wanneer welk gegeven ingezien, toegevoegd, gewijzigd of verwijderd. Regels kunnen
