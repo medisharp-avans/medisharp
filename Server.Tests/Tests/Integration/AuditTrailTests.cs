@@ -224,7 +224,7 @@ namespace Server.Tests.Tests.Integration
         public async Task Search_FindsPatientAndUserByNameOrEmail()
         {
             var appointment = await AddAppointmentAsync();
-            var patientUser = await DbContext.Patients.Where(p => p.Id == appointment.PatientId).Select(p => p.User).SingleAsync();
+            var patientUser = await DbContext.Patients.Where(p => p.Id == appointment.PatientId).Select(p => p.User!).SingleAsync();
             var repository = new AuditLogRepository(DbContext);
 
             var (byPatientName, _) = await repository.SearchAsync(new AuditLogQueryDTO { Patient = $" {patientUser.FirstName} {patientUser.LastName} " });

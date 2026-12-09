@@ -54,7 +54,6 @@ const describedBy = computed(
       :inputmode="props.inputmode"
       :autocomplete="props.autocomplete"
       :placeholder="props.placeholder"
-      :maxlength="props.maxlength"
       :required="props.required"
       :disabled="props.disabled"
       :aria-invalid="props.error ? 'true' : undefined"

@@ -14,33 +14,21 @@ namespace Server.Services
     /// </summary>
     /// <param name="repository">The repository used to retrieve planning data and specialist availability.</param>
     /// <param name="calculateService">The service used to calculate appointment durations.</param>
+    /// <param name="auditService">The service used to write audit log entries.</param>
     public class PlanningService(
         IPlanningRepository repository,
-        ICalculateService calculateService) : IPlanningService
+        ICalculateService calculateService,
+        IAuditService auditService) : IPlanningService
     {
         private static readonly TimeZoneInfo DutchTimeZone =
             TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam");
 
-        private readonly IPlanningRepository _repository;
-        private readonly ICalculateService _calculateService;
-        private readonly IAuditService _auditService;
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="PlanningService"/> class.
-        /// </summary>
-        public PlanningService(IPlanningRepository repository, ICalculateService calculateService, IAuditService auditService)
-        {
-            _repository = repository;
-            _calculateService = calculateService;
-            _auditService = auditService;
-        }
-
         /// <inheritdoc />
         public async Task<List<PlanningResponseDTO>> GetPatientsAsync()
         {
-            var patients = await _repository.GetAllPatientsAsync();
+            var patients = await repository.GetAllPatientsAsync();
             if (patients == null) throw new ArgumentNullException(nameof(patients));
-            await _auditService.LogViewAsync(nameof(Patient), details: $"Patiëntenlijst ({patients.Count} patiënten)");
+            await auditService.LogViewAsync(nameof(Patient), details: $"Patiëntenlijst ({patients.Count} patiënten)");
             return patients;
         }
 
@@ -86,7 +74,7 @@ namespace Server.Services
             // Specialism is optional: without it, only the preferred specialist is a candidate.
             if (dto.Specialism is { } specialism)
             {
-                var specialistsInSpecialism = await _repository.GetSpecialistsBySpecialism(specialism.ToString());
+                var specialistsInSpecialism = await repository.GetSpecialistsBySpecialism(specialism.ToString());
                 foreach (var specialist in specialistsInSpecialism)
                 {
                     if (specialist.SpecialistId.HasValue &&
