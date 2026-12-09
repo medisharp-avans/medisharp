@@ -15,9 +15,11 @@ namespace Server.Repositories
         // SQL Server: 2601 = unique index geschonden, 2627 = unique constraint geschonden
         private const int UniqueIndexViolation = 2601;
         private const int UniqueConstraintViolation = 2627;
+        private const int AgendaLockTimeoutMs = 10_000;
+        private const string SlotTakenMessage = "Dit tijdslot is niet meer beschikbaar.";
 
         /// <inheritdoc />
-        public async Task<Appointment> CreateAsync(CreateAppointmentDTO dto)
+        public Task<Appointment> CreateAsync(CreateAppointmentDTO dto)
         {
             var appointment = new Appointment
             {
@@ -29,13 +31,11 @@ namespace Server.Repositories
                 ReferralId = dto.ReferralId
             };
 
-            _context.Add(appointment);
-            await _context.SaveChangesAsync();
-            return appointment;
+            return SaveWithoutOverlapAsync(appointment, CancellationToken.None);
         }
 
         /// <inheritdoc />
-        public async Task<Appointment> CreateWithReferralAsync(
+        public Task<Appointment> CreateWithReferralAsync(
             CreateAppointmentDTO appointmentDto,
             CreateReferralRequestDTO referralDto)
         {
@@ -63,25 +63,13 @@ namespace Server.Repositories
                 Referral = referral
             };
 
-            _context.Appointments.Add(appointment);
-
-            try
-            {
-                await _context.SaveChangesAsync();
-            }
-            catch (DbUpdateException ex) when (IsUniqueViolation(ex))
-            {
-                throw new SlotUnavailableException("Dit tijdslot is niet meer beschikbaar.", ex);
-            }
-
-            return appointment;
+            return SaveWithoutOverlapAsync(appointment, CancellationToken.None);
         }
 
         /// <inheritdoc />
-        public async Task<Appointment> CreateForReferralAsync(Referral referral, SpecialistAppointmentDTO slot,
+        public Task<Appointment> CreateForReferralAsync(Referral referral, SpecialistAppointmentDTO slot,
             CancellationToken cancellationToken = default)
         {
-            var previousStatus = referral.Status;
             var appointment = new Appointment
             {
                 PatientId = referral.PatientId,
@@ -92,22 +80,81 @@ namespace Server.Repositories
                 Referral = referral
             };
             referral.Status = "Ingepland";
-            _context.Appointments.Add(appointment);
 
+            return SaveWithoutOverlapAsync(appointment, cancellationToken);
+        }
+
+        /// <summary>
+        /// Saves a new appointment only when it does not overlap another active appointment of the same specialist.
+        /// Every booking route (manual, automatic and from a referral) goes through here.
+        /// </summary>
+        /// <remarks>
+        /// The planner checks availability before this call, but two requests can both see the same free time.
+        /// A unique index only catches equal start times (09:00-10:00 and 09:30-10:30 would both pass), so the
+        /// specialist's agenda is locked for the length of the transaction and the overlap is checked again inside it.
+        /// </remarks>
+        /// <exception cref="SlotUnavailableException">Thrown when the time overlaps an existing appointment.</exception>
+        private async Task<Appointment> SaveWithoutOverlapAsync(Appointment appointment,
+            CancellationToken cancellationToken)
+        {
+            _context.Appointments.Add(appointment);
             try
             {
-                await _context.SaveChangesAsync(cancellationToken);
-            }
-            catch (DbUpdateException ex) when (IsUniqueViolation(ex))
-            {
-                // Undo the pending changes so the referral stays open and a retry starts clean.
-                _context.Entry(appointment).State = EntityState.Detached;
-                referral.Status = previousStatus;
-                _context.Entry(referral).State = EntityState.Unchanged;
-                throw new SlotUnavailableException("Dit tijdslot is niet meer beschikbaar.", ex);
-            }
+                await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+                await LockSpecialistAgendaAsync(appointment.SpecialistId, cancellationToken);
 
-            return appointment;
+                var overlaps = await _context.Appointments.AnyAsync(other =>
+                    other.SpecialistId == appointment.SpecialistId &&
+                    other.Status != AppointmentStatus.Geannuleerd &&
+                    other.StartTime < appointment.EndTime &&
+                    other.EndTime > appointment.StartTime, cancellationToken);
+                if (overlaps) throw new SlotUnavailableException(SlotTakenMessage);
+
+                await _context.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                return appointment;
+            }
+            catch (Exception exception)
+            {
+                // Nothing was stored: undo the pending changes so the referral keeps its old status
+                // and a retry with the same context starts clean.
+                DiscardPendingChanges();
+                if (exception is DbUpdateException update && IsUniqueViolation(update))
+                    throw new SlotUnavailableException(SlotTakenMessage, update);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Takes an exclusive SQL Server application lock on one specialist's agenda until the transaction ends,
+        /// so bookings for the same specialist are checked and saved one at a time.
+        /// </summary>
+        private Task LockSpecialistAgendaAsync(int specialistId, CancellationToken cancellationToken)
+        {
+            var resource = $"appointments:specialist:{specialistId}";
+            return _context.Database.ExecuteSqlInterpolatedAsync($"""
+                DECLARE @result int;
+                EXEC @result = sp_getapplock @Resource = {resource}, @LockMode = 'Exclusive',
+                    @LockOwner = 'Transaction', @LockTimeout = {AgendaLockTimeoutMs};
+                IF @result < 0 THROW 51000, 'Could not lock the specialist agenda.', 1;
+                """, cancellationToken);
+        }
+
+        private void DiscardPendingChanges()
+        {
+            foreach (var entry in _context.ChangeTracker.Entries()
+                         .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+                         .ToList())
+            {
+                if (entry.State == EntityState.Added)
+                {
+                    entry.State = EntityState.Detached;
+                    continue;
+                }
+
+                entry.CurrentValues.SetValues(entry.OriginalValues);
+                entry.State = EntityState.Unchanged;
+            }
         }
 
         private static bool IsUniqueViolation(DbUpdateException ex) =>

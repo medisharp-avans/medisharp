@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Server.Models;
 using Server.Models.DTO.Responses;
@@ -63,6 +64,57 @@ public class ReferralIntakeApiTests : DatabaseTestBase
         Assert.IsTrue(appointment.StartTime.TimeOfDay >= TimeSpan.FromHours(9));
         Assert.IsTrue(appointment.EndTime <= appointment.StartTime.Date.AddHours(17));
         Assert.AreEqual("Ingepland", reply.RootElement.GetProperty("status").GetString());
+    }
+
+    [TestMethod]
+    public async Task FailedPlanningAfterSavingStillConfirmsTheReferralOnce()
+    {
+        await using var api = await ReferralTestApi.StartAsync();
+        using var gp = api.CreateClient(UserRole.Huisarts);
+        var referralsBefore = await DbContext.Referrals.CountAsync();
+
+        // Another booking holds the KNO agendas, so saving the planned appointment fails after the referral is stored.
+        await using (await HoldSpecialistAgendasAsync(Specialism.KNO))
+        {
+            using var result = await gp.PostAsJsonAsync(CreateUrl, ReferralTestData.Valid());
+
+            Assert.AreEqual(HttpStatusCode.Created, result.StatusCode);
+            var reply = await result.Content.ReadFromJsonAsync<CreatedReferralDTO>();
+            Assert.AreEqual("Open", reply!.Status);
+        }
+
+        Assert.AreEqual(referralsBefore + 1, await DbContext.Referrals.CountAsync());
+        var stored = await DbContext.Referrals.AsNoTracking().SingleAsync(r => r.Patient.Bsn == ReferralTestData.Bsn);
+        Assert.AreEqual("Open", stored.Status);
+        Assert.IsFalse(await DbContext.Appointments.AnyAsync(a => a.ReferralId == stored.Id));
+    }
+
+    /// <summary>Holds the same application lock the appointment repository takes, until disposed.</summary>
+    private async Task<IAsyncDisposable> HoldSpecialistAgendasAsync(Specialism specialism)
+    {
+        var ids = await DbContext.Specialists.Where(s => s.Specialism == specialism).Select(s => s.Id).ToListAsync();
+        var connection = new SqlConnection(TestSettings.ConnectionString);
+        await connection.OpenAsync();
+        var transaction = (SqlTransaction)await connection.BeginTransactionAsync();
+        foreach (var id in ids)
+        {
+            await using var command = new SqlCommand(
+                "EXEC sp_getapplock @Resource = @resource, @LockMode = 'Exclusive', @LockOwner = 'Transaction'",
+                connection, transaction);
+            command.Parameters.AddWithValue("@resource", $"appointments:specialist:{id}");
+            await command.ExecuteNonQueryAsync();
+        }
+        return new HeldLock(connection, transaction);
+    }
+
+    private sealed class HeldLock(SqlConnection connection, SqlTransaction transaction) : IAsyncDisposable
+    {
+        public async ValueTask DisposeAsync()
+        {
+            await transaction.RollbackAsync();
+            await transaction.DisposeAsync();
+            await connection.DisposeAsync();
+        }
     }
 
     [TestMethod]
