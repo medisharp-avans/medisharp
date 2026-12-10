@@ -37,6 +37,7 @@ public class ReferralTestApi(WebApplication app) : IAsyncDisposable
             ["JWT:Issuer"] = Issuer,
             ["JWT:Audience"] = Audience,
             ["JWT:Token"] = SigningKey,
+            ["PasswordReset:ClientUrl"] = TestSettings.ClientUrl,
             ["Attachments:StoragePath"] = attachmentPath,
             ["RateLimit:Enabled"] = "false"
         });
