@@ -12,8 +12,7 @@ namespace Server.Services;
 
 /// <summary>Validates referrals, stages attachments, plans the first appointment and loads data for the referral form.</summary>
 public class ReferralIntakeService(IReferralRepository repository, ITreatmentCodeRepository treatments,
-    IAppointmentService appointments, IConfiguration configuration, ILogger<ReferralIntakeService> logger)
-    : IReferralIntakeService
+    IAppointmentService appointments, IConfiguration configuration) : IReferralIntakeService
 {
     private const long PerFileLimit = 10 * 1024 * 1024;
     private const long TotalLimit = 25 * 1024 * 1024;
@@ -103,9 +102,9 @@ public class ReferralIntakeService(IReferralRepository repository, ITreatmentCod
             await repository.AddIntakeAsync(patient, referral, cancellationToken);
             committed = true;
 
-            // AFS-06: the system plans the appointment itself. Without a free slot the referral stays open.
+            // AFS-03: the system plans the appointment itself. Without a free slot the referral stays open.
             // The GP only gets the status back, not when the hospital appointment is (data minimisation).
-            await TryScheduleAsync(referral, cancellationToken);
+            await appointments.ScheduleReferralAsync(referral, cancellationToken);
             return new CreateReferralResult
             {
                 Referral = new CreatedReferralDTO(referral.Id, referral.Status,
@@ -143,21 +142,6 @@ public class ReferralIntakeService(IReferralRepository repository, ITreatmentCod
     /// <inheritdoc />
     public Task<IReadOnlyList<TreatmentCodeDTO>> GetTreatmentsAsync(string specialism,
         CancellationToken cancellationToken) => treatments.GetBySpecialismAsync(specialism.Trim(), cancellationToken);
-
-    // The referral is already saved here. If planning fails unexpectedly, the GP must still see that it was saved,
-    // otherwise they would send it again and create a duplicate. The referral then stays open for manual planning.
-    private async Task TryScheduleAsync(Referral referral, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await appointments.ScheduleReferralAsync(referral, cancellationToken);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            logger.LogError(exception, "Automatic planning failed for referral {ReferralId}; it stays open.",
-                referral.Id);
-        }
-    }
 
     private static string? Optional(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 

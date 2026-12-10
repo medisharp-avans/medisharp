@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Server.Models;
 using Server.Models.Enums;
@@ -18,8 +17,7 @@ public class ReferralIntakeServiceTests
     private readonly Mock<ITreatmentCodeRepository> _treatments = new(MockBehavior.Strict);
     private readonly Mock<IAppointmentService> _appointments = new();
     private ReferralIntakeService Service =>
-        new(_repository.Object, _treatments.Object, _appointments.Object, new ConfigurationBuilder().Build(),
-            NullLogger<ReferralIntakeService>.Instance);
+        new(_repository.Object, _treatments.Object, _appointments.Object, new ConfigurationBuilder().Build());
 
     [TestMethod]
     public async Task ValidReferralUsesAuthenticatedOwnerAndNormalizedPatientDetails()
@@ -109,23 +107,6 @@ public class ReferralIntakeServiceTests
         var result = await Service.CreateAsync(ReferralTestData.Valid(), 2);
 
         Assert.AreEqual("Open", result.Referral!.Status);
-    }
-
-    [TestMethod]
-    public async Task UnexpectedPlanningErrorStillReportsTheSavedReferral()
-    {
-        // The referral is stored before planning starts; reporting a failure here would make the GP send it again.
-        SetupValidSave();
-        _appointments.Setup(service => service.ScheduleReferralAsync(It.IsAny<Referral>(), CancellationToken.None))
-            .ThrowsAsync(new InvalidOperationException("Database unavailable"));
-
-        var result = await Service.CreateAsync(ReferralTestData.Valid(), 2);
-
-        Assert.IsNotNull(result.Referral);
-        Assert.AreEqual("Open", result.Referral.Status);
-        Assert.AreEqual(0, result.Errors.Count);
-        _repository.Verify(repo => repo.AddIntakeAsync(It.IsAny<Patient>(), It.IsAny<Referral>(),
-            CancellationToken.None), Times.Once);
     }
 
     [TestMethod]

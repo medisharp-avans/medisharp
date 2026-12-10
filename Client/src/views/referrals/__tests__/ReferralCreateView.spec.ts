@@ -239,11 +239,11 @@ it('meldt dat de afspraak automatisch is ingepland, zonder datum of tijd', async
   await wrapper.get('form').trigger('submit')
   await flushPromises()
   expect(wrapper.text()).toContain('de afspraak is automatisch ingepland')
-  expect(wrapper.text()).not.toContain('nog niet automatisch worden ingepland')
+  expect(wrapper.text()).not.toContain('geen vrij tijdslot')
   wrapper.unmount()
 })
 
-it('meldt dat de verwijzing open blijft als er (nog) niet gepland kon worden', async () => {
+it('meldt dat de verwijzing open blijft als er geen tijdslot vrij was', async () => {
   const { wrapper, post } = await setup()
   post.mockResolvedValue(
     new Response(JSON.stringify({ id: 4, status: 'Open', createdAtUtc: '2026-12-09T19:47:07Z' }), {
@@ -253,7 +253,7 @@ it('meldt dat de verwijzing open blijft als er (nog) niet gepland kon worden', a
   await wrapper.get('form').trigger('submit')
   await flushPromises()
   expect(wrapper.text()).toContain('opgeslagen met status Open')
-  expect(wrapper.text()).toContain('nog niet automatisch worden ingepland')
+  expect(wrapper.text()).toContain('nog geen vrij tijdslot')
   wrapper.unmount()
 })
 

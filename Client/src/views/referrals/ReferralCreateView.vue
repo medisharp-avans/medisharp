@@ -348,8 +348,7 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
       <div v-else>
         <p class="font-medium">De verwijzing is opgeslagen met status Open.</p>
         <p class="mt-1">
-          De afspraak kon nog niet automatisch worden ingepland. De verwijzing blijft open staan,
-          zodat het ziekenhuis hem kan inplannen.
+          Er was nog geen vrij tijdslot bij een specialist. De verwijzing blijft open staan.
         </p>
       </div>
     </div>
