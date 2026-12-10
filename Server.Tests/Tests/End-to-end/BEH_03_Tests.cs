@@ -1,6 +1,8 @@
+using Microsoft.EntityFrameworkCore;
 using OpenQA.Selenium;
 using Server.Tests.PageModels;
 using Server.Tests.TestDb;
+using Server.Tests.TestDb.DataInitializers;
 using Server.Tests.Utils;
 
 namespace Server.Tests.Tests.EndToEnd
@@ -17,6 +19,8 @@ namespace Server.Tests.Tests.EndToEnd
             "Uw account is geblokkeerd na 5 mislukte inlogpogingen. Stel een nieuw wachtwoord in om de blokkade op te heffen.";
 
         private LoginPage _login = null!;
+
+        protected override Func<DbContext, Task> GetTestDataInitializer() => new BaseTestDataInitializer().SeedAsync;
 
         [TestInitialize]
         public void OpenLoginPage() => _login = new LoginPage(Driver).Open();
