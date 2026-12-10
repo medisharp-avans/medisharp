@@ -37,6 +37,9 @@ namespace Server.Services
         private const int OverviewDaysAhead = 90;
         private const int MaxOverviewDays = 366;
 
+        /// <summary>Message for an appointment that does not exist or that the user may not see.</summary>
+        private const string AppointmentNotFound = "De afspraak bestaat niet.";
+
         /// <summary>The current time in Dutch local time, the same time zone as the appointment times.</summary>
         private DateTime DutchNow =>
             TimeZoneInfo.ConvertTimeFromUtc(_timeProvider.GetUtcNow().UtcDateTime, DutchTimeZone);
@@ -76,10 +79,10 @@ namespace Server.Services
             EnsureRoleMayManageAppointments(role, "U mag geen afspraken annuleren.");
 
             var appointment = await repository.GetForChangeAsync(appointmentId)
-                ?? throw new KeyNotFoundException("De afspraak bestaat niet.");
+                ?? throw new KeyNotFoundException(AppointmentNotFound);
 
             // Ownership is checked before the state, so a patient cannot find out anything about someone else's appointment.
-            await EnsureUserOwnsAppointmentAsync(appointment, userId, role, "U mag deze afspraak niet annuleren.");
+            await EnsureUserOwnsAppointmentAsync(appointment, userId, role);
 
             var now = DutchNow;
             EnsureAppointmentCanBeChanged(appointment, now, "geannuleerd");
@@ -126,8 +129,12 @@ namespace Server.Services
             };
         }
 
-        /// <summary>A patient and a specialist may only change their own appointments; a hospital employee every appointment.</summary>
-        private async Task EnsureUserOwnsAppointmentAsync(Appointment appointment, int userId, UserRole role, string message)
+        /// <summary>
+        /// A patient and a specialist may only change their own appointments; a hospital employee every appointment.
+        /// Someone else's appointment gives the same error as an id that does not exist (404 instead of 403),
+        /// so nobody can find out which appointment ids exist by trying them (CR 2.5 / 6.1).
+        /// </summary>
+        private async Task EnsureUserOwnsAppointmentAsync(Appointment appointment, int userId, UserRole role)
         {
             var isOwner = role switch
             {
@@ -137,7 +144,7 @@ namespace Server.Services
             };
 
             if (!isOwner)
-                throw new UnauthorizedAccessException(message);
+                throw new KeyNotFoundException(AppointmentNotFound);
         }
 
         /// <summary>Only planned appointments that have not started yet can be cancelled or rescheduled.</summary>
