@@ -26,7 +26,8 @@ namespace Server.Repositories
                 EndTime = dto.EndTime,
                 SpecialistId = dto.SpecialistId,
                 Status = AppointmentStatus.Ingepland,
-                ReferralId = dto.ReferralId
+                ReferralId = dto.ReferralId,
+                IsAutoScheduled = dto.IsAutoScheduled
             };
 
             _context.Add(appointment);
@@ -60,7 +61,8 @@ namespace Server.Repositories
                 StartTime = appointmentDto.StartTime,
                 EndTime = appointmentDto.EndTime,
                 Status = AppointmentStatus.Ingepland,
-                Referral = referral
+                Referral = referral,
+                IsAutoScheduled = appointmentDto.IsAutoScheduled
             };
 
             _context.Appointments.Add(appointment);
@@ -89,7 +91,8 @@ namespace Server.Repositories
                 StartTime = slot.StartTime,
                 EndTime = slot.EndTime,
                 Status = AppointmentStatus.Ingepland,
-                Referral = referral
+                Referral = referral,
+                IsAutoScheduled = true
             };
             referral.Status = "Ingepland";
             _context.Appointments.Add(appointment);

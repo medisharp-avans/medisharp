@@ -82,13 +82,11 @@ namespace Server.Tests.Tests.Integration
         {
             var result = await _sut.CreateWithReferralAsync(AppointmentDto(), ReferralDto());
 
-            var rows = await TestDatabase.QueryAsync(
-                "SELECT SpecialistId, StartTime, EndTime FROM Appointments WHERE Id = @id",
-                new SqlParameter("@id", result.Id));
-
-            Assert.AreEqual(1, rows.Rows[0]["SpecialistId"]);
-            Assert.AreEqual(Start, rows.Rows[0]["StartTime"]);
-            Assert.AreEqual(End, rows.Rows[0]["EndTime"]);
+            var stored = await DbContext.Appointments.AsNoTracking().SingleAsync(a => a.Id == result.Id);
+            Assert.AreEqual(1, stored.SpecialistId);
+            Assert.AreEqual(Start, stored.StartTime);
+            Assert.AreEqual(End, stored.EndTime);
+            Assert.IsFalse(stored.IsAutoScheduled);
         }
 
         [TestMethod]

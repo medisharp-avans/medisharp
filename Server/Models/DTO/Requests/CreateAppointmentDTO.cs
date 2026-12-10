@@ -18,5 +18,7 @@ namespace Server.Models.DTO.Requests
 
         [Required]
         public DateTime EndTime { get; set; }
+
+        internal bool IsAutoScheduled { get; set; }
     }
 }

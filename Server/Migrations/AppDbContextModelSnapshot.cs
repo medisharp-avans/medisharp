@@ -52,6 +52,12 @@ namespace Server.Migrations
                     b.Property<DateTime>("EndTime")
                         .HasColumnType("datetime2");
 
+                    b.Property<bool>("IsAutoScheduled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_auto_scheduled");
+
                     b.Property<int>("PatientId")
                         .HasColumnType("int");
 

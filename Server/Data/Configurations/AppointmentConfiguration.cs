@@ -28,6 +28,7 @@ namespace Server.Data.Configurations
             builder.Property(a => a.StartTime).IsRequired();
             builder.Property(a => a.EndTime).IsRequired();
             builder.Property(a => a.Status).IsRequired().HasConversion<string>();
+            builder.Property(a => a.IsAutoScheduled).HasColumnName("is_auto_scheduled").HasDefaultValue(false);
 
             builder.ToTable(t => t.HasCheckConstraint(
                 "CK_Appointments_EndTime", "[EndTime] > [StartTime]"));

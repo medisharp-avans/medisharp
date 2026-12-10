@@ -38,7 +38,8 @@ namespace Server.Services
                     PatientId = dto.PatientId,
                     SpecialistId = newDto.SpecialistId,
                     StartTime = newDto.StartTime,
-                    EndTime = newDto.EndTime
+                    EndTime = newDto.EndTime,
+                    IsAutoScheduled = true
                 },
                 new CreateReferralRequestDTO
                 {
