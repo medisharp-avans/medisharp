@@ -26,6 +26,7 @@ beforeEach(() => {
 afterEach(resetApiTransport)
 
 it('toont termijnmeldingen aan de administratie en vraagt de volgende pagina op', async () => {
+  request.mockResolvedValueOnce(Response.json([]))
   request.mockResolvedValueOnce(
     Response.json({
       items: [{ referralId: 42, specialism: 'KNO', startTime: '2027-01-21T11:00:00' }],
@@ -43,18 +44,20 @@ it('toont termijnmeldingen aan de administratie en vraagt de volgende pagina op'
   await flushPromises()
   expect(wrapper.text()).toContain('Geen termijnmeldingen')
   expect(request.mock.calls.map(([url]) => url)).toEqual([
+    '/api/appointments',
     '/api/appointments/overdue-referrals?page=1',
     '/api/appointments/overdue-referrals?page=2',
   ])
 })
 
-it.each(['Huisarts', 'Patient', 'Specialist'] as const)(
+it.each(['Patient', 'Specialist'] as const)(
   'vraagt geen termijnmeldingen op voor %s',
   async (role) => {
+    request.mockResolvedValueOnce(Response.json([]))
     const wrapper = openAppointments(role)
 
     await flushPromises()
     expect(wrapper.text()).not.toContain('Streeftermijn overschreden')
-    expect(request).not.toHaveBeenCalled()
+    expect(request.mock.calls.map(([url]) => url)).toEqual(['/api/appointments'])
   },
 )

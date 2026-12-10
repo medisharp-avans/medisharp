@@ -5,7 +5,8 @@ name: Docker build
 # (development = test, main = staging, master = production).
 on:
   pull_request:
-    branches: [main, master]
+    branches: [development, main, master]
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -17,6 +18,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     strategy:
       matrix:

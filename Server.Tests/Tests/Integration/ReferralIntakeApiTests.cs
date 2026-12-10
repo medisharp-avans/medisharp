@@ -63,6 +63,13 @@ public class ReferralIntakeApiTests : DatabaseTestBase
         Assert.IsTrue(appointment.StartTime.TimeOfDay >= TimeSpan.FromHours(9));
         Assert.IsTrue(appointment.EndTime <= appointment.StartTime.Date.AddHours(17));
         Assert.AreEqual("Ingepland", reply.RootElement.GetProperty("status").GetString());
+
+        using var administration = api.CreateClient(UserRole.Ziekenhuismedewerker);
+        var overview = await administration.GetFromJsonAsync<AppointmentOverviewItemDTO[]>("/api/appointments");
+        var row = overview!.Single(a => a.Id == appointment.Id);
+        Assert.AreEqual($"{request.PatientFirstName} {request.PatientNamePrefix} {request.PatientLastName}", row.PatientName);
+        Assert.IsTrue(row.CanCancel);
+        Assert.IsTrue(row.CanReschedule);
     }
 
     [TestMethod]
