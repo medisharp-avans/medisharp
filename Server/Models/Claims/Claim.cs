@@ -14,7 +14,7 @@ namespace Server.Models.Claims
         public int? BatchId { get; set; }
         public ClaimBatch? Batch { get; set; }
 
-        /// <summary>The hospital employee who reviewed the claim, once reviewed.</summary>
+        /// <summary>The administration employee who reviewed the claim, once reviewed.</summary>
         public int? ReviewedById { get; set; }
         public AdministrationEmployee? ReviewedBy { get; set; }
 

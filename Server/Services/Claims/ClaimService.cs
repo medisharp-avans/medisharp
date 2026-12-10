@@ -42,7 +42,7 @@ namespace Server.Services.Claims
             if (ids.Count > ClaimSubmissionRules.MaxClaimsPerBatch)
                 throw new ArgumentException(ClaimSubmissionRules.TooManyClaimsMessage(ids.Count), nameof(claimIds));
 
-            var employee = await _repository.GetHospitalEmployeeByUserIdAsync(sentByUserId)
+            var employee = await _repository.GetAdministrationEmployeeByUserIdAsync(sentByUserId)
                 ?? throw new InvalidOperationException("Alleen een medewerker van de administratie kan declaraties indienen.");
 
             var claims = await _repository.GetForSubmissionAsync(ids);

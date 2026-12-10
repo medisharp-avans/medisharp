@@ -32,10 +32,10 @@ namespace Server.Repositories.InterFaces.Claims
         /// <param name="claimIds">The selected claims.</param>
         Task<List<Claim>> GetForSubmissionAsync(IReadOnlyCollection<int> claimIds);
 
-        /// <summary>Finds the hospital employee that belongs to a user account.</summary>
+        /// <summary>Finds the administration employee that belongs to a user account.</summary>
         /// <param name="userId">The id of the user (User.Id), not of the employee.</param>
-        /// <returns>The employee, or null when the user is not a hospital employee.</returns>
-        Task<AdministrationEmployee?> GetHospitalEmployeeByUserIdAsync(int userId);
+        /// <returns>The employee, or null when the user is not an administration employee.</returns>
+        Task<AdministrationEmployee?> GetAdministrationEmployeeByUserIdAsync(int userId);
 
         /// <summary>Adds a new claim batch to the context. Call SaveChangesAsync to store it.</summary>
         Task AddBatchAsync(ClaimBatch batch);

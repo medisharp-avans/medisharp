@@ -48,8 +48,8 @@ namespace Server.Repositories.Claims
                 .ToListAsync();
 
         /// <inheritdoc />
-        public Task<AdministrationEmployee?> GetHospitalEmployeeByUserIdAsync(int userId) =>
-            _context.HospitalEmployees.SingleOrDefaultAsync(e => e.UserId == userId);
+        public Task<AdministrationEmployee?> GetAdministrationEmployeeByUserIdAsync(int userId) =>
+            _context.AdministrationEmployee.SingleOrDefaultAsync(e => e.UserId == userId);
 
         /// <inheritdoc />
         public Task<List<ClaimLine>> GetLinesAwaitingInsurerAsync() =>

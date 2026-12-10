@@ -27,7 +27,7 @@ namespace Server.Tests.TestDb
             context.Set<User>().AddRange(janUser, emmaUser, pietUser, gpUser, specialistUser, staffUser);
             await context.SaveChangesAsync();
 
-            // General practitioner, specialist and hospital employee
+            // General practitioner, specialist and administration employee
             var gp = new GeneralPractitioner { UserId = gpUser.Id };
             var specialist = new Specialist { UserId = specialistUser.Id, Specialism = Specialism.Cardiologie };
             var staff = new AdministrationEmployee { UserId = staffUser.Id };

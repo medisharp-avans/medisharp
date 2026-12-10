@@ -16,7 +16,7 @@ namespace Server.Data
         public DbSet<Patient> Patients { get; set; }
         public DbSet<Specialist> Specialists { get; set; }
         public DbSet<GeneralPractitioner> GeneralPractitioners { get; set; }
-        public DbSet<AdministrationEmployee> HospitalEmployees { get; set; }
+        public DbSet<AdministrationEmployee> AdministrationEmployee { get; set; }
         public DbSet<TreatmentCode> TreatmentCodes { get; set; }
 
         // AFS: appointments, planning and calendar sync

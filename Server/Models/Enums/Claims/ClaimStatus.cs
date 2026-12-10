@@ -3,7 +3,7 @@
     /// <summary>Lifecycle status of a claim (lookup table claim_statuses).</summary>
     public enum ClaimStatus
     {
-        /// <summary>Created, waiting for a hospital employee to review it.</summary>
+        /// <summary>Created, waiting for an administration employee to review it.</summary>
         ToReview,
 
         /// <summary>Reviewed and ready to be sent in the next batch.</summary>

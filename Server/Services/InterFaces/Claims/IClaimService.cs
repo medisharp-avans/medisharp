@@ -28,7 +28,7 @@ namespace Server.Services.InterFaces.Claims
         /// of its treatment code. The whole batch is refused, and nothing changes, when one of the claims cannot be sent.
         /// </summary>
         /// <param name="claimIds">The selected claims.</param>
-        /// <param name="sentByUserId">The logged-in hospital employee (User.Id) who sends the batch.</param>
+        /// <param name="sentByUserId">The logged-in administration employee (User.Id) who sends the batch.</param>
         /// <returns>The new batch and exactly what was sent to the insurer.</returns>
         /// <exception cref="ArgumentException">No claims were selected.</exception>
         /// <exception cref="KeyNotFoundException">A selected claim does not exist.</exception>

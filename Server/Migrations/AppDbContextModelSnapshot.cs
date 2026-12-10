@@ -136,9 +136,9 @@ namespace Server.Migrations
 
                     b.HasIndex("UserId")
                         .IsUnique()
-                        .HasDatabaseName("UX_hospital_employees_user_id");
+                        .HasDatabaseName("UX_administration_employees_user_id");
 
-                    b.ToTable("hospital_employees", (string)null);
+                    b.ToTable("administration_employees", (string)null);
                 });
 
             modelBuilder.Entity("Server.Models.Claims.Claim", b =>
@@ -1873,7 +1873,7 @@ namespace Server.Migrations
             modelBuilder.Entity("Server.Models.Claims.AdministrationEmployee", b =>
                 {
                     b.HasOne("Server.Models.User", "User")
-                        .WithOne("HospitalEmployeeDetails")
+                        .WithOne("AdministrationEmployeeDetails")
                         .HasForeignKey("Server.Models.Claims.AdministrationEmployee", "UserId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
@@ -2128,7 +2128,7 @@ namespace Server.Migrations
                 {
                     b.Navigation("GeneralPractitionerDetails");
 
-                    b.Navigation("HospitalEmployeeDetails");
+                    b.Navigation("AdministrationEmployeeDetails");
 
                     b.Navigation("PatientDetails");
 

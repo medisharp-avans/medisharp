@@ -1,6 +1,6 @@
 ﻿namespace Server.Models.Claims
 {
-    /// <summary>A hospital staff member with a user account (table hospital_employees). Reviews claims and sends claim batches.</summary>
+    /// <summary>An administration employee of the hospital with a user account (table hospital_employees). Reviews claims and sends claim batches.</summary>
     public class AdministrationEmployee
     {
         public int Id { get; set; }

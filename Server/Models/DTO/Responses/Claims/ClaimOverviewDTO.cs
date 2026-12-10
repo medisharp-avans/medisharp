@@ -20,7 +20,7 @@ namespace Server.Models.DTO.Responses.Claims
         public int LineCount { get; init; }
         public decimal TotalAmount { get; init; }
 
-        /// <summary>Full name of the hospital employee who reviewed the claim; null while it is not reviewed.</summary>
+        /// <summary>Full name of the administration employee who reviewed the claim; null while it is not reviewed.</summary>
         public string? ReviewedByName { get; init; }
 
         public DateTime CreatedAt { get; init; }

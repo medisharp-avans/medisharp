@@ -12,7 +12,7 @@ namespace Server.Data;
 /// before creating a fresh set. The same data is removed on graceful shutdown.
 ///
 /// Seeded data (all fictitious):
-///  - 1 GP (huisarts), 2 specialists (Cardiologie, Dermatologie), 2 patients, 1 hospital employee
+///  - 1 GP (huisarts), 2 specialists (Cardiologie, Dermatologie), 2 patients, 1 administration employee
 ///    (Ziekenhuismedewerker) and 1 administration employee (Administratiemedewerker) who reviews claims
 ///  - 3 treatment codes (DEV-CONSULT, DEV-FOLLOWUP, DEV-CHECK)
 ///  - 2 referrals: #1 already planned (Ingepland, with an appointment), #2 still Open (to plan)
@@ -107,9 +107,9 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             await db.SaveChangesAsync(cancellationToken);
         }
 
-        if (!await db.HospitalEmployees.AnyAsync(e => e.UserId == user.Id, cancellationToken))
+        if (!await db.AdministrationEmployee.AnyAsync(e => e.UserId == user.Id, cancellationToken))
         {
-            db.HospitalEmployees.Add(new AdministrationEmployee { UserId = user.Id });
+            db.AdministrationEmployee.Add(new AdministrationEmployee { UserId = user.Id });
             await db.SaveChangesAsync(cancellationToken);
         }
     }
@@ -136,9 +136,9 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         db.GeneralPractitioners.Add(gp);
         db.Specialists.AddRange(specialist1, specialist2);
 
-        // ----- Hospital employee who reviews claims -----
+        // ----- Administration employee who reviews claims -----
         var staff = new AdministrationEmployee { UserId = administrationUser.Id };
-        db.HospitalEmployees.Add(staff);
+        db.AdministrationEmployee.Add(staff);
         await db.SaveChangesAsync(cancellationToken);
 
         // ----- Patients -----
@@ -310,14 +310,14 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             .Where(g => seededGpIds.Contains(g.Id))
             .ToListAsync(cancellationToken);
 
-        var hospitalEmployees = await db.HospitalEmployees
+        var administrationEmployees = await db.AdministrationEmployee
             .Where(h => seededUserIds.Contains(h.UserId))
             .ToListAsync(cancellationToken);
 
         // Batches that a seeded administration employee submitted in the UI, otherwise the employee cannot be deleted.
-        var hospitalEmployeeIds = hospitalEmployees.Select(h => h.Id).ToList();
+        var administrationEmployeeIds = administrationEmployees.Select(h => h.Id).ToList();
         var claimBatches = await db.ClaimBatches
-            .Where(b => hospitalEmployeeIds.Contains(b.SentById))
+            .Where(b => administrationEmployeeIds.Contains(b.SentById))
             .ToListAsync(cancellationToken);
 
         var users = await db.Users
@@ -337,7 +337,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         db.Patients.RemoveRange(patients);
         db.Specialists.RemoveRange(specialists);
         db.GeneralPractitioners.RemoveRange(generalPractitioners);
-        db.HospitalEmployees.RemoveRange(hospitalEmployees);
+        db.AdministrationEmployee.RemoveRange(administrationEmployees);
         db.Users.RemoveRange(users);
         db.TreatmentCodes.RemoveRange(treatmentCodes);
 
@@ -346,7 +346,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         // Reset identity counters only for tables that are now completely empty,
         // so the seed gets the same ids every run and non-seed records are never affected.
         foreach (var table in new[]
-                 { "claim_lines", "claims", "claim_batches", "hospital_employees", "Users", "Patients", "Specialists", "GeneralPractitioners", "Referrals", "Appointments" })
+                 { "claim_lines", "claims", "claim_batches", "administration_employees", "Users", "Patients", "Specialists", "GeneralPractitioners", "Referrals", "Appointments" })
         {
             await ResetIdentityIfUnusedAsync(db, table, cancellationToken);
         }
