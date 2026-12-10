@@ -2,6 +2,7 @@ name: CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 
 # The workflow only reads the code; it never needs to write to the repository.
 permissions:
@@ -14,6 +15,7 @@ concurrency:
 
 jobs:
   client:
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -126,6 +128,7 @@ jobs:
           if-no-files-found: ignore
 
   server:
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     env:
       # Read by Server.Tests (TestSettings), overrides the LocalDB connection in appsettings.test.json.
