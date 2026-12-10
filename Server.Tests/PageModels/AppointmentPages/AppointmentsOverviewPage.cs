@@ -77,9 +77,59 @@ namespace Server.Tests.PageModels.AppointmentPages
             Wait($"Afspraak {id} kreeg niet de status '{expected}'.")
                 .Until(_ => Exists(Status(id)) && Driver.FindElement(Status(id)).Text.Trim() == expected);
 
-        private bool IsDialogOpen() =>
+        // =========================================================
+        // Verzetten (AFS-04b)
+        // =========================================================
+
+        private static readonly By RescheduleConfirm = TestId("reschedule-dialog-confirm");
+        private static readonly By RescheduleError = TestId("reschedule-dialog-error");
+        private static readonly By SlotSelect = By.Id("reschedule-slot");
+        private static By RescheduleButton(int id) => TestId($"appointment-reschedule-{id}");
+
+        /// <summary>True when the appointment has a "Verzetten" button.</summary>
+        public bool HasRescheduleButton(int id) => Exists(RescheduleButton(id));
+
+        /// <summary>Clicks "Verzetten" in the row and waits until the free slots are loaded.</summary>
+        public AppointmentsOverviewPage StartReschedule(int id)
+        {
+            Click(RescheduleButton(id), $"Verzetten bij afspraak {id}");
+            Wait("De vrije tijdsloten werden niet geladen.")
+                .Until(d => d.FindElements(SlotSelect).Count > 0
+                            || d.FindElements(TestId("reschedule-dialog-no-slots")).Count > 0
+                            || d.FindElements(RescheduleError).Count > 0);
+            return this;
+        }
+
+        /// <summary>The start times (ISO, Dutch time) of the free slots in the list.</summary>
+        public List<DateTime> OfferedSlotStarts() =>
+            Driver.FindElements(By.CssSelector("#reschedule-slot option"))
+                .Select(o => o.GetDomAttribute("value"))
+                .Where(v => !string.IsNullOrEmpty(v))
+                .Select(v => DateTime.Parse(v!))
+                .ToList();
+
+        /// <summary>Chooses the slot that starts at this time.</summary>
+        public AppointmentsOverviewPage ChooseSlot(DateTime start)
+        {
+            Select(SlotSelect, start.ToString("yyyy-MM-ddTHH:mm:ss"), "Nieuw tijdslot");
+            return this;
+        }
+
+        /// <summary>Confirms the reschedule and waits until the dialog is closed or shows an error.</summary>
+        public AppointmentsOverviewPage ConfirmReschedule()
+        {
+            Click(RescheduleConfirm, "Bevestigen in het verzetvenster");
+            Wait("Het verzetvenster sloot niet en toonde geen fout.")
+                .Until(d => !IsDialogOpen("reschedule-dialog") || d.FindElements(RescheduleError).Count > 0);
+            return this;
+        }
+
+        /// <summary>The error in the reschedule dialog.</summary>
+        public string RescheduleErrorText => Driver.WaitForElement(RescheduleError).Text.Trim();
+
+        private bool IsDialogOpen(string testId = "cancel-dialog") =>
             ((IJavaScriptExecutor)Driver).ExecuteScript(
-                "const d = document.querySelector(\"[data-testid='cancel-dialog']\"); return !!d && d.open;") is true;
+                $"const d = document.querySelector(\"[data-testid='{testId}']\"); return !!d && d.open;") is true;
 
         private WebDriverWait Wait(string message) => new(Driver, TestSettings.Timeout) { Message = message };
     }

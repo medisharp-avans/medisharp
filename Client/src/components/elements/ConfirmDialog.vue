@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, ref, useId, watch } from 'vue'
+import BaseButton from '@/components/elements/BaseButton.vue'
 
 /**
  * Bevestigingsvenster op basis van het native <dialog>-element: de browser regelt de focus,
@@ -64,30 +65,23 @@ function onCancel(event?: Event) {
     </div>
 
     <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-      <button
-        type="button"
+      <BaseButton
+        variant="secondary"
         :data-testid="`${testid}-cancel`"
         :disabled="loading"
-        class="inline-flex min-h-11 items-center justify-center rounded-md border border-gray-400 bg-white px-4 py-2 text-sm font-medium text-gray-900 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
         @click="onCancel()"
       >
         {{ cancelLabel }}
-      </button>
-      <button
-        type="button"
+      </BaseButton>
+      <BaseButton
+        :variant="danger ? 'danger' : 'primary'"
         :data-testid="`${testid}-confirm`"
         :disabled="loading"
         :aria-busy="loading"
-        class="inline-flex min-h-11 items-center justify-center rounded-md px-4 py-2 text-sm font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:bg-slate-400 disabled:text-slate-950"
-        :class="
-          danger
-            ? 'bg-red-700 hover:bg-red-800 focus-visible:outline-red-700'
-            : 'bg-blue-700 hover:bg-blue-800 focus-visible:outline-blue-700'
-        "
         @click="emit('confirm')"
       >
         {{ loading ? 'Bezig...' : confirmLabel }}
-      </button>
+      </BaseButton>
     </div>
   </dialog>
 </template>

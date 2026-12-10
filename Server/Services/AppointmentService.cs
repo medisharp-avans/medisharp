@@ -10,7 +10,8 @@ using Server.Services.InterFaces;
 namespace Server.Services
 {
     /// <summary>
-    /// Provides business logic for creating appointments and retrieving specialist information.
+    /// Business logic for appointments: planning them automatically or manually (AFS-03, AFS-07),
+    /// the appointments overview, cancelling (AFS-04a) and rescheduling (AFS-04b).
     /// </summary>
     /// <param name="repository">The repository used to create appointments and referrals.</param>
     /// <param name="planningService">The service responsible for finding an available specialist and time slot.</param>
@@ -31,6 +32,12 @@ namespace Server.Services
 
         /// <summary>A patient who cancels less than this before the start pays the costs (interview 2, 14:45).</summary>
         private static readonly TimeSpan FreeCancellationPeriod = TimeSpan.FromHours(24);
+
+        /// <summary>Roles that work with appointments: patients, specialists and hospital employees (not GPs or system administrators).</summary>
+        private static readonly UserRole[] AppointmentRoles = [UserRole.Patient, UserRole.Specialist, UserRole.Ziekenhuismedewerker];
+
+        /// <summary>Roles that may reschedule; patients may not (AFS-06, TC-AFS-06_3_3).</summary>
+        private static readonly UserRole[] RescheduleRoles = [UserRole.Specialist, UserRole.Ziekenhuismedewerker];
 
         /// <summary>Default period of the overview: from 30 days ago until 90 days from today.</summary>
         private const int OverviewDaysBack = 30;
@@ -76,7 +83,7 @@ namespace Server.Services
         /// <inheritdoc />
         public async Task<CancelAppointmentResultDTO> CancelAppointmentAsync(int appointmentId, int userId, UserRole role, bool confirmLateCancellation)
         {
-            EnsureRoleMayManageAppointments(role, "U mag geen afspraken annuleren.");
+            EnsureRoleIsAllowed(role, AppointmentRoles, "annuleren");
 
             var appointment = await repository.GetForChangeAsync(appointmentId)
                 ?? throw new KeyNotFoundException(AppointmentNotFound);
@@ -101,15 +108,107 @@ namespace Server.Services
             return new CancelAppointmentResultDTO(appointment.Id, appointment.Status.ToString(), isLate);
         }
 
+        /// <inheritdoc />
+        public async Task<List<AvailableSlotDTO>> GetAvailableSlotsAsync(int appointmentId, int userId, UserRole role)
+        {
+            var (appointment, now) = await GetAppointmentToRescheduleAsync(appointmentId, userId, role);
+
+            var duration = appointment.EndTime - appointment.StartTime;
+            var (windowStart, windowEnd) = PlanningService.GetPlanningWindow(now);
+            var busy = await GetBusyIntervalsExceptAsync(appointment, windowStart, windowEnd);
+
+            return PlanningService.GetPossibleStartTimes(windowStart, windowEnd, duration)
+                .Where(start => start != appointment.StartTime && !Overlaps(busy, start, start + duration))
+                .Select(start => new AvailableSlotDTO(start, start + duration))
+                .ToList();
+        }
+
+        /// <inheritdoc />
+        public async Task<RescheduleAppointmentResultDTO> RescheduleAppointmentAsync(int appointmentId, int userId, UserRole role, DateTime newStart)
+        {
+            var (appointment, now) = await GetAppointmentToRescheduleAsync(appointmentId, userId, role);
+
+            newStart = ToDutchTime(newStart);
+            var duration = appointment.EndTime - appointment.StartTime;
+            var newEnd = newStart + duration;
+
+            if (newStart <= now)
+                throw new ArgumentException("Kies een tijdstip in de toekomst.");
+            if (newStart == appointment.StartTime)
+                throw new ArgumentException("De afspraak staat al op dit tijdstip.");
+            var (windowStart, windowEnd) = PlanningService.GetPlanningWindow(now);
+            if (newStart.Minute % 15 != 0 || newStart.Second != 0
+                || !PlanningService.IsValidAppointmentTime(newStart, newEnd, windowStart, windowEnd))
+                throw new ArgumentException(
+                    "Kies een tijdslot vanaf morgen tot drie weken vooruit, op een werkdag tussen 09:00 en 17:00 en op een heel kwartier.");
+
+            // Check and save in one transaction, so two overlapping reschedules at the same moment cannot both get through (AC-AFS-04b_2).
+            return await repository.InSerializableTransactionAsync(async () =>
+            {
+                var busy = await GetBusyIntervalsExceptAsync(appointment, newStart, newEnd);
+                if (Overlaps(busy, newStart, newEnd))
+                    throw new SlotUnavailableException("Dit tijdslot is niet meer beschikbaar.");
+
+                appointment.StartTime = newStart;
+                appointment.EndTime = newEnd;
+                await repository.SaveChangesAsync();
+
+                return new RescheduleAppointmentResultDTO(appointment.Id, appointment.StartTime, appointment.EndTime);
+            });
+        }
+
+        /// <summary>
+        /// The appointment to reschedule, after checking that the user may move it and that it can still be moved.
+        /// Only hospital employees and the specialist of the appointment may reschedule; patients may not (AFS-06, TC-AFS-06_3_3).
+        /// </summary>
+        private async Task<(Appointment Appointment, DateTime Now)> GetAppointmentToRescheduleAsync(int appointmentId, int userId, UserRole role)
+        {
+            EnsureRoleIsAllowed(role, RescheduleRoles, "verzetten");
+
+            var appointment = await repository.GetForChangeAsync(appointmentId)
+                ?? throw new KeyNotFoundException(AppointmentNotFound);
+
+            await EnsureUserOwnsAppointmentAsync(appointment, userId, role);
+
+            var now = DutchNow;
+            EnsureAppointmentCanBeChanged(appointment, now, "verzet");
+            return (appointment, now);
+        }
+
+        /// <summary>
+        /// The busy times of the specialist (appointments and private calendar events) in the window,
+        /// without the appointment that is being moved: it may overlap its own current time.
+        /// </summary>
+        private Task<List<(DateTime Start, DateTime End)>> GetBusyIntervalsExceptAsync(Appointment appointment, DateTime windowStart, DateTime windowEnd) =>
+            planningRepository.GetBusyIntervalsExceptAsync(appointment.SpecialistId, appointment.Id, windowStart, windowEnd);
+
+        /// <summary>
+        /// Appointment times are stored in Dutch local time without a time zone. A time in UTC (with "Z") or with an offset
+        /// is converted to Dutch time first; a time without a time zone is already Dutch time.
+        /// </summary>
+        private static DateTime ToDutchTime(DateTime time) => time.Kind switch
+        {
+            DateTimeKind.Utc => DateTime.SpecifyKind(TimeZoneInfo.ConvertTimeFromUtc(time, DutchTimeZone), DateTimeKind.Unspecified),
+            DateTimeKind.Local => DateTime.SpecifyKind(TimeZoneInfo.ConvertTimeFromUtc(time.ToUniversalTime(), DutchTimeZone), DateTimeKind.Unspecified),
+            _ => time
+        };
+
+        /// <summary>[start, end) overlaps a busy interval. Back-to-back appointments do not overlap.</summary>
+        private static bool Overlaps(List<(DateTime Start, DateTime End)> busy, DateTime start, DateTime end) =>
+            busy.Any(b => b.Start < end && b.End > start);
+
         /// <summary>A cancellation is late when a patient cancels less than 24 hours before the start. Others never pay.</summary>
         private static bool IsLateCancellation(UserRole role, DateTime start, DateTime now) =>
             role == UserRole.Patient && start - now < FreeCancellationPeriod;
 
-        /// <summary>Only patients, specialists and hospital employees manage appointments; GPs and system administrators do not.</summary>
-        private static void EnsureRoleMayManageAppointments(UserRole role, string message)
+        /// <summary>Throws when the role of the user may not do this with appointments, for example a GP who wants to cancel.</summary>
+        /// <param name="role">The role of the logged-in user.</param>
+        /// <param name="allowedRoles">The roles that may do it.</param>
+        /// <param name="action">What the user wants to do, for the message: "bekijken", "annuleren" or "verzetten".</param>
+        private static void EnsureRoleIsAllowed(UserRole role, UserRole[] allowedRoles, string action)
         {
-            if (role is not (UserRole.Patient or UserRole.Specialist or UserRole.Ziekenhuismedewerker))
-                throw new UnauthorizedAccessException(message);
+            if (!allowedRoles.Contains(role))
+                throw new UnauthorizedAccessException($"U heeft geen toegang om afspraken te {action}.");
         }
 
         /// <summary>
@@ -117,7 +216,7 @@ namespace Server.Services
         /// </summary>
         private async Task<(int? PatientId, int? SpecialistId)> GetOwnerFilterAsync(int userId, UserRole role)
         {
-            EnsureRoleMayManageAppointments(role, "U mag geen afspraken inzien.");
+            EnsureRoleIsAllowed(role, AppointmentRoles, "bekijken");
 
             return role switch
             {
@@ -232,6 +331,18 @@ namespace Server.Services
                     Urgency = dto.Urgency,
                     TreatmentCode = dto.TreatmentCode
                 });
+        }
+
+        /// <inheritdoc />
+        public async Task<Appointment> CreateManualAppointmentAsSpecialistAsync(int userId, CreateAppointmentWithReferralRequestDTO dto)
+        {
+            var specialist = await planningRepository.GetSpecialistAsync(userId)
+                ?? throw new KeyNotFoundException("De specialist bestaat niet.");
+
+            dto.SpecialistId = specialist.Id;
+            dto.Specialism = specialist.Specialism;
+
+            return await CreateManualAppointment(dto);
         }
 
         /// <inheritdoc />

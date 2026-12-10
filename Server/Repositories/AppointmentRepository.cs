@@ -1,4 +1,5 @@
 ﻿using Microsoft.Data.SqlClient;
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Server.Data;
 using Server.Exceptions;
@@ -15,6 +16,8 @@ namespace Server.Repositories
         // SQL Server: 2601 = unique index geschonden, 2627 = unique constraint geschonden
         private const int UniqueIndexViolation = 2601;
         private const int UniqueConstraintViolation = 2627;
+        // 1205 = deadlock: two serializable transactions wanted the same time slot; one of them is stopped.
+        private const int Deadlock = 1205;
 
         /// <inheritdoc />
         public async Task<Appointment> CreateAsync(CreateAppointmentDTO dto)
@@ -112,19 +115,22 @@ namespace Server.Repositories
                     StartTime = a.StartTime,
                     EndTime = a.EndTime,
                     Status = a.Status.ToString(),
-                    PatientName = a.Patient.User.FullName,
-                    SpecialistName = a.Specialist.User.FullName,
+                    // FirstName + LastName instead of the computed FullName, so the query only reads these two columns
+                    // and not the whole user row (with the password hash).
+                    PatientName = a.Patient.User.FirstName + " " + a.Patient.User.LastName,
+                    SpecialistName = a.Specialist.User.FirstName + " " + a.Specialist.User.LastName,
                     Specialism = a.Specialist.Specialism.ToString()
                 })
                 .ToListAsync();
         }
 
         /// <summary>
-        /// Saves the changes to tracked appointments, for example the new status of a cancelled appointment
-        /// ("Geannuleerd" or "TeLaatGeannuleerd", which DEC-04 uses for the invoice, AC-DEC-04_3).
-        /// When saving fails, the half-done changes are forgotten, so the context can be used again.
+        /// Saves the changes of the tracked appointments, such as a new status (AFS-04a) or new times (AFS-04b).
+        /// A late cancellation is stored as "TeLaatGeannuleerd", which DEC-04 uses for the invoice (AC-DEC-04_3).
+        /// When saving fails, nothing is saved and the half-done changes are forgotten, so the original appointment stays as it was.
         /// </summary>
-        /// <exception cref="AppointmentNotChangeableException">Thrown when the appointment was changed by someone else after it was read.</exception>
+        /// <exception cref="AppointmentNotChangeableException">The appointment was changed by someone else after it was read.</exception>
+        /// <exception cref="SlotUnavailableException">The time slot was just taken by another appointment of the same specialist.</exception>
         public override async Task SaveChangesAsync()
         {
             try
@@ -138,6 +144,11 @@ namespace Server.Repositories
                 throw new AppointmentNotChangeableException(
                     "Deze afspraak is net door iemand anders gewijzigd. Vernieuw de pagina en probeer het opnieuw.", ex);
             }
+            catch (Exception ex) when (IsUniqueViolation(ex) || IsDeadlock(ex))
+            {
+                _context.ChangeTracker.Clear();
+                throw new SlotUnavailableException("Dit tijdslot is niet meer beschikbaar.", ex);
+            }
             catch
             {
                 // Nothing was saved; forget the half-done changes, so the context can be used again.
@@ -146,7 +157,37 @@ namespace Server.Repositories
             }
         }
 
-        private static bool IsUniqueViolation(DbUpdateException ex) =>
-            ex.InnerException is SqlException { Number: UniqueIndexViolation or UniqueConstraintViolation };
+        /// <inheritdoc />
+        public async Task<T> InSerializableTransactionAsync<T>(Func<Task<T>> work)
+        {
+            // Serializable keeps the rows that the busy-time check read locked until the end,
+            // so another request cannot book an overlapping time in between. Without a commit, everything is rolled back.
+            await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+            try
+            {
+                var result = await work();
+                await transaction.CommitAsync();
+                return result;
+            }
+            catch (Exception ex) when (IsDeadlock(ex))
+            {
+                _context.ChangeTracker.Clear();
+                throw new SlotUnavailableException("Dit tijdslot is niet meer beschikbaar.", ex);
+            }
+        }
+
+        private static bool IsUniqueViolation(Exception ex) =>
+            ex is DbUpdateException { InnerException: SqlException { Number: UniqueIndexViolation or UniqueConstraintViolation } };
+
+        /// <summary>True when SQL Server stopped this transaction as deadlock victim; EF may wrap that error in other exceptions.</summary>
+        private static bool IsDeadlock(Exception? ex)
+        {
+            for (; ex != null; ex = ex.InnerException)
+            {
+                if (ex is SqlException { Number: Deadlock })
+                    return true;
+            }
+            return false;
+        }
     }
 }

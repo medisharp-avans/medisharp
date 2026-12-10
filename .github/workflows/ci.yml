@@ -2,7 +2,7 @@ name: CI
 
 on:
   pull_request:
-    branches: [development, main, master]
+    types: [opened, synchronize, reopened, ready_for_review]
 
 # The workflow only reads the code; it never needs to write to the repository.
 permissions:
@@ -15,6 +15,7 @@ concurrency:
 
 jobs:
   client:
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -42,6 +43,7 @@ jobs:
     name: client (Lighthouse & axe)
     # Only when the faster jobs pass, so a broken build does not waste minutes on browser checks.
     needs: [client, server]
+    if: github.event_name != 'pull_request' || contains(fromJSON('["development","main","master"]'), github.base_ref)
     runs-on: ubuntu-latest
     env:
       ConnectionStrings__DefaultConnection: ${{ vars.CI_DB_CONNECTION }};Password=${{ secrets.CI_MSSQL_SA_PASSWORD }}
@@ -126,6 +128,7 @@ jobs:
           if-no-files-found: ignore
 
   server:
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     env:
       # Read by Server.Tests (TestSettings), overrides the LocalDB connection in appsettings.test.json.
@@ -165,6 +168,7 @@ jobs:
   e2e:
     # Only when the faster jobs pass, so a broken build does not waste minutes on browser tests.
     needs: [client, server]
+    if: github.event_name != 'pull_request' || contains(fromJSON('["development","main","master"]'), github.base_ref)
     runs-on: ubuntu-latest
     env:
       ConnectionStrings__DefaultConnection: ${{ vars.CI_DB_CONNECTION }};Password=${{ secrets.CI_MSSQL_SA_PASSWORD }}

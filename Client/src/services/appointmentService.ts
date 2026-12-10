@@ -1,6 +1,11 @@
 import api from '@/services/api'
 import type { Patient, Specialist, TreatmentCode } from '@/types/appointment'
-import type { AppointmentOverviewItem, CancelAppointmentResult } from '@/types/appointmentOverview'
+import type {
+  AppointmentOverviewItem,
+  AvailableSlot,
+  CancelAppointmentResult,
+  RescheduleAppointmentResult,
+} from '@/types/appointmentOverview'
 
 export const appointmentService = {
   async getPatients(): Promise<Patient[]> {
@@ -71,6 +76,30 @@ export const appointmentService = {
     const { data } = await api.post<CancelAppointmentResult>(
       `appointments/${id}/cancel`,
       { confirmLateCancellation },
+      { skipErrorRedirect: true },
+    )
+    return data
+  },
+
+  /**
+   * De vrije tijdsloten van dezelfde specialist voor het verzetten van een afspraak (AFS-04b),
+   * van morgen tot drie weken vooruit (dezelfde termijn als het plannen).
+   */
+  async getAvailableSlots(id: number): Promise<AvailableSlot[]> {
+    const { data } = await api.get<AvailableSlot[]>(`appointments/${id}/available-slots`, {
+      skipErrorRedirect: true,
+    })
+    return data
+  },
+
+  /**
+   * Verzet een afspraak naar een nieuw tijdslot (AFS-04b). Is het tijdslot net door iemand anders geboekt,
+   * dan antwoordt de API met een 409 en blijft de oude afspraak staan (AC-AFS-04b_2).
+   */
+  async rescheduleAppointment(id: number, startTime: string): Promise<RescheduleAppointmentResult> {
+    const { data } = await api.post<RescheduleAppointmentResult>(
+      `appointments/${id}/reschedule`,
+      { startTime },
       { skipErrorRedirect: true },
     )
     return data

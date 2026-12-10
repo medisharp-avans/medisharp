@@ -46,5 +46,16 @@ namespace Server.Repositories.InterFaces
         /// <param name="to">End of the period (Dutch local time, exclusive).</param>
         /// <returns>The overview rows, without the Can… flags (the service fills those in).</returns>
         Task<List<AppointmentOverviewItemDTO>> GetOverviewAsync(int? patientId, int? specialistId, DateTime from, DateTime to);
+
+        /// <summary>
+        /// Runs <paramref name="work"/> in one serializable transaction, so a check on busy times and the save that follows it
+        /// cannot be mixed with another request that books an overlapping time (AFS-04b).
+        /// When two requests block each other, one of them gets a <see cref="Server.Exceptions.SlotUnavailableException"/>.
+        /// </summary>
+        /// <typeparam name="T">The result of the work.</typeparam>
+        /// <param name="work">The check and the save.</param>
+        /// <returns>The result of <paramref name="work"/>, after the transaction is committed.</returns>
+        /// <exception cref="Server.Exceptions.SlotUnavailableException">Another request booked an overlapping time at the same moment.</exception>
+        Task<T> InSerializableTransactionAsync<T>(Func<Task<T>> work);
     }
 }

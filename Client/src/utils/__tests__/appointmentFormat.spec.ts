@@ -6,6 +6,7 @@ import {
   formatAppointmentDate,
   formatAppointmentTime,
   isLateCancellationConfirmationRequired,
+  slotLabel,
   statusBadgeClass,
   statusLabel,
 } from '@/utils/appointmentFormat'
@@ -68,6 +69,15 @@ describe('formatAppointmentDate and formatAppointmentTime', () => {
     expect(formatAppointmentTime('2027-01-12T10:00:00', '2027-01-12T11:00:00')).toBe(
       '10:00 – 11:00',
     )
+  })
+})
+
+describe('slotLabel', () => {
+  it('shows date and time of a slot for the reschedule list', () => {
+    const label = slotLabel({ startTime: '2027-01-19T11:00:00', endTime: '2027-01-19T12:00:00' })
+
+    expect(label).toContain('19 jan')
+    expect(label).toContain('11:00 – 12:00')
   })
 })
 

@@ -1,4 +1,3 @@
-
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Server.Exceptions;
@@ -133,7 +132,86 @@ namespace Server.Controllers
             }
         }
 
-        /// <summary>Roles that work with the appointments overview: patients, specialists and hospital employees (not GPs).</summary>
+        /// <summary>
+        /// Retrieves the free time slots of the same specialist that an appointment can be moved to (AFS-04b).
+        /// </summary>
+        /// <param name="id">The appointment to move.</param>
+        /// <returns>The free slots from tomorrow until three weeks later, sorted by start time.</returns>
+        /// <response code="200">The free slots.</response>
+        /// <response code="401">The user is not logged in.</response>
+        /// <response code="403">The user may not reschedule this appointment.</response>
+        /// <response code="404">The appointment does not exist.</response>
+        /// <response code="409">The appointment already started or is not planned any more.</response>
+        [HttpGet("{id:int}/available-slots")]
+        [Authorize(Roles = RescheduleRoles)]
+        public async Task<ActionResult<List<AvailableSlotDTO>>> GetAvailableSlots(int id)
+        {
+            if (!TryGetCaller(out var userId, out var role))
+                return Unauthorized();
+
+            return await HandleRescheduleErrorsAsync(async () =>
+                Ok(await service.GetAvailableSlotsAsync(id, userId, role)));
+        }
+
+        /// <summary>
+        /// Moves an appointment to another free time slot of the same specialist (AFS-04b).
+        /// A hospital employee may move every appointment, a specialist only their own.
+        /// When the slot was taken in the meantime, the original appointment stays unchanged (409).
+        /// </summary>
+        /// <param name="id">The appointment to move.</param>
+        /// <param name="dto">The new start time.</param>
+        /// <returns>The new times of the appointment.</returns>
+        /// <response code="200">The appointment is moved.</response>
+        /// <response code="400">The new time is not a bookable slot.</response>
+        /// <response code="401">The user is not logged in.</response>
+        /// <response code="403">The user may not reschedule this appointment.</response>
+        /// <response code="404">The appointment does not exist.</response>
+        /// <response code="409">The new slot is taken, or the appointment can no longer be moved.</response>
+        [HttpPost("{id:int}/reschedule")]
+        [Authorize(Roles = RescheduleRoles)]
+        public async Task<ActionResult<RescheduleAppointmentResultDTO>> RescheduleAppointment(int id, RescheduleAppointmentRequestDTO dto)
+        {
+            if (!TryGetCaller(out var userId, out var role))
+                return Unauthorized();
+
+            if (!ModelState.IsValid || dto.StartTime is null)
+                return BadRequest("Kies een nieuw tijdslot.");
+
+            return await HandleRescheduleErrorsAsync(async () =>
+                Ok(await service.RescheduleAppointmentAsync(id, userId, role, dto.StartTime.Value)));
+        }
+
+        /// <summary>Turns the exceptions of the reschedule service into the matching HTTP status codes.</summary>
+        private async Task<ActionResult> HandleRescheduleErrorsAsync(Func<Task<ActionResult>> action)
+        {
+            try
+            {
+                return await action();
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(ex.Message);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (SlotUnavailableException ex)
+            {
+                return Conflict(ex.Message);
+            }
+            catch (AppointmentNotChangeableException ex)
+            {
+                return Conflict(ex.Message);
+            }
+        }
+
+        private const string RescheduleRoles = nameof(UserRole.Specialist) + "," + nameof(UserRole.Ziekenhuismedewerker);
+
         private const string AppointmentRoles =
             nameof(UserRole.Patient) + "," + nameof(UserRole.Specialist) + "," + nameof(UserRole.Ziekenhuismedewerker);
 
@@ -168,15 +246,7 @@ namespace Server.Controllers
 
             try
             {
-                var specialist = await service.GetSpecialistByUserIdAsync(userId);
-
-                if (specialist == null)
-                    return NotFound("De specialist bestaat niet.");
-
-                dto.SpecialistId = specialist.Id;
-                dto.Specialism = specialist.Specialism;
-
-                var a = await service.CreateManualAppointment(dto);
+                var a = await service.CreateManualAppointmentAsSpecialistAsync(userId, dto);
                 return Ok(new AppointmentResponseDTO(
                     a.Id, a.PatientId, a.SpecialistId, a.ReferralId, a.StartTime, a.EndTime, a.Status));
             }

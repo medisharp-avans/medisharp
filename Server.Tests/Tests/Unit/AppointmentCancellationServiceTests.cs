@@ -35,8 +35,8 @@ namespace Server.Tests.Tests.Unit
         private AppointmentService _sut = null!;
 
         private Appointment _savedAppointment = null!;
-        private Appointment? _arrangedAppointment;
         private bool _saved;
+        private Appointment _arranged = null!;
 
         [TestInitialize]
         public void Setup()
@@ -64,7 +64,7 @@ namespace Server.Tests.Tests.Unit
                 .Callback(() =>
                 {
                     _saved = true;
-                    _savedAppointment = _arrangedAppointment!;
+                    _savedAppointment = _arranged;
                 })
                 .Returns(Task.CompletedTask);
         }
@@ -83,7 +83,7 @@ namespace Server.Tests.Tests.Unit
             };
 
             _repositoryMock.Setup(r => r.GetForChangeAsync(7)).ReturnsAsync(appointment);
-            _arrangedAppointment = appointment;
+            _arranged = appointment;
             return appointment;
         }
 
@@ -139,9 +139,10 @@ namespace Server.Tests.Tests.Unit
         {
             ArrangeAppointment(Now.AddDays(1));
 
-            await Assert.ThrowsExactlyAsync<UnauthorizedAccessException>(() =>
+            var exception = await Assert.ThrowsExactlyAsync<UnauthorizedAccessException>(() =>
                 _sut.CancelAppointmentAsync(7, 99, role, false));
 
+            Assert.AreEqual("U heeft geen toegang om afspraken te annuleren.", exception.Message);
             AssertNothingSaved();
         }
 
@@ -216,9 +217,10 @@ namespace Server.Tests.Tests.Unit
         {
             ArrangeAppointment(Now.AddDays(2));
 
-            await Assert.ThrowsExactlyAsync<KeyNotFoundException>(() =>
+            var exception = await Assert.ThrowsExactlyAsync<KeyNotFoundException>(() =>
                 _sut.CancelAppointmentAsync(7, OtherSpecialistUserId, UserRole.Specialist, false));
 
+            Assert.AreEqual("De afspraak bestaat niet.", exception.Message);
             AssertNothingSaved();
         }
 

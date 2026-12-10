@@ -26,3 +26,17 @@ export interface CancelAppointmentResult {
   /** Te laat geannuleerd door de patiënt: de kosten komen bij de patiënt (DEC-04). */
   costsForPatient: boolean
 }
+
+/** Een vrij tijdslot om een afspraak naartoe te verzetten (GET /api/appointments/{id}/available-slots). */
+export interface AvailableSlot {
+  /** ISO zonder tijdzone (Nederlandse tijd) */
+  startTime: string
+  endTime: string
+}
+
+/** Antwoord van POST /api/appointments/{id}/reschedule: de nieuwe tijden van de afspraak. */
+export interface RescheduleAppointmentResult {
+  id: number
+  startTime: string
+  endTime: string
+}
