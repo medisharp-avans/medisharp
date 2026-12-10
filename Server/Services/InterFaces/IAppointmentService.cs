@@ -11,6 +11,10 @@ namespace Server.Services.InterFaces
     /// </summary>
     public interface IAppointmentService
     {
+        /// <summary>Gets one page of appointments that need a scheduling target notice.</summary>
+        Task<OverdueReferralAppointmentsPageDTO> GetOverdueReferralAppointmentsAsync(int page,
+            CancellationToken cancellationToken);
+
         /// <summary>
         /// Creates an appointment automatically by finding an available specialist and time slot.
         /// </summary>
@@ -31,6 +35,15 @@ namespace Server.Services.InterFaces
         /// <param name="dto">The request containing the patient, specialist, appointment time and referral details.</param>
         /// <returns>The newly created <see cref="Appointment"/> entity.</returns>
         Task<Appointment> CreateManualAppointment(CreateAppointmentWithReferralRequestDTO dto);
+
+        /// <summary>
+        /// Plans an appointment for a saved referral and links it to that referral.
+        /// Searches beyond three weeks when the target period is full.
+        /// </summary>
+        /// <param name="referral">The saved referral to plan an appointment for.</param>
+        /// <param name="cancellationToken">Cancels the search and save.</param>
+        /// <returns>The planned <see cref="Appointment"/>, or <see langword="null"/> if no appointment can be made.</returns>
+        Task<Appointment?> ScheduleReferralAsync(Referral referral, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Creates a manual appointment for the logged-in specialist (AFS-07): the specialist and specialism

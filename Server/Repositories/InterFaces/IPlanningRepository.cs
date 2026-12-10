@@ -1,5 +1,6 @@
 ﻿using Server.Models;
 using Server.Models.DTO.Responses;
+using Server.Models.Enums;
 
 namespace Server.Repositories.InterFaces
 {
@@ -27,6 +28,10 @@ namespace Server.Repositories.InterFaces
         /// <param name="spec">The name or code of the specialism.</param>
         /// <returns>A list of <see cref="PlanningResponseDTO"/> representing the specialists. Returns an empty list if the specialism is invalid.</returns>
         Task<List<PlanningResponseDTO>> GetSpecialistsBySpecialism(string spec);
+
+        /// <summary>Gets the specialists and their calendar connection data for automatic referral scheduling.</summary>
+        Task<IReadOnlyList<Specialist>> GetSpecialistsForReferralAsync(
+            Specialism specialism, CancellationToken cancellationToken);
 
         /// <summary>
         /// Checks whether the specified specialist has any non-cancelled appointments or external calendar events that overlap with the given time range.

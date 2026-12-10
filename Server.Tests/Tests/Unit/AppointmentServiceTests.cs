@@ -54,6 +54,15 @@ namespace Server.Tests.Tests.Unit
                     EndTime = End
                 });
 
+            _planningServiceMock
+                .Setup(p => p.FindSlotForReferralAsync(It.IsAny<Referral>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new SpecialistAppointmentDTO
+                {
+                    SpecialistId = 2,
+                    StartTime = Start,
+                    EndTime = End
+                });
+
             _planningRepositoryMock
                 .Setup(r => r.GetByIdAsync(1))
                 .ReturnsAsync(new Patient
@@ -381,6 +390,82 @@ namespace Server.Tests.Tests.Unit
                     a.StartTime.Ticks == Start.Ticks
                     && a.StartTime.Kind == DateTimeKind.Unspecified),
                 It.IsAny<CreateReferralRequestDTO>()), Times.Once);
+        }
+
+        #endregion
+
+        #region Schedule existing referral tests
+
+        private static Referral CreateSavedReferral() => new()
+        {
+            Id = 11,
+            PatientId = 1,
+            Specialism = Specialism.KNO,
+            Reason = "Oorpijn",
+            Urgency = ReferralUrgency.Urgent,
+            TreatmentCode = "KNO002",
+            Status = "Open"
+        };
+
+        [TestMethod]
+        public async Task ScheduleReferral_FreeSlot_LinksAppointmentToTheSameReferral()
+        {
+            var referral = CreateSavedReferral();
+            _repositoryMock
+                .Setup(r => r.CreateForReferralAsync(referral, It.IsAny<SpecialistAppointmentDTO>(), CancellationToken.None))
+                .ReturnsAsync(new Appointment { Id = 9, ReferralId = 11 });
+
+            var result = await _sut.ScheduleReferralAsync(referral);
+
+            Assert.AreEqual(9, result!.Id);
+            _planningServiceMock.Verify(p => p.FindSlotForReferralAsync(referral, CancellationToken.None), Times.Once);
+            _repositoryMock.Verify(r => r.CreateForReferralAsync(referral, It.Is<SpecialistAppointmentDTO>(slot =>
+                slot.SpecialistId == 2 && slot.StartTime == Start && slot.EndTime == End), CancellationToken.None), Times.Once);
+            VerifyNothingCreated();
+        }
+
+        [TestMethod]
+        public async Task ScheduleReferral_NoFreeSlot_ReturnsNullAndCreatesNothing()
+        {
+            _planningServiceMock
+                .Setup(p => p.FindSlotForReferralAsync(It.IsAny<Referral>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((SpecialistAppointmentDTO?)null);
+
+            var result = await _sut.ScheduleReferralAsync(CreateSavedReferral());
+
+            Assert.IsNull(result);
+            _repositoryMock.Verify(r => r.CreateForReferralAsync(It.IsAny<Referral>(),
+                It.IsAny<SpecialistAppointmentDTO>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [TestMethod]
+        public async Task ScheduleReferral_SlotTakenMeanwhile_SearchesAgain()
+        {
+            var referral = CreateSavedReferral();
+            _repositoryMock
+                .SetupSequence(r => r.CreateForReferralAsync(referral, It.IsAny<SpecialistAppointmentDTO>(), CancellationToken.None))
+                .ThrowsAsync(new SlotUnavailableException("Bezet"))
+                .ReturnsAsync(new Appointment { Id = 10 });
+
+            var result = await _sut.ScheduleReferralAsync(referral);
+
+            Assert.AreEqual(10, result!.Id);
+            _planningServiceMock.Verify(p => p.FindSlotForReferralAsync(referral, CancellationToken.None), Times.Exactly(2));
+        }
+
+        [TestMethod]
+        public async Task ScheduleReferral_SlotKeepsGettingTaken_GivesUpAfterThreeTries()
+        {
+            _repositoryMock
+                .Setup(r => r.CreateForReferralAsync(It.IsAny<Referral>(), It.IsAny<SpecialistAppointmentDTO>(),
+                    It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new SlotUnavailableException("Bezet"));
+
+            var result = await _sut.ScheduleReferralAsync(CreateSavedReferral());
+
+            Assert.IsNull(result);
+            _repositoryMock.Verify(r => r.CreateForReferralAsync(It.IsAny<Referral>(),
+                It.IsAny<SpecialistAppointmentDTO>(), It.IsAny<CancellationToken>()), Times.Exactly(3));
         }
 
         #endregion

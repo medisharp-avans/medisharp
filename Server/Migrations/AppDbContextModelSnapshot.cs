@@ -52,6 +52,12 @@ namespace Server.Migrations
                     b.Property<DateTime>("EndTime")
                         .HasColumnType("datetime2");
 
+                    b.Property<bool>("IsAutoScheduled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_auto_scheduled");
+
                     b.Property<int>("PatientId")
                         .HasColumnType("int");
 
@@ -309,6 +315,11 @@ namespace Server.Migrations
                     b.Property<string>("Reason")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("SchedulingIssue")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)")
+                        .HasColumnName("scheduling_issue");
 
                     b.Property<string>("Specialism")
                         .IsRequired()

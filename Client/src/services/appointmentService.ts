@@ -1,5 +1,10 @@
 import api from '@/services/api'
-import type { Patient, Specialist, TreatmentCode } from '@/types/appointment'
+import type {
+  OverdueReferralAppointmentsPage,
+  Patient,
+  Specialist,
+  TreatmentCode,
+} from '@/types/appointment'
 import type {
   AppointmentOverviewItem,
   AvailableSlot,
@@ -8,6 +13,18 @@ import type {
 } from '@/types/appointmentOverview'
 
 export const appointmentService = {
+  async getOverdueReferralAppointments(page: number): Promise<OverdueReferralAppointmentsPage> {
+    const response = await api.get<OverdueReferralAppointmentsPage>(
+      'appointments/overdue-referrals',
+      {
+        params: { page },
+        requiresAuth: true,
+        skipErrorRedirect: true,
+      },
+    )
+    return response.data
+  },
+
   async getPatients(): Promise<Patient[]> {
     const response = await api.get('planning/search/patients')
     return response.data

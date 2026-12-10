@@ -51,7 +51,8 @@ namespace Server.Tests.Tests.Unit
 
             _sut = new PlanningService(
                 _repositoryMock.Object,
-                _calculateServiceMock.Object);
+                _calculateServiceMock.Object,
+                Mock.Of<IAgendaService>());
 
             // Default treatment duration: 1 hour (4 quarters).
             _calculateServiceMock

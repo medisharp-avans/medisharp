@@ -44,6 +44,13 @@ namespace Server.Services.InterFaces
         Task<SpecialistAppointmentDTO> SetSpecialistForAppointment(AppointmentAutomaticRequestDTO dto);
 
         /// <summary>
+        /// Finds a slot for a saved referral. The preferred specialist has priority within the target period.
+        /// If no specialist is available then, the search continues until the first available slot.
+        /// </summary>
+        /// <returns>The selected slot, or <see langword="null"/> if no specialist or usable treatment duration is available.</returns>
+        Task<SpecialistAppointmentDTO?> FindSlotForReferralAsync(Referral referral, CancellationToken cancellationToken);
+
+        /// <summary>
         /// Retrieves the specialist associated with the specified user.
         /// </summary>
         /// <param name="userId">The ID of the user whose specialist record should be retrieved.</param>

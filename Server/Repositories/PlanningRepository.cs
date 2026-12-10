@@ -60,6 +60,12 @@ namespace Server.Repositories
         }
 
         /// <inheritdoc />
+        public async Task<IReadOnlyList<Specialist>> GetSpecialistsForReferralAsync(
+            Specialism specialism, CancellationToken cancellationToken) =>
+            await _context.Specialists.AsNoTracking().Where(s => s.Specialism == specialism)
+                .OrderBy(s => s.Id).ToListAsync(cancellationToken);
+
+        /// <inheritdoc />
         public async Task<bool> HasOverlapAsync(
             int specialistId,
             DateTime start,

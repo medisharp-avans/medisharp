@@ -94,9 +94,10 @@ namespace Server.Tests.Tests.Unit
             _events
                 .Setup(e => e.SyncEventsAsync(
                     It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<DateTime>(),
-                    It.IsAny<Dictionary<string, ExternalCalendarEvent>>(), It.IsAny<Specialist>()))
-                .Callback<int, DateTime, DateTime, Dictionary<string, ExternalCalendarEvent>, Specialist>(
-                    (_, from, to, events, _) =>
+                    It.IsAny<Dictionary<string, ExternalCalendarEvent>>(), It.IsAny<Specialist>(),
+                    It.IsAny<DateTime>()))
+                .Callback<int, DateTime, DateTime, Dictionary<string, ExternalCalendarEvent>, Specialist, DateTime>(
+                    (_, from, to, events, _, _) =>
                     {
                         _syncedFrom = from;
                         _syncedTo = to;
@@ -140,6 +141,69 @@ namespace Server.Tests.Tests.Unit
 
         private static DateTime InTwoDays => DateTime.UtcNow.Date.AddDays(2).AddHours(9);
 
+        private static string PublishedAvailability(DateTime start, DateTime end, string entries = "") =>
+            $"BEGIN:VFREEBUSY\r\nUID:published-test-window\r\nDTSTAMP:{Utc(start)}\r\n" +
+            $"DTSTART:{Utc(start)}\r\nDTEND:{Utc(end)}\r\n{entries}END:VFREEBUSY\r\n";
+
+        [TestMethod]
+        public async Task GetConfirmedBusyIntervalsAsync_UsesPublishedCoverageAndBusyPeriods()
+        {
+            var from = DateTime.UtcNow.Date.AddMonths(7).AddHours(8);
+            var busyUntil = from.AddHours(1);
+            ServeIcs(Ics(PublishedAvailability(from, from.AddDays(2),
+                $"FREEBUSY:{Utc(from)}/{Utc(busyUntil)}\r\nFREEBUSY;FBTYPE=FREE:{Utc(busyUntil)}/PT1H\r\n")));
+            var connection = ConnectionTo(FeedUrl);
+
+            var busy = await _service.GetConfirmedBusyIntervalsAsync(connection, from, from.AddDays(1),
+                CancellationToken.None);
+            var next = await _service.GetConfirmedBusyIntervalsAsync(connection, from.AddDays(1), from.AddDays(2),
+                CancellationToken.None);
+
+            Assert.AreEqual((from, busyUntil), busy!.Single());
+            Assert.IsEmpty(next!);
+            Assert.HasCount(1, _http.Requests);
+        }
+
+        [TestMethod]
+        public async Task SyncUserEventsAsync_StoresBusyPeriodsInTheRegularCache()
+        {
+            var start = InTwoDays;
+            ServeIcs(Ics(PublishedAvailability(start.AddMonths(-2), start.AddMonths(7),
+                $"FREEBUSY:{Utc(start)}/PT1H\r\n")));
+
+            await _service.SyncUserEventsAsync(ConnectionTo(FeedUrl));
+
+            var stored = _syncedEvents!.Values.Single();
+            Assert.AreEqual(start, stored.StartUtc);
+            Assert.AreEqual(start.AddHours(1), stored.EndUtc);
+        }
+
+        [TestMethod]
+        [DataRow("events-only")]
+        [DataRow("partial-coverage")]
+        [DataRow("provider-error")]
+        public async Task GetConfirmedBusyIntervalsAsync_UnverifiedPeriodReturnsNoAvailability(string scenario)
+        {
+            var from = DateTime.UtcNow.Date.AddMonths(7);
+            switch (scenario)
+            {
+                case "events-only":
+                    ServeIcs(Ics(VEvent("future-event", from.AddHours(9))));
+                    break;
+                case "partial-coverage":
+                    ServeIcs(Ics(PublishedAvailability(from, from.AddHours(12))));
+                    break;
+                case "provider-error":
+                    _http.Responder = _ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+                    break;
+            }
+
+            var busy = await _service.GetConfirmedBusyIntervalsAsync(ConnectionTo(FeedUrl), from, from.AddDays(1),
+                CancellationToken.None);
+
+            Assert.IsNull(busy);
+        }
+
         // =========================================================
         // SaveAndSyncUrlAsync – validatie
         // =========================================================
@@ -157,7 +221,7 @@ namespace Server.Tests.Tests.Unit
             // Assert
             Assert.AreEqual(0, _http.Requests.Count, "Er mag niets opgehaald worden bij een ongeldige URL.");
             _connections.Verify(c => c.UpdateUserCalendarConnection(It.IsAny<Specialist>(), It.IsAny<string>()), Times.Never);
-            _events.Verify(e => e.SyncEventsAsync(It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<DateTime>(), It.IsAny<Dictionary<string, ExternalCalendarEvent>>(), It.IsAny<Specialist>()), Times.Never);
+            _events.Verify(e => e.SyncEventsAsync(It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<DateTime>(), It.IsAny<Dictionary<string, ExternalCalendarEvent>>(), It.IsAny<Specialist>(), It.IsAny<DateTime>()), Times.Never);
         }
 
         [TestMethod]
@@ -186,7 +250,7 @@ namespace Server.Tests.Tests.Unit
 
             // Assert
             _connections.Verify(c => c.UpdateUserCalendarConnection(It.IsAny<Specialist>(), It.IsAny<string>()), Times.Never);
-            _events.Verify(e => e.SyncEventsAsync(It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<DateTime>(), It.IsAny<Dictionary<string, ExternalCalendarEvent>>(), It.IsAny<Specialist>()), Times.Never);
+            _events.Verify(e => e.SyncEventsAsync(It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<DateTime>(), It.IsAny<Dictionary<string, ExternalCalendarEvent>>(), It.IsAny<Specialist>(), It.IsAny<DateTime>()), Times.Never);
         }
 
         // =========================================================
@@ -470,7 +534,7 @@ namespace Server.Tests.Tests.Unit
                 () => _service.SyncUserEventsAsync(ConnectionTo(FeedUrl)));
 
             // Assert
-            _events.Verify(e => e.SyncEventsAsync(It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<DateTime>(), It.IsAny<Dictionary<string, ExternalCalendarEvent>>(), It.IsAny<Specialist>()), Times.Never);
+            _events.Verify(e => e.SyncEventsAsync(It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<DateTime>(), It.IsAny<Dictionary<string, ExternalCalendarEvent>>(), It.IsAny<Specialist>(), It.IsAny<DateTime>()), Times.Never);
         }
     }
 }

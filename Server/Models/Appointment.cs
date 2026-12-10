@@ -14,5 +14,7 @@ namespace Server.Models
         public DateTime StartTime { get; set; }
         public DateTime EndTime { get; set; }
         public AppointmentStatus Status { get; set; }
+
+        public bool IsAutoScheduled { get; set; }
     }
 }

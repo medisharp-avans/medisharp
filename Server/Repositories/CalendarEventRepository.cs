@@ -22,9 +22,11 @@ namespace Server.Repositories
             DateTime fromUtc,
             DateTime toUtc,
             Dictionary<string, ExternalCalendarEvent> fetchedEvents,
-            Specialist connection)
+            Specialist connection, DateTime synchronizedAtUtc)
         {
-            var existingEvents = await GetBySpecialistAndRangeAsync(specialistId, fromUtc, toUtc);
+            var existingEvents = await _context.ExternalCalendarEvents
+                .Where(e => e.SpecialistId == specialistId && e.StartUtc <= toUtc && e.EndUtc > fromUtc)
+                .ToListAsync();
 
             // 1. Delete appointments that are not within the Ical feed annymore
             var toDelete = existingEvents
@@ -54,7 +56,7 @@ namespace Server.Repositories
             if (_context.Entry(connection).State == EntityState.Detached)
                 _context.Specialists.Update(connection);
 
-            connection.LastSyncedUtc = DateTime.UtcNow;
+            connection.LastSyncedUtc = synchronizedAtUtc;
 
             await _context.SaveChangesAsync();
         }

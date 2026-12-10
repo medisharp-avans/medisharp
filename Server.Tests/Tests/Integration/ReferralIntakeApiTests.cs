@@ -24,7 +24,7 @@ public class ReferralIntakeApiTests : DatabaseTestBase
     private const string UploadUrl = "/api/referrals/with-attachments";
 
     [TestMethod]
-    public async Task ValidRequestSavesOnlySelectedDataAndKeepsPhoneOptional()
+    public async Task ValidRequestSavesOnlySelectedDataAndPlansAnAppointment()
     {
         await using var api = await ReferralTestApi.StartAsync();
         using var gp = api.CreateClient(UserRole.Huisarts);
@@ -33,11 +33,12 @@ public class ReferralIntakeApiTests : DatabaseTestBase
         using var result = await gp.PostAsJsonAsync(CreateUrl, request);
         Assert.AreEqual(HttpStatusCode.Created, result.StatusCode);
         using var reply = JsonDocument.Parse(await result.Content.ReadAsStringAsync());
+        // The GP does not get the appointment time back (data minimisation).
         CollectionAssert.AreEquivalent(new[] { "id", "status", "createdAtUtc" },
             reply.RootElement.EnumerateObject().Select(field => field.Name).ToArray());
 
         var stored = await DbContext.Referrals.Include(r => r.Patient).SingleAsync(r => r.Patient.Bsn == request.Bsn);
-        Assert.AreEqual("Open", stored.Status);
+        Assert.AreEqual("Ingepland", stored.Status);
         Assert.AreEqual(1, stored.GeneralPractitionerId);
         Assert.AreEqual(request.ReasonForReferral, stored.Reason);
         Assert.AreEqual(request.MedicalInformation, stored.MedicalInformation);
@@ -48,7 +49,45 @@ public class ReferralIntakeApiTests : DatabaseTestBase
         Assert.AreEqual(request.PatientLastName, stored.Patient.LastName);
         Assert.IsNull(stored.Patient.UserId);
         Assert.IsNull(stored.Patient.PhoneNumber);
-        Assert.IsFalse(await DbContext.Appointments.AnyAsync(a => a.PatientId == stored.PatientId));
+
+        // AFS-03: the appointment is planned automatically, from tomorrow, on a weekday between 09:00 and 17:00.
+        var appointment = await DbContext.Appointments.Include(a => a.Specialist)
+            .SingleAsync(a => a.ReferralId == stored.Id);
+        var tomorrow = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow,
+            TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam")).Date.AddDays(1);
+        Assert.AreEqual(stored.PatientId, appointment.PatientId);
+        Assert.AreEqual(Specialism.KNO, appointment.Specialist.Specialism);
+        Assert.AreEqual(AppointmentStatus.Ingepland, appointment.Status);
+        Assert.IsTrue(appointment.StartTime >= tomorrow);
+        Assert.IsFalse(appointment.StartTime.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday);
+        Assert.IsTrue(appointment.StartTime.TimeOfDay >= TimeSpan.FromHours(9));
+        Assert.IsTrue(appointment.EndTime <= appointment.StartTime.Date.AddHours(17));
+        Assert.AreEqual("Ingepland", reply.RootElement.GetProperty("status").GetString());
+
+        using var administration = api.CreateClient(UserRole.Ziekenhuismedewerker);
+        var overview = await administration.GetFromJsonAsync<AppointmentOverviewItemDTO[]>("/api/appointments");
+        var row = overview!.Single(a => a.Id == appointment.Id);
+        Assert.AreEqual($"{request.PatientFirstName} {request.PatientNamePrefix} {request.PatientLastName}", row.PatientName);
+        Assert.IsTrue(row.CanCancel);
+        Assert.IsTrue(row.CanReschedule);
+    }
+
+    [TestMethod]
+    public async Task ReferralStaysOpenWhenNoSpecialistHasAFreeSlot()
+    {
+        await using var api = await ReferralTestApi.StartAsync();
+        using var gp = api.CreateClient(UserRole.Huisarts);
+
+        // The test data has no Oogheelkunde specialist, so the planner cannot find a slot.
+        using var result = await gp.PostAsJsonAsync(CreateUrl,
+            ReferralTestData.Valid() with { Specialism = "Oogheelkunde", TreatmentCode = "Z0004" });
+
+        Assert.AreEqual(HttpStatusCode.Created, result.StatusCode);
+        var reply = await result.Content.ReadFromJsonAsync<CreatedReferralDTO>();
+        Assert.AreEqual("Open", reply!.Status);
+        var stored = await DbContext.Referrals.SingleAsync(r => r.Id == reply.Id);
+        Assert.AreEqual("Open", stored.Status);
+        Assert.IsFalse(await DbContext.Appointments.AnyAsync(a => a.ReferralId == stored.Id));
     }
 
     [TestMethod]
@@ -195,7 +234,9 @@ public class ReferralIntakeApiTests : DatabaseTestBase
         using var staff = api.CreateClient(UserRole.Ziekenhuismedewerker);
         using var patient = api.CreateClient(UserRole.Patient);
         using var anonymous = api.CreateClient();
-        using var created = await gp.PostAsJsonAsync(CreateUrl, ReferralTestData.Valid());
+        // No Oogheelkunde specialist exists, so this referral cannot be planned and stays in the open queue.
+        using var created = await gp.PostAsJsonAsync(CreateUrl,
+            ReferralTestData.Valid() with { Specialism = "Oogheelkunde", TreatmentCode = "Z0004" });
         Assert.AreEqual(HttpStatusCode.Created, created.StatusCode);
 
         using var gpReply = await gp.GetAsync(OpenUrl);

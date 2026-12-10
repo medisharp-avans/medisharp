@@ -47,6 +47,11 @@ namespace Server.Data.Configurations
                 .HasMaxLength(20)
                 .HasDefaultValue("Open");
 
+            builder.Property(r => r.SchedulingIssue)
+                .HasColumnName("scheduling_issue")
+                .HasConversion<string>()
+                .HasMaxLength(40);
+
             builder.Property(r => r.CreatedAt)
                 .IsRequired()
                 .HasDefaultValueSql("GETUTCDATE()");

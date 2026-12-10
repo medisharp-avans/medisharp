@@ -3,6 +3,7 @@ using Server.Exceptions;
 using Server.Models.DTO.Responses;
 using Server.Data;
 using Server.Models;
+using Server.Models.Enums;
 using Server.Repositories.InterFaces;
 
 namespace Server.Repositories
@@ -66,7 +67,11 @@ namespace Server.Repositories
                             (referral.Patient.NamePrefix == null ? "" : referral.Patient.NamePrefix + " ") +
                             referral.Patient.LastName
                         : (referral.Patient.User == null ? "" : referral.Patient.User.FirstName + " " + referral.Patient.User.LastName),
-                    referral.Specialism, referral.Urgency.ToString(), referral.Status, referral.TreatmentCode, referral.Patient.Bsn))
+                    referral.Specialism, referral.Urgency.ToString(), referral.Status, referral.TreatmentCode,
+                    referral.Patient.Bsn, !ownerUserId.HasValue &&
+                        referral.SchedulingIssue == ReferralSchedulingIssue.ExternalCalendarUnavailable
+                            ? nameof(ReferralSchedulingIssue.ExternalCalendarUnavailable)
+                            : null))
                 .ToListAsync(cancellationToken);
         }
 

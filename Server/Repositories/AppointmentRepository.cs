@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Server.Data;
 using Server.Exceptions;
 using Server.Models;
+using Server.Models.DTO;
 using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
 using Server.Models.Enums;
@@ -20,6 +21,42 @@ namespace Server.Repositories
         private const int Deadlock = 1205;
 
         /// <inheritdoc />
+        public async Task RecordExternalCalendarUnavailableAsync(int referralId, CancellationToken cancellationToken)
+        {
+            await _context.Referrals.Where(r => r.Id == referralId && r.Status == "Open")
+                .ExecuteUpdateAsync(setters => setters.SetProperty(r => r.SchedulingIssue,
+                    ReferralSchedulingIssue.ExternalCalendarUnavailable), cancellationToken);
+        }
+
+        /// <inheritdoc />
+        public async Task<OverdueReferralAppointmentsPageDTO> GetOverdueReferralAppointmentsAsync(int page,
+            CancellationToken cancellationToken)
+        {
+            const int pageSize = 25;
+            // Referral timestamps are UTC, while appointment times and the target are Dutch wall-clock times.
+            var items = await _context.Appointments.AsNoTracking()
+                .Where(a => a.IsAutoScheduled && a.Status == AppointmentStatus.Ingepland && a.ReferralId != null)
+                .Select(a => new
+                {
+                    Appointment = a,
+                    ReceivedAt = EF.Functions.AtTimeZone(EF.Functions.AtTimeZone(a.Referral!.CreatedAt, "UTC"),
+                        "W. Europe Standard Time")
+                })
+                .Where(row => row.Appointment.StartTime.Date > row.ReceivedAt.Date.AddDays(Referral.SchedulingTargetDays) ||
+                    (row.Appointment.StartTime.Date == row.ReceivedAt.Date.AddDays(Referral.SchedulingTargetDays) &&
+                        row.Appointment.StartTime.TimeOfDay > row.ReceivedAt.TimeOfDay))
+                .OrderBy(row => row.Appointment.StartTime).ThenBy(row => row.Appointment.Id)
+                .Skip((page - 1) * pageSize).Take(pageSize + 1)
+                .Select(row => new OverdueReferralAppointmentDTO(row.Appointment.ReferralId!.Value,
+                    row.Appointment.Referral!.Specialism, row.Appointment.StartTime))
+                .ToListAsync(cancellationToken);
+
+            var hasNextPage = items.Count > pageSize;
+            if (hasNextPage) items.RemoveAt(pageSize);
+            return new OverdueReferralAppointmentsPageDTO(items, hasNextPage);
+        }
+
+        /// <inheritdoc />
         public async Task<Appointment> CreateAsync(CreateAppointmentDTO dto)
         {
             var appointment = new Appointment
@@ -29,7 +66,8 @@ namespace Server.Repositories
                 EndTime = dto.EndTime,
                 SpecialistId = dto.SpecialistId,
                 Status = AppointmentStatus.Ingepland,
-                ReferralId = dto.ReferralId
+                ReferralId = dto.ReferralId,
+                IsAutoScheduled = dto.IsAutoScheduled
             };
 
             _context.Add(appointment);
@@ -63,7 +101,8 @@ namespace Server.Repositories
                 StartTime = appointmentDto.StartTime,
                 EndTime = appointmentDto.EndTime,
                 Status = AppointmentStatus.Ingepland,
-                Referral = referral
+                Referral = referral,
+                IsAutoScheduled = appointmentDto.IsAutoScheduled
             };
 
             _context.Appointments.Add(appointment);
@@ -74,6 +113,44 @@ namespace Server.Repositories
             }
             catch (DbUpdateException ex) when (IsUniqueViolation(ex))
             {
+                throw new SlotUnavailableException("Dit tijdslot is niet meer beschikbaar.", ex);
+            }
+
+            return appointment;
+        }
+
+        /// <inheritdoc />
+        public async Task<Appointment> CreateForReferralAsync(Referral referral, SpecialistAppointmentDTO slot,
+            CancellationToken cancellationToken = default)
+        {
+            var previousStatus = referral.Status;
+            var previousIssue = referral.SchedulingIssue;
+            var appointment = new Appointment
+            {
+                PatientId = referral.PatientId,
+                SpecialistId = slot.SpecialistId,
+                StartTime = slot.StartTime,
+                EndTime = slot.EndTime,
+                Status = AppointmentStatus.Ingepland,
+                Referral = referral,
+                IsAutoScheduled = true
+            };
+            referral.Status = "Ingepland";
+            referral.SchedulingIssue = null;
+            _context.Entry(referral).Property(r => r.SchedulingIssue).IsModified = true;
+            _context.Appointments.Add(appointment);
+
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (Exception ex) when (IsUniqueViolation(ex) || IsDeadlock(ex))
+            {
+                // Undo the pending changes so the referral stays open and a retry starts clean.
+                _context.Entry(appointment).State = EntityState.Detached;
+                referral.Status = previousStatus;
+                referral.SchedulingIssue = previousIssue;
+                _context.Entry(referral).State = EntityState.Unchanged;
                 throw new SlotUnavailableException("Dit tijdslot is niet meer beschikbaar.", ex);
             }
 
@@ -115,9 +192,10 @@ namespace Server.Repositories
                     StartTime = a.StartTime,
                     EndTime = a.EndTime,
                     Status = a.Status.ToString(),
-                    // FirstName + LastName instead of the computed FullName, so the query only reads these two columns
-                    // and not the whole user row (with the password hash).
-                    PatientName = a.Patient.User.FirstName + " " + a.Patient.User.LastName,
+                    PatientName = a.Patient.FirstName != null && a.Patient.LastName != null
+                        ? a.Patient.FirstName + " " +
+                            (a.Patient.NamePrefix == null ? "" : a.Patient.NamePrefix + " ") + a.Patient.LastName
+                        : (a.Patient.User == null ? "" : a.Patient.User.FirstName + " " + a.Patient.User.LastName),
                     SpecialistName = a.Specialist.User.FirstName + " " + a.Specialist.User.LastName,
                     Specialism = a.Specialist.Specialism.ToString()
                 })

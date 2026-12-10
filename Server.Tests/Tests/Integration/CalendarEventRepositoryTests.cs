@@ -80,7 +80,7 @@ namespace Server.Tests.Tests.Integration
             var specialist = await context.Set<Specialist>()
                 .SingleAsync(s => s.Id == specialistId);
 
-            await repository.SyncEventsAsync(specialistId, From, To, feed, specialist);
+            await repository.SyncEventsAsync(specialistId, From, To, feed, specialist, DateTime.UtcNow);
         }
 
         private static async Task<List<ExternalCalendarEvent>> EventsOfAsync(int specialistId)
