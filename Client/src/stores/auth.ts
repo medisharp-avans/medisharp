@@ -1,4 +1,5 @@
 import { computed, ref } from 'vue'
+import axios from 'axios'
 import { defineStore } from 'pinia'
 import { authService } from '@/services/authService'
 import type { AuthUser, LoginChallenge, LoginResponse, UserRole } from '@/types/authentication'
@@ -21,6 +22,14 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 }
 
 export { TOKEN_KEY } from './authSession'
+
+/**
+ * True als de server de request weigerde omdat het account geblokkeerd is (423 Locked, BEH-03).
+ * Gebeurt na 5 foute wachtwoorden; een nieuw wachtwoord instellen heft de blokkade op.
+ */
+export function isAccountLockedError(err: unknown): boolean {
+  return axios.isAxiosError(err) && err.response?.status === 423
+}
 
 /** Ververs het JWT als het binnen deze marge verloopt, zodat een request niet halverwege afloopt. */
 const REFRESH_MARGIN_MS = 30_000
@@ -53,6 +62,17 @@ export const useAuthStore = defineStore('auth', () => {
   const refreshToken = ref<string | null>(readStorage(REFRESH_KEY))
   const refreshExpiresAt = ref<string | null>(readStorage(REFRESH_EXPIRES_KEY))
   const user = ref<AuthUser | null>(readUser())
+  /** Gezet als de server meldt dat het account geblokkeerd is; de sessie is dan al gewist. */
+  const accountLocked = ref(false)
+
+  const pendingResetEmail = ref<string | null>(null)
+
+  /** Geeft het doorgegeven e-mailadres één keer terug en wist het daarna. */
+  function takePendingResetEmail(): string {
+    const value = pendingResetEmail.value ?? ''
+    pendingResetEmail.value = null
+    return value
+  }
 
   const hasValidAccessToken = computed(
     () => !!token.value && (!expiresAt.value || isFuture(expiresAt.value)),
@@ -71,6 +91,7 @@ export const useAuthStore = defineStore('auth', () => {
     refreshToken.value = data.refreshToken
     refreshExpiresAt.value = data.refreshTokenExpiresAt
     user.value = data.user
+    accountLocked.value = false
     try {
       for (const [key, value] of Object.entries(toStorageEntries(data))) {
         sessionStorage.setItem(key, value)
@@ -122,8 +143,9 @@ export const useAuthStore = defineStore('auth', () => {
         applySession(data)
         return true
       })
-      .catch(() => {
+      .catch((err: unknown) => {
         clearSession()
+        if (isAccountLockedError(err)) accountLocked.value = true
         return false
       })
       .finally(() => {
@@ -137,6 +159,41 @@ export const useAuthStore = defineStore('auth', () => {
     if (token.value && isFuture(expiresAt.value, REFRESH_MARGIN_MS)) return token.value
     if (!refreshToken.value) return hasValidAccessToken.value ? token.value : null
     return (await refresh()) ? token.value : null
+  }
+
+  /** Het account is geblokkeerd (423): wis de sessie, de server heeft hem ook beëindigd (AC-BEH-03_3). */
+  function markAccountLocked(): void {
+    clearSession()
+    accountLocked.value = true
+  }
+
+  /**
+   * Controleert bij de server of het account nog toegang heeft. Geeft `false` als het geblokkeerd is.
+   * Andere fouten (netwerk, verlopen sessie) worden hier niet behandeld en geven `true`.
+   */
+  async function checkAccountAccess(): Promise<boolean> {
+    try {
+      await authService.me()
+    } catch (err) {
+      if (isAccountLockedError(err)) {
+        markAccountLocked()
+        return false
+      }
+    }
+    return !accountLocked.value
+  }
+
+  /** Vraagt een e-mail aan met een link om een nieuw wachtwoord in te stellen (BEH-03). */
+  async function forgotPassword(email: string): Promise<void> {
+    await authService.forgotPassword(email)
+  }
+
+  /** Stelt het nieuwe wachtwoord in met de token uit de link; heft ook een blokkade op (AC-BEH-03_2). */
+  async function resetPassword(token: string, newPassword: string): Promise<void> {
+    await authService.resetPassword(token, newPassword)
+    // Alle sessies zijn op de server beëindigd; een eventuele oude sessie hier ook.
+    clearSession()
+    accountLocked.value = false
   }
 
   /** Beëindigt de sessie, ook op de server: de refresh token werkt daarna niet meer. */
@@ -157,12 +214,19 @@ export const useAuthStore = defineStore('auth', () => {
     refreshToken,
     refreshExpiresAt,
     user,
+    accountLocked,
+    pendingResetEmail,
+    takePendingResetEmail,
     isAuthenticated,
     roleLabel,
     login,
     verifyCode,
     refresh,
     getValidToken,
+    markAccountLocked,
+    checkAccountAccess,
+    forgotPassword,
+    resetPassword,
     logout,
   }
 })

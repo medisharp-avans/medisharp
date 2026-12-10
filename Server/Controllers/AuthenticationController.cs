@@ -16,10 +16,20 @@ namespace Server.Controllers
     [Route("api/")]
     public class AuthenticationController(IAuthService authService, ILogger<AuthenticationController> logger) : ControllerBase
     {
+
+        public static readonly object AccountLockedBody = new
+        {
+            code = "account_locked",
+            message = "Uw account is geblokkeerd na te veel mislukte inlogpogingen. Stel een nieuw wachtwoord in om de blokkade op te heffen."
+        };
+
+        private ObjectResult AccountLocked() => StatusCode(StatusCodes.Status423Locked, AccountLockedBody);
+
         /// <summary>Step 1: checks email address and password and emails a verification code (PRI-04).</summary>
         /// <response code="200">Credentials correct; a code was sent. Continue with <c>POST /api/login/verify</c>.</response>
         /// <response code="400">The request is invalid (missing fields).</response>
         /// <response code="401">Wrong credentials, or the account is inactive.</response>
+        /// <response code="423">The account is blocked after 5 wrong passwords in a row (BEH-03); set a new password via <c>POST /api/password/forgot</c>.</response>
         /// <response code="429">Too many attempts from this IP address; try again later (see Retry-After).</response>
         /// <response code="503">The verification code could not be emailed (check the SMTP settings in the server log).</response>
         [HttpPost("login")]
@@ -29,6 +39,7 @@ namespace Server.Controllers
         [ProducesResponseType<LoginChallengeDTO>(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status423Locked)]
         [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
         public async Task<IActionResult> Login(LoginRequestDTO request)
         {
@@ -36,6 +47,10 @@ namespace Server.Controllers
             try
             {
                 result = await authService.LoginAsync(request);
+            }
+            catch (AccountLockedException)
+            {
+                return AccountLocked();
             }
             catch (EmailDeliveryException ex)
             {
@@ -54,6 +69,7 @@ namespace Server.Controllers
         /// <response code="200">Code correct; the response contains the JWT.</response>
         /// <response code="400">The request is invalid (code is not 6 digits).</response>
         /// <response code="401">Wrong or expired code, or too many attempts.</response>
+        /// <response code="423">The account was blocked after the password step.</response>
         /// <response code="429">Too many attempts from this IP address; try again later (see Retry-After).</response>
         [HttpPost("login/verify")]
         [AllowAnonymous]
@@ -62,9 +78,19 @@ namespace Server.Controllers
         [ProducesResponseType<LoginResponseDTO>(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status423Locked)]
         public async Task<IActionResult> VerifyLogin(VerifyLoginRequestDTO request)
         {
-            var result = await authService.VerifyLoginAsync(request);
+            LoginResponseDTO? result;
+            try
+            {
+                result = await authService.VerifyLoginAsync(request);
+            }
+            catch (AccountLockedException)
+            {
+                return AccountLocked();
+            }
+
             if (result is null)
                 return Unauthorized(new { message = "Ongeldige of verlopen verificatiecode." });
 
@@ -75,14 +101,25 @@ namespace Server.Controllers
         /// <response code="200">New JWT and new refresh token; the old refresh token no longer works.</response>
         /// <response code="400">The request is invalid (missing refresh token).</response>
         /// <response code="401">Unknown, expired or already used refresh token. Log in again.</response>
+        /// <response code="423">The account is blocked; the session has ended.</response>
         [HttpPost("login/refresh")]
         [AllowAnonymous]
         [ProducesResponseType<LoginResponseDTO>(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status423Locked)]
         public async Task<IActionResult> Refresh(RefreshTokenRequestDTO request)
         {
-            var result = await authService.RefreshAsync(request);
+            LoginResponseDTO? result;
+            try
+            {
+                result = await authService.RefreshAsync(request);
+            }
+            catch (AccountLockedException)
+            {
+                return AccountLocked();
+            }
+
             if (result is null)
                 return Unauthorized(new { message = "Sessie is verlopen. Log opnieuw in." });
 
@@ -99,6 +136,52 @@ namespace Server.Controllers
         public async Task<IActionResult> Logout(RefreshTokenRequestDTO request)
         {
             await authService.LogoutAsync(request);
+            return NoContent();
+        }
+
+        /// <summary>Emails a link to set a new password (BEH-03). Also for a blocked account.</summary>
+        /// <response code="202">Always the same answer, also for an unknown email address, so nobody can find out which accounts exist.</response>
+        /// <response code="400">The request is invalid (missing or invalid email address).</response>
+        /// <response code="429">Too many attempts from this IP address; try again later (see Retry-After).</response>
+        /// <response code="503">The email could not be sent (check the SMTP settings in the server log).</response>
+        [HttpPost("password/forgot")]
+        [AllowAnonymous]
+        [EnableRateLimiting(RateLimitOptions.LoginPolicy)]
+        [ProducesResponseType(StatusCodes.Status202Accepted)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
+        [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+        public async Task<IActionResult> ForgotPassword(ForgotPasswordRequestDTO request)
+        {
+            try
+            {
+                await authService.RequestPasswordResetAsync(request);
+            }
+            catch (EmailDeliveryException ex)
+            {
+                logger.LogError(ex, "Sending the password reset email failed. Check the SMTP settings.");
+                return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                    new { message = "De e-mail kon niet worden verstuurd. Probeer het later opnieuw." });
+            }
+
+            return Accepted();
+        }
+
+        /// <summary>Sets a new password with the token from the email. Lifts a block and ends all sessions (BEH-03).</summary>
+        /// <response code="204">Password changed; log in with the new password.</response>
+        /// <response code="400">Invalid request, or the link is unknown, expired or already used.</response>
+        /// <response code="429">Too many attempts from this IP address; try again later (see Retry-After).</response>
+        [HttpPost("password/reset")]
+        [AllowAnonymous]
+        [EnableRateLimiting(RateLimitOptions.LoginPolicy)]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
+        public async Task<IActionResult> ResetPassword(ResetPasswordRequestDTO request)
+        {
+            if (!await authService.ResetPasswordAsync(request))
+                return BadRequest(new { message = "Deze link is ongeldig of verlopen. Vraag een nieuwe link aan." });
+
             return NoContent();
         }
 

@@ -6,10 +6,6 @@ using Server.Services.InterFaces;
 
 namespace Server.Services
 {
-    /// <summary>
-    /// SMTP settings from the "Smtp" configuration section (one Purelymail account).
-    /// Set the password via user-secrets locally or the <c>Smtp__Password</c> environment variable, never in appsettings.json.
-    /// </summary>
     public class SMTPOptions 
     {
         public const string SectionName = "SMTP";
@@ -26,10 +22,6 @@ namespace Server.Services
 
         public string FromName { get; set; } = "MediSharp";
 
-        /// <summary>
-        /// When set, emails are written as .eml files to this folder instead of being sent (relative to the content root).
-        /// The 'Tests' launch profile uses it so the end-to-end tests can read the login code.
-        /// </summary>
         public string PickupDirectory { get; set; } = string.Empty;
     }
 

@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Moq;
 using Server.Configuration;
+using Server.Exceptions;
 using Server.Models;
 using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
@@ -111,7 +112,8 @@ namespace Server.Tests.Tests.Unit
                 .Returns(Task.CompletedTask);
             _clock = new FixedTimeProvider(Now);
             _sut = new AuthService(_usersMock.Object, _refreshTokens, _hasherMock.Object, Options.Create(_jwt), _clock,
-                _emailMock.Object, new MemoryCache(new MemoryCacheOptions()));
+                _emailMock.Object, new MemoryCache(new MemoryCacheOptions()),
+                Options.Create(new PasswordResetOptions { ClientUrl = "https://medisharp.test/", TokenMinutes = 30 }));
 
             _user = new User
             {
@@ -130,6 +132,49 @@ namespace Server.Tests.Tests.Unit
             _hasherMock
                 .Setup(h => h.VerifyHashedPassword(_user, "stored-hash", "Geheim123!"))
                 .Returns(PasswordVerificationResult.Success);
+            _hasherMock
+                .Setup(h => h.VerifyHashedPassword(_user, "stored-hash", "fout"))
+                .Returns(PasswordVerificationResult.Failed);
+
+            _usersMock
+                .Setup(u => u.RegisterFailedLoginAsync(It.IsAny<User>(), It.IsAny<int>()))
+                .Callback<User, int>((user, max) =>
+                {
+                    user.FailedLoginAttempts++;
+                    user.IsLockedOut |= user.FailedLoginAttempts >= max;
+                })
+                .Returns(Task.CompletedTask);
+            _usersMock
+                .Setup(u => u.ResetFailedLoginsAsync(It.IsAny<User>()))
+                .Callback<User>(user => user.FailedLoginAttempts = 0)
+                .Returns(Task.CompletedTask);
+            _usersMock
+                .Setup(u => u.SetPasswordResetTokenAsync(It.IsAny<User>(), It.IsAny<string>(), It.IsAny<DateTime>()))
+                .Callback<User, string, DateTime>((user, hash, expiresAt) =>
+                {
+                    user.PasswordResetTokenHash = hash;
+                    user.PasswordResetTokenExpiresAt = expiresAt;
+                })
+                .Returns(Task.CompletedTask);
+            _usersMock
+                .Setup(u => u.GetByPasswordResetTokenHashAsync(It.IsAny<string>()))
+                .ReturnsAsync((string hash) => _user.PasswordResetTokenHash == hash ? _user : null);
+            _usersMock
+                .Setup(u => u.ConsumePasswordResetTokenAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<DateTime>()))
+                .ReturnsAsync((string tokenHash, string passwordHash, DateTime now) =>
+                {
+                    // Same conditions as the database statement in UserRepository.
+                    if (_user.PasswordResetTokenHash != tokenHash || !_user.IsActive
+                        || _user.PasswordResetTokenExpiresAt is null || _user.PasswordResetTokenExpiresAt <= now)
+                        return false;
+
+                    _user.PasswordHash = passwordHash;
+                    _user.IsLockedOut = false;
+                    _user.FailedLoginAttempts = 0;
+                    _user.PasswordResetTokenHash = null;
+                    _user.PasswordResetTokenExpiresAt = null;
+                    return true;
+                });
         }
 
         private static LoginRequestDTO Request(string email = "jan@example.com", string password = "Geheim123!") =>
@@ -348,10 +393,6 @@ namespace Server.Tests.Tests.Unit
         [TestMethod]
         public async Task LoginAsync_WrongPassword_ReturnsNullAndSavesNothing()
         {
-            _hasherMock
-                .Setup(h => h.VerifyHashedPassword(_user, "stored-hash", "fout"))
-                .Returns(PasswordVerificationResult.Failed);
-
             var result = await _sut.LoginAsync(Request(password: "fout"));
 
             Assert.IsNull(result);
@@ -523,6 +564,253 @@ namespace Server.Tests.Tests.Unit
 
             Assert.AreEqual(1, _refreshTokens.Tokens.Count);
             Assert.AreEqual(Now.UtcDateTime.AddMinutes(61), _refreshTokens.Tokens.Single().ExpiresAt);
+        }
+        private async Task FailLoginsAsync(int times)
+        {
+            for (var i = 0; i < times; i++)
+            {
+                try { await _sut.LoginAsync(Request(password: "fout")); }
+                catch (AccountLockedException) { }
+            }
+        }
+
+        [TestMethod]
+        public async Task LoginAsync_FourWrongPasswords_NotBlocked()
+        {
+            await FailLoginsAsync(4);
+
+            Assert.IsFalse(_user.IsLockedOut);
+            Assert.AreEqual(4, _user.FailedLoginAttempts);
+            Assert.IsNotNull(await _sut.LoginAsync(Request()), "The correct password still works after 4 wrong ones.");
+        }
+
+        [TestMethod]
+        public async Task LoginAsync_FifthWrongPassword_BlocksAccountImmediately()
+        {
+            await FailLoginsAsync(4);
+
+            await Assert.ThrowsExactlyAsync<AccountLockedException>(() => _sut.LoginAsync(Request(password: "fout")));
+
+            Assert.IsTrue(_user.IsLockedOut);
+        }
+
+        [TestMethod]
+        public async Task LoginAsync_Blocked_SixthAttemptRefusedBeforePasswordIsChecked()
+        {
+            await FailLoginsAsync(5);
+            _hasherMock.Invocations.Clear();
+
+            await Assert.ThrowsExactlyAsync<AccountLockedException>(() => _sut.LoginAsync(Request()));
+
+            _hasherMock.Verify(h => h.VerifyHashedPassword(It.IsAny<User>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+            _emailMock.Verify(e => e.SendAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        }
+
+        [TestMethod]
+        public async Task LoginAsync_CorrectPassword_ResetsCounter()
+        {
+            await FailLoginsAsync(4);
+
+            await _sut.LoginAsync(Request());
+            await FailLoginsAsync(4);
+
+            Assert.IsFalse(_user.IsLockedOut, "Only wrong passwords in a row count.");
+        }
+
+        [TestMethod]
+        public async Task LoginAsync_Blocked_EndsOpenSessions()
+        {
+            var login = await FullLoginAsync();
+            Assert.IsNotNull(login);
+
+            await FailLoginsAsync(5);
+
+            Assert.IsNotNull(_refreshTokens.Tokens.Single().RevokedAt);
+        }
+
+        [TestMethod]
+        public async Task LoginAsync_UnknownUser_NothingCounted()
+        {
+            await _sut.LoginAsync(Request(email: "onbekend@example.com", password: "fout"));
+
+            _usersMock.Verify(u => u.RegisterFailedLoginAsync(It.IsAny<User>(), It.IsAny<int>()), Times.Never);
+        }
+
+        [TestMethod]
+        public async Task VerifyLoginAsync_BlockedBetweenSteps_Refused()
+        {
+            var challenge = await _sut.LoginAsync(Request());
+            Assert.IsNotNull(challenge);
+            _user.IsLockedOut = true;
+
+            await Assert.ThrowsExactlyAsync<AccountLockedException>(() => _sut.VerifyLoginAsync(Verify(challenge.ChallengeId, SentCode())));
+            Assert.IsNull(_user.LastLoginAt);
+        }
+
+        [TestMethod]
+        public async Task RefreshAsync_Blocked_RefusedAndAllSessionsEnded()
+        {
+            var login = await FullLoginAsync();
+            Assert.IsNotNull(login);
+            _user.IsLockedOut = true;
+
+            await Assert.ThrowsExactlyAsync<AccountLockedException>(() => _sut.RefreshAsync(RefreshRequest(login.RefreshToken)));
+
+            Assert.IsTrue(_refreshTokens.Tokens.All(t => t.RevokedAt is not null));
+        }
+
+        [TestMethod]
+        public async Task IsLockedOutAsync_AsksRepository()
+        {
+            _usersMock.Setup(u => u.IsLockedOutAsync(5)).ReturnsAsync(true);
+
+            Assert.IsTrue(await _sut.IsLockedOutAsync(5));
+        }
+
+        private string SentResetToken() => Regex.Match(_sentBody!, @"wachtwoord-herstellen\?token=([A-Za-z0-9_-]+)").Groups[1].Value;
+
+        private static ResetPasswordRequestDTO ResetRequest(string token, string password = "NieuwWachtwoord1!") =>
+            new() { Token = token, NewPassword = password };
+
+        [TestMethod]
+        public async Task RequestPasswordResetAsync_KnownUser_EmailsLinkToClient()
+        {
+            await _sut.RequestPasswordResetAsync(new ForgotPasswordRequestDTO { Email = " jan@example.com " });
+
+            Assert.AreEqual("jan@example.com", _sentTo);
+            StringAssert.Contains(_sentBody, "https://medisharp.test/wachtwoord-herstellen?token=");
+            Assert.AreEqual(Now.UtcDateTime.AddMinutes(30), _user.PasswordResetTokenExpiresAt);
+            Assert.AreNotEqual(SentResetToken(), _user.PasswordResetTokenHash, "Only the hash is stored");
+        }
+
+        [TestMethod]
+        public async Task RequestPasswordResetAsync_UnknownOrInactiveUser_SendsNothing()
+        {
+            await _sut.RequestPasswordResetAsync(new ForgotPasswordRequestDTO { Email = "onbekend@example.com" });
+            _user.IsActive = false;
+            await _sut.RequestPasswordResetAsync(new ForgotPasswordRequestDTO { Email = "jan@example.com" });
+
+            _emailMock.Verify(e => e.SendAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        }
+
+        [TestMethod]
+        public async Task RequestPasswordResetAsync_EmailFails_ThrowsEmailDeliveryException()
+        {
+            _emailMock
+                .Setup(e => e.SendAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()))
+                .ThrowsAsync(new InvalidOperationException("SMTP down"));
+
+            await Assert.ThrowsExactlyAsync<EmailDeliveryException>(() =>
+                _sut.RequestPasswordResetAsync(new ForgotPasswordRequestDTO { Email = "jan@example.com" }));
+        }
+
+        [TestMethod]
+        public async Task ResetPasswordAsync_Blocked_LiftsBlockAndNewPasswordWorks()
+        {
+            await FailLoginsAsync(5);
+            Assert.IsTrue(_user.IsLockedOut);
+            await _sut.RequestPasswordResetAsync(new ForgotPasswordRequestDTO { Email = "jan@example.com" });
+            _hasherMock.Setup(h => h.HashPassword(_user, "NieuwWachtwoord1!")).Returns("new-hash");
+            _hasherMock
+                .Setup(h => h.VerifyHashedPassword(_user, "new-hash", "NieuwWachtwoord1!"))
+                .Returns(PasswordVerificationResult.Success);
+
+            Assert.IsTrue(await _sut.ResetPasswordAsync(ResetRequest(SentResetToken())));
+
+            Assert.IsFalse(_user.IsLockedOut);
+            Assert.AreEqual(0, _user.FailedLoginAttempts);
+            Assert.IsNotNull(await _sut.LoginAsync(Request(password: "NieuwWachtwoord1!")));
+        }
+
+        [TestMethod]
+        public async Task ResetPasswordAsync_EndsAllSessions()
+        {
+            var login = await FullLoginAsync();
+            Assert.IsNotNull(login);
+            await _sut.RequestPasswordResetAsync(new ForgotPasswordRequestDTO { Email = "jan@example.com" });
+
+            await _sut.ResetPasswordAsync(ResetRequest(SentResetToken()));
+
+            Assert.IsNull(await _sut.RefreshAsync(RefreshRequest(login.RefreshToken)));
+        }
+
+        [TestMethod]
+        public async Task ResetPasswordAsync_LinkUsedTwice_SecondTimeRefused()
+        {
+            await _sut.RequestPasswordResetAsync(new ForgotPasswordRequestDTO { Email = "jan@example.com" });
+            var token = SentResetToken();
+
+            Assert.IsTrue(await _sut.ResetPasswordAsync(ResetRequest(token)));
+            Assert.IsFalse(await _sut.ResetPasswordAsync(ResetRequest(token, "AnderWachtwoord2!")));
+        }
+
+        [TestMethod]
+        public async Task ResetPasswordAsync_LinkUsedTwiceAtSameMoment_OnlyOneSucceeds()
+        {
+            await _sut.RequestPasswordResetAsync(new ForgotPasswordRequestDTO { Email = "jan@example.com" });
+            var token = SentResetToken();
+            // Both requests read the user before either one uses up the token.
+            var snapshot = new User
+            {
+                Id = _user.Id,
+                Email = _user.Email,
+                IsActive = _user.IsActive,
+                PasswordResetTokenHash = _user.PasswordResetTokenHash,
+                PasswordResetTokenExpiresAt = _user.PasswordResetTokenExpiresAt,
+            };
+            _usersMock
+                .Setup(u => u.GetByPasswordResetTokenHashAsync(It.IsAny<string>()))
+                .ReturnsAsync(snapshot);
+
+            Assert.IsTrue(await _sut.ResetPasswordAsync(ResetRequest(token)));
+            Assert.IsFalse(await _sut.ResetPasswordAsync(ResetRequest(token, "AnderWachtwoord2!")));
+            _usersMock.Verify(u => u.ConsumePasswordResetTokenAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<DateTime>()), Times.Exactly(2));
+        }
+
+        [TestMethod]
+        public async Task ResetPasswordAsync_TokenAlreadyUsedByOtherRequest_SessionsNotRevoked()
+        {
+            var login = await FullLoginAsync();
+            Assert.IsNotNull(login);
+            await _sut.RequestPasswordResetAsync(new ForgotPasswordRequestDTO { Email = "jan@example.com" });
+            // The lookup still finds the user, but another request used up the token first.
+            _usersMock
+                .Setup(u => u.ConsumePasswordResetTokenAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<DateTime>()))
+                .ReturnsAsync(false);
+
+            Assert.IsFalse(await _sut.ResetPasswordAsync(ResetRequest(SentResetToken())));
+            Assert.IsNotNull(await _sut.RefreshAsync(RefreshRequest(login.RefreshToken)));
+        }
+
+        [TestMethod]
+        public async Task ResetPasswordAsync_ExpiredLink_RefusedAndStillBlocked()
+        {
+            await FailLoginsAsync(5);
+            await _sut.RequestPasswordResetAsync(new ForgotPasswordRequestDTO { Email = "jan@example.com" });
+            _clock.Now = Now.AddMinutes(30);
+
+            Assert.IsFalse(await _sut.ResetPasswordAsync(ResetRequest(SentResetToken())));
+            Assert.IsTrue(_user.IsLockedOut);
+        }
+
+        [TestMethod]
+        public async Task ResetPasswordAsync_UnknownToken_Refused()
+        {
+            await _sut.RequestPasswordResetAsync(new ForgotPasswordRequestDTO { Email = "jan@example.com" });
+
+            Assert.IsFalse(await _sut.ResetPasswordAsync(ResetRequest("niet-de-echte-token")));
+            _usersMock.Verify(u => u.ConsumePasswordResetTokenAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<DateTime>()), Times.Never);
+        }
+
+        [TestMethod]
+        public async Task ResetPasswordAsync_NewRequest_OldLinkNoLongerWorks()
+        {
+            await _sut.RequestPasswordResetAsync(new ForgotPasswordRequestDTO { Email = "jan@example.com" });
+            var oldToken = SentResetToken();
+            await _sut.RequestPasswordResetAsync(new ForgotPasswordRequestDTO { Email = "jan@example.com" });
+
+            Assert.IsFalse(await _sut.ResetPasswordAsync(ResetRequest(oldToken)));
+            Assert.IsTrue(await _sut.ResetPasswordAsync(ResetRequest(SentResetToken())));
         }
     }
 }
