@@ -33,6 +33,6 @@ namespace Server.Models
 
         public GeneralPractitioner? GeneralPractitionerDetails { get; set; }
 
-        public HospitalEmployee? HospitalEmployeeDetails { get; set; }
+        public AdministrationEmployee? HospitalEmployeeDetails { get; set; }
     }
 }

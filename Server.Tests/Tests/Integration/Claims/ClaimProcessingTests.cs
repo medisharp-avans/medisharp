@@ -25,7 +25,7 @@ namespace Server.Tests.Tests.Integration.Claims
         private Patient _patient = null!;
         private Specialist _specialist = null!;
         private TreatmentCode _code = null!;
-        private HospitalEmployee _staff = null!;
+        private AdministrationEmployee _staff = null!;
         private int _appointmentNumber;
 
         protected override Func<DbContext, Task>? GetTestDataInitializer()
@@ -46,7 +46,7 @@ namespace Server.Tests.Tests.Integration.Claims
             _code = await DbContext.TreatmentCodes.SingleAsync(t => t.Code == "ABC123", TestContext.CancellationToken);
 
             var staffUser = TestDbInitializer.CreateUser("Sanne", "Medewerker", "sanne.medewerker@test.nl", UserRole.Administratiemedewerker);
-            _staff = new HospitalEmployee { User = staffUser, Department = "Administratie" };
+            _staff = new AdministrationEmployee { User = staffUser };
             DbContext.Add(_staff);
             await DbContext.SaveChangesAsync(TestContext.CancellationToken);
         }

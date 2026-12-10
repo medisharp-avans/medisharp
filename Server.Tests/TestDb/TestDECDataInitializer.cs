@@ -30,11 +30,11 @@ namespace Server.Tests.TestDb
             // General practitioner, specialist and hospital employee
             var gp = new GeneralPractitioner { UserId = gpUser.Id };
             var specialist = new Specialist { UserId = specialistUser.Id, Specialism = Specialism.Cardiologie };
-            var staff = new HospitalEmployee { UserId = staffUser.Id, Department = "Administratie" };
+            var staff = new AdministrationEmployee { UserId = staffUser.Id };
 
             context.Set<GeneralPractitioner>().Add(gp);
             context.Set<Specialist>().Add(specialist);
-            context.Set<HospitalEmployee>().Add(staff);
+            context.Set<AdministrationEmployee>().Add(staff);
             await context.SaveChangesAsync();
 
             // Patients
@@ -95,7 +95,7 @@ namespace Server.Tests.TestDb
             Patient patient,
             ClaimStatus status,
             int lastModifiedDaysAgo,
-            HospitalEmployee? reviewedBy,
+            AdministrationEmployee? reviewedBy,
             params (Appointment Appointment, decimal Amount)[] lines) => new()
         {
             PatientId = patient.Id,

@@ -109,7 +109,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
 
         if (!await db.HospitalEmployees.AnyAsync(e => e.UserId == user.Id, cancellationToken))
         {
-            db.HospitalEmployees.Add(new HospitalEmployee { UserId = user.Id, Department = "Administratie" });
+            db.HospitalEmployees.Add(new AdministrationEmployee { UserId = user.Id });
             await db.SaveChangesAsync(cancellationToken);
         }
     }
@@ -137,7 +137,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         db.Specialists.AddRange(specialist1, specialist2);
 
         // ----- Hospital employee who reviews claims -----
-        var staff = new HospitalEmployee { UserId = administrationUser.Id, Department = "Administratie" };
+        var staff = new AdministrationEmployee { UserId = administrationUser.Id };
         db.HospitalEmployees.Add(staff);
         await db.SaveChangesAsync(cancellationToken);
 
@@ -498,7 +498,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         int lastModifiedDaysAgo,
         List<ClaimLine> claimLines,
         int? submittedDaysAgo = null,
-        HospitalEmployee? reviewedBy = null) => new()
+        AdministrationEmployee? reviewedBy = null) => new()
     {
         PatientId = patient.Id,
         ReviewedById = reviewedBy?.Id,

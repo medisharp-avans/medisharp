@@ -35,7 +35,7 @@ namespace Server.Repositories.InterFaces.Claims
         /// <summary>Finds the hospital employee that belongs to a user account.</summary>
         /// <param name="userId">The id of the user (User.Id), not of the employee.</param>
         /// <returns>The employee, or null when the user is not a hospital employee.</returns>
-        Task<HospitalEmployee?> GetHospitalEmployeeByUserIdAsync(int userId);
+        Task<AdministrationEmployee?> GetHospitalEmployeeByUserIdAsync(int userId);
 
         /// <summary>Adds a new claim batch to the context. Call SaveChangesAsync to store it.</summary>
         Task AddBatchAsync(ClaimBatch batch);

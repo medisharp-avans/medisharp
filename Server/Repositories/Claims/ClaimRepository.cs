@@ -48,7 +48,7 @@ namespace Server.Repositories.Claims
                 .ToListAsync();
 
         /// <inheritdoc />
-        public Task<HospitalEmployee?> GetHospitalEmployeeByUserIdAsync(int userId) =>
+        public Task<AdministrationEmployee?> GetHospitalEmployeeByUserIdAsync(int userId) =>
             _context.HospitalEmployees.SingleOrDefaultAsync(e => e.UserId == userId);
 
         /// <inheritdoc />

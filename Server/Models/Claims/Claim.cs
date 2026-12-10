@@ -16,7 +16,7 @@ namespace Server.Models.Claims
 
         /// <summary>The hospital employee who reviewed the claim, once reviewed.</summary>
         public int? ReviewedById { get; set; }
-        public HospitalEmployee? ReviewedBy { get; set; }
+        public AdministrationEmployee? ReviewedBy { get; set; }
 
         public ClaimStatus Status { get; set; } = ClaimStatus.ToReview;
 

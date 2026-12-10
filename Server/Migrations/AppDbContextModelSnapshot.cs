@@ -119,6 +119,28 @@ namespace Server.Migrations
                     b.ToTable("Attachments");
                 });
 
+            modelBuilder.Entity("Server.Models.Claims.AdministrationEmployee", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_hospital_employees_user_id");
+
+                    b.ToTable("hospital_employees", (string)null);
+                });
+
             modelBuilder.Entity("Server.Models.Claims.Claim", b =>
                 {
                     b.Property<int>("Id")
@@ -270,34 +292,6 @@ namespace Server.Migrations
 
                             t.HasCheckConstraint("CK_claim_lines_submitted_amount", "[submitted_amount] >= 0");
                         });
-                });
-
-            modelBuilder.Entity("Server.Models.Claims.HospitalEmployee", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasColumnName("id");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Department")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
-                        .HasColumnName("department");
-
-                    b.Property<int>("UserId")
-                        .HasColumnType("int")
-                        .HasColumnName("user_id");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("UserId")
-                        .IsUnique()
-                        .HasDatabaseName("UX_hospital_employees_user_id");
-
-                    b.ToTable("hospital_employees", (string)null);
                 });
 
             modelBuilder.Entity("Server.Models.Claims.Invoice", b =>
@@ -1876,6 +1870,17 @@ namespace Server.Migrations
                     b.Navigation("Referral");
                 });
 
+            modelBuilder.Entity("Server.Models.Claims.AdministrationEmployee", b =>
+                {
+                    b.HasOne("Server.Models.User", "User")
+                        .WithOne("HospitalEmployeeDetails")
+                        .HasForeignKey("Server.Models.Claims.AdministrationEmployee", "UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Server.Models.Claims.Claim", b =>
                 {
                     b.HasOne("Server.Models.Claims.ClaimBatch", "Batch")
@@ -1889,7 +1894,7 @@ namespace Server.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
-                    b.HasOne("Server.Models.Claims.HospitalEmployee", "ReviewedBy")
+                    b.HasOne("Server.Models.Claims.AdministrationEmployee", "ReviewedBy")
                         .WithMany("ReviewedClaims")
                         .HasForeignKey("ReviewedById")
                         .OnDelete(DeleteBehavior.NoAction);
@@ -1903,7 +1908,7 @@ namespace Server.Migrations
 
             modelBuilder.Entity("Server.Models.Claims.ClaimBatch", b =>
                 {
-                    b.HasOne("Server.Models.Claims.HospitalEmployee", "SentBy")
+                    b.HasOne("Server.Models.Claims.AdministrationEmployee", "SentBy")
                         .WithMany("SentClaimBatches")
                         .HasForeignKey("SentById")
                         .OnDelete(DeleteBehavior.NoAction)
@@ -1929,17 +1934,6 @@ namespace Server.Migrations
                     b.Navigation("Appointment");
 
                     b.Navigation("Claim");
-                });
-
-            modelBuilder.Entity("Server.Models.Claims.HospitalEmployee", b =>
-                {
-                    b.HasOne("Server.Models.User", "User")
-                        .WithOne("HospitalEmployeeDetails")
-                        .HasForeignKey("Server.Models.Claims.HospitalEmployee", "UserId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
-
-                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Server.Models.Claims.InvoiceLine", b =>
@@ -2078,6 +2072,13 @@ namespace Server.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Server.Models.Claims.AdministrationEmployee", b =>
+                {
+                    b.Navigation("ReviewedClaims");
+
+                    b.Navigation("SentClaimBatches");
+                });
+
             modelBuilder.Entity("Server.Models.Claims.Claim", b =>
                 {
                     b.Navigation("ClaimLines");
@@ -2086,13 +2087,6 @@ namespace Server.Migrations
             modelBuilder.Entity("Server.Models.Claims.ClaimBatch", b =>
                 {
                     b.Navigation("Claims");
-                });
-
-            modelBuilder.Entity("Server.Models.Claims.HospitalEmployee", b =>
-                {
-                    b.Navigation("ReviewedClaims");
-
-                    b.Navigation("SentClaimBatches");
                 });
 
             modelBuilder.Entity("Server.Models.Claims.Invoice", b =>

@@ -24,7 +24,7 @@ namespace Server.Tests.TestDb.DataInitializers
         {
             // Only the administration may submit claims, and the base data has no administration employee
             var staffUser = TestDbInitializer.CreateUser("Sanne", "Medewerker", StaffEmail, UserRole.Administratiemedewerker);
-            var staff = new HospitalEmployee { User = staffUser, Department = "Administratie" };
+            var staff = new AdministrationEmployee { User = staffUser };
             context.Add(staff);
 
             context.AddRange(
@@ -39,7 +39,7 @@ namespace Server.Tests.TestDb.DataInitializers
         /// A claim with one line: a completed consult with its own referral, because an appointment is claimed at most once.
         /// </summary>
         private static Claim CreateClaim(TestSeedData data, string policyNumber, ClaimStatus status,
-            HospitalEmployee? reviewedBy, int number)
+            AdministrationEmployee? reviewedBy, int number)
         {
             var code = data.CardiologyCode;
             var start = FirstTreatment.AddDays(number);
