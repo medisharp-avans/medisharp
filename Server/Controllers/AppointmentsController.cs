@@ -1,4 +1,5 @@
 
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Server.Exceptions;
@@ -19,6 +20,17 @@ namespace Server.Controllers
     [Authorize]
     public class AppointmentsController(IAppointmentService service) : ControllerBase
     {
+        /// <summary>Lists automatically scheduled referrals that exceeded the three-week target.</summary>
+        [HttpGet("overdue-referrals")]
+        [Authorize(Roles = nameof(UserRole.Ziekenhuismedewerker))]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        [ProducesResponseType<OverdueReferralAppointmentsPageDTO>(StatusCodes.Status200OK)]
+        [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        public async Task<ActionResult<OverdueReferralAppointmentsPageDTO>> GetOverdueReferrals(
+            CancellationToken cancellationToken, [FromQuery, Range(1, int.MaxValue / 25)] int page = 1) =>
+            Ok(await service.GetOverdueReferralAppointmentsAsync(page, cancellationToken));
 
         /// <summary>
         /// Creates an appointment automatically by finding an available specialist and time slot.

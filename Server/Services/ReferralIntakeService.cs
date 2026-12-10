@@ -102,7 +102,7 @@ public class ReferralIntakeService(IReferralRepository repository, ITreatmentCod
             await repository.AddIntakeAsync(patient, referral, cancellationToken);
             committed = true;
 
-            // AFS-03: the system plans the appointment itself. Without a free slot the referral stays open.
+            // AFS-06: the system plans the appointment itself. If planning is impossible, the referral stays open.
             // The GP only gets the status back, not when the hospital appointment is (data minimisation).
             await appointments.ScheduleReferralAsync(referral, cancellationToken);
             return new CreateReferralResult

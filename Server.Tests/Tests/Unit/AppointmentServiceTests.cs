@@ -54,6 +54,15 @@ namespace Server.Tests.Tests.Unit
                     EndTime = End
                 });
 
+            _planningServiceMock
+                .Setup(p => p.FindSlotForReferralAsync(It.IsAny<Referral>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new SpecialistAppointmentDTO
+                {
+                    SpecialistId = 2,
+                    StartTime = Start,
+                    EndTime = End
+                });
+
             _planningRepositoryMock
                 .Setup(r => r.GetByIdAsync(1))
                 .ReturnsAsync(new Patient
@@ -409,9 +418,7 @@ namespace Server.Tests.Tests.Unit
             var result = await _sut.ScheduleReferralAsync(referral);
 
             Assert.AreEqual(9, result!.Id);
-            _planningServiceMock.Verify(p => p.SetSpecialistForAppointment(It.Is<AppointmentAutomaticRequestDTO>(dto =>
-                dto.PatientId == 1 && dto.Specialism == Specialism.KNO && dto.TreatmentCode == "KNO002" &&
-                dto.Urgency == ReferralUrgency.Urgent && dto.PreferredSpecialistId == null)), Times.Once);
+            _planningServiceMock.Verify(p => p.FindSlotForReferralAsync(referral, CancellationToken.None), Times.Once);
             _repositoryMock.Verify(r => r.CreateForReferralAsync(referral, It.Is<SpecialistAppointmentDTO>(slot =>
                 slot.SpecialistId == 2 && slot.StartTime == Start && slot.EndTime == End), CancellationToken.None), Times.Once);
             VerifyNothingCreated();
@@ -421,8 +428,8 @@ namespace Server.Tests.Tests.Unit
         public async Task ScheduleReferral_NoFreeSlot_ReturnsNullAndCreatesNothing()
         {
             _planningServiceMock
-                .Setup(p => p.SetSpecialistForAppointment(It.IsAny<AppointmentAutomaticRequestDTO>()))
-                .ThrowsAsync(new SlotUnavailableException("Geen plek"));
+                .Setup(p => p.FindSlotForReferralAsync(It.IsAny<Referral>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((SpecialistAppointmentDTO?)null);
 
             var result = await _sut.ScheduleReferralAsync(CreateSavedReferral());
 
@@ -443,8 +450,7 @@ namespace Server.Tests.Tests.Unit
             var result = await _sut.ScheduleReferralAsync(referral);
 
             Assert.AreEqual(10, result!.Id);
-            _planningServiceMock.Verify(p => p.SetSpecialistForAppointment(It.IsAny<AppointmentAutomaticRequestDTO>()),
-                Times.Exactly(2));
+            _planningServiceMock.Verify(p => p.FindSlotForReferralAsync(referral, CancellationToken.None), Times.Exactly(2));
         }
 
         [TestMethod]

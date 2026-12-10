@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { getOpenReferrals } from '@/services/referrals'
+import { useAuthStore } from '@/stores/auth'
 import type { OpenReferral } from '@/types/referrals'
 
+const auth = useAuthStore()
+const isAdministration = computed(() => auth.user?.role === 'Ziekenhuismedewerker')
 const rows = ref<OpenReferral[]>([])
 const page = ref(1)
 const loading = ref(true)
@@ -83,6 +86,7 @@ const pageButtonClasses =
               <th scope="col" :class="headerClasses">Behandelcode</th>
               <th scope="col" :class="headerClasses">Naam patiënt</th>
               <th scope="col" :class="headerClasses">BSN</th>
+              <th v-if="isAdministration" scope="col" :class="headerClasses">Planning</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-gray-100">
@@ -96,6 +100,14 @@ const pageButtonClasses =
               <td :class="cellClasses">{{ row.patientName }}</td>
               <td :class="[cellClasses, 'tabular-nums text-gray-700']">
                 {{ row.bsn }}
+              </td>
+              <td v-if="isAdministration" class="min-w-52 px-3 py-3 sm:px-4">
+                <span
+                  v-if="row.schedulingIssue === 'ExternalCalendarUnavailable'"
+                  class="font-medium text-amber-900"
+                >
+                  Externe agenda kon niet worden gecontroleerd.
+                </span>
               </td>
             </tr>
           </tbody>

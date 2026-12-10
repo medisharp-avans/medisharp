@@ -73,4 +73,19 @@ describe('Open verwijzingen', () => {
       'De open verwijzingen konden niet worden opgehaald.',
     )
   })
+
+  it.each([
+    ['Ziekenhuismedewerker', true],
+    ['Huisarts', false],
+  ] as const)('toont de agendamelding volgens de rol %s', async (role, visible) => {
+    const auth = useAuthStore()
+    auth.user = { id: 1, fullName: 'Fictieve gebruiker', email: 'fictief@example.test', role }
+    fetchMock.mockResolvedValueOnce(
+      json([{ ...row, schedulingIssue: 'ExternalCalendarUnavailable' }]),
+    )
+    const wrapper = view()
+
+    await flushPromises()
+    expect(wrapper.text().includes('Externe agenda kon niet worden gecontroleerd.')).toBe(visible)
+  })
 })

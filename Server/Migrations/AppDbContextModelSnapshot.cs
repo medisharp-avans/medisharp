@@ -313,6 +313,11 @@ namespace Server.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("SchedulingIssue")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)")
+                        .HasColumnName("scheduling_issue");
+
                     b.Property<string>("Specialism")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");

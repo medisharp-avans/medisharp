@@ -3,6 +3,7 @@ using Server.Exceptions;
 using Server.Models;
 using Server.Models.DTO;
 using Server.Models.DTO.Requests;
+using Server.Models.DTO.Responses;
 using Server.Repositories.InterFaces;
 using Server.Services.InterFaces;
 
@@ -22,6 +23,10 @@ namespace Server.Services
         ICalculateService calculateService) : IAppointmentService
     {
         private const int MaxScheduleAttempts = 3;
+
+        /// <inheritdoc />
+        public Task<OverdueReferralAppointmentsPageDTO> GetOverdueReferralAppointmentsAsync(int page,
+            CancellationToken cancellationToken) => repository.GetOverdueReferralAppointmentsAsync(page, cancellationToken);
 
         /// <inheritdoc />
         /// <exception cref="KeyNotFoundException">Thrown when the specified patient does not exist in the database.</exception>
@@ -102,28 +107,20 @@ namespace Server.Services
         public async Task<Appointment?> ScheduleReferralAsync(Referral referral,
             CancellationToken cancellationToken = default)
         {
-            var request = new AppointmentAutomaticRequestDTO
-            {
-                PatientId = referral.PatientId,
-                Specialism = referral.Specialism,
-                PreferredSpecialistId = referral.PreferredSpecialistId,
-                Reason = referral.Reason,
-                Urgency = referral.Urgency,
-                TreatmentCode = referral.TreatmentCode
-            };
-
             // Another request can take the same slot between finding and saving it; then look again.
             for (var attempt = 1; ; attempt++)
             {
-                SpecialistAppointmentDTO slot;
+                SpecialistAppointmentDTO? slot;
                 try
                 {
-                    slot = await planningService.SetSpecialistForAppointment(request);
+                    slot = await planningService.FindSlotForReferralAsync(referral, cancellationToken);
                 }
-                catch (SlotUnavailableException)
+                catch (ExternalCalendarUnavailableException)
                 {
+                    await repository.RecordExternalCalendarUnavailableAsync(referral.Id, cancellationToken);
                     return null;
                 }
+                if (slot is null) return null;
 
                 try
                 {

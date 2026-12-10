@@ -5,6 +5,8 @@ namespace Server.Models
 {
     public class Referral
     {
+        internal const int SchedulingTargetDays = 21;
+
         public int Id { get; set; }
 
         public int PatientId { get; set; }
@@ -32,6 +34,8 @@ namespace Server.Models
         public TreatmentCode TreatmentCodeDetails { get; set; } = null!;
 
         public string Status { get; set; } = "Open";
+
+        public ReferralSchedulingIssue? SchedulingIssue { get; set; }
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 

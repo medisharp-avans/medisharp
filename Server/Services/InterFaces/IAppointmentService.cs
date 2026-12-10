@@ -1,6 +1,7 @@
 ﻿
 using Server.Models;
 using Server.Models.DTO.Requests;
+using Server.Models.DTO.Responses;
 
 namespace Server.Services.InterFaces
 {
@@ -9,6 +10,10 @@ namespace Server.Services.InterFaces
     /// </summary>
     public interface IAppointmentService
     {
+        /// <summary>Gets one page of appointments that need a scheduling target notice.</summary>
+        Task<OverdueReferralAppointmentsPageDTO> GetOverdueReferralAppointmentsAsync(int page,
+            CancellationToken cancellationToken);
+
         /// <summary>
         /// Creates an appointment automatically by finding an available specialist and time slot.
         /// </summary>
@@ -31,12 +36,12 @@ namespace Server.Services.InterFaces
         Task<Appointment> CreateManualAppointment(CreateAppointmentWithReferralRequestDTO dto);
 
         /// <summary>
-        /// Plans the first free appointment for an already saved referral (from tomorrow, Monday to Friday,
-        /// 09:00-17:00, within three weeks) and links it to that referral.
+        /// Plans an appointment for a saved referral and links it to that referral.
+        /// Searches beyond three weeks when the target period is full.
         /// </summary>
         /// <param name="referral">The saved referral to plan an appointment for.</param>
-        /// <param name="cancellationToken">Cancels the save.</param>
-        /// <returns>The planned <see cref="Appointment"/>, or <see langword="null"/> when no slot is free; the referral then stays open.</returns>
+        /// <param name="cancellationToken">Cancels the search and save.</param>
+        /// <returns>The planned <see cref="Appointment"/>, or <see langword="null"/> if no appointment can be made.</returns>
         Task<Appointment?> ScheduleReferralAsync(Referral referral, CancellationToken cancellationToken = default);
     }
 }

@@ -27,6 +27,7 @@ export interface OpenReferral {
   treatmentCode: string
   patientName: string
   bsn: string
+  schedulingIssue?: 'ExternalCalendarUnavailable'
 }
 
 export interface ReferralPatient {
