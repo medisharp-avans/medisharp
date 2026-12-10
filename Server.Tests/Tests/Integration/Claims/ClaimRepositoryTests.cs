@@ -1,4 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Server.Models;
+using Server.Models.Claims;
 using Server.Models.DTO.Common;
 using Server.Models.Enums;
 using Server.Models.Enums.Claims;
@@ -47,6 +49,54 @@ namespace Server.Tests.Tests.Integration.Claims
             Assert.AreEqual("Emma de Vries", row.PatientName);
             Assert.IsNull(row.ReviewedByName);
             Assert.AreEqual("Sanne Medewerker", items.Single(i => i.PolicyNumber == "POLIS-AAA").ReviewedByName);
+        }
+
+        [TestMethod]
+        public async Task GetOverviewPageAsync_PatientWithoutAccount_ShowsAndFindsTheNameOfThePatient()
+        {
+            // A patient referred by a GP has no account yet (UserId is null), but can already have a claim.
+            var existing = await DbContext.Set<Patient>().AsNoTracking().FirstAsync();
+            var patient = new Patient
+            {
+                FirstName = "Klaas",
+                NamePrefix = "van der",
+                LastName = "Berg",
+                Bsn = "100000004",
+                Address = "Teststraat 2",
+                City = "Breda",
+                GeneralPractitionerId = existing.GeneralPractitionerId
+            };
+            DbContext.Set<Patient>().Add(patient);
+            await DbContext.SaveChangesAsync();
+
+            var specialistId = await DbContext.Set<Specialist>().Select(s => s.Id).FirstAsync();
+            var appointment = new Appointment
+            {
+                PatientId = patient.Id,
+                SpecialistId = specialistId,
+                StartTime = TestDECDataInitializer.Now.Date.AddDays(-6).AddHours(9),
+                EndTime = TestDECDataInitializer.Now.Date.AddDays(-6).AddHours(10),
+                Status = AppointmentStatus.Voltooid
+            };
+            DbContext.Set<Appointment>().Add(appointment);
+            await DbContext.SaveChangesAsync();
+
+            DbContext.Set<Claim>().Add(new Claim
+            {
+                PatientId = patient.Id,
+                PolicyNumber = "POLIS-EEE",
+                Status = ClaimStatus.ReadyToSend,
+                CreatedAt = TestDECDataInitializer.Now,
+                LastModifiedAt = TestDECDataInitializer.Now,
+                ClaimLines = [new ClaimLine { AppointmentId = appointment.Id, SubmittedAmount = 50m }]
+            });
+            await DbContext.SaveChangesAsync();
+
+            var (items, totalCount) = await _sut.GetOverviewPageAsync(new PagedQuery { Search = "van der Berg" });
+
+            Assert.AreEqual(1, totalCount);
+            Assert.AreEqual("POLIS-EEE", items.Single().PolicyNumber);
+            Assert.AreEqual("Klaas van der Berg", items.Single().PatientName);
         }
 
         [TestMethod]

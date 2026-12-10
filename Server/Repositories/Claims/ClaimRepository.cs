@@ -79,7 +79,11 @@ namespace Server.Repositories.Claims
             {
                 Id = c.Id,
                 PatientId = c.PatientId,
-                PatientName = c.Patient.User.FirstName + " " + c.Patient.User.LastName,
+                // A patient referred by a GP has no account (UserId is null) until it is linked, so the name
+                // on the patient comes first and the account name is the fallback, like in ReferralRepository.
+                PatientName = c.Patient.FirstName != null && c.Patient.LastName != null
+                    ? c.Patient.FirstName + " " + (c.Patient.NamePrefix == null ? "" : c.Patient.NamePrefix + " ") + c.Patient.LastName
+                    : c.Patient.User == null ? "" : c.Patient.User.FirstName + " " + c.Patient.User.LastName,
                 PolicyNumber = c.PolicyNumber,
                 Status = c.Status,
                 LineCount = c.ClaimLines.Count,
