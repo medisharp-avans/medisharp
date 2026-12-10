@@ -212,11 +212,11 @@ namespace Server.Tests.Tests.Unit
 
         [TestMethod]
         [TestCategory("TC-AFS-04a_3_2")]
-        public async Task Cancel_AsSpecialist_AppointmentOfOtherSpecialist_IsForbidden()
+        public async Task Cancel_AsSpecialist_AppointmentOfOtherSpecialist_LooksUnknown()
         {
             ArrangeAppointment(Now.AddDays(2));
 
-            await Assert.ThrowsExactlyAsync<UnauthorizedAccessException>(() =>
+            await Assert.ThrowsExactlyAsync<KeyNotFoundException>(() =>
                 _sut.CancelAppointmentAsync(7, OtherSpecialistUserId, UserRole.Specialist, false));
 
             AssertNothingSaved();
@@ -224,12 +224,12 @@ namespace Server.Tests.Tests.Unit
 
         [TestMethod]
         [TestCategory("TC-AFS-04a_3_2")]
-        public async Task Cancel_AsSpecialistUserWithoutSpecialistRecord_IsForbidden()
+        public async Task Cancel_AsSpecialistUserWithoutSpecialistRecord_LooksUnknown()
         {
             ArrangeAppointment(Now.AddDays(2));
             _planningRepositoryMock.Setup(r => r.GetSpecialistAsync(77)).ReturnsAsync((Specialist?)null);
 
-            await Assert.ThrowsExactlyAsync<UnauthorizedAccessException>(() =>
+            await Assert.ThrowsExactlyAsync<KeyNotFoundException>(() =>
                 _sut.CancelAppointmentAsync(7, 77, UserRole.Specialist, false));
         }
 
@@ -317,11 +317,11 @@ namespace Server.Tests.Tests.Unit
 
         [TestMethod]
         [TestCategory("TC-AFS-04a_6_1")]
-        public async Task Cancel_AsPatient_AppointmentOfOtherPatient_IsForbidden()
+        public async Task Cancel_AsPatient_AppointmentOfOtherPatient_LooksUnknown()
         {
             ArrangeAppointment(Now.AddDays(3));
 
-            await Assert.ThrowsExactlyAsync<UnauthorizedAccessException>(() =>
+            await Assert.ThrowsExactlyAsync<KeyNotFoundException>(() =>
                 _sut.CancelAppointmentAsync(7, OtherPatientUserId, UserRole.Patient, true));
 
             AssertNothingSaved();
@@ -329,24 +329,40 @@ namespace Server.Tests.Tests.Unit
 
         [TestMethod]
         [TestCategory("TC-AFS-04a_6_1")]
-        public async Task Cancel_AsPatientUserWithoutPatientRecord_IsForbidden()
+        public async Task Cancel_AsPatientUserWithoutPatientRecord_LooksUnknown()
         {
             ArrangeAppointment(Now.AddDays(3));
             _repositoryMock.Setup(r => r.GetPatientIdByUserIdAsync(55)).ReturnsAsync((int?)null);
 
-            await Assert.ThrowsExactlyAsync<UnauthorizedAccessException>(() =>
+            await Assert.ThrowsExactlyAsync<KeyNotFoundException>(() =>
                 _sut.CancelAppointmentAsync(7, 55, UserRole.Patient, true));
         }
 
         [TestMethod]
         [TestCategory("TC-AFS-04a_6_1")]
-        public async Task Cancel_AsOtherPatient_PastAppointment_IsForbiddenBeforeStateIsChecked()
+        public async Task Cancel_AsOtherPatient_PastAppointment_LooksUnknownBeforeStateIsChecked()
         {
-            // Een andere patiënt mag niet eens te weten komen of de afspraak al geweest is.
+            // Een andere patiënt mag niet eens te weten komen of de afspraak bestaat of al geweest is.
             ArrangeAppointment(Now.AddDays(-1));
 
-            await Assert.ThrowsExactlyAsync<UnauthorizedAccessException>(() =>
+            await Assert.ThrowsExactlyAsync<KeyNotFoundException>(() =>
                 _sut.CancelAppointmentAsync(7, OtherPatientUserId, UserRole.Patient, true));
+        }
+
+        [TestMethod]
+        [TestCategory("TC-AFS-04a_6_1")]
+        public async Task Cancel_AppointmentOfOtherPatient_GivesTheSameErrorAsAnUnknownId()
+        {
+            // 2.5 / 6.1: otherwise a patient can find out which appointment ids exist by trying ids.
+            ArrangeAppointment(Now.AddDays(3));
+            _repositoryMock.Setup(r => r.GetForChangeAsync(8)).ReturnsAsync((Appointment?)null);
+
+            var unknown = await Assert.ThrowsExactlyAsync<KeyNotFoundException>(() =>
+                _sut.CancelAppointmentAsync(8, PatientUserId, UserRole.Patient, true));
+            var ofOtherPatient = await Assert.ThrowsExactlyAsync<KeyNotFoundException>(() =>
+                _sut.CancelAppointmentAsync(7, OtherPatientUserId, UserRole.Patient, true));
+
+            Assert.AreEqual(unknown.Message, ofOtherPatient.Message);
         }
 
         #endregion

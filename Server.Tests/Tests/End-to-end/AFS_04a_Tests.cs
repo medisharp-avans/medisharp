@@ -167,7 +167,8 @@ namespace Server.Tests.Tests.EndToEnd
             Assert.IsFalse(overview.HasRow(other));
             var (status, _) = CancelViaApi(other);
 
-            Assert.AreEqual(403, status);
+            // Same answer as for an id that does not exist, so ids cannot be tried out (CR 2.5).
+            Assert.AreEqual(404, status);
             Assert.AreEqual("Ingepland", await StatusInDatabaseAsync(other));
         }
 
@@ -247,7 +248,8 @@ namespace Server.Tests.Tests.EndToEnd
             Assert.IsFalse(overview.HasRow(other), "Een patiënt mag de afspraak van een ander niet zien.");
             var (status, _) = CancelViaApi(other);
 
-            Assert.AreEqual(403, status);
+            // Same answer as for an id that does not exist, so ids cannot be tried out (CR 2.5).
+            Assert.AreEqual(404, status);
             Assert.AreEqual("Ingepland", await StatusInDatabaseAsync(other));
         }
     }
