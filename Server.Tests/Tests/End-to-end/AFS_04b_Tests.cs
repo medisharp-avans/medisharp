@@ -131,7 +131,8 @@ namespace Server.Tests.Tests.EndToEnd
             var (status, _) = BrowserApi.PostWithResponse(Driver, $"api/appointments/{id}/reschedule",
                 new { startTime = NewStart.ToString("yyyy-MM-ddTHH:mm:ss") });
 
-            Assert.AreEqual(403, status);
+            // Same answer as for an id that does not exist, so ids cannot be tried out (CR 2.5).
+            Assert.AreEqual(404, status);
             Assert.AreEqual(OldStart, (await TimesAsync(id)).Start);
         }
 

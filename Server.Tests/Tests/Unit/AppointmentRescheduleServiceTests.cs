@@ -145,12 +145,13 @@ namespace Server.Tests.Tests.Unit
 
         [TestMethod]
         [TestCategory("TC-AFS-04b_1_5")]
-        public async Task Reschedule_AsSpecialist_AppointmentOfOtherSpecialist_IsForbidden()
+        public async Task Reschedule_AsSpecialist_AppointmentOfOtherSpecialist_LooksUnknown()
         {
-            var exception = await Assert.ThrowsExactlyAsync<UnauthorizedAccessException>(() =>
+            // Same answer as for an id that does not exist, so ids cannot be tried out (CR 2.5 / 6.1).
+            var exception = await Assert.ThrowsExactlyAsync<KeyNotFoundException>(() =>
                 _sut.RescheduleAppointmentAsync(7, OtherSpecialistUserId, UserRole.Specialist, NewStart));
 
-            Assert.AreEqual("U heeft geen toegang tot deze afspraak.", exception.Message);
+            Assert.AreEqual("De afspraak bestaat niet.", exception.Message);
             VerifyNotSaved();
         }
 
