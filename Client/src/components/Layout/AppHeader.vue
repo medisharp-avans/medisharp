@@ -51,12 +51,12 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <header
-    class="flex justify-between items-center px-6 py-4 bg-gray-100 border-b border-gray-200 text-gray-900"
+    class="flex justify-between items-center gap-3 px-4 py-4 bg-gray-100 border-b border-gray-200 text-gray-900 sm:px-6"
   >
-    <div class="flex items-center gap-3">
+    <div class="flex min-w-0 items-center gap-3">
       <RouterLink
         :to="{ name: 'Home' }"
-        class="flex items-center justify-center w-12 h-12 rounded-full cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+        class="flex shrink-0 items-center justify-center w-12 h-12 rounded-full cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
         aria-label="Home"
         id="home-button"
       >
@@ -73,7 +73,7 @@ onBeforeUnmount(() => {
       </span>
     </div>
 
-    <div ref="menuRoot" class="relative">
+    <div ref="menuRoot" class="relative shrink-0">
       <button
         ref="menuButton"
         type="button"

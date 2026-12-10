@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Server.Data;
 using Server.Models;
 using Server.Models.DTO.Responses;
@@ -24,7 +24,9 @@ namespace Server.Repositories
                 .Select(p => new PlanningResponseDTO
                 {
                     patientId = p.Id,
-                    patientFullName = p.User.FullName,
+                    patientFullName = p.FirstName != null && p.LastName != null
+                        ? p.FirstName + " " + (p.NamePrefix == null ? "" : p.NamePrefix + " ") + p.LastName
+                        : (p.User == null ? null : p.User.FirstName + " " + p.User.LastName),
                 })
                 .ToListAsync();
         }
@@ -51,7 +53,7 @@ namespace Server.Repositories
                 .Select(s => new PlanningResponseDTO
                 {
                     SpecialistId = s.Id,
-                    SpecialistFullName = s.User.FullName,
+                    SpecialistFullName = s.User.FirstName + " " + s.User.LastName,
                     Specialism = s.Specialism.ToString()
                 })
                 .ToListAsync();
