@@ -5,7 +5,7 @@ name: Docker build
 # (development = test, main = staging, master = production).
 on:
   pull_request:
-    branches: [main, master]
+    branches: [development, main, master]
 
 permissions:
   contents: read
