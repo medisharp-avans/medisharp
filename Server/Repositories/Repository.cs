@@ -41,7 +41,7 @@ namespace Server.Repositories
         }
 
         /// <inheritdoc />
-        public async Task SaveChangesAsync()
+        public virtual async Task SaveChangesAsync()
         {
             await _context.SaveChangesAsync();
         }
