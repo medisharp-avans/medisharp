@@ -26,7 +26,11 @@ const routes: RouteRecordRaw[] = [
     path: '/afspraken',
     name: 'Appointments',
     component: () => import('@/views/appointments/AppointmentsView.vue'),
-    meta: { requiresAuth: true },
+    // Een huisarts ziet de afspraak zelf niet (interview 2, 38:16–38:34).
+    meta: {
+      requiresAuth: true,
+      roles: ['Patient', 'Specialist', 'Ziekenhuismedewerker'],
+    },
   },
   {
     path: '/afspraken/nieuw-specialist',
