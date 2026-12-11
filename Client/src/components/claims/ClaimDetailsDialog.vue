@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch, nextTick } from 'vue'
 import { claimService } from '@/services/claimService'
 import { formatTime, formatDate, formatDateTime } from '@/utils/dateFormat'
 import {
@@ -15,7 +15,6 @@ import BaseButton from '../elements/BaseButton.vue';
 import { formatAmount } from '@/utils/numberformat';
 import { HugeiconsIcon } from '@hugeicons/vue'
 import { PencilEdit01Icon } from '@hugeicons/core-free-icons'
-import { nextTick } from 'process';
 
 const props = defineProps<{
     claimId: number
@@ -160,6 +159,9 @@ async function updateAmount(claimLineId: number) {
 
 function closeDialog() {
     emit('close')
+    nextTick(() => {
+        previousActiveElement.value?.focus()
+    })
 }
 
 const closeButtonRef = ref<HTMLButtonElement | null>(null)
