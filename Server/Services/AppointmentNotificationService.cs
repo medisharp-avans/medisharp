@@ -19,7 +19,29 @@ namespace Server.Services
         }
 
         /// <summary>Sends the patient a confirmation with the appointment details.</summary>
-        public Task SendCreatedAsync(Appointment appointment)
+        public Task SendCreatedAsync(Appointment appointment) =>
+        SendAppointmentEmailAsync(
+            appointment,
+            "Bevestiging van uw afspraak van Heelmeesters.",
+            "Uw afspraak is ingepland.");
+
+        public Task SendRescheduledAsync(Appointment appointment, DateTime oldStartTime)
+        {
+            var dutch = CultureInfo.GetCultureInfo("nl-NL");
+            return SendAppointmentEmailAsync(
+                appointment,
+                "Uw afspraak bij MediSharp is verplaatst",
+                $"Uw afspraak van {oldStartTime.ToString("dddd d MMMM yyyy 'om' HH:mm", dutch)} " +
+                "is verplaatst. Dit zijn de nieuwe gegevens:");
+        }
+
+        public Task SendCancelledAsync(Appointment appointment) =>
+        SendAppointmentEmailAsync(
+            appointment,
+            "Uw afspraak van Heelmeesters is geannuleerd",
+            "De onderstaande afspraak is geannuleerd.");
+
+        private Task SendAppointmentEmailAsync(Appointment appointment, string subject, string message)
         {
             var patient = appointment.Patient?.User
                 ?? throw new InvalidOperationException("De patiëntgegevens voor de afspraak ontbreken.");
@@ -29,17 +51,14 @@ namespace Server.Services
             var culture = CultureInfo.GetCultureInfo("nl-NL");
             var date = appointment.StartTime.ToString("dddd d MMMM yyyy", culture);
             var body = $"Beste {patient.FullName},\n\n" +
-                "Uw afspraak is ingepland.\n" +
+                $"{message}\n" +
                 $"Datum: {date}\n" +
                 $"Tijd: {appointment.StartTime:HH:mm} - {appointment.EndTime:HH:mm}\n" +
                 $"Specialist: {specialist.FullName}\n" +
                 $"Locatie: {_options.Location}\n\n" +
                 "MediSharp";
 
-            return _emailService.SendAsync(
-                patient.Email,
-                "Bevestiging van uw afspraak bij MediSharp",
-                body);
+            return _emailService.SendAsync(patient.Email, subject, body);
         }
     }
 }

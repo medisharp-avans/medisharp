@@ -282,6 +282,19 @@ namespace Server.Tests.Tests.Unit
         }
 
         [TestMethod]
+        public async Task CreateManualAppointment_ValidDto_SendsAppointmentNotification()
+        {
+            var appointment = new Appointment { Id = 7 };
+            _repositoryMock
+                .Setup(r => r.CreateWithReferralAsync(It.IsAny<CreateAppointmentDTO>(), It.IsAny<CreateReferralRequestDTO>()))
+                .ReturnsAsync(appointment);
+
+            await _sut.CreateManualAppointment(CreateValidManualDto());
+
+            _notificationServiceMock.Verify(n => n.SendCreatedAsync(appointment), Times.Once);
+        }
+
+        [TestMethod]
         public async Task CreateManualAppointment_ValidDto_CalculatesEndTime()
         {
             var dto = CreateValidManualDto();

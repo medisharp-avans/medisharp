@@ -28,12 +28,13 @@ namespace Server.Tests.Unit
                     User = new User
                     {
                         Email = "patient@example.test",
-                        FullName = "Test Patient"
+                        FirstName = "Test",
+                        LastName = "Patient"
                     }
                 },
                 Specialist = new Specialist
                 {
-                    User = new User { FullName = "Test Specialist" }
+                    User = new User { FirstName = "Test", LastName = "Specialist" }
                 }
             };
 
@@ -41,7 +42,7 @@ namespace Server.Tests.Unit
 
             emailService.Verify(email => email.SendAsync(
                 "patient@example.test",
-                "Bevestiging van uw afspraak bij MediSharp",
+                "Bevestiging van uw afspraak van Heelmeesters.",
                 It.Is<string>(body =>
                     body.Contains("dinsdag 12 januari 2027")
                     && body.Contains("10:00 - 11:00")

@@ -141,6 +141,7 @@ namespace Server.Tests.Tests.Integration
                 new Mock<IPlanningService>().Object,
                 planningMock.Object,
                 new Mock<ICalculateService>().Object,
+                new Mock<IAppointmentNotificationService>().Object,
                 FixedTimeProvider.AtDutchTime(new DateTime(2027, 1, 11, 12, 0, 0)));
 
             try
