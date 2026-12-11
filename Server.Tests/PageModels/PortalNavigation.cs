@@ -14,5 +14,13 @@ namespace Server.Tests.PageModels
         public void GoToReferrals() => Click(By.Id("ReferralsRoute-link"), "menu Verwijsbrieven");
         public void GoToPatients() => Click(By.Id("PatientsRoute-link"), "menu Patiënten");
         public void GoToResults() => Click(By.Id("MedicalResultsRoute-link"), "menu Onderzoeksuitslagen");
+        public void GoToAuditTrail() => Click(By.Id("AuditTrailRoute-link"), "menu Audit trail");
+
+        /// <summary>True when the menu shows "Audit trail" (only for the system administrator). Waits for the menu first.</summary>
+        public bool HasAuditTrailLink()
+        {
+            Driver.WaitForElement(By.Id("main-navigation"));
+            return Exists(By.Id("AuditTrailRoute-link"));
+        }
     }
 }

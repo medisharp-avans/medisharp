@@ -22,6 +22,7 @@ namespace Server.Data
         public DbSet<Attachment> Attachments { get; set; }
         public DbSet<ReferralOption> ReferralOptions { get; set; }
         public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
+        public DbSet<AuditLog> AuditLogs { get; set; }
 
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)

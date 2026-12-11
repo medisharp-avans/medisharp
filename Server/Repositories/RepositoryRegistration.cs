@@ -24,6 +24,7 @@ namespace Server.Repositories
             repositories.AddScoped<ICalendarConnectionRepository, CalendarConnectionRepository>();
             repositories.AddScoped<IUserRepository, UserRepository>();
             repositories.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+            repositories.AddScoped<IAuditLogRepository, AuditLogRepository>();
             return repositories;
         }
     }

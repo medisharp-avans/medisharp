@@ -206,96 +206,94 @@ function getErrorMessage(error: unknown): string | undefined {
 </script>
 
 <template>
-  <div class="mx-auto max-w-3xl p-6">
-    <ContentCard>
-      <template #title>Handmatige afspraak aanmaken</template>
-      <template #description>Velden zonder "optioneel" zijn verplicht.</template>
+  <ContentCard max-width="4xl">
+    <template #title>Handmatige afspraak aanmaken</template>
+    <template #description>Velden zonder "optioneel" zijn verplicht.</template>
 
-      <FormMessage :message="message" class="mb-6" />
+    <FormMessage :message="message" class="mb-6" />
 
-      <StepForm
-        v-model="step"
-        :steps="steps"
-        :loading="loading"
-        submit-label="Afspraak aanmaken"
-        @submit="submit"
-      >
-        <!-- Stap 1: patiënt -->
-        <template #step-patient>
-          <DatalistField
-            id="patientId"
-            v-model="patientText"
-            label="Patiënt"
-            hint="Typ een naam en kies een patiënt uit de lijst."
-            :options="patientOptions"
-            placeholder="Zoek op naam…"
-            data-testid="patient-id"
+    <StepForm
+      v-model="step"
+      :steps="steps"
+      :loading="loading"
+      submit-label="Afspraak aanmaken"
+      @submit="submit"
+    >
+      <!-- Stap 1: patiënt -->
+      <template #step-patient>
+        <DatalistField
+          id="patientId"
+          v-model="patientText"
+          label="Patiënt"
+          hint="Typ een naam en kies een patiënt uit de lijst."
+          :options="patientOptions"
+          placeholder="Zoek op naam…"
+          data-testid="patient-id"
+          required
+        />
+      </template>
+
+      <!-- Stap 2: behandeling -->
+      <template #step-care>
+        <DatalistField
+          id="treatmentCode"
+          v-model="codeText"
+          label="Behandelcode"
+          :options="codeOptions"
+          placeholder="Zoek op code…"
+          data-testid="treatment-code"
+          required
+        />
+      </template>
+
+      <!-- Stap 3: afspraakgegevens -->
+      <template #step-details>
+        <div>
+          <label for="startTime" class="mb-2 block text-sm font-medium">
+            Startdatum en -tijd
+          </label>
+          <input
+            id="startTime"
+            v-model="form.startTime"
+            type="datetime-local"
+            data-testid="start-time"
             required
+            class="w-full cursor-pointer rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
           />
-        </template>
+        </div>
 
-        <!-- Stap 2: behandeling -->
-        <template #step-care>
-          <DatalistField
-            id="treatmentCode"
-            v-model="codeText"
-            label="Behandelcode"
-            :options="codeOptions"
-            placeholder="Zoek op code…"
-            data-testid="treatment-code"
-            required
-          />
-        </template>
+        <TextAreaField
+          id="reason"
+          v-model="form.reason"
+          label="Reden"
+          hint="Maximaal 500 tekens."
+          :maxlength="500"
+          data-testid="reason"
+          required
+        />
 
-        <!-- Stap 3: afspraakgegevens -->
-        <template #step-details>
-          <div>
-            <label for="startTime" class="mb-2 block text-sm font-medium">
-              Startdatum en -tijd
-            </label>
-            <input
-              id="startTime"
-              v-model="form.startTime"
-              type="datetime-local"
-              data-testid="start-time"
-              required
-              class="w-full cursor-pointer rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-            />
-          </div>
+        <TextAreaField
+          id="questionnaire"
+          v-model="form.questionnaire"
+          label="Vragenlijst"
+          data-testid="questionnaire"
+          optional
+        />
 
-          <TextAreaField
-            id="reason"
-            v-model="form.reason"
-            label="Reden"
-            hint="Maximaal 500 tekens."
-            :maxlength="500"
-            data-testid="reason"
-            required
-          />
+        <SelectField
+          id="urgency"
+          v-model="form.urgency"
+          label="Urgentie"
+          :options="urgencyOptions"
+          data-testid="urgency"
+          required
+        />
+      </template>
 
-          <TextAreaField
-            id="questionnaire"
-            v-model="form.questionnaire"
-            label="Vragenlijst"
-            data-testid="questionnaire"
-            optional
-          />
-
-          <SelectField
-            id="urgency"
-            v-model="form.urgency"
-            label="Urgentie"
-            :options="urgencyOptions"
-            data-testid="urgency"
-            required
-          />
-        </template>
-
-        <!-- Stap 4: controleren -->
-        <template #step-review>
-          <SummaryList :items="summaryItems" @edit="step = $event" />
-        </template>
-      </StepForm>
-    </ContentCard>
-  </div>
+      <!-- Stap 4: controleren -->
+      <template #step-review>
+        <SummaryList :items="summaryItems" @edit="step = $event" />
+      </template>
+    </StepForm>
+  </ContentCard>
 </template>
