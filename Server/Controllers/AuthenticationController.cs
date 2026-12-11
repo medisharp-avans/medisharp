@@ -2,8 +2,8 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Server.Configuration;
-using Server.Extensions;
 using Server.Exceptions;
+using Server.Extensions;
 using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
 using Server.Services.InterFaces;

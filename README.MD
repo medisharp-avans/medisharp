@@ -80,6 +80,8 @@ cd Server
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost,1433;Database=Medisharp;User Id=sa;Password=Medisharp@123;TrustServerCertificate=True;"
 ```
 
+`DefaultConnection` holds accounts, patients, referrals and appointments in the same database.
+
 Trust the ASP.NET development certificate once, then start the API with the `https` profile:
 
 ```sh
@@ -92,7 +94,10 @@ The API runs at <https://localhost:7004> (and <http://localhost:5174>). The clie
 What happens on startup:
 
 - **Migrations:** pending EF Core migrations are applied to the database, so a fresh database gets all tables automatically.
-- **Test data (Development only):** `DevelopmentDataSeeder` (`Server/Data/DevelepmontDataSeeder.cs`) fills the database with fictitious users, patients, referrals and an appointment, and removes them again when the server stops. You can log in as `dev-huisarts@example.test` with password `DevWachtwoord123!` (the constant `DevPassword` in that file).
+- **Test data (Development only):** `DevelopmentDataSeeder` (`Server/Data/DevelepmontDataSeeder.cs`) creates fictitious users, patients, referrals and an appointment. Demo accounts and data are kept when a submitted referral depends on them. You can log in as `dev-huisarts@example.test` with the `DevPassword` from that file.
+- For referral demos, search for Emma Testpersoon (`999994396`) or Daan Testpersoon (`999994931)). Both use [official RvIG test numbers](https://www.rvig.nl/aansluiting-testen-toetsen-bsn). The development seeder updates retained demo patients that still have their original demo BSNs on startup.
+
+Referral intake uses the structured name on `Patient` and falls back to the account name for older patient records without those fields. For patients without an account, `Patient.Email` is the contact and invitation address. PAT-06 should link the verified account to the existing patient record. After linking, referral intake uses `User.Email` so account email changes take effect without synchronising two columns.
 - **JWT:** in Development the signing key comes from `appsettings.Development.json`. That key is for local use only.
 
 New migration after changing a model (needs the `dotnet-ef` tool: `dotnet tool install --global dotnet-ef`):
@@ -266,6 +271,7 @@ Internet ──► Nginx Proxy Manager ──:CLIENT_PORT──► client (nginx
 
 - **db** runs SQL Server 2022 (Express edition by default). Data is stored in the `mssql_data` volume. It has a health check.
 - **server** is built from `Server/Dockerfile`. It listens on port 8080 inside Docker and is not exposed to the internet.
+- **Referral attachments** are stored in the Compose project's `referral_attachments` volume, mounted only by the server at `/app/attachments`. The volume survives a container replacement.
 - **client** is built from `Client/Dockerfile`. nginx serves the Vue app and proxies `/api/*` to the server, keeping the `/api` prefix. The app is built with `VITE_API_URL=/`, so it calls the API on its own domain.
 
 Only the client publishes a port (`CLIENT_PORT`) and needs a public domain.
@@ -344,6 +350,7 @@ A rollback does not undo database migrations.
   ```
 
 - **Changing the SA password:** the password is saved inside the database the first time the volume is created. Changing `MSSQL_SA_PASSWORD` later does **not** change the real password. Change it in SQL Server first (`ALTER LOGIN sa WITH PASSWORD = '...'`), then update the variable in Dokploy and redeploy.
+- **Referral attachment backups:** back up `referral_attachments` together with the SQL database. Restore both from the same backup point so database records still reference the right files. Use encrypted storage and encrypted backups for both volumes when they contain medical data. If a running deployment predates the attachment volume, copy its existing attachment directory into the volume, keeping the relative paths, before replacing the old server container.
 - **Changing the JWT key:** update `JWT_KEY` in Dokploy and redeploy. Every token signed with the old key stops working, so all users have to log in again.
 - **Database migrations:** the server applies new EF Core migrations every time it starts, so a deploy updates the schema automatically. Check a migration carefully before it reaches `development` (test data), `main` (staging data) and `master` (production data).
 - **Swagger** is enabled on test and staging (`ASPNETCORE_ENVIRONMENT=Test` / `Staging`) and disabled on production.
@@ -451,8 +458,9 @@ Apart from `ASPNETCORE_ENVIRONMENT`, you do not set these in `.env`. `docker-com
 | `JWT__Token`                           | `${JWT_KEY}`                                                                                                     |
 | `SMTP__Username`                       | `${SMTP_USERNAME}` (the Purelymail address that sends the login codes)                                           |
 | `SMTP__Password`                       | `${SMTP_PASSWORD}`                                                                                               |
+| `Attachments__StoragePath`             | `/app/attachments` (the `referral_attachments` volume)                                                             |
 | `AppointmentNotifications__Location`   | `Onderwijsboulevard 215, 5223 DE 's-Hertogenbosch`                                                              |
 
-Locally: `dotnet user-secrets set "SMTP:Username" "..."` and `dotnet user-secrets set "SMTP:Password" "..."` in `Server/`. Without them, Development does not send emails; use `SMTP:PickupDirectory` to inspect them locally.
+Locally: `dotnet user-secrets set "SMTP:Username" "..."` and `dotnet user-secrets set "SMTP:Password" "..."` in `Server/`. Without them, Development logs the login code to the console instead of mailing it.
 
 In code you read the connection string with `builder.Configuration.GetConnectionString("DefaultConnection")` and the JWT settings through `JwtOptions` (section `Jwt`).

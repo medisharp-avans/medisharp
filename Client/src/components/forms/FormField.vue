@@ -6,13 +6,18 @@ const props = defineProps<{
   label: string
   optional?: boolean
   hint?: string
+  error?: string
 }>()
 
 defineSlots<{
-  default(props: { id: string; describedBy?: string }): unknown
+  default(props: { id: string; describedBy?: string; invalid: boolean }): unknown
 }>()
 
 const hintId = computed(() => (props.hint ? `${props.id}-hint` : undefined))
+const errorId = computed(() => (props.error ? `${props.id}-error` : undefined))
+const describedBy = computed(
+  () => [hintId.value, errorId.value].filter(Boolean).join(' ') || undefined,
+)
 </script>
 
 <template>
@@ -26,6 +31,7 @@ const hintId = computed(() => (props.hint ? `${props.id}-hint` : undefined))
       {{ hint }}
     </p>
 
-    <slot v-bind="{ id, describedBy: hintId }" />
+    <slot v-bind="{ id, describedBy, invalid: !!error }" />
+    <p v-if="error" :id="errorId" role="alert" class="mt-0.5 text-sm text-red-700">{{ error }}</p>
   </div>
 </template>
