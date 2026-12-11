@@ -30,7 +30,7 @@ namespace Server.Services
             var dutch = CultureInfo.GetCultureInfo("nl-NL");
             return SendAppointmentEmailAsync(
                 appointment,
-                "Uw afspraak bij MediSharp is verplaatst",
+                "Uw afspraak bij Heelmeesters is verplaatst.",
                 $"Uw afspraak van {oldStartTime.ToString("dddd d MMMM yyyy 'om' HH:mm", dutch)} " +
                 "is verplaatst. Dit zijn de nieuwe gegevens:");
         }
@@ -38,7 +38,7 @@ namespace Server.Services
         public Task SendCancelledAsync(Appointment appointment) =>
         SendAppointmentEmailAsync(
             appointment,
-            "Uw afspraak van Heelmeesters is geannuleerd",
+            "Uw afspraak van Heelmeesters is geannuleerd.",
             "De onderstaande afspraak is geannuleerd.");
 
         private Task SendAppointmentEmailAsync(Appointment appointment, string subject, string message)

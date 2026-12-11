@@ -35,6 +35,37 @@ namespace Server.Tests.Utils
                 }
             });
 
+        /// <summary>Waits for a new email to the specified address and returns its readable contents.</summary>
+        public static string WaitForMailTo(string email, HashSet<string> before)
+        {
+            var stopwatch = Stopwatch.StartNew();
+            while (stopwatch.Elapsed < TestSettings.Timeout)
+            {
+                foreach (var file in Snapshot().Except(before))
+                {
+                    string text;
+                    try
+                    {
+                        text = File.ReadAllText(file);
+                    }
+                    catch (IOException)
+                    {
+                        continue;
+                    }
+
+                    if (text.Contains($"To: {email}", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return text.Replace("=\r\n", "").Replace("=\n", "");
+                    }
+                }
+
+                Thread.Sleep(100);
+            }
+
+            throw new TimeoutException(
+                $"No email to {email} in {Directory} within {TestSettings.Timeout.TotalSeconds} s.");
+        }
+
         /// <summary>
         /// Waits for a new email to this address with a login code, deletes it and returns the code.
         /// </summary>
