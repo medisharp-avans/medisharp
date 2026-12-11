@@ -3,6 +3,7 @@ using OpenQA.Selenium;
 using Server.Tests.PageModels;
 using Server.Tests.TestDb;
 using Server.Tests.TestDb.DataInitializers;
+using Server.Tests.TestDb.QueryHelpers;
 using Server.Tests.Utils;
 
 namespace Server.Tests.Tests.EndToEnd
@@ -53,7 +54,7 @@ namespace Server.Tests.Tests.EndToEnd
             Assert.IsTrue(_login.IsOnLoginPage, "The user left the login page before entering the code.");
             Assert.IsNull(StoredToken(), "A JWT was stored before the code was entered.");
             Assert.AreEqual(6, TestMailbox.WaitForLoginCode(Medewerker, mailsBefore).Length);
-            Assert.IsNull(await LoginData.LastLoginAtAsync(Medewerker), "The login was recorded before the code was entered.");
+            Assert.IsNull(await PriQueries.LastLoginAtAsync(Medewerker), "The login was recorded before the code was entered.");
         }
 
         // =========================================================
@@ -92,7 +93,7 @@ namespace Server.Tests.Tests.EndToEnd
         public async Task TC_PRI_03_2_3_InactiefAccount_JuistWachtwoord_ToontFoutmelding()
         {
             // Arrange
-            await LoginData.SetActiveAsync(Medewerker, false);
+            await PriQueries.SetActiveAsync(Medewerker, false);
             var mailsBefore = TestMailbox.Snapshot();
 
             // Act
@@ -144,10 +145,10 @@ namespace Server.Tests.Tests.EndToEnd
             Assert.AreEqual("Medewerker A", header.UserNameText);
             Assert.AreEqual("Ziekenhuismedewerker", header.RoleText);
 
-            var lastLogin = await LoginData.LastLoginAtAsync(Medewerker);
+            var lastLogin = await PriQueries.LastLoginAtAsync(Medewerker);
             Assert.IsNotNull(lastLogin, "The login was not recorded.");
             Assert.IsTrue(lastLogin > before, $"LastLoginAt {lastLogin:o} is not the time of this login.");
-            Assert.AreEqual(1, await LoginData.CountActiveSessionsAsync(Medewerker));
+            Assert.AreEqual(1, await PriQueries.CountActiveSessionsAsync(Medewerker));
         }
 
         [TestMethod, TestCategory("TC-PRI-04_1_2")]
@@ -210,8 +211,8 @@ namespace Server.Tests.Tests.EndToEnd
             Assert.IsTrue(_login.IsOnCodeStep);
             Assert.AreEqual("", _login.CodeValue, "The code field must be emptied after a wrong code.");
             Assert.IsNull(StoredToken());
-            Assert.IsNull(await LoginData.LastLoginAtAsync(Medewerker));
-            Assert.AreEqual(0, await LoginData.CountActiveSessionsAsync(Medewerker));
+            Assert.IsNull(await PriQueries.LastLoginAtAsync(Medewerker));
+            Assert.AreEqual(0, await PriQueries.CountActiveSessionsAsync(Medewerker));
         }
 
         [TestMethod, TestCategory("TC-PRI-04_2_2")]
@@ -283,7 +284,7 @@ namespace Server.Tests.Tests.EndToEnd
         {
             // Arrange
             _login.LoginAs(Medewerker);
-            Assert.AreEqual(1, await LoginData.CountActiveSessionsAsync(Medewerker));
+            Assert.AreEqual(1, await PriQueries.CountActiveSessionsAsync(Medewerker));
 
             // Act
             new PortalHeader(Driver).Logout();
@@ -292,7 +293,7 @@ namespace Server.Tests.Tests.EndToEnd
             Assert.IsTrue(_login.IsOnCredentialsStep);
             Assert.IsNull(StoredToken());
             Assert.IsNull(StoredRefreshToken());
-            Assert.AreEqual(0, await LoginData.CountActiveSessionsAsync(Medewerker),
+            Assert.AreEqual(0, await PriQueries.CountActiveSessionsAsync(Medewerker),
                 "The refresh token still works after logging out.");
         }
 

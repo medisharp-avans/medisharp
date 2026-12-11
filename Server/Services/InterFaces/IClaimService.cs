@@ -64,5 +64,7 @@ namespace Server.Services.InterFaces
         /// or the requested status is already its current status.
         /// </exception>
         Task UpdateClaimStatus(int claimId, int userId, UpdateClaimStatusRequestDTO status);
+
+        Task UpdateClaimLineAmount(int claimId, int userId, decimal amount);
     }
 }

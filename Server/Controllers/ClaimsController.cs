@@ -7,6 +7,7 @@ using Server.Models.DTO.Responses;
 using Server.Models.Enums;
 using Server.Models.Enums.Claims_and_invoices;
 using Server.Services.InterFaces;
+using System.Security.Cryptography;
 
 namespace Server.Controllers
 {
@@ -14,7 +15,7 @@ namespace Server.Controllers
     /// Claims (declaraties) for the hospital administration (user story DEC-01).
     /// </summary>
     [Route("api/[controller]")]
-
+    [Authorize(Roles = nameof(UserRole.Administratiemedewerker))]
     public class ClaimsController(IClaimService _service) : BaseApiController
     {
         /// <summary>
@@ -67,6 +68,37 @@ namespace Server.Controllers
             return Ok(await _service.CountToReviewAsync());
         }
 
+        [HttpPut("lines/{claimLineId:int}/update-amount")]
+        public async Task<ActionResult> UpdateSubmittedAmount(int claimLineId, [FromBody] decimal amount)
+        {
+            if (!User.TryGetUserId(out var userId))
+                return Unauthorized();
+
+            if (!ModelState.IsValid) return BadRequest();
+
+            try
+            {
+                await _service.UpdateClaimLineAmount(claimLineId, userId, amount);
+                return NoContent();
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(ex.Message);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Forbid();
+            }
+        }
+
         /// <summary>
         /// Updates the status of a claim when the requested status is allowed in the review workflow.
         /// </summary>
@@ -109,6 +141,10 @@ namespace Server.Controllers
             catch (UnauthorizedAccessException ex)
             {
                 return Forbid();
+            }
+            catch (CryptographicException ex)
+            {
+                return BadRequest(ex.Message);
             }
         }
     }

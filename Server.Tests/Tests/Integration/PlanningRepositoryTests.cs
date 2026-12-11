@@ -4,6 +4,7 @@ using Server.Models;
 using Server.Models.Enums;
 using Server.Repositories;
 using Server.Tests.TestDb.DataInitializers;
+using Server.Utils;
 
 namespace Server.Tests.Tests.Integration
 {
@@ -30,21 +31,24 @@ namespace Server.Tests.Tests.Integration
         /// <summary>
         /// Creates an appointment for the given specialist.
         /// </summary>
-        public async Task CreateAppointmentAsync(Specialist specialist)
+        private async Task<Appointment> CreateAppointmentAsync(Specialist specialist)
         {
             var patient = await DbContext.Patients.FirstAsync();
+            var startLocal = new DateTime(2027, 1, 5, 10, 0, 0);
+            var endLocal = new DateTime(2027, 1, 5, 11, 0, 0);
 
             var appointment = new Appointment
             {
                 PatientId = patient.Id,
                 SpecialistId = specialist.Id,
-                StartTime = new DateTime(2027, 1, 5, 10, 0, 0),
-                EndTime = new DateTime(2027, 1, 5, 11, 0, 0),
+                StartTime = ConvertDateTimeTo.UtcTime(startLocal),
+                EndTime = ConvertDateTimeTo.UtcTime(endLocal),
                 Status = AppointmentStatus.Ingepland
             };
 
             DbContext.Appointments.Add(appointment);
             await DbContext.SaveChangesAsync();
+            return appointment;
         }
 
         #region GetAllPatientsAsync
@@ -226,16 +230,15 @@ namespace Server.Tests.Tests.Integration
             var specialist = await DbContext.Specialists
                 .FirstAsync(TestContext.CancellationToken);
 
-            await CreateAppointmentAsync(specialist);
-
-            var appointment = await DbContext.Appointments
-                .FirstAsync(TestContext.CancellationToken);
+            var appointment = await CreateAppointmentAsync(specialist);
+            var startLocal = ConvertDateTimeTo.DutchTime(appointment.StartTime);
+            var endLocal = ConvertDateTimeTo.DutchTime(appointment.EndTime);
 
             // Act
             var result = await _sut.HasOverlapAsync(
                 appointment.SpecialistId,
-                appointment.StartTime,
-                appointment.EndTime);
+                startLocal,
+                endLocal);
 
             // Assert
             Assert.IsTrue(result);
@@ -248,16 +251,14 @@ namespace Server.Tests.Tests.Integration
             var specialist = await DbContext.Specialists
                 .FirstAsync(TestContext.CancellationToken);
 
-            await CreateAppointmentAsync(specialist);
-
-            var appointment = await DbContext.Appointments
-                .FirstAsync(TestContext.CancellationToken);
+            var appointment = await CreateAppointmentAsync(specialist);
+            var endLocal = ConvertDateTimeTo.DutchTime(appointment.EndTime);
 
             // Act: new appointment starts exactly when the existing appointment ends.
             var result = await _sut.HasOverlapAsync(
                 specialist.Id,
-                appointment.EndTime,
-                appointment.EndTime.AddHours(1));
+                endLocal,
+                endLocal.AddHours(1));
 
             // Assert
             Assert.IsFalse(result);

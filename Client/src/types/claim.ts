@@ -96,6 +96,7 @@ export interface ClaimDetails {
 
 /** One treatment within a claim (ClaimLineDetailsDTO). */
 export interface ClaimLineDetails {
+  id: number
   treatmentDescription: string
   treatmentCode: string
   appointmentStartTime: string

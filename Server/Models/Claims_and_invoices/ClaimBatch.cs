@@ -6,7 +6,7 @@
         public int Id { get; set; }
 
         public int SentById { get; set; }
-        public HospitalEmployee SentBy { get; set; } = null!;
+        public AdministrationEmployee SentBy { get; set; } = null!;
 
         public DateTime SentAt { get; set; }
 

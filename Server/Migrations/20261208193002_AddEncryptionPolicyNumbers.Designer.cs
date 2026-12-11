@@ -484,7 +484,7 @@ namespace Server.Migrations
                     b.ToTable("GeneralPractitioners");
                 });
 
-            modelBuilder.Entity("Server.Models.HospitalEmployee", b =>
+            modelBuilder.Entity("Server.Models.AdministrationEmployee", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -833,7 +833,7 @@ namespace Server.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
-                    b.HasOne("Server.Models.HospitalEmployee", "ReviewedBy")
+                    b.HasOne("Server.Models.AdministrationEmployee", "ReviewedBy")
                         .WithMany("ReviewedClaims")
                         .HasForeignKey("ReviewedById")
                         .OnDelete(DeleteBehavior.NoAction);
@@ -847,7 +847,7 @@ namespace Server.Migrations
 
             modelBuilder.Entity("Server.Models.Claims_and_invoices.ClaimBatch", b =>
                 {
-                    b.HasOne("Server.Models.HospitalEmployee", "SentBy")
+                    b.HasOne("Server.Models.AdministrationEmployee", "SentBy")
                         .WithMany("SentClaimBatches")
                         .HasForeignKey("SentById")
                         .OnDelete(DeleteBehavior.NoAction)
@@ -938,11 +938,11 @@ namespace Server.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("Server.Models.HospitalEmployee", b =>
+            modelBuilder.Entity("Server.Models.AdministrationEmployee", b =>
                 {
                     b.HasOne("Server.Models.User", "User")
                         .WithOne("HospitalEmployeeDetails")
-                        .HasForeignKey("Server.Models.HospitalEmployee", "UserId")
+                        .HasForeignKey("Server.Models.AdministrationEmployee", "UserId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
@@ -1049,7 +1049,7 @@ namespace Server.Migrations
                     b.Navigation("Referrals");
                 });
 
-            modelBuilder.Entity("Server.Models.HospitalEmployee", b =>
+            modelBuilder.Entity("Server.Models.AdministrationEmployee", b =>
                 {
                     b.Navigation("ReviewedClaims");
 

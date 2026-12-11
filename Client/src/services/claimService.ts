@@ -10,4 +10,8 @@ export const claimService = {
     async updateClaimStatus(claimId: number, status: ClaimStatus): Promise<void> {
         await api.put(`claims/${claimId}/status`, { status })
     },
+
+    async updateAmount(claimLineId: number, amount: number): Promise<void> {
+        await api.put(`claims/lines/${claimLineId}/update-amount`, amount)
+    },
 }

@@ -41,6 +41,28 @@ namespace Server.Migrations
                     b.ToTable("DataProtectionKeys");
                 });
 
+            modelBuilder.Entity("Server.Models.AdministrationEmployee", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_hospital_employees_user_id");
+
+                    b.ToTable("hospital_employees", (string)null);
+                });
+
             modelBuilder.Entity("Server.Models.Appointment", b =>
                 {
                     b.Property<int>("Id")
@@ -513,34 +535,6 @@ namespace Server.Migrations
                         .IsUnique();
 
                     b.ToTable("GeneralPractitioners");
-                });
-
-            modelBuilder.Entity("Server.Models.HospitalEmployee", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasColumnName("id");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Department")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
-                        .HasColumnName("department");
-
-                    b.Property<int>("UserId")
-                        .HasColumnType("int")
-                        .HasColumnName("user_id");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("UserId")
-                        .IsUnique()
-                        .HasDatabaseName("UX_hospital_employees_user_id");
-
-                    b.ToTable("hospital_employees", (string)null);
                 });
 
             modelBuilder.Entity("Server.Models.Patient", b =>
@@ -1852,6 +1846,17 @@ namespace Server.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("Server.Models.AdministrationEmployee", b =>
+                {
+                    b.HasOne("Server.Models.User", "User")
+                        .WithOne("HospitalEmployeeDetails")
+                        .HasForeignKey("Server.Models.AdministrationEmployee", "UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Server.Models.Appointment", b =>
                 {
                     b.HasOne("Server.Models.Patient", "Patient")
@@ -1902,7 +1907,7 @@ namespace Server.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
-                    b.HasOne("Server.Models.HospitalEmployee", "ReviewedBy")
+                    b.HasOne("Server.Models.AdministrationEmployee", "ReviewedBy")
                         .WithMany("ReviewedClaims")
                         .HasForeignKey("ReviewedById")
                         .OnDelete(DeleteBehavior.NoAction);
@@ -1916,7 +1921,7 @@ namespace Server.Migrations
 
             modelBuilder.Entity("Server.Models.Claims_and_invoices.ClaimBatch", b =>
                 {
-                    b.HasOne("Server.Models.HospitalEmployee", "SentBy")
+                    b.HasOne("Server.Models.AdministrationEmployee", "SentBy")
                         .WithMany("SentClaimBatches")
                         .HasForeignKey("SentById")
                         .OnDelete(DeleteBehavior.NoAction)
@@ -2007,17 +2012,6 @@ namespace Server.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("Server.Models.HospitalEmployee", b =>
-                {
-                    b.HasOne("Server.Models.User", "User")
-                        .WithOne("HospitalEmployeeDetails")
-                        .HasForeignKey("Server.Models.HospitalEmployee", "UserId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
-
-                    b.Navigation("User");
-                });
-
             modelBuilder.Entity("Server.Models.Patient", b =>
                 {
                     b.HasOne("Server.Models.GeneralPractitioner", "GeneralPractitioner")
@@ -2091,6 +2085,13 @@ namespace Server.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Server.Models.AdministrationEmployee", b =>
+                {
+                    b.Navigation("ReviewedClaims");
+
+                    b.Navigation("SentClaimBatches");
+                });
+
             modelBuilder.Entity("Server.Models.Claims_and_invoices.Claim", b =>
                 {
                     b.Navigation("ClaimLines");
@@ -2115,13 +2116,6 @@ namespace Server.Migrations
                     b.Navigation("Patients");
 
                     b.Navigation("Referrals");
-                });
-
-            modelBuilder.Entity("Server.Models.HospitalEmployee", b =>
-                {
-                    b.Navigation("ReviewedClaims");
-
-                    b.Navigation("SentClaimBatches");
                 });
 
             modelBuilder.Entity("Server.Models.Patient", b =>

@@ -6,7 +6,7 @@ using Server.Data;
 using Server.Services;
 using Server.Services.InterFaces;
 
-namespace Server.Tests.TestDb
+namespace Server.Tests.Utils
 {
     public static class TestEncryptionService
     {

@@ -115,5 +115,7 @@ namespace Server.Tests.PageModels.AppointmentPages
                 completeButton.Enabled,
                 row.FindElements(By.TagName("button")).Count);
         }
+
+
     }
 }

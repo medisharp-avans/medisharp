@@ -6,8 +6,8 @@ using Microsoft.EntityFrameworkCore;
 using Server.Models;
 using Server.Models.DTO.Responses;
 using Server.Models.Enums;
-using Server.Tests.TestDb;
 using Server.Tests.TestDb.DataInitializers;
+using Server.Tests.TestDb.QueryHelpers;
 using Server.Tests.Utils;
 
 namespace Server.Tests.Tests.Integration;
@@ -28,7 +28,7 @@ public class ReferralIntakeApiTests : DatabaseTestBase
     {
         await using var api = await ReferralTestApi.StartAsync();
         using var gp = api.CreateClient(UserRole.Huisarts);
-        var request = ReferralTestData.Valid() with { PatientPhoneNumber = " ", PatientPostalCode = " 1234ab " };
+        var request = AfsHelper.Valid() with { PatientPhoneNumber = " ", PatientPostalCode = " 1234ab " };
 
         using var result = await gp.PostAsJsonAsync(CreateUrl, request);
         Assert.AreEqual(HttpStatusCode.Created, result.StatusCode);
@@ -57,7 +57,7 @@ public class ReferralIntakeApiTests : DatabaseTestBase
         await using var api = await ReferralTestApi.StartAsync();
         using var gp = api.CreateClient(UserRole.Huisarts);
         using var result = await gp.PostAsJsonAsync(CreateUrl,
-            ReferralTestData.Valid() with { Urgency = ReferralUrgency.Spoed });
+            AfsHelper.Valid() with { Urgency = ReferralUrgency.Spoed });
 
         Assert.AreEqual(HttpStatusCode.BadRequest, result.StatusCode);
         StringAssert.Contains(await result.Content.ReadAsStringAsync(), "Kies een geldige urgentie");
@@ -74,7 +74,7 @@ public class ReferralIntakeApiTests : DatabaseTestBase
     {
         await using var api = await ReferralTestApi.StartAsync();
         using var gp = api.CreateClient(UserRole.Huisarts);
-        var json = JsonSerializer.SerializeToNode(ReferralTestData.Valid(), JsonSerializerOptions.Web)!.AsObject();
+        var json = JsonSerializer.SerializeToNode(AfsHelper.Valid(), JsonSerializerOptions.Web)!.AsObject();
         json.Remove(field);
         await VerifyBadRequestAsync(gp, json, message);
         foreach (var value in new[] { null, "", " " })
@@ -82,7 +82,7 @@ public class ReferralIntakeApiTests : DatabaseTestBase
             json[field] = value;
             await VerifyBadRequestAsync(gp, json, message);
         }
-        Assert.IsFalse(await DbContext.Patients.AnyAsync(p => p.Bsn == ReferralTestData.Bsn));
+        Assert.IsFalse(await DbContext.Patients.AnyAsync(p => p.Bsn == AfsHelper.Bsn));
         Assert.AreEqual(2, await DbContext.Referrals.CountAsync());
     }
 
@@ -93,7 +93,7 @@ public class ReferralIntakeApiTests : DatabaseTestBase
     {
         await using var api = await ReferralTestApi.StartAsync();
         using var gp = api.CreateClient(UserRole.Huisarts);
-        using var result = await gp.PostAsJsonAsync(CreateUrl, ReferralTestData.Valid() with { Bsn = bsn });
+        using var result = await gp.PostAsJsonAsync(CreateUrl, AfsHelper.Valid() with { Bsn = bsn });
         Assert.AreEqual(HttpStatusCode.BadRequest, result.StatusCode);
         StringAssert.Contains(await result.Content.ReadAsStringAsync(), "Vul een BSN van 9 cijfers in");
         Assert.AreEqual(2, await DbContext.Referrals.CountAsync());
@@ -106,7 +106,7 @@ public class ReferralIntakeApiTests : DatabaseTestBase
     {
         await using var api = await ReferralTestApi.StartAsync();
         using var gp = api.CreateClient(UserRole.Huisarts);
-        using var result = await gp.PostAsJsonAsync(CreateUrl, ReferralTestData.Valid() with
+        using var result = await gp.PostAsJsonAsync(CreateUrl, AfsHelper.Valid() with
         {
             PatientPostalCode = postalCode
         });
@@ -125,7 +125,7 @@ public class ReferralIntakeApiTests : DatabaseTestBase
         await using var api = await ReferralTestApi.StartAsync();
         using var gp = api.CreateClient(UserRole.Huisarts);
         const string marker = "NIET-MEESTUREN-AFS-01a";
-        var json = JsonSerializer.SerializeToNode(ReferralTestData.Valid(), JsonSerializerOptions.Web)!.AsObject();
+        var json = JsonSerializer.SerializeToNode(AfsHelper.Valid(), JsonSerializerOptions.Web)!.AsObject();
         json[field] = marker;
         using var result = await gp.PostAsJsonAsync(CreateUrl, json);
         Assert.AreEqual(HttpStatusCode.BadRequest, result.StatusCode);
@@ -145,7 +145,7 @@ public class ReferralIntakeApiTests : DatabaseTestBase
             using var log = new TestLog.CapturedApiLog();
             await using var api = await ReferralTestApi.StartAsync(attachmentPath: blockedPath, logger: log);
             using var gp = api.CreateClient(UserRole.Huisarts);
-            using var form = ReferralTestData.Upload("test.pdf", ReferralTestData.FileBytes("pdf"));
+            using var form = AfsHelper.Upload("test.pdf", AfsHelper.FileBytes("pdf"));
             using var reply = await gp.PostAsync(UploadUrl, form);
             Assert.AreEqual(HttpStatusCode.InternalServerError, reply.StatusCode);
             Assert.DoesNotContain(sensitiveMarker, await reply.Content.ReadAsStringAsync());
@@ -169,9 +169,9 @@ public class ReferralIntakeApiTests : DatabaseTestBase
     {
         await using var api = await ReferralTestApi.StartAsync(environment);
         using var client = api.CreateClient(role);
-        using var create = await client.PostAsJsonAsync(CreateUrl, ReferralTestData.Valid());
+        using var create = await client.PostAsJsonAsync(CreateUrl, AfsHelper.Valid());
         using var lookup = await client.PostAsJsonAsync(LookupUrl, new { query = "Dalen" });
-        using var form = ReferralTestData.Upload("test.pdf", ReferralTestData.FileBytes("pdf"));
+        using var form = AfsHelper.Upload("test.pdf", AfsHelper.FileBytes("pdf"));
         using var upload = await client.PostAsync(UploadUrl, form);
         Assert.AreEqual(expected, create.StatusCode);
         Assert.AreEqual(expected, lookup.StatusCode);
@@ -195,18 +195,18 @@ public class ReferralIntakeApiTests : DatabaseTestBase
         using var staff = api.CreateClient(UserRole.Ziekenhuismedewerker);
         using var patient = api.CreateClient(UserRole.Patient);
         using var anonymous = api.CreateClient();
-        using var created = await gp.PostAsJsonAsync(CreateUrl, ReferralTestData.Valid());
+        using var created = await gp.PostAsJsonAsync(CreateUrl, AfsHelper.Valid());
         Assert.AreEqual(HttpStatusCode.Created, created.StatusCode);
 
         using var gpReply = await gp.GetAsync(OpenUrl);
         Assert.IsTrue(gpReply.Headers.CacheControl?.NoStore == true);
         var own = await gpReply.Content.ReadFromJsonAsync<ReferralListItemDTO[]>();
         Assert.IsNotNull(own);
-        Assert.AreEqual(ReferralTestData.Bsn, own.Single().Bsn);
+        Assert.AreEqual(AfsHelper.Bsn, own.Single().Bsn);
         var otherRows = await originalGp.GetFromJsonAsync<ReferralListItemDTO[]>(OpenUrl);
         Assert.IsNotNull(otherRows);
         Assert.AreEqual(2, otherRows.Length);
-        Assert.IsTrue(otherRows.All(row => row.Bsn != ReferralTestData.Bsn));
+        Assert.IsTrue(otherRows.All(row => row.Bsn != AfsHelper.Bsn));
         var all = await staff.GetFromJsonAsync<ReferralListItemDTO[]>(OpenUrl);
         Assert.IsNotNull(all);
         Assert.AreEqual(3, all.Length);
@@ -248,7 +248,7 @@ public class ReferralIntakeApiTests : DatabaseTestBase
         Assert.AreEqual("111222333", previous.Bsn);
         Assert.AreEqual("actueel@example.test", previous.PatientEmailAddress);
 
-        var submitted = ReferralTestData.Valid() with
+        var submitted = AfsHelper.Valid() with
         {
             Bsn = previous.Bsn, PatientFirstName = previous.PatientFirstName, PatientNamePrefix = null,
             PatientLastName = previous.PatientLastName, PatientEmailAddress = previous.PatientEmailAddress,
@@ -343,7 +343,7 @@ public class ReferralIntakeApiTests : DatabaseTestBase
     {
         await using var api = await ReferralTestApi.StartAsync();
         using var gp = api.CreateClient(UserRole.Huisarts);
-        var original = ReferralTestData.Valid();
+        var original = AfsHelper.Valid();
         using var first = await gp.PostAsJsonAsync(CreateUrl, original);
         Assert.AreEqual(HttpStatusCode.Created, first.StatusCode);
         var conflicting = field switch
@@ -372,7 +372,7 @@ public class ReferralIntakeApiTests : DatabaseTestBase
     {
         await using var api = await ReferralTestApi.StartAsync();
         using var gp = api.CreateClient(UserRole.Huisarts);
-        var original = ReferralTestData.Valid();
+        var original = AfsHelper.Valid();
         using var first = await gp.PostAsJsonAsync(CreateUrl, original);
         using var second = await gp.PostAsJsonAsync(CreateUrl, original with
         {
@@ -389,9 +389,9 @@ public class ReferralIntakeApiTests : DatabaseTestBase
     {
         await using var api = await ReferralTestApi.StartAsync();
         using var gp = api.CreateClient(UserRole.Huisarts);
-        using var created = await gp.PostAsJsonAsync(CreateUrl, ReferralTestData.Valid());
+        using var created = await gp.PostAsJsonAsync(CreateUrl, AfsHelper.Valid());
         Assert.AreEqual(HttpStatusCode.Created, created.StatusCode);
-        var id = await DbContext.Patients.Where(patient => patient.Bsn == ReferralTestData.Bsn)
+        var id = await DbContext.Patients.Where(patient => patient.Bsn == AfsHelper.Bsn)
             .Select(patient => patient.Id).SingleAsync();
 
         const string searchUrl = "/api/planning/search/patients";
@@ -445,7 +445,7 @@ public class ReferralIntakeApiTests : DatabaseTestBase
     {
         await using var api = await ReferralTestApi.StartAsync();
         using var gp = api.CreateClient(UserRole.Huisarts);
-        using var result = await gp.PostAsJsonAsync(CreateUrl, ReferralTestData.Valid() with
+        using var result = await gp.PostAsJsonAsync(CreateUrl, AfsHelper.Valid() with
         {
             TreatmentCode = code, Specialism = specialism
         });

@@ -42,6 +42,36 @@ function closeClaimDetails() {
   selectedClaimId.value = null
 }
 
+function updateClaimStatus(claimId: number, status: ClaimStatus) {
+  if (!result.value) return
+
+  result.value = {
+    ...result.value,
+    items: result.value.items.map((claim) =>
+      claim.id === claimId
+        ? { ...claim, status }
+        : claim,
+    ),
+  }
+}
+
+function updateClaimAmount(claimId: number, difference: number) {
+  if (!result.value) return
+
+  result.value = {
+    ...result.value,
+    items: result.value.items.map((claim) =>
+      claim.id === claimId
+        ? {
+            ...claim,
+            totalAmount: Number((claim.totalAmount + difference).toFixed(2)),
+            
+          }
+        : claim,
+    ),
+  }
+}
+
 const {
   data: result,
   loading,
@@ -326,6 +356,8 @@ const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToRevi
       v-if="selectedClaimId !== null"
       :claim-id="selectedClaimId"
       @close="closeClaimDetails"
+      @update:status="updateClaimStatus"
+      @update:amount="updateClaimAmount"
     />
   </section>
 </template>

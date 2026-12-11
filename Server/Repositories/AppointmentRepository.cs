@@ -6,6 +6,7 @@ using Server.Models;
 using Server.Models.DTO.Requests;
 using Server.Models.Enums;
 using Server.Repositories.InterFaces;
+using Server.Utils;
 
 namespace Server.Repositories
 {
@@ -18,10 +19,13 @@ namespace Server.Repositories
         /// <inheritdoc />
         public async Task<List<Appointment>> GetAppointmentsForSpecialistAsync(int specialistId, DateOnly date)
         {
-            var startOfDay = date.ToDateTime(TimeOnly.MinValue);
-            var startOfNextDay = startOfDay.AddDays(1);
+            var startOfDay = ConvertDateTimeTo.UtcTime(
+                date.ToDateTime(TimeOnly.MinValue));
 
-            return await _dbSet
+            var startOfNextDay = ConvertDateTimeTo.UtcTime(
+                date.AddDays(1).ToDateTime(TimeOnly.MinValue));
+
+            var appointments = await _dbSet
                 .AsNoTracking()
                 .Include(a => a.Patient)
                     .ThenInclude(p => p.User)
@@ -31,6 +35,14 @@ namespace Server.Repositories
                     a.StartTime < startOfNextDay)
                 .OrderBy(a => a.StartTime)
                 .ToListAsync();
+
+            foreach (var appointment in appointments)
+            {
+                appointment.StartTime = ConvertDateTimeTo.DutchTime(appointment.StartTime);
+                appointment.EndTime = ConvertDateTimeTo.DutchTime(appointment.EndTime);
+            }
+
+            return appointments;
         }
 
         /// <inheritdoc />

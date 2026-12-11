@@ -5,8 +5,9 @@ using Server.Models.Claims_and_invoices;
 using Server.Models.Enums;
 using Server.Models.Enums.Claims_and_invoices;
 using Server.Services.InterFaces;
+using Server.Tests.Utils;
 
-namespace Server.Tests.TestDb
+namespace Server.Tests.TestDb.DataInitializers
 {
     /// <summary>
     /// Fills the empty test database with the fixed claims of the DEC test cases:
@@ -26,7 +27,7 @@ namespace Server.Tests.TestDb
             var pietUser = CreateUser("piet.bakker", "Piet", "Bakker", UserRole.Patient);
             var gpUser = CreateUser("huisarts.visser", "Dr.", "Visser", UserRole.Huisarts);
             var specialistUser = CreateUser("dr.devries", "Dr.", "De Vries", UserRole.Specialist);
-            var staffUser = CreateUser("sanne.medewerker", "Sanne", "Medewerker", UserRole.Ziekenhuismedewerker);
+            var staffUser = CreateUser("sanne.medewerker", "Sanne", "Medewerker", UserRole.Administratiemedewerker);
 
             context.Set<User>().AddRange(janUser, emmaUser, pietUser, gpUser, specialistUser, staffUser);
             await context.SaveChangesAsync();
@@ -34,11 +35,11 @@ namespace Server.Tests.TestDb
             // General practitioner, specialist and hospital employee
             var gp = new GeneralPractitioner { UserId = gpUser.Id };
             var specialist = new Specialist { UserId = specialistUser.Id, Specialism = Specialism.Cardiologie };
-            var staff = new HospitalEmployee { UserId = staffUser.Id, Department = "Administratie" };
+            var staff = new AdministrationEmployee { UserId = staffUser.Id };
 
             context.Set<GeneralPractitioner>().Add(gp);
             context.Set<Specialist>().Add(specialist);
-            context.Set<HospitalEmployee>().Add(staff);
+            context.Set<AdministrationEmployee>().Add(staff);
             await context.SaveChangesAsync();
 
             // Patients
@@ -49,12 +50,40 @@ namespace Server.Tests.TestDb
             context.Set<Patient>().AddRange(jan, emma, piet);
             await context.SaveChangesAsync();
 
+            // Treatment and referrals for the seed appointments (every claim line needs an appointment with a treatment)
+            var seedTreatment = new TreatmentCode
+            {
+                Code = "DEC-SEED",
+                Description = "Consult cardiologie",
+                Specialism = Specialism.Cardiologie,
+                DurationInQuarters = 1,
+                Cost = 75m
+            };
+            context.Set<TreatmentCode>().Add(seedTreatment);
+            await context.SaveChangesAsync();
+
+            // One referral per appointment (a referral has at most one appointment)
+            var referrals = Enumerable.Range(1, 5)
+                .Select(_ => new Referral
+                {
+                    PatientId = jan.Id,
+                    GeneralPractitionerId = gp.Id,
+                    Specialism = Specialism.Cardiologie,
+                    Reason = "Seed",
+                    Questionnaire = string.Empty,
+                    TreatmentCode = seedTreatment.Code
+                })
+                .ToList();
+            context.Set<Referral>().AddRange(referrals);
+            await context.SaveChangesAsync();
+
             // Completed appointments: one per claim line, because an appointment is claimed at most once
             var appointments = Enumerable.Range(1, 5)
                 .Select(day => new Appointment
                 {
                     PatientId = jan.Id,
                     SpecialistId = specialist.Id,
+                    ReferralId = referrals[day - 1].Id,
                     StartTime = Now.Date.AddDays(-day).AddHours(9),
                     EndTime = Now.Date.AddDays(-day).AddHours(10),
                     Status = AppointmentStatus.Voltooid
@@ -73,14 +102,20 @@ namespace Server.Tests.TestDb
             await context.SaveChangesAsync();
         }
 
-        private static User CreateUser(string username, string firstName, string lastName, UserRole role) => new()
+        private static User CreateUser(
+            string username,
+            string firstName,
+            string lastName,
+            UserRole role)
         {
-            FirstName = firstName,
-            LastName = lastName,
-            PasswordHash = "fake-hash-niet-echt",
-            Email = $"{username}@test.nl",
-            Role = role
-        };
+            var user = TestDbInitializer.CreateUser(
+                firstName,
+                lastName,
+                $"{username}@test.nl",
+                role);
+
+            return user;
+        }
 
         private static Patient CreatePatient(User user, GeneralPractitioner gp, string bsn, string policyNumber) => new()
         {
@@ -99,7 +134,7 @@ namespace Server.Tests.TestDb
             Patient patient,
             ClaimStatus status,
             int lastModifiedDaysAgo,
-            HospitalEmployee? reviewedBy,
+            AdministrationEmployee? reviewedBy,
             params (Appointment Appointment, decimal Amount)[] lines) => new()
         {
             PatientId = patient.Id,

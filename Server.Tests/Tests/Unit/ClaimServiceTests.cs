@@ -217,7 +217,7 @@ namespace Server.Tests.Tests.Unit
         {
             SetupAppointment(Claimable(amount: amount));
 
-            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => _sut.AddClaimLineAsync(AppointmentId));
+            await Assert.ThrowsExactlyAsync<ArgumentException>(() => _sut.AddClaimLineAsync(AppointmentId));
 
             VerifyNothingWasClaimed();
         }

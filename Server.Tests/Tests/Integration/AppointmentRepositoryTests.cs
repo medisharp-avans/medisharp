@@ -9,6 +9,7 @@ using Server.Repositories;
 using Server.Repositories.InterFaces;
 using Server.Tests.TestDb;
 using Server.Tests.TestDb.DataInitializers;
+using Server.Utils;
 
 namespace Server.Tests.Tests.Integration
 {
@@ -119,13 +120,19 @@ namespace Server.Tests.Tests.Integration
         [TestMethod]
         public async Task GetAppointmentsForSpecialistAsync_ExistingAppointments_ReturnsOnlyAppointmentsForSpecialistAndDateInOrder()
         {
+            var morningLocal = new DateTime(2027, 1, 12, 9, 0, 0);
+            var tenLocal = new DateTime(2027, 1, 12, 10, 0, 0);
+            var elevenLocal = new DateTime(2027, 1, 12, 11, 0, 0);
+            var nextDayTenLocal = new DateTime(2027, 1, 13, 10, 0, 0);
+            var nextDayElevenLocal = new DateTime(2027, 1, 13, 11, 0, 0);
+
             await _sut.CreateWithReferralAsync(
                 new CreateAppointmentDTO
                 {
                     PatientId = 2,
                     SpecialistId = 1,
-                    StartTime = new DateTime(2027, 1, 12, 10, 0, 0),
-                    EndTime = new DateTime(2027, 1, 12, 11, 0, 0)
+                    StartTime = ConvertDateTimeTo.UtcTime(tenLocal),
+                    EndTime = ConvertDateTimeTo.UtcTime(elevenLocal)
                 },
                 ReferralDto());
 
@@ -134,8 +141,8 @@ namespace Server.Tests.Tests.Integration
                 {
                     PatientId = 2,
                     SpecialistId = 1,
-                    StartTime = new DateTime(2027, 1, 12, 9, 0, 0),
-                    EndTime = new DateTime(2027, 1, 12, 10, 0, 0)
+                    StartTime = ConvertDateTimeTo.UtcTime(morningLocal),
+                    EndTime = ConvertDateTimeTo.UtcTime(tenLocal)
                 },
                 ReferralDto());
 
@@ -144,8 +151,8 @@ namespace Server.Tests.Tests.Integration
                 {
                     PatientId = 2,
                     SpecialistId = 1,
-                    StartTime = new DateTime(2027, 1, 13, 10, 0, 0),
-                    EndTime = new DateTime(2027, 1, 13, 11, 0, 0)
+                    StartTime = ConvertDateTimeTo.UtcTime(nextDayTenLocal),
+                    EndTime = ConvertDateTimeTo.UtcTime(nextDayElevenLocal)
                 },
                 ReferralDto());
 
@@ -154,8 +161,8 @@ namespace Server.Tests.Tests.Integration
                 new DateOnly(2027, 1, 12));
 
             Assert.AreEqual(2, result.Count);
-            Assert.AreEqual(new DateTime(2027, 1, 12, 9, 0, 0), result[0].StartTime);
-            Assert.AreEqual(new DateTime(2027, 1, 12, 10, 0, 0), result[1].StartTime);
+            Assert.AreEqual(morningLocal, result[0].StartTime);
+            Assert.AreEqual(tenLocal, result[1].StartTime);
         }
 
 

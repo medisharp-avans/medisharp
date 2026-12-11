@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Server.Data;
 using Server.Models;
 using Server.Models.Enums;
+using Server.Tests.Utils;
 
 namespace Server.Tests.TestDb.DataInitializers
 {

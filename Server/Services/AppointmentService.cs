@@ -5,6 +5,7 @@ using Server.Models.DTO.Requests;
 using Server.Models.Enums;
 using Server.Repositories.InterFaces;
 using Server.Services.InterFaces;
+using Server.Utils;
 
 namespace Server.Services
 {
@@ -42,7 +43,8 @@ namespace Server.Services
         public async Task<Appointment> CreateAutomaticAppointment(AppointmentAutomaticRequestDTO dto)
         {
             var newDto = await planningService.SetSpecialistForAppointment(dto);
-            var patient = await planningRepository.GetByIdAsync(dto.PatientId) 
+
+            var patient = await planningRepository.GetByIdAsync(dto.PatientId)
                 ?? throw new KeyNotFoundException("De patiënt bestaat niet.");
 
             return await repository.CreateWithReferralAsync(
@@ -50,8 +52,8 @@ namespace Server.Services
                 {
                     PatientId = dto.PatientId,
                     SpecialistId = newDto.SpecialistId,
-                    StartTime = newDto.StartTime,
-                    EndTime = newDto.EndTime
+                    StartTime = ConvertDateTimeTo.UtcTime(newDto.StartTime),
+                    EndTime = ConvertDateTimeTo.UtcTime(newDto.EndTime)
                 },
                 new CreateReferralRequestDTO
                 {
@@ -94,8 +96,8 @@ namespace Server.Services
                 {
                     PatientId = dto.PatientId,
                     SpecialistId = dto.SpecialistId!.Value,
-                    StartTime = startTime,
-                    EndTime = endtime
+                    StartTime = ConvertDateTimeTo.UtcTime(startTime),
+                    EndTime = ConvertDateTimeTo.UtcTime(endtime)
                 },
                 new CreateReferralRequestDTO
                 {

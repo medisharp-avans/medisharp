@@ -119,16 +119,14 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         db.Specialists.AddRange(specialist1, specialist2);
 
         // ----- Hospital employees -----
-        var staff = new HospitalEmployee
+        var staff = new AdministrationEmployee
         {
             UserId = staffUser.Id,
-            Department = "Administratie"
         };
 
-        var admin = new HospitalEmployee
+        var admin = new AdministrationEmployee
         {
             UserId = adminUser.Id,
-            Department = "Administratie"
         };
 
         db.HospitalEmployees.AddRange(staff, admin);
@@ -448,7 +446,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         int lastModifiedDaysAgo,
         List<ClaimLine> claimLines,
         int? submittedDaysAgo = null,
-        HospitalEmployee? reviewedBy = null) => new()
+        AdministrationEmployee? reviewedBy = null) => new()
     {
         PatientId = patient.Id,
         ReviewedById = reviewedBy?.Id,

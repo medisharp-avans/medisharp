@@ -63,5 +63,7 @@ namespace Server.Repositories.InterFaces
         /// or the requested status is already its current status.
         /// </exception>
         Task UpdateStatus(int claimId, int hospitalUserId, ClaimStatus status);
+
+        Task UpdateAmount(int claimId, int userId, decimal amount);
     }
 }

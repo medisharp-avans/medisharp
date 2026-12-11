@@ -1,9 +1,9 @@
 using Microsoft.Data.SqlClient;
 
-namespace Server.Tests.TestDb
+namespace Server.Tests.TestDb.QueryHelpers
 {
     /// <summary>Arrange and assert via the database for the login tests (PRI-03 and PRI-04). Users are found by email.</summary>
-    public static class LoginData
+    public static class PriQueries
     {
         /// <summary>Activates or deactivates the account.</summary>
         public static Task SetActiveAsync(string email, bool isActive) =>

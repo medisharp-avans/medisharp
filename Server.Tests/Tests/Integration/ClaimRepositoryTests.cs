@@ -3,7 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using Server.Models.DTO.Common;
 using Server.Models.Enums.Claims_and_invoices;
 using Server.Repositories;
-using Server.Tests.TestDb;
+using Server.Tests.TestDb.DataInitializers;
+using Server.Tests.Utils;
 
 namespace Server.Tests.Tests.Integration
 {

@@ -5,6 +5,7 @@ using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
 using Server.Repositories.InterFaces;
 using Server.Services.InterFaces;
+using Server.Utils;
 
 namespace Server.Services
 {
@@ -18,9 +19,6 @@ namespace Server.Services
         IPlanningRepository repository,
         ICalculateService calculateService) : IPlanningService
     {
-        private static readonly TimeZoneInfo DutchTimeZone =
-            TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam");
-
         /// <inheritdoc />
         public async Task<List<PlanningResponseDTO>> GetPatientsAsync()
         {
@@ -81,7 +79,7 @@ namespace Server.Services
             }
 
             // Step 3: Define the 3-week (21-day) search window starting tomorrow at 00:00 Dutch local time.
-            var dutchNow = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, DutchTimeZone);
+            var dutchNow = ConvertDateTimeTo.DutchTime(DateTime.UtcNow);
             var windowStart = dutchNow.Date.AddDays(1);
             var windowEnd = windowStart.AddDays(21);
 
@@ -185,7 +183,7 @@ namespace Server.Services
             DateTime startTime,
             DateTime endTime)
         {
-            var dutchNow = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, DutchTimeZone);
+            var dutchNow = ConvertDateTimeTo.DutchTime(DateTime.UtcNow);
             var windowStart = dutchNow.Date.AddDays(1);
             var windowEnd = windowStart.AddDays(21);
 

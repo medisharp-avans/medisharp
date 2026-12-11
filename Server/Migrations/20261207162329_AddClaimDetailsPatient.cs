@@ -25,6 +25,9 @@ namespace Server.Migrations
                 maxLength: 30,
                 nullable: true);
 
+            migrationBuilder.Sql(
+                "UPDATE [Patients] SET [HasInsurance] = 0 WHERE [PolicyNumber] IS NULL OR LEN([PolicyNumber]) = 0;");
+
             migrationBuilder.AddColumn<byte[]>(
                 name: "row_version",
                 table: "claims",

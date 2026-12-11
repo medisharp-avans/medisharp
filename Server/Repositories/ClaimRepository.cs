@@ -57,6 +57,7 @@ namespace Server.Repositories
                         .OrderBy(l => l.Appointment.StartTime)
                         .Select(l => new ClaimLineDetailsDTO
                         {
+                            id = l.Id,
                             TreatmentDescription = l.Appointment.Referral != null
                                 ? l.Appointment.Referral.TreatmentCodeDetails.Description
                                 : string.Empty,
@@ -155,6 +156,20 @@ namespace Server.Repositories
         /// <summary>Checks whether the appointment already has a claim line (used to tell a double claim from a plain conflict).</summary>
         private Task<bool> IsAppointmentClaimedAsync(int appointmentId) =>
             _context.ClaimLines.AnyAsync(l => l.AppointmentId == appointmentId);
+
+        /// <summary>
+        /// Gets the coherent ClaimLine object based on the claimLineId
+        /// </summary>
+        /// <param name="claimLineId"></param>
+        /// <returns>The claimline object</returns>
+        private Task<ClaimLine?> GetClaimLine(int claimLineId) =>
+            _context.ClaimLines.FirstOrDefaultAsync(cl => cl.Id == claimLineId);
+
+        private Task<Claim?> GetClaim(int claimLineId) =>
+            _context.ClaimLines
+                .Where(cl => cl.Id == claimLineId)
+                .Select(cl => cl.Claim)
+                .FirstOrDefaultAsync();
 
         /// <inheritdoc />
         public Task<int?> GetHospitalEmployeeIdByUserIdAsync(int userId)
@@ -262,6 +277,25 @@ namespace Server.Repositories
             }
 
             claim.Status = status;
+            claim.LastModifiedAt = DateTime.UtcNow;
+
+            await _context.SaveChangesAsync();
+        }
+
+        /// <inheritdoc />
+        public async Task UpdateAmount(int claimLineId, int employeeId, decimal amount)
+        {
+            var claimLine = await GetClaimLine(claimLineId);
+
+            if (claimLine is null)
+                throw new KeyNotFoundException(message: "De gezochte claimline bestaat niet.");
+
+            var claim = await GetClaim(claimLineId);
+
+            if (claim is null)
+                throw new KeyNotFoundException(message: "De bijbehorende claim kon niet worden gevonden");
+
+            claimLine.SubmittedAmount = amount;
             claim.LastModifiedAt = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();

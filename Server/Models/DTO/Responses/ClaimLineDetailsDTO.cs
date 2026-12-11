@@ -4,6 +4,7 @@ namespace Server.Models.DTO.Responses
 {
     public record ClaimLineDetailsDTO
     {
+        public int id { get; init; }
         public string TreatmentDescription { get; init; } = string.Empty;
         public string TreatmentCode { get; init; } = string.Empty;
         public DateTime AppointmentStartTime { get; init; }

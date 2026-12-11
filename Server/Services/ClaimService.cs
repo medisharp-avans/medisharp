@@ -1,5 +1,4 @@
-﻿using Server.Models;
-using Server.Models.Claims_and_invoices;
+﻿using Server.Models.Claims_and_invoices;
 using Server.Models.DTO;
 using Server.Models.DTO.Common;
 using Server.Models.DTO.Requests;
@@ -8,6 +7,7 @@ using Server.Models.Enums;
 using Server.Models.Enums.Claims_and_invoices;
 using Server.Repositories.InterFaces;
 using Server.Services.InterFaces;
+using Server.Utils;
 
 namespace Server.Services
 {
@@ -47,6 +47,11 @@ namespace Server.Services
 
             return claim with
             {
+                CreatedAt = ConvertDateTimeTo.DutchTime(claim.CreatedAt),
+                LastModifiedAt = ConvertDateTimeTo.DutchTime(claim.LastModifiedAt),
+                SubmittedAt = claim.SubmittedAt.HasValue
+                    ? (claim.SubmittedAt.Value)
+                    : null,
                 PolicyNumber = string.IsNullOrWhiteSpace(claim.PolicyNumber)
                     ? claim.PolicyNumber
                     : encryptionService.Decrypt(
@@ -110,13 +115,27 @@ namespace Server.Services
                 throw new InvalidOperationException("De afspraak heeft geen verwijzing met een behandeling en/of daarbijhorend behandelingsbedrag.");
 
             if (amount <= 0)
-                throw new InvalidOperationException("De bijbehorende behandeling heeft geen positieve prijs.");
+                throw new ArgumentException("De bijbehorende behandeling heeft geen positieve prijs.");
 
             var policyNumber = encryptionService.Decrypt(
                 appointment.EncryptedPolicyNumber,
                 PatientPolicyNumberPurpose);
 
             return (policyNumber, amount);
+        }
+
+        /// <inheritdoc />
+        public async Task UpdateClaimLineAmount(int claimLineId, int userId, decimal amount)
+        {
+            var employeeId = await repository.GetHospitalEmployeeIdByUserIdAsync(userId);
+
+            if (employeeId is null)
+                throw new UnauthorizedAccessException("De ingelogde gebruiker is geen ziekenhuismedewerker.");
+
+            if (amount <= 0)
+                throw new ArgumentException(message: "Het getal moet groter zijn dan 0");
+
+            await repository.UpdateAmount(claimLineId, employeeId!.Value, amount);
         }
     }
 }

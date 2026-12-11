@@ -9,6 +9,7 @@ using Server.Models.Enums;
 using Server.Repositories.InterFaces;
 using Server.Services;
 using Server.Services.InterFaces;
+using Server.Utils;
 
 namespace Server.Tests.Tests.Unit
 {
@@ -164,12 +165,15 @@ namespace Server.Tests.Tests.Unit
 
             await _sut.CreateAutomaticAppointment(CreateValidDto());
 
+            var expectedStart = ConvertDateTimeTo.UtcTime(chosenStart);
+            var expectedEnd = ConvertDateTimeTo.UtcTime(chosenEnd);
+
             _repositoryMock.Verify(r => r.CreateWithReferralAsync(
                 It.Is<CreateAppointmentDTO>(a =>
                     a.PatientId == 1
                     && a.SpecialistId == 5
-                    && a.StartTime == chosenStart
-                    && a.EndTime == chosenEnd),
+                    && a.StartTime == expectedStart
+                    && a.EndTime == expectedEnd),
                 It.IsAny<CreateReferralRequestDTO>()), Times.Once);
         }
 
@@ -301,14 +305,17 @@ namespace Server.Tests.Tests.Unit
         [TestMethod]
         public async Task CreateManualAppointment_ValidDto_CreatesAppointmentWithCorrectFields()
         {
+            var expectedStart = ConvertDateTimeTo.UtcTime(Start);
+            var expectedEnd = ConvertDateTimeTo.UtcTime(End);
+
             await _sut.CreateManualAppointment(CreateValidManualDto());
 
             _repositoryMock.Verify(r => r.CreateWithReferralAsync(
                 It.Is<CreateAppointmentDTO>(a =>
                     a.PatientId == 1
                     && a.SpecialistId == 2
-                    && a.StartTime == Start
-                    && a.EndTime == End),
+                    && a.StartTime == expectedStart
+                    && a.EndTime == expectedEnd),
                 It.IsAny<CreateReferralRequestDTO>()), Times.Once);
         }
 
@@ -371,6 +378,7 @@ namespace Server.Tests.Tests.Unit
         {
             var dto = CreateValidManualDto();
             dto.StartTime = DateTime.SpecifyKind(Start, DateTimeKind.Utc);
+            var expectedUtcStart = ConvertDateTimeTo.UtcTime(Start);
 
             await _sut.CreateManualAppointment(dto);
 
@@ -385,8 +393,7 @@ namespace Server.Tests.Tests.Unit
 
             _repositoryMock.Verify(r => r.CreateWithReferralAsync(
                 It.Is<CreateAppointmentDTO>(a =>
-                    a.StartTime.Ticks == Start.Ticks
-                    && a.StartTime.Kind == DateTimeKind.Unspecified),
+                    a.StartTime == expectedUtcStart),
                 It.IsAny<CreateReferralRequestDTO>()), Times.Once);
         }
 
