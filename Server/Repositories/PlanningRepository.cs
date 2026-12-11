@@ -84,7 +84,7 @@ namespace Server.Repositories
             var externalEvents = await GetExternalCalendarIntervalsAsync(
                 specialistId, windowStart, windowEnd);
 
-            return appointments.Concat(externalEvents).ToList();
+            return [.. appointments, .. externalEvents];
         }
 
         /// <inheritdoc />
@@ -138,9 +138,7 @@ namespace Server.Repositories
                 })
                 .ToListAsync();
 
-            return appointments
-                .Select(a => (a.StartTime, a.EndTime))
-                .ToList();
+            return [.. appointments.Select(a => (a.StartTime, a.EndTime))];
         }
 
         /// <summary>
@@ -171,7 +169,7 @@ namespace Server.Repositories
                 .ToListAsync();
 
             // Convert UTC events back to Dutch local time.
-            return externalEvents.Select(e =>
+            return [.. externalEvents.Select(e =>
             {
                 var startLocal = TimeZoneInfo.ConvertTimeFromUtc(
                     DateTime.SpecifyKind(e.StartUtc, DateTimeKind.Utc), DutchTimeZone);
@@ -180,7 +178,7 @@ namespace Server.Repositories
                     DateTime.SpecifyKind(e.EndUtc, DateTimeKind.Utc), DutchTimeZone);
 
                 return (startLocal, endLocal);
-            }).ToList();
+            })];
         }
     }
 }

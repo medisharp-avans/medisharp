@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Server.Configuration
+namespace Server.Options
 {
     public class RateLimitOptions
     {

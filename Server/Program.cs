@@ -4,8 +4,9 @@ using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
-using Server.Configuration;
+using Server.Options;
 using Server.Data;
+using Server.Exceptions;
 using Server.Repositories;
 using Server.Services;
 using System.Reflection;
@@ -55,6 +56,12 @@ namespace Server
             // JWT__Token environment variable in production). Startup fails when it is missing or too short.
             builder.Services.AddOptions<JwtOptions>()
                 .Bind(builder.Configuration.GetSection(JwtOptions.SectionName))
+                .ValidateDataAnnotations()
+                .ValidateOnStart();
+
+            // Insurer API for submitted claims (DEC-01): base URL, fake or real client, and how often lines are sent.
+            builder.Services.AddOptions<InsurerOptions>()
+                .Bind(builder.Configuration.GetSection(InsurerOptions.SectionName))
                 .ValidateDataAnnotations()
                 .ValidateOnStart();
 
@@ -161,6 +168,10 @@ namespace Server
                 });
             });
 
+            // One place that turns service exceptions into HTTP answers for all controllers (see ApiExceptionHandler).
+            builder.Services.AddProblemDetails();
+            builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+
             var app = builder.Build();
 
             // Apply pending EF Core migrations on startup (replaces Database/index.sql and db-init).
@@ -173,13 +184,9 @@ namespace Server
             }
 
             app.UseForwardedHeaders();
-
-            app.UseExceptionHandler(new ExceptionHandlerOptions
-            {
-                // Exception text can contain patient values. Log only a safe event below.
-                SuppressDiagnosticsCallback = _ => true,
-                ExceptionHandler = HandleUnexpectedErrorAsync
-            });
+            // ApiExceptionHandler writes the answer and the log line. The middleware's own log is switched off,
+            // because exception text can contain patient values (DoD 18).
+            app.UseExceptionHandler(new ExceptionHandlerOptions { SuppressDiagnosticsCallback = _ => true });
 
             // Configure the HTTP request pipeline.
             // Swagger in Development and Staging (acceptance), not in Production.
@@ -198,21 +205,6 @@ namespace Server
             app.MapControllers();
 
             return app;
-        }
-
-
-        /// <summary>Returns a consistent error without copying exception or request details into the response or log.</summary>
-        private static async Task HandleUnexpectedErrorAsync(HttpContext context)
-        {
-            var logger = context.RequestServices.GetRequiredService<ILogger<Program>>();
-            logger.LogError("An unexpected API error occurred. TraceId: {TraceId}", context.TraceIdentifier);
-
-            await Results.Problem(
-                statusCode: StatusCodes.Status500InternalServerError,
-                title: "Er is iets misgegaan",
-                detail: "De aanvraag kon niet worden verwerkt. Probeer het later opnieuw.",
-                extensions: new Dictionary<string, object?> { ["traceId"] = context.TraceIdentifier })
-                .ExecuteAsync(context);
         }
     }
 }

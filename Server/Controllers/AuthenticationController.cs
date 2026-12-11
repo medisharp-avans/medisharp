@@ -1,8 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Server.Configuration;
-using Server.Exceptions;
+using Server.Options;
 using Server.Extensions;
 using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
@@ -14,7 +13,7 @@ namespace Server.Controllers
     /// <summary>Login and information about the logged in user.</summary>
     [ApiController]
     [Route("api/")]
-    public class AuthenticationController(IAuthService authService, ILogger<AuthenticationController> logger) : ControllerBase
+    public class AuthenticationController(IAuthService authService) : BaseApiController
     {
         /// <summary>Step 1: checks email address and password and emails a verification code (PRI-04).</summary>
         /// <response code="200">Credentials correct; a code was sent. Continue with <c>POST /api/login/verify</c>.</response>
@@ -32,17 +31,8 @@ namespace Server.Controllers
         [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
         public async Task<IActionResult> Login(LoginRequestDTO request)
         {
-            LoginChallengeDTO? result;
-            try
-            {
-                result = await authService.LoginAsync(request);
-            }
-            catch (EmailDeliveryException ex)
-            {
-                logger.LogError(ex, "Sending the login code failed. Check the SMTP settings (SMTP__Username must be a full email address).");
-                return StatusCode(StatusCodes.Status503ServiceUnavailable,
-                    new { message = "De verificatiecode kon niet worden verstuurd. Probeer het later opnieuw." });
-            }
+            // EmailDeliveryException becomes a 503 in ApiExceptionHandler, which also logs it.
+            var result = await authService.LoginAsync(request);
 
             if (result is null)
                 return Unauthorized(new { message = "Ongeldige inloggegevens." });

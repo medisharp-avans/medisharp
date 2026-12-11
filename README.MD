@@ -463,3 +463,16 @@ Locally: `dotnet user-secrets set "SMTP:Username" "..."` and `dotnet user-secret
 Set `Attachments:StoragePath` in server configuration or use `Attachments__StoragePath` as an environment variable to override the attachment directory. The local default is `MediSharp/attachments` under the server user's local application data directory. Use a private directory writable by the server user.
 
 In code you read the connection string with `builder.Configuration.GetConnectionString("DefaultConnection")` and the JWT settings through `JwtOptions` (section `Jwt`).
+
+### 3.5 Insurer API (claims, DEC-01)
+
+Submitted claims are sent to the insurer by a background worker (`InsurerBackgroundWorker`). The settings are in the `Insurer` section of `appsettings.json` and are read through `InsurerOptions`. They are checked at startup: the server does not start when a value is invalid. Override them with environment variables, for example in the `environment` of the server in `docker-compose.prod.yml`, or locally with `dotnet user-secrets set "Insurer:UseFake" "false"`.
+
+| Variable                       | Default                                 | Description                                                                                                                         |
+| ------------------------------ | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `Insurer__UseFake`             | `true`                                  | `true` uses `FakeInsurerClient`, which answers with fixed rules instead of calling the API. The real insurer API does not exist for this project, so leave it on. |
+| `Insurer__BaseUrl`             | `https://api.zorgverzekeraar.nl/v1/`    | Base URL of the insurer API (`POST declaraties`). Must be a valid URL, also when `UseFake` is `true`.                               |
+| `Insurer__PollIntervalSeconds` | `30` (`10` in Development)              | How often the worker sends the submitted claim lines that have no answer yet. Between 5 and 86400.                                  |
+| `Insurer__TimeoutSeconds`      | `10`                                    | Timeout of one request to the insurer. Between 1 and 300.                                                                           |
+
+Rules of the fake insurer, so you can predict its answers in a demo: a policy number containing `ONGELDIG` is rejected as an invalid policy number, an amount above € 1000 is rejected because the maximum is reached, and all other lines are reimbursed in full, partly (80%) or not at all, always the same for the same policy number and treatment code.

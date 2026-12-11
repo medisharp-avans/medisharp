@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { beforeAll, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -6,6 +6,17 @@ import App from '@/App.vue'
 import routes from '@/router/routes'
 import { useAuthStore } from '@/stores/auth'
 import type { UserRole } from '@/types/authentication'
+
+// jsdom has no matchMedia; App.vue uses it to close the mobile menu on a large screen.
+beforeAll(() => {
+  window.matchMedia = (query: string) =>
+    ({
+      matches: false,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }) as unknown as MediaQueryList
+})
 
 it.each([
   ['Huisarts', true, ['Nieuwe verwijzing', 'Open verwijzingen']],

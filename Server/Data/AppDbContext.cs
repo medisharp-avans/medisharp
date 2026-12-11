@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Server.Models;
+using Server.Models.Claims;
 
 namespace Server.Data
 {
@@ -10,19 +11,36 @@ namespace Server.Data
     public class AppDbContext(DbContextOptions<AppDbContext> options)
         : DbContext(options), IDataProtectionKeyContext
     {
+        // Shared: users and their roles, and the treatment codes (used by AFS and DEC)
         public DbSet<User> Users { get; set; }
         public DbSet<Patient> Patients { get; set; }
         public DbSet<Specialist> Specialists { get; set; }
         public DbSet<GeneralPractitioner> GeneralPractitioners { get; set; }
-        public DbSet<Referral> Referrals { get; set; }
-        public DbSet<Appointment> Appointments { get; set; }
+        public DbSet<AdministrationEmployee> AdministrationEmployee { get; set; }
         public DbSet<TreatmentCode> TreatmentCodes { get; set; }
+
+        // AFS: appointments, planning and calendar sync
+        public DbSet<Appointment> Appointments { get; set; }
         public DbSet<ExternalCalendarEvent> ExternalCalendarEvents { get; set; }
-        public DbSet<RefreshToken> RefreshTokens { get; set; }
         public DbSet<Attachment> Attachments { get; set; }
         public DbSet<ReferralOption> ReferralOptions { get; set; }
+        // Keys that encrypt the calendar links; required by IDataProtectionKeyContext
         public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
 
+        // DEC: claims and invoices
+        public DbSet<Claim> Claims { get; set; }
+        public DbSet<ClaimBatch> ClaimBatches { get; set; }
+        public DbSet<ClaimLine> ClaimLines { get; set; }
+        public DbSet<Invoice> Invoices { get; set; }
+        public DbSet<InvoiceLine> InvoiceLines { get; set; }
+        public DbSet<PaymentPlan> PaymentPlans { get; set; }
+        public DbSet<PaymentReminder> PaymentReminders { get; set; }
+
+        // HUI: referrals from the general practitioner
+        public DbSet<Referral> Referrals { get; set; }
+
+        // PRI: login sessions
+        public DbSet<RefreshToken> RefreshTokens { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

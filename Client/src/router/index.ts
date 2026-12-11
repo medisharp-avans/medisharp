@@ -39,4 +39,9 @@ router.beforeEach(async (to) => {
   return true
 })
 
+// Every page gets its own browser tab title (WCAG 2.4.2), e.g. "Declaraties | MediSharp".
+router.afterEach((to) => {
+  document.title = to.meta.title ? `${to.meta.title} | MediSharp` : 'MediSharp'
+})
+
 export default router

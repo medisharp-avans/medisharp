@@ -1,4 +1,5 @@
 ﻿
+using Server.Models.Claims;
 using Server.Models.Enums;
 
 namespace Server.Models
@@ -31,5 +32,7 @@ namespace Server.Models
         public Specialist? SpecialistDetails { get; set; }
 
         public GeneralPractitioner? GeneralPractitionerDetails { get; set; }
+
+        public AdministrationEmployee? AdministrationEmployeeDetails { get; set; }
     }
 }

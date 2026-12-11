@@ -1,4 +1,5 @@
 <script setup lang="ts">
+// Zijnavigatie met de hoofdpagina's; een item verschijnt alleen als de rol van de gebruiker de route mag openen.
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -10,6 +11,7 @@ import {
   FileExportIcon,
   UserGroupIcon,
   ClipboardIcon,
+  Invoice01Icon,
 } from '@hugeicons/core-free-icons'
 
 const router = useRouter()
@@ -31,6 +33,7 @@ const navigationItems = [
     label: 'Onderzoeksuitslagen',
     icon: ClipboardIcon,
   },
+  { routeName: 'Claims', label: 'Declaraties', icon: Invoice01Icon },
 ]
 
 const visibleNavigationItems = computed(() =>
@@ -50,7 +53,7 @@ const visibleNavigationItems = computed(() =>
 
 <template>
   <nav id="main-navigation" aria-label="Hoofdnavigatie" class="h-full py-4 text-gray-900">
-    <ul class="grid grid-cols-2 gap-1 px-2 sm:grid-cols-3 md:flex md:flex-col">
+    <ul class="flex flex-col gap-1 px-2">
       <AppNavigationItem
         v-for="item in visibleNavigationItems"
         :key="item.routeName"

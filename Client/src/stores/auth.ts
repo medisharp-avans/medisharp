@@ -18,6 +18,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   Specialist: 'Specialist',
   Ziekenhuismedewerker: 'Ziekenhuismedewerker',
   Systeembeheerder: 'Systeembeheerder',
+  Administratiemedewerker: 'Administratiemedewerker',
 }
 
 export { TOKEN_KEY } from './authSession'

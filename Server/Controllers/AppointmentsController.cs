@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Server.Exceptions;
 using Server.Extensions;
@@ -17,7 +17,7 @@ namespace Server.Controllers
     [Route("api/[controller]")]
     [ApiController]
     [Authorize]
-    public class AppointmentsController(IAppointmentService service) : ControllerBase
+    public class AppointmentsController(IAppointmentService service) : BaseApiController
     {
 
         /// <summary>
@@ -36,25 +36,14 @@ namespace Server.Controllers
         [Authorize(Roles = nameof(UserRole.Huisarts))]
         public async Task<ActionResult<AppointmentResponseDTO>> PostAutomaticAppointment(AppointmentAutomaticRequestDTO dto)
         {
-            if (!User.TryGetUserId(out var userId))
+            if (!User.TryGetUserId(out _))
                 return Unauthorized();
-
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
-            try
-            {
-                var a = await service.CreateAutomaticAppointment(dto);
-                return Ok(new AppointmentResponseDTO(
-                    a.Id, a.PatientId, a.SpecialistId, a.ReferralId, a.StartTime, a.EndTime, a.Status));
-            }
-            catch (KeyNotFoundException ex)
-            {
-                return NotFound(ex.Message);
-            }
-            catch (SlotUnavailableException ex)
-            {
-                return Conflict(ex.Message);
-            }
+            // KeyNotFoundException (404) and SlotUnavailableException (409) are handled by ApiExceptionHandler.
+            var a = await service.CreateAutomaticAppointment(dto);
+            return Ok(new AppointmentResponseDTO(
+                a.Id, a.PatientId, a.SpecialistId, a.ReferralId, a.StartTime, a.EndTime, a.Status));
         }
 
         /// <summary>
@@ -244,24 +233,10 @@ namespace Server.Controllers
 
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
-            try
-            {
-                var a = await service.CreateManualAppointmentAsSpecialistAsync(userId, dto);
-                return Ok(new AppointmentResponseDTO(
-                    a.Id, a.PatientId, a.SpecialistId, a.ReferralId, a.StartTime, a.EndTime, a.Status));
-            }
-            catch (KeyNotFoundException ex)
-            {
-                return NotFound(ex.Message);
-            }
-            catch (SlotUnavailableException ex)
-            {
-                return Conflict(ex.Message);
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
-            }
+            // KeyNotFoundException (404), SlotUnavailableException (409) and ArgumentException (400) are handled by ApiExceptionHandler.
+            var a = await service.CreateManualAppointmentAsSpecialistAsync(userId, dto);
+            return Ok(new AppointmentResponseDTO(
+                a.Id, a.PatientId, a.SpecialistId, a.ReferralId, a.StartTime, a.EndTime, a.Status));
         }
     }
 }
