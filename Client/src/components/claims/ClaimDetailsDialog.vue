@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { claimService } from '@/services/claimService'
 import { formatTime, formatDate, formatDateTime } from '@/utils/dateFormat'
 import {
@@ -15,6 +15,7 @@ import BaseButton from '../elements/BaseButton.vue';
 import { formatAmount } from '@/utils/numberformat';
 import { HugeiconsIcon } from '@hugeicons/vue'
 import { PencilEdit01Icon } from '@hugeicons/core-free-icons'
+import { nextTick } from 'process';
 
 const props = defineProps<{
     claimId: number
@@ -161,6 +162,20 @@ function closeDialog() {
     emit('close')
 }
 
+const closeButtonRef = ref<HTMLButtonElement | null>(null)
+const previousActiveElement = ref<HTMLElement | null>(null)
+
+watch(loading, async (isLoading) => {
+    if (!isLoading && claim.value) {
+        await nextTick()
+        closeButtonRef.value?.focus()
+    }
+})
+
+onMounted(() => {
+    previousActiveElement.value = document.activeElement as HTMLElement | null
+})
+
 onMounted(async () => {
     try {
         claim.value = await claimService.getClaimDetails(props.claimId)
@@ -180,7 +195,7 @@ onMounted(async () => {
                     <h2 :id="`claim-dialog-title-${claimId}`" class="text-xl font-bold text-gray-900">
                         Declaratie #{{ claimId }}
                     </h2>
-                    <button type="button" class="rounded-lg px-3 py-2 text-gray-500 hover:bg-gray-100 hover:text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600" aria-label="Declaratie sluiten" data-testid="claim-dialog-close" @click="closeDialog">
+                    <button type="button" class="rounded-lg px-3 py-2 text-gray-500 hover:bg-gray-100 hover:text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600" aria-label="Declaratie sluiten" data-testid="claim-dialog-close" @click="closeDialog" ref="closeButtonRef">
                         ✕
                     </button>
                 </header>
@@ -219,7 +234,7 @@ onMounted(async () => {
                                         {{ updatingStatus ? 'Bezig...' : nextStatusLabel }}
                                     </BaseButton>
                                 </div>
-                                <p v-if="statusUpdateError" class="mt-2 text-sm text-red-600" data-testid="claim-details-update-error">
+                                <p v-if="statusUpdateError" role="alert" class="mt-2 text-sm text-red-600" data-testid="claim-details-update-error">
                                     {{ statusUpdateError }}
                                 </p>
                             </div>
