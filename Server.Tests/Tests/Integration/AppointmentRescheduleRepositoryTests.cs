@@ -116,7 +116,7 @@ namespace Server.Tests.Tests.Integration
             Assert.AreEqual(1, results.Count(r => r == "bezet"), string.Join(", ", results));
             var moved = await TestDatabase.QueryAsync(
                 "SELECT COUNT(*) FROM Appointments WHERE StartTime < @end AND EndTime > @start",
-                new SqlParameter("@start", target), new SqlParameter("@end", target.AddMinutes(90)));
+                new SqlParameter("@start", ConvertDateTimeTo.UtcTime(target)), new SqlParameter("@end", ConvertDateTimeTo.UtcTime(target.AddMinutes(90))));
             Assert.AreEqual(1, Convert.ToInt32(moved.Rows[0][0]), "Er mogen geen twee overlappende afspraken zijn.");
         }
 
