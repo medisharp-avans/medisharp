@@ -104,7 +104,7 @@ namespace Server.Tests.Tests.Integration.Claims
             var claim = new Claim
             {
                 Patient = _patient,
-                EncryptedPolicyNumber = TestEncryptionService.Encrypt(DbContext, policyNumber, "ClaimPolicyNumber"),
+                EncryptedPolicyNumber = TestEncryptionService.Instance.Encrypt(policyNumber, "ClaimPolicyNumbers"),
                 Status = status,
                 ReviewedBy = status == ClaimStatus.ToReview ? null : _staff,
                 CreatedAt = new DateTime(2026, 11, 16, 9, 0, 0),

@@ -1,3 +1,4 @@
+using Server.Utils;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -46,7 +47,7 @@ namespace Server.Tests.Tests.Integration
         private static async Task<int> AppointmentsInSlotAsync(DateTime start) =>
             Convert.ToInt32((await TestDatabase.QueryAsync(
                 "SELECT COUNT(*) FROM Appointments WHERE StartTime = @start",
-                new SqlParameter("@start", start))).Rows[0][0]);
+                new SqlParameter("@start", ConvertDateTimeTo.UtcTime(start)))).Rows[0][0]);
 
         [TestMethod]
         [TestCategory("TC-AFS-04a_1_1")]

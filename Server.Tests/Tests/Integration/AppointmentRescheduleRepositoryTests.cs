@@ -8,6 +8,7 @@ using Server.Repositories.InterFaces;
 using Server.Services;
 using Server.Services.InterFaces;
 using Server.Tests.Utils;
+using Server.Utils;
 using Server.Tests.TestDb;
 using Server.Tests.TestDb.DataInitializers;
 using Server.Tests.TestDb.QueryHelpers;
@@ -40,15 +41,16 @@ namespace Server.Tests.Tests.Integration
         {
             var row = (await TestDatabase.QueryAsync("SELECT StartTime, EndTime FROM Appointments WHERE Id = @id",
                 new SqlParameter("@id", id))).Rows[0];
-            return ((DateTime)row["StartTime"], (DateTime)row["EndTime"]);
+            // Stored as UTC, the tests think in Dutch time.
+            return (ConvertDateTimeTo.DutchTime((DateTime)row["StartTime"]), ConvertDateTimeTo.DutchTime((DateTime)row["EndTime"]));
         }
 
         private async Task MoveAsync(int id, DateTime newStart)
         {
             var appointment = await _sut.GetForChangeAsync(id);
             var duration = appointment!.EndTime - appointment.StartTime;
-            appointment.StartTime = newStart;
-            appointment.EndTime = newStart + duration;
+            appointment.StartTime = ConvertDateTimeTo.UtcTime(newStart);
+            appointment.EndTime = appointment.StartTime + duration;
             await _sut.SaveChangesAsync();
         }
 

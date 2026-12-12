@@ -5,6 +5,7 @@ using Server.Tests.PageModels.AppointmentPages;
 using Server.Tests.TestDb;
 using Server.Tests.TestDb.DataInitializers;
 using Server.Tests.TestDb.QueryHelpers;
+using Server.Utils;
 
 namespace Server.Tests.Tests.EndToEnd
 {
@@ -54,7 +55,8 @@ namespace Server.Tests.Tests.EndToEnd
         {
             var row = (await TestDatabase.QueryAsync("SELECT StartTime, EndTime FROM Appointments WHERE Id = @id",
                 new SqlParameter("@id", id))).Rows[0];
-            return ((DateTime)row["StartTime"], (DateTime)row["EndTime"]);
+            // Stored as UTC, the tests think in Dutch time.
+            return (ConvertDateTimeTo.DutchTime((DateTime)row["StartTime"]), ConvertDateTimeTo.DutchTime((DateTime)row["EndTime"]));
         }
 
         // =========================================================

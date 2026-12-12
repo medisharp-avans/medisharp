@@ -82,7 +82,7 @@ namespace Server.Tests.Tests.Integration.Claims
             var claim = new Claim
             {
                 Patient = _patient,
-                EncryptedPolicyNumber = policyNumber,
+                EncryptedPolicyNumber = TestEncryptionService.Instance.Encrypt(policyNumber, "ClaimPolicyNumbers"),
                 Status = ClaimStatus.ReadyToSend,
                 ReviewedBy = _staff,
                 ClaimLines = [new ClaimLine { Appointment = appointment, SubmittedAmount = _code.Cost }]

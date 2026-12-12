@@ -80,9 +80,16 @@ namespace Server.Services
                 throw new ArgumentException("Kies een periode van maximaal een jaar.");
 
             var (patientId, specialistId) = await GetOwnerFilterAsync(userId, role);
-            var items = await repository.GetOverviewAsync(patientId, specialistId, periodStart, periodEnd);
+            // Appointment times are stored in UTC; the period comes from the user in Dutch time and so do the times that go back.
+            var items = await repository.GetOverviewAsync(
+                patientId, specialistId, ConvertDateTimeTo.UtcTime(periodStart), ConvertDateTimeTo.UtcTime(periodEnd));
 
             return items
+                .Select(stored => stored with
+                {
+                    StartTime = ConvertDateTimeTo.DutchTime(stored.StartTime),
+                    EndTime = ConvertDateTimeTo.DutchTime(stored.EndTime)
+                })
                 .Select(item =>
                 {
                     var canChange = item.Status == nameof(AppointmentStatus.Ingepland) && item.StartTime > now;
@@ -110,7 +117,7 @@ namespace Server.Services
             var now = DutchNow;
             EnsureAppointmentCanBeChanged(appointment, now, "geannuleerd");
 
-            var isLate = IsLateCancellation(role, appointment.StartTime, now);
+            var isLate = IsLateCancellation(role, ConvertDateTimeTo.DutchTime(appointment.StartTime), now);
             if (isLate && !confirmLateCancellation)
                 throw new LateCancellationConfirmationRequiredException(
                     "Deze afspraak begint binnen 24 uur. Als u nu annuleert, komen de kosten van de afspraak voor uw eigen rekening. " +
@@ -134,7 +141,7 @@ namespace Server.Services
             var busy = await GetBusyIntervalsExceptAsync(appointment, windowStart, windowEnd);
 
             return PlanningService.GetPossibleStartTimes(windowStart, windowEnd, duration)
-                .Where(start => start != appointment.StartTime && !Overlaps(busy, start, start + duration))
+                .Where(start => start != ConvertDateTimeTo.DutchTime(appointment.StartTime) && !Overlaps(busy, start, start + duration))
                 .Select(start => new AvailableSlotDTO(start, start + duration))
                 .ToList();
         }
@@ -150,7 +157,7 @@ namespace Server.Services
 
             if (newStart <= now)
                 throw new ArgumentException("Kies een tijdstip in de toekomst.");
-            if (newStart == appointment.StartTime)
+            if (newStart == ConvertDateTimeTo.DutchTime(appointment.StartTime))
                 throw new ArgumentException("De afspraak staat al op dit tijdstip.");
             var (windowStart, windowEnd) = PlanningService.GetPlanningWindow(now);
             if (newStart.Minute % 15 != 0 || newStart.Second != 0
@@ -165,11 +172,12 @@ namespace Server.Services
                 if (Overlaps(busy, newStart, newEnd))
                     throw new SlotUnavailableException("Dit tijdslot is niet meer beschikbaar.");
 
-                appointment.StartTime = newStart;
-                appointment.EndTime = newEnd;
+                // Stored in UTC, like every other appointment time; the answer goes back in Dutch time.
+                appointment.StartTime = ConvertDateTimeTo.UtcTime(newStart);
+                appointment.EndTime = ConvertDateTimeTo.UtcTime(newEnd);
                 await repository.SaveChangesAsync();
 
-                return new RescheduleAppointmentResultDTO(appointment.Id, appointment.StartTime, appointment.EndTime);
+                return new RescheduleAppointmentResultDTO(appointment.Id, newStart, newEnd);
             });
         }
 
@@ -271,7 +279,7 @@ namespace Server.Services
             if (appointment.Status != AppointmentStatus.Ingepland)
                 throw new AppointmentNotChangeableException($"Deze afspraak kan niet meer worden {action}.");
 
-            if (appointment.StartTime <= now)
+            if (ConvertDateTimeTo.DutchTime(appointment.StartTime) <= now)
                 throw new AppointmentNotChangeableException($"Een afspraak die al begonnen of geweest is, kan niet worden {action}.");
         }
 

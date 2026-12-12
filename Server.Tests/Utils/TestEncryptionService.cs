@@ -13,10 +13,19 @@ namespace Server.Tests.Utils
         public static readonly IEncryptionService Instance =
             new EncryptionService(new EphemeralDataProtectionProvider());
 
-        public static string Encrypt(
-            AppDbContext dbContext,
-            string value,
-            string purpose)
+        /// <summary>
+        /// Encrypts with the key ring in the test database, the same one the API (end-to-end tests) uses.
+        /// <see cref="Instance"/> has its own keys that only live in the test process, so use that one for
+        /// integration tests and this one for data an API process has to read.
+        /// </summary>
+        public static string Encrypt(AppDbContext dbContext, string value, string purpose) =>
+            WithDatabaseKeyRing(dbContext, service => service.Encrypt(value, purpose));
+
+        /// <summary>Decrypts with the key ring in the test database, the counterpart of <see cref="Encrypt"/>.</summary>
+        public static string Decrypt(AppDbContext dbContext, string encryptedValue, string purpose) =>
+            WithDatabaseKeyRing(dbContext, service => service.Decrypt(encryptedValue, purpose));
+
+        private static string WithDatabaseKeyRing(AppDbContext dbContext, Func<IEncryptionService, string> action)
         {
             var connectionString = dbContext.Database
                 .GetDbConnection()
@@ -36,10 +45,7 @@ namespace Server.Tests.Utils
             using var provider = services.BuildServiceProvider();
             using var scope = provider.CreateScope();
 
-            var encryptionService = scope.ServiceProvider
-                .GetRequiredService<IEncryptionService>();
-
-            return encryptionService.Encrypt(value, purpose);
+            return action(scope.ServiceProvider.GetRequiredService<IEncryptionService>());
         }
     }
 }

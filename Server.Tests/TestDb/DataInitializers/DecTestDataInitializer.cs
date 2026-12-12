@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Server.Data;
 using Server.Models;
 using Server.Models.Claims;
 using Server.Models.Enums;
@@ -33,9 +34,9 @@ namespace Server.Tests.TestDb.DataInitializers
             context.Add(staff);
 
             context.AddRange(
-                CreateClaim(data, ReadyPolicy1, ClaimStatus.ReadyToSend, staff, 0),
-                CreateClaim(data, ReadyPolicy2, ClaimStatus.ReadyToSend, staff, 1),
-                CreateClaim(data, ToReviewPolicy, ClaimStatus.ToReview, null, 2));
+                CreateClaim(context, data, ReadyPolicy1, ClaimStatus.ReadyToSend, staff, 0),
+                CreateClaim(context, data, ReadyPolicy2, ClaimStatus.ReadyToSend, staff, 1),
+                CreateClaim(context, data, ToReviewPolicy, ClaimStatus.ToReview, null, 2));
 
             await context.SaveChangesAsync();
         }
@@ -43,7 +44,7 @@ namespace Server.Tests.TestDb.DataInitializers
         /// <summary>
         /// A claim with one line: a completed consult with its own referral, because an appointment is claimed at most once.
         /// </summary>
-        private static Claim CreateClaim(TestSeedData data, string policyNumber, ClaimStatus status,
+        private static Claim CreateClaim(DbContext context, TestSeedData data, string policyNumber, ClaimStatus status,
             AdministrationEmployee? reviewedBy, int number)
         {
             var code = data.CardiologyCode;
@@ -73,7 +74,8 @@ namespace Server.Tests.TestDb.DataInitializers
             return new Claim
             {
                 Patient = data.Patient1,
-                EncryptedPolicyNumber = EncryptionService.Encrypt(policyNumber, "ClaimPolicyNumbers"),
+                // The API reads these claims in the end-to-end tests, so use the key ring of the test database.
+                EncryptedPolicyNumber = TestEncryptionService.Encrypt((AppDbContext)context, policyNumber, "ClaimPolicyNumbers"),
                 Status = status,
                 ReviewedBy = reviewedBy,
                 CreatedAt = start.AddDays(1),

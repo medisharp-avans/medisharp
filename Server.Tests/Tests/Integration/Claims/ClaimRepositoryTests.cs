@@ -109,7 +109,7 @@ namespace Server.Tests.Tests.Integration.Claims
             DbContext.Set<Claim>().Add(new Claim
             {
                 PatientId = patient.Id,
-                EncryptedPolicyNumber = TestEncryptionService.Encrypt(DbContext, "POLIS-EEE", _purpose),
+                EncryptedPolicyNumber = TestEncryptionService.Instance.Encrypt("POLIS-EEE", _purpose),
                 Status = ClaimStatus.ReadyToSend,
                 CreatedAt = TestDECDataInitializer.Now,
                 LastModifiedAt = TestDECDataInitializer.Now,
@@ -120,7 +120,7 @@ namespace Server.Tests.Tests.Integration.Claims
             var (items, totalCount) = await _sut.GetOverviewPageAsync(new PagedQuery { Search = "van der Berg" });
 
             Assert.AreEqual(1, totalCount);
-            Assert.AreEqual("POLIS-EEE", items.Single().PolicyNumber);
+            Assert.AreEqual("POLIS-EEE", DecryptPolicyNumber(items.Single().PolicyNumber));
             Assert.AreEqual("Klaas van der Berg", items.Single().PatientName);
         }
 
@@ -181,8 +181,14 @@ namespace Server.Tests.Tests.Integration.Claims
         [TestMethod]
         public async Task GetOverviewPageAsync_TellsPerClaimWhetherItMayBeSubmitted()
         {
+            // The shared test data gives every appointment a referral, so take it away from the line of POLIS-CCC.
+            var claims = await DbContext.Set<Claim>().Include(c => c.ClaimLines).ThenInclude(l => l.Appointment).ToListAsync();
+            foreach (var line in claims.Single(c => DecryptPolicyNumber(c.EncryptedPolicyNumber) == "POLIS-CCC").ClaimLines)
+                line.Appointment.ReferralId = null;
+            await DbContext.SaveChangesAsync();
+
             var (items, _) = await _sut.GetOverviewPageAsync(new PagedQuery());
-            var blocks = items.ToDictionary(i => i.PolicyNumber, i => i.SubmitBlock);
+            var blocks = items.ToDictionary(i => DecryptPolicyNumber(i.PolicyNumber), i => i.SubmitBlock);
 
             Assert.AreEqual(ClaimSubmitBlock.AlreadySubmitted, blocks["POLIS-AAA"]);
             Assert.AreEqual(ClaimSubmitBlock.AlreadySubmitted, blocks["POLIS-BBB"]);

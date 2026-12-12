@@ -36,6 +36,15 @@ namespace Server.Tests.TestDb
                 throw new InvalidOperationException($"Database '{databaseName}' does not end with 'Test'. The tests delete all data, so they stop.");
 
             await using var context = CreateDbContext();
+
+            // A database that is up to date (the API of the end-to-end tests migrates it when it starts) is emptied, not
+            // deleted: the API keeps its data protection keys in memory, so the keys in the database must survive.
+            if (!_isRecreated && await context.Database.CanConnectAsync()
+                && !(await context.Database.GetPendingMigrationsAsync()).Any())
+            {
+                _isRecreated = true;
+            }
+
             if (_isRecreated)
             {
                 await EmptyAllTablesAsync(context);
@@ -134,15 +143,17 @@ namespace Server.Tests.TestDb
             var tables = await context.Database.SqlQueryRaw<string>(@"
                 SELECT QUOTENAME(SCHEMA_NAME(schema_id)) + '.' + QUOTENAME(name) AS Value
                 FROM sys.tables
-                WHERE name <> '__EFMigrationsHistory'").ToListAsync();
+                WHERE name NOT IN ('__EFMigrationsHistory', 'DataProtectionKeys')").ToListAsync();
             if (tables.Count == 0) return;
 
+            // The data protection keys stay: encrypted test data must stay readable for the API that runs next to the tests,
+            // and that API keeps the keys it read in memory.
             // Only identity columns that were used before: reseeding a never used one would make the next id 0 instead of 1
             var identityTables = await context.Database.SqlQueryRaw<string>(@"
                 SELECT QUOTENAME(SCHEMA_NAME(t.schema_id)) + '.' + QUOTENAME(t.name) AS Value
                 FROM sys.identity_columns c
                 JOIN sys.tables t ON t.object_id = c.object_id
-                WHERE c.last_value IS NOT NULL AND t.name <> '__EFMigrationsHistory'").ToListAsync();
+                WHERE c.last_value IS NOT NULL AND t.name NOT IN ('__EFMigrationsHistory', 'DataProtectionKeys')").ToListAsync();
 
             // The names come from sys.tables and are quoted by QUOTENAME, so they are safe to put in the SQL.
             // The foreign keys are switched off while deleting, so the order of the tables does not matter.
