@@ -37,7 +37,7 @@ namespace Server.Services
             {
                 if (!Uri.TryCreate(cleanUrl, UriKind.Absolute, out var uri) ||
                     uri.Scheme is not ("http" or "https"))
-                    throw new ArgumentException("Ongeldige iCal-link.");
+                    throw new ArgumentException("De iCal/ICS-link kon niet worden gevonden.");
 
                 icsContent = await DownloadCalendarAsync(cleanUrl);
 
@@ -51,7 +51,7 @@ namespace Server.Services
             }
             catch (Exception ex) when (ex is not ArgumentException)
             {
-                throw new ArgumentException("Ongeldige iCal-link.", ex);
+                throw new ArgumentException("De iCal/ICS-link kon niet worden gevonden.", ex);
             }
 
             var encryptedUrl = encryptionService.Encrypt(cleanUrl, _purpose);
@@ -201,7 +201,7 @@ namespace Server.Services
                     !(uri.Scheme == Uri.UriSchemeHttps ||
                         (_allowLocalTargets && uri.Scheme == Uri.UriSchemeHttp)))
             {
-                throw new ArgumentException("Ongeldige iCal-link.");
+                throw new ArgumentException("De iCal/ICS-link kon niet worden gevonden.");
             }
 
             var addresses = await Dns.GetHostAddressesAsync(uri.Host);
@@ -209,7 +209,7 @@ namespace Server.Services
             if (addresses.Length == 0 ||
                 addresses.Any(a => IsUnsafeAddress(a) && !(_allowLocalTargets && IPAddress.IsLoopback(a))))
             {
-                throw new ArgumentException("Ongeldige iCal-link.");
+                throw new ArgumentException("De iCal/ICS-link kon niet worden gevonden.");
             }
 
 
@@ -218,7 +218,7 @@ namespace Server.Services
             var content = await client.GetStringAsync(uri);
 
             if (!content.Contains("BEGIN:VCALENDAR", StringComparison.OrdinalIgnoreCase))
-                throw new ArgumentException("Ongeldige iCal-link.");
+                throw new ArgumentException("De iCal/ICS-link kon niet worden gevonden.");
 
             return content;
         }

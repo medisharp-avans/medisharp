@@ -58,9 +58,9 @@ namespace Server.Migrations
 
                     b.HasIndex("UserId")
                         .IsUnique()
-                        .HasDatabaseName("UX_hospital_employees_user_id");
+                        .HasDatabaseName("UX_administration_employees_user_id");
 
-                    b.ToTable("hospital_employees", (string)null);
+                    b.ToTable("administration_employees", (string)null);
                 });
 
             modelBuilder.Entity("Server.Models.Appointment", b =>
@@ -87,8 +87,10 @@ namespace Server.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<string>("Status")
+                        .IsConcurrencyToken()
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
 
                     b.HasKey("Id");
 
@@ -99,7 +101,8 @@ namespace Server.Migrations
                         .HasFilter("[ReferralId] IS NOT NULL");
 
                     b.HasIndex("SpecialistId", "StartTime")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[Status] <> N'Geannuleerd' AND [Status] <> N'TeLaatGeannuleerd'");
 
                     b.ToTable("Appointments", t =>
                         {
@@ -141,7 +144,7 @@ namespace Server.Migrations
                     b.ToTable("Attachments");
                 });
 
-            modelBuilder.Entity("Server.Models.Claims_and_invoices.Claim", b =>
+            modelBuilder.Entity("Server.Models.Claims.Claim", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -205,13 +208,13 @@ namespace Server.Migrations
 
                     b.ToTable("claims", null, t =>
                         {
-                            t.HasCheckConstraint("CK_claims_status", "[status] IN (N'ToReview', N'ReadyToSend', N'Processed', N'HandledManually')");
+                            t.HasCheckConstraint("CK_claims_status", "[status] IN (N'ToReview', N'ReadyToSend', N'Submitted', N'Processed', N'HandledManually')");
 
                             t.HasCheckConstraint("CK_claims_submitted_at", "[submitted_at] IS NULL OR [submitted_at] >= [created_at]");
                         });
                 });
 
-            modelBuilder.Entity("Server.Models.Claims_and_invoices.ClaimBatch", b =>
+            modelBuilder.Entity("Server.Models.Claims.ClaimBatch", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -220,13 +223,13 @@ namespace Server.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<DateTime>("SentAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("sent_at");
-
                     b.Property<int>("SentById")
                         .HasColumnType("int")
                         .HasColumnName("sent_by_id");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("submitted_at");
 
                     b.HasKey("Id");
 
@@ -235,7 +238,7 @@ namespace Server.Migrations
                     b.ToTable("claim_batches", (string)null);
                 });
 
-            modelBuilder.Entity("Server.Models.Claims_and_invoices.ClaimLine", b =>
+            modelBuilder.Entity("Server.Models.Claims.ClaimLine", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -293,6 +296,8 @@ namespace Server.Migrations
                         {
                             t.HasCheckConstraint("CK_claim_lines_reimbursed_amount", "[reimbursed_amount] IS NULL OR [reimbursed_amount] BETWEEN 0 AND [submitted_amount]");
 
+                            t.HasCheckConstraint("CK_claim_lines_rejection_reason", "[rejection_reason] IS NULL OR [rejection_reason] IN (N'PolicyCondition', N'MaximumReached', N'InvalidPolicyNumber', N'InvalidRequest')");
+
                             t.HasCheckConstraint("CK_claim_lines_status", "[status] IN (N'Pending', N'Reimbursed', N'PartiallyReimbursed', N'Rejected')");
 
                             t.HasCheckConstraint("CK_claim_lines_submission_count", "[submission_count] >= 0");
@@ -301,7 +306,7 @@ namespace Server.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Server.Models.Claims_and_invoices.Invoice", b =>
+            modelBuilder.Entity("Server.Models.Claims.Invoice", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -356,7 +361,7 @@ namespace Server.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Server.Models.Claims_and_invoices.InvoiceLine", b =>
+            modelBuilder.Entity("Server.Models.Claims.InvoiceLine", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -392,7 +397,7 @@ namespace Server.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Server.Models.Claims_and_invoices.PaymentPlan", b =>
+            modelBuilder.Entity("Server.Models.Claims.PaymentPlan", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -436,7 +441,7 @@ namespace Server.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Server.Models.Claims_and_invoices.PaymentReminder", b =>
+            modelBuilder.Entity("Server.Models.Claims.PaymentReminder", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -1849,7 +1854,7 @@ namespace Server.Migrations
             modelBuilder.Entity("Server.Models.AdministrationEmployee", b =>
                 {
                     b.HasOne("Server.Models.User", "User")
-                        .WithOne("HospitalEmployeeDetails")
+                        .WithOne("AdministrationEmployeeDetails")
                         .HasForeignKey("Server.Models.AdministrationEmployee", "UserId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
@@ -1894,9 +1899,9 @@ namespace Server.Migrations
                     b.Navigation("Referral");
                 });
 
-            modelBuilder.Entity("Server.Models.Claims_and_invoices.Claim", b =>
+            modelBuilder.Entity("Server.Models.Claims.Claim", b =>
                 {
-                    b.HasOne("Server.Models.Claims_and_invoices.ClaimBatch", "Batch")
+                    b.HasOne("Server.Models.Claims.ClaimBatch", "Batch")
                         .WithMany("Claims")
                         .HasForeignKey("BatchId")
                         .OnDelete(DeleteBehavior.NoAction);
@@ -1919,7 +1924,7 @@ namespace Server.Migrations
                     b.Navigation("ReviewedBy");
                 });
 
-            modelBuilder.Entity("Server.Models.Claims_and_invoices.ClaimBatch", b =>
+            modelBuilder.Entity("Server.Models.Claims.ClaimBatch", b =>
                 {
                     b.HasOne("Server.Models.AdministrationEmployee", "SentBy")
                         .WithMany("SentClaimBatches")
@@ -1930,15 +1935,15 @@ namespace Server.Migrations
                     b.Navigation("SentBy");
                 });
 
-            modelBuilder.Entity("Server.Models.Claims_and_invoices.ClaimLine", b =>
+            modelBuilder.Entity("Server.Models.Claims.ClaimLine", b =>
                 {
                     b.HasOne("Server.Models.Appointment", "Appointment")
                         .WithOne()
-                        .HasForeignKey("Server.Models.Claims_and_invoices.ClaimLine", "AppointmentId")
+                        .HasForeignKey("Server.Models.Claims.ClaimLine", "AppointmentId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
-                    b.HasOne("Server.Models.Claims_and_invoices.Claim", "Claim")
+                    b.HasOne("Server.Models.Claims.Claim", "Claim")
                         .WithMany("ClaimLines")
                         .HasForeignKey("ClaimId")
                         .OnDelete(DeleteBehavior.NoAction)
@@ -1949,15 +1954,15 @@ namespace Server.Migrations
                     b.Navigation("Claim");
                 });
 
-            modelBuilder.Entity("Server.Models.Claims_and_invoices.InvoiceLine", b =>
+            modelBuilder.Entity("Server.Models.Claims.InvoiceLine", b =>
                 {
                     b.HasOne("Server.Models.Appointment", "Appointment")
                         .WithOne()
-                        .HasForeignKey("Server.Models.Claims_and_invoices.InvoiceLine", "AppointmentId")
+                        .HasForeignKey("Server.Models.Claims.InvoiceLine", "AppointmentId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
-                    b.HasOne("Server.Models.Claims_and_invoices.Invoice", "Invoice")
+                    b.HasOne("Server.Models.Claims.Invoice", "Invoice")
                         .WithMany("InvoiceLines")
                         .HasForeignKey("InvoiceId")
                         .OnDelete(DeleteBehavior.NoAction)
@@ -1968,20 +1973,20 @@ namespace Server.Migrations
                     b.Navigation("Invoice");
                 });
 
-            modelBuilder.Entity("Server.Models.Claims_and_invoices.PaymentPlan", b =>
+            modelBuilder.Entity("Server.Models.Claims.PaymentPlan", b =>
                 {
-                    b.HasOne("Server.Models.Claims_and_invoices.Invoice", "Invoice")
+                    b.HasOne("Server.Models.Claims.Invoice", "Invoice")
                         .WithOne("PaymentPlan")
-                        .HasForeignKey("Server.Models.Claims_and_invoices.PaymentPlan", "InvoiceId")
+                        .HasForeignKey("Server.Models.Claims.PaymentPlan", "InvoiceId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.Navigation("Invoice");
                 });
 
-            modelBuilder.Entity("Server.Models.Claims_and_invoices.PaymentReminder", b =>
+            modelBuilder.Entity("Server.Models.Claims.PaymentReminder", b =>
                 {
-                    b.HasOne("Server.Models.Claims_and_invoices.Invoice", "Invoice")
+                    b.HasOne("Server.Models.Claims.Invoice", "Invoice")
                         .WithMany("PaymentReminders")
                         .HasForeignKey("InvoiceId")
                         .OnDelete(DeleteBehavior.NoAction)
@@ -2092,17 +2097,17 @@ namespace Server.Migrations
                     b.Navigation("SentClaimBatches");
                 });
 
-            modelBuilder.Entity("Server.Models.Claims_and_invoices.Claim", b =>
+            modelBuilder.Entity("Server.Models.Claims.Claim", b =>
                 {
                     b.Navigation("ClaimLines");
                 });
 
-            modelBuilder.Entity("Server.Models.Claims_and_invoices.ClaimBatch", b =>
+            modelBuilder.Entity("Server.Models.Claims.ClaimBatch", b =>
                 {
                     b.Navigation("Claims");
                 });
 
-            modelBuilder.Entity("Server.Models.Claims_and_invoices.Invoice", b =>
+            modelBuilder.Entity("Server.Models.Claims.Invoice", b =>
                 {
                     b.Navigation("InvoiceLines");
 
@@ -2139,9 +2144,9 @@ namespace Server.Migrations
 
             modelBuilder.Entity("Server.Models.User", b =>
                 {
-                    b.Navigation("GeneralPractitionerDetails");
+                    b.Navigation("AdministrationEmployeeDetails");
 
-                    b.Navigation("HospitalEmployeeDetails");
+                    b.Navigation("GeneralPractitionerDetails");
 
                     b.Navigation("PatientDetails");
 

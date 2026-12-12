@@ -173,7 +173,9 @@ namespace Server.Tests.TestDb.QueryHelpers
                 new System.Text.Json.JsonSerializerOptions(
                     System.Text.Json.JsonSerializerDefaults.Web));
 
-            var url = $"{driver.Url.TrimEnd('/')}/{endpoint.TrimStart('/')}";
+            // Origin of the current page (not the full URL), so the call also works from a page such as /afspraken.
+            var origin = new Uri(driver.Url).GetLeftPart(UriPartial.Authority);
+            var url = $"{origin}/{endpoint.TrimStart('/')}";
 
             var result = js.ExecuteAsyncScript(@"
                 const done = arguments[arguments.length - 1];

@@ -19,6 +19,9 @@ namespace Server.Services
         IPlanningRepository repository,
         ICalculateService calculateService) : IPlanningService
     {
+        /// <summary>Appointments are planned from tomorrow until this many days later: about three weeks (interview 2).</summary>
+        public const int PlanningWindowDays = 21;
+
         /// <inheritdoc />
         public async Task<List<PlanningResponseDTO>> GetPatientsAsync()
         {
@@ -79,9 +82,8 @@ namespace Server.Services
             }
 
             // Step 3: Define the 3-week (21-day) search window starting tomorrow at 00:00 Dutch local time.
-            var dutchNow = ConvertDateTimeTo.DutchTime(DateTime.UtcNow);
-            var windowStart = dutchNow.Date.AddDays(1);
-            var windowEnd = windowStart.AddDays(21);
+            var (windowStart, windowEnd) = GetPlanningWindow(
+                ConvertDateTimeTo.DutchTime(DateTime.UtcNow));
 
             // Step 4: Iterate through candidate specialists in priority order and return the earliest valid slot found.
             foreach (var specialistId in candidateSpecialistIds)
@@ -183,9 +185,8 @@ namespace Server.Services
             DateTime startTime,
             DateTime endTime)
         {
-            var dutchNow = ConvertDateTimeTo.DutchTime(DateTime.UtcNow);
-            var windowStart = dutchNow.Date.AddDays(1);
-            var windowEnd = windowStart.AddDays(21);
+            var (windowStart, windowEnd) = GetPlanningWindow(
+                ConvertDateTimeTo.DutchTime(DateTime.UtcNow));
 
             if (!IsValidAppointmentTime(startTime, endTime, windowStart, windowEnd))
                 return false;
@@ -197,6 +198,35 @@ namespace Server.Services
         }
 
         /// <summary>
+        /// The planning period: from tomorrow 00:00 until <see cref="PlanningWindowDays"/> days later (Dutch local time).
+        /// Planning (AFS-03/AFS-07) and rescheduling (AFS-04b) use the same period.
+        /// </summary>
+        /// <param name="dutchNow">The current time in Dutch local time.</param>
+        /// <returns>The start (inclusive) and end (exclusive) of the planning period.</returns>
+        public static (DateTime Start, DateTime End) GetPlanningWindow(DateTime dutchNow)
+        {
+            var start = dutchNow.Date.AddDays(1);
+            return (start, start.AddDays(PlanningWindowDays));
+        }
+
+        /// <summary>
+        /// All start times in the planning period, in steps of 15 minutes, at which an appointment of
+        /// <paramref name="duration"/> fits on a weekday between 09:00 and 17:00.
+        /// </summary>
+        /// <param name="windowStart">The beginning of the planning period.</param>
+        /// <param name="windowEnd">The end of the planning period.</param>
+        /// <param name="duration">The duration of the appointment.</param>
+        /// <returns>The possible start times, earliest first. Busy times are not taken into account.</returns>
+        public static IEnumerable<DateTime> GetPossibleStartTimes(DateTime windowStart, DateTime windowEnd, TimeSpan duration)
+        {
+            for (var start = windowStart; start < windowEnd; start = start.AddMinutes(15))
+            {
+                if (IsValidAppointmentTime(start, start + duration, windowStart, windowEnd))
+                    yield return start;
+            }
+        }
+
+        /// <summary>
         /// Checks whether an appointment fits within the allowed planning period and working hours.
         /// </summary>
         /// <param name="startTime">The requested appointment start time.</param>
@@ -204,7 +234,7 @@ namespace Server.Services
         /// <param name="windowStart">The beginning of the planning period.</param>
         /// <param name="windowEnd">The end of the planning period.</param>
         /// <returns><c>true</c> if the appointment follows all time restrictions; otherwise, <c>false</c>.</returns>
-        private static bool IsValidAppointmentTime(
+        public static bool IsValidAppointmentTime(
             DateTime startTime,
             DateTime endTime,
             DateTime windowStart,

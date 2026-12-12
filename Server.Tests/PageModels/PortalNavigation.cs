@@ -14,5 +14,9 @@ namespace Server.Tests.PageModels
         public void GoToReferrals() => Click(By.Id("ReferralsRoute-link"), "menu Verwijsbrieven");
         public void GoToPatients() => Click(By.Id("PatientsRoute-link"), "menu Patiënten");
         public void GoToResults() => Click(By.Id("MedicalResultsRoute-link"), "menu Onderzoeksuitslagen");
+        public void GoToClaims() => Click(By.Id("ClaimsRoute-link"), "menu Declaraties");
+
+        /// <summary>True when the menu shows Declaraties; only the administration sees it (DEC-01).</summary>
+        public bool HasClaimsLink => Exists(By.Id("ClaimsRoute-link"));
     }
 }

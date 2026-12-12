@@ -1,11 +1,11 @@
 ﻿using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Server.Models;
-using Server.Models.Claims_and_invoices;
-using Server.Models.Enums;
-using Server.Models.Enums.Claims_and_invoices;
 using Server.Services.InterFaces;
 using Server.Tests.Utils;
+using Server.Models.Claims;
+using Server.Models.Enums;
+using Server.Models.Enums.Claims;
 
 namespace Server.Tests.TestDb.DataInitializers
 {
@@ -32,7 +32,7 @@ namespace Server.Tests.TestDb.DataInitializers
             context.Set<User>().AddRange(janUser, emmaUser, pietUser, gpUser, specialistUser, staffUser);
             await context.SaveChangesAsync();
 
-            // General practitioner, specialist and hospital employee
+            // General practitioner, specialist and administration employee
             var gp = new GeneralPractitioner { UserId = gpUser.Id };
             var specialist = new Specialist { UserId = specialistUser.Id, Specialism = Specialism.Cardiologie };
             var staff = new AdministrationEmployee { UserId = staffUser.Id };
@@ -95,8 +95,9 @@ namespace Server.Tests.TestDb.DataInitializers
 
             // Claims
             context.Set<Claim>().AddRange(
-                CreateClaim("POLIS-AAA", jan, ClaimStatus.Processed, lastModifiedDaysAgo: 0, staff, (appointments[0], 75m)),
-                CreateClaim("POLIS-BBB", emma, ClaimStatus.ToReview, lastModifiedDaysAgo: 5, null, (appointments[1], 300m), (appointments[2], 120m)),
+                Submitted(CreateClaim("POLIS-AAA", jan, ClaimStatus.Processed, lastModifiedDaysAgo: 0, staff, (appointments[0], 75m)), daysAgo: 8),
+                // Submitted before, then rejected by the insurer and back to review.
+                Submitted(CreateClaim("POLIS-BBB", emma, ClaimStatus.ToReview, lastModifiedDaysAgo: 5, null, (appointments[1], 300m), (appointments[2], 120m)), daysAgo: 3),
                 CreateClaim("POLIS-CCC", piet, ClaimStatus.ReadyToSend, lastModifiedDaysAgo: 1, staff, (appointments[3], 45m)),
                 CreateClaim("POLIS-DDD", jan, ClaimStatus.ToReview, lastModifiedDaysAgo: 1, null, (appointments[4], 35m)));
             await context.SaveChangesAsync();
@@ -145,5 +146,11 @@ namespace Server.Tests.TestDb.DataInitializers
             LastModifiedAt = Now.AddDays(-lastModifiedDaysAgo),
             ClaimLines = [.. lines.Select(l => new ClaimLine { AppointmentId = l.Appointment.Id, SubmittedAmount = l.Amount })]
         };
+
+        private static Claim Submitted(Claim claim, int daysAgo)
+        {
+            claim.SubmittedAt = Now.AddDays(-daysAgo);
+            return claim;
+        }
     }
 }

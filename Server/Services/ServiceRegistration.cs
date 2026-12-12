@@ -1,8 +1,12 @@
-using Microsoft.AspNetCore.DataProtection;
+﻿using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
+using Server.Options;
 using Server.Data;
 using Server.Models;
+using Server.Services.Claims;
 using Server.Services.InterFaces;
+using Server.Services.InterFaces.Claims;
 
 namespace Server.Services
 {
@@ -19,6 +23,24 @@ namespace Server.Services
         /// <returns>The same service collection instance, enabling method chaining.</returns>
         public static IServiceCollection AddRegisteredServices(this IServiceCollection services)
         {
+            // Database 
+            // Data protection for encrypting sensitive data, such as email codes
+            services.AddDataProtection()
+                .SetApplicationName("Medisharp")
+                .PersistKeysToDbContext<AppDbContext>();
+                
+            // Shared
+            services.AddSingleton(TimeProvider.System);
+            services.AddMemoryCache();
+            services.AddScoped<IEmailService, EmailService>();
+            services.AddScoped<ICalculateService, CalculateService>();
+            services.AddScoped<IEncryptionService, EncryptionService>();
+
+            // AFS: appointments, planning and calendar sync
+            services.AddScoped<IAppointmentService, AppointmentService>();
+            services.AddScoped<IPlanningService, PlanningService>();
+            services.AddScoped<IAgendaService, CalendarSyncService>();
+            services.AddHostedService<CalendarBackgroundWorker>();
             services.AddHttpClient("Ical", client =>
             {
                 client.Timeout = TimeSpan.FromSeconds(10);
@@ -29,26 +51,29 @@ namespace Server.Services
                 AllowAutoRedirect = false
             });
 
-            services.AddDataProtection()
-                .SetApplicationName("Medisharp")
-                .PersistKeysToDbContext<AppDbContext>();
-
-            services.AddSingleton(TimeProvider.System);
-
-            services.AddHostedService<CalendarBackgroundWorker>();
-
-            services.AddScoped<ICalculateService, CalculateService>();
-            services.AddScoped<IAgendaService, CalendarSyncService>();
-            services.AddScoped<IAppointmentService, AppointmentService>();
-            services.AddScoped<IPlanningService, PlanningService>();
+            // DEC: claims and the insurer API. InsurerOptions.UseFake picks the stand-in, because the real API does not exist yet.
             services.AddScoped<IClaimService, ClaimService>();
+            services.AddScoped<IClaimProcessingService, ClaimProcessingService>();
+            services.AddHttpClient<HttpInsurerClient>((provider, client) =>
+            {
+                var insurer = provider.GetRequiredService<IOptions<InsurerOptions>>().Value;
+                client.BaseAddress = new Uri(insurer.BaseUrl.TrimEnd('/') + "/");
+                client.Timeout = TimeSpan.FromSeconds(insurer.TimeoutSeconds);
+            });
+            services.AddSingleton<FakeInsurerClient>();
+            services.AddScoped<IInsurerClient>(provider =>
+                provider.GetRequiredService<IOptions<InsurerOptions>>().Value.UseFake
+                    ? provider.GetRequiredService<FakeInsurerClient>()
+                    : provider.GetRequiredService<HttpInsurerClient>());
+            services.AddHostedService<InsurerBackgroundWorker>();
 
-            services.AddMemoryCache();
-            services.AddScoped<IEmailService, EmailService>();
-            services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
-            services.AddScoped<IAuthService, AuthService>();
-            services.AddScoped<IEncryptionService, EncryptionService>();
+            // HUI: general practitioner (GP) portal
             services.AddScoped<IReferralIntakeService, ReferralIntakeService>();
+
+            // PRI: login with email code and password
+            services.AddScoped<IAuthService, AuthService>();
+            services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
+
             return services;
         }
     }

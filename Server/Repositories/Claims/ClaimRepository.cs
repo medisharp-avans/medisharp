@@ -1,0 +1,337 @@
+﻿using Microsoft.EntityFrameworkCore;
+using Server.Models;
+using Server.Data;
+using Server.Exceptions;
+using Server.Models.DTO;
+using Server.Models.DTO.Common;
+using Server.Models.DTO.Responses.Claims;
+using Server.Services.InterFaces;
+using System.Linq.Expressions;
+using Server.Models.Claims;
+using Server.Models.Enums.Claims;
+using Server.Repositories.InterFaces.Claims;
+
+namespace Server.Repositories.Claims
+{
+    public class ClaimRepository(
+        AppDbContext context,
+        IEncryptionService encryptionService) : Repository<Claim>(context), IClaimRepository
+    {
+        private const int MaxAddLineAttempts = 3;
+        private readonly string _purpose = "ClaimPolicyNumbers";
+
+        /// <inheritdoc />
+        public async Task<(List<ClaimOverviewDTO> Items, int TotalCount)> GetOverviewPageAsync(PagedQuery query, ClaimStatus? status = null)
+        {
+            var claims = _context.Claims.AsNoTracking();
+            if (status is { } wanted) claims = claims.Where(c => c.Status == wanted);
+
+            var rows = ApplySearch(ToOverview(claims), query.Search);
+
+            var totalCount = await rows.CountAsync();
+            var items = await ApplySort(rows, query.SortBy, query.SortDescending)
+                .Skip((query.Page - 1) * query.PageSize)
+                .Take(query.PageSize)
+                .ToListAsync();
+
+            return (items, totalCount);
+        }
+
+        /// <inheritdoc />
+        public Task<ClaimDetailsDTO?> GetDetailsAsync(int claimId) =>
+            _context.Claims
+                .AsNoTracking()
+                .Where(c => c.Id == claimId)
+                .Select(c => new ClaimDetailsDTO
+                {
+                    Id = c.Id,
+                    PatientName = c.Patient.User.FirstName + " " + c.Patient.User.LastName,
+                    PolicyNumber = c.EncryptedPolicyNumber,
+                    Status = c.Status,
+                    ReviewedByName = c.ReviewedBy != null
+                        ? c.ReviewedBy.User.FirstName + " " + c.ReviewedBy.User.LastName
+                        : null,
+                    CreatedAt = c.CreatedAt,
+                    SubmittedAt = c.SubmittedAt,
+                    LastModifiedAt = c.LastModifiedAt,
+                    ClaimLines = c.ClaimLines
+                        .OrderBy(l => l.Appointment.StartTime)
+                        .Select(l => new ClaimLineDetailsDTO
+                        {
+                            id = l.Id,
+                            TreatmentDescription = l.Appointment.Referral != null
+                                ? l.Appointment.Referral.TreatmentCodeDetails.Description
+                                : string.Empty,
+                            TreatmentCode = l.Appointment.Referral != null
+                                ? l.Appointment.Referral.TreatmentCodeDetails.Code
+                                : string.Empty,
+                            AppointmentStartTime = l.Appointment.StartTime,
+                            AppointmentEndTime = l.Appointment.EndTime,
+                            SubmittedAmount = l.SubmittedAmount,
+                            ReimbursedAmount = l.ReimbursedAmount,
+                            Status = l.Status,
+                            RejectionReason = l.RejectionReason.ToString(),
+                            SubmissionCount = l.SubmissionCount,
+                            SubmittedAt = l.SubmittedAt
+                        })
+                        .ToList()
+                })
+                .FirstOrDefaultAsync();
+
+        /// <inheritdoc />
+        public Task<int> CountToReviewAsync() =>
+            _context.Claims.CountAsync(c => c.Status == ClaimStatus.ToReview);
+
+        /// <inheritdoc />
+        public Task<List<Claim>> GetForSubmissionAsync(IReadOnlyCollection<int> claimIds) =>
+            _context.Claims
+                .Include(c => c.ClaimLines)
+                    .ThenInclude(l => l.Appointment)
+                        .ThenInclude(a => a.Referral!)
+                            .ThenInclude(r => r.TreatmentCodeDetails)
+                .Where(c => claimIds.Contains(c.Id))
+                .AsSplitQuery()
+                .ToListAsync();
+
+        /// <inheritdoc />
+        public Task<AdministrationEmployee?> GetAdministrationEmployeeByUserIdAsync(int userId) =>
+            _context.AdministrationEmployee.SingleOrDefaultAsync(e => e.UserId == userId);
+
+        /// <inheritdoc />
+        public Task<List<ClaimLine>> GetLinesAwaitingInsurerAsync() =>
+            _context.ClaimLines
+                .Include(l => l.Appointment)
+                    .ThenInclude(a => a.Referral)
+                .Include(l => l.Claim)
+                    .ThenInclude(c => c.ClaimLines)
+                .Where(l => l.Status == ClaimLineStatus.Pending && l.SubmittedAt != null)
+                .OrderBy(l => l.SubmittedAt).ThenBy(l => l.Id)
+                .AsSplitQuery()
+                .ToListAsync();
+
+        /// <inheritdoc />
+        public async Task AddBatchAsync(ClaimBatch batch)
+        {
+            await _context.ClaimBatches.AddAsync(batch);
+        }
+
+        /// <summary>
+        /// One overview row per claim, with the number of lines, the total and the reviewer.
+        /// The full name of a user is not a database column, so it is built from FirstName and LastName here;
+        /// that keeps searching and sorting on the name inside the SQL query.
+        /// </summary>
+        private static IQueryable<ClaimOverviewDTO> ToOverview(IQueryable<Claim> claims) =>
+            claims.Select(c => new ClaimOverviewDTO
+            {
+                Id = c.Id,
+                PatientId = c.PatientId,
+                PatientName = c.Patient.User.FirstName + " " + c.Patient.User.LastName,
+                PolicyNumber = c.EncryptedPolicyNumber,
+                Status = c.Status,
+                LineCount = c.ClaimLines.Count,
+                TotalAmount = c.ClaimLines.Sum(l => l.SubmittedAmount),
+                ReviewedByName = c.ReviewedBy != null
+                    ? c.ReviewedBy.User.FirstName + " " + c.ReviewedBy.User.LastName
+                    : null,
+                CreatedAt = c.CreatedAt,
+                SubmittedAt = c.SubmittedAt,
+                LastModifiedAt = c.LastModifiedAt,
+                IsSubmitted = c.BatchId != null || c.SubmittedAt != null,
+                // A referral always has a treatment code, so a line without a referral is a line without a code.
+                HasTreatmentWithoutCode = c.ClaimLines.Any(l => l.Appointment.Referral == null)
+            });
+
+        /// <summary>Keeps the rows whose claim number, patient or reviewer matches the search term.</summary>
+        private static IQueryable<ClaimOverviewDTO> ApplySearch(IQueryable<ClaimOverviewDTO> rows, string? search)
+        {
+            var term = search?.Trim();
+            if (string.IsNullOrEmpty(term)) return rows;
+
+            var isNumber = int.TryParse(term, out var claimId);
+
+            return rows.Where(r =>
+                (isNumber && r.Id == claimId) ||
+                r.PatientName.Contains(term) ||
+                (r.ReviewedByName != null && r.ReviewedByName.Contains(term)));
+        }
+
+        /// <summary>
+        /// Sorts on the chosen column (case-insensitive). Without a known column: claims to review first,
+        /// then the most recently changed. The claim number is always the last tie-breaker, so paging is stable.
+        /// </summary>
+        private static IQueryable<ClaimOverviewDTO> ApplySort(IQueryable<ClaimOverviewDTO> rows, string? sortBy, bool descending)
+        {
+            IOrderedQueryable<ClaimOverviewDTO> sorted = sortBy?.ToLowerInvariant() switch
+            {
+                "id" => Order(rows, r => r.Id, descending),
+                "patient" => Order(rows, r => r.PatientName, descending),
+                "policynumber" => Order(rows, r => r.PolicyNumber, descending),
+                // The status is stored as text, so sort on the workflow order instead of the alphabet.
+                "status" => Order(rows, r =>
+                    r.Status == ClaimStatus.ToReview ? 0 :
+                    r.Status == ClaimStatus.ReadyToSend ? 1 :
+                    r.Status == ClaimStatus.Submitted ? 2 :
+                    r.Status == ClaimStatus.Processed ? 3 : 4, descending),
+                "linecount" => Order(rows, r => r.LineCount, descending),
+                "totalamount" => Order(rows, r => r.TotalAmount, descending),
+                "reviewedby" => Order(rows, r => r.ReviewedByName, descending),
+                "createdat" => Order(rows, r => r.CreatedAt, descending),
+                // Claims that were never submitted have no date; keep them at the bottom in both directions.
+                "submittedat" => descending
+                    ? rows.OrderBy(r => r.SubmittedAt == null).ThenByDescending(r => r.SubmittedAt)
+                    : rows.OrderBy(r => r.SubmittedAt == null).ThenBy(r => r.SubmittedAt),
+                "lastmodifiedat" => Order(rows, r => r.LastModifiedAt, descending),
+                _ => rows
+                    .OrderBy(r => r.Status == ClaimStatus.ToReview ? 0 : 1)
+                    .ThenByDescending(r => r.LastModifiedAt)
+            };
+
+            return sorted.ThenBy(r => r.Id);
+        }
+
+        private static IOrderedQueryable<ClaimOverviewDTO> Order<TKey>(
+            IQueryable<ClaimOverviewDTO> rows,
+            Expression<Func<ClaimOverviewDTO, TKey>> key,
+            bool descending) =>
+            descending ? rows.OrderByDescending(key) : rows.OrderBy(key);
+
+        /// <summary>Checks whether the appointment already has a claim line (used to tell a double claim from a plain conflict).</summary>
+        private Task<bool> IsAppointmentClaimedAsync(int appointmentId) =>
+            _context.ClaimLines.AnyAsync(l => l.AppointmentId == appointmentId);
+
+        /// <summary>
+        /// Gets the coherent ClaimLine object based on the claimLineId
+        /// </summary>
+        /// <param name="claimLineId"></param>
+        /// <returns>The claimline object</returns>
+        private Task<ClaimLine?> GetClaimLine(int claimLineId) =>
+            _context.ClaimLines.FirstOrDefaultAsync(cl => cl.Id == claimLineId);
+
+        private Task<Claim?> GetClaim(int claimLineId) =>
+            _context.ClaimLines
+                .Where(cl => cl.Id == claimLineId)
+                .Select(cl => cl.Claim)
+                .FirstOrDefaultAsync();
+
+        /// <inheritdoc />
+        public Task<ClaimableAppointment?> GetClaimableAppointmentAsync(int appointmentId) =>
+            _context.Appointments.AsNoTracking()
+                .Where(a => a.Id == appointmentId)
+                .Select(a => new ClaimableAppointment(
+                    Id: a.Id,
+                    PatientId: a.PatientId,
+                    HasInsurance: a.Patient.HasInsurance,
+                    EncryptedPolicyNumber: a.Patient.EncryptedPolicyNumber,
+                    Status: a.Status,
+                    Amount: a.Referral != null ? a.Referral.TreatmentCodeDetails.Cost : (decimal?)null))
+                .FirstOrDefaultAsync();
+
+        /// <inheritdoc />
+        public async Task<Claim> AddLineToOpenClaimAsync(int patientId, string policyNumber, int appointmentId, decimal amount)
+        {
+            for (var attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    return await TryAddLineAsync(patientId, policyNumber, appointmentId, amount);
+                }
+                catch (DbUpdateException) 
+                {
+                    _context.ChangeTracker.Clear();
+
+                    if (await IsAppointmentClaimedAsync(appointmentId))
+                        throw new AppointmentAlreadyClaimedException(appointmentId);
+
+                    if (attempt == MaxAddLineAttempts) throw;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Attempts to add a claim line to an existing open claim or creates a new open claim if none exists.
+        /// Retries the operation if a database update fails due to a concurrent modification.
+        /// Checks whether the appointment has already been claimed before retrying.
+        /// </summary>
+        /// <param name="patientId">The ID of the patient the claim belongs to.</param>
+        /// <param name="policyNumber">The insurance policy number associated with the claim.</param>
+        /// <param name="appointmentId">The ID of the appointment to add to the claim.</param>
+        /// <param name="amount">The amount to submit for the appointment.</param>
+        /// <returns>The claim containing the newly added claim line.</returns>
+        /// <exception cref="AppointmentAlreadyClaimedException">Thrown when the appointment has already been claimed.</exception>
+        /// <exception cref="DbUpdateException">Thrown when the database update fails after all retry attempts.</exception>
+        private async Task<Claim> TryAddLineAsync(int patientId, string policyNumber, int appointmentId, decimal amount)
+        {
+            var claim = await _context.Claims
+                .FirstOrDefaultAsync(c => c.PatientId == patientId && c.Status == ClaimStatus.ToReview);
+
+            if (claim is null)
+            {
+                claim = new Claim
+                {
+                    PatientId = patientId,
+                    EncryptedPolicyNumber = encryptionService.Encrypt(policyNumber, _purpose)
+                };
+
+                _context.Claims.Add(claim);
+            }
+
+            claim.ClaimLines.Add(new ClaimLine { AppointmentId = appointmentId, SubmittedAmount = amount });
+
+            claim.LastModifiedAt = DateTime.UtcNow;
+
+            await _context.SaveChangesAsync();
+            return claim;
+        }
+
+        /// <inheritdoc />
+        public async Task UpdateStatus(int claimId, int hospitalUserId, ClaimStatus status)
+        {
+            var claim = await this.GetByIdAsync(claimId);
+
+            if (claim is null)
+                throw new KeyNotFoundException("De claim die u probeert aan te passen kan niet worden gevonden.");
+
+            if (claim.Status != ClaimStatus.ToReview &&
+                claim.Status != ClaimStatus.ReadyToSend)
+            {
+                throw new InvalidOperationException("Deze claim kan niet meer worden aangepast.");
+            }
+
+            if (claim.Status == status)
+                throw new InvalidOperationException("De claim heeft deze status al.");
+
+            if (status == ClaimStatus.ReadyToSend)
+            {
+                claim.ReviewedById = hospitalUserId;
+            }
+            else
+            {
+                claim.ReviewedById = null;
+            }
+
+            claim.Status = status;
+            claim.LastModifiedAt = DateTime.UtcNow;
+
+            await _context.SaveChangesAsync();
+        }
+
+        /// <inheritdoc />
+        public async Task UpdateAmount(int claimLineId, int employeeId, decimal amount)
+        {
+            var claimLine = await GetClaimLine(claimLineId);
+
+            if (claimLine is null)
+                throw new KeyNotFoundException(message: "De gezochte claimline bestaat niet.");
+
+            var claim = await GetClaim(claimLineId);
+
+            if (claim is null)
+                throw new KeyNotFoundException(message: "De bijbehorende claim kon niet worden gevonden");
+
+            claimLine.SubmittedAmount = amount;
+            claim.LastModifiedAt = DateTime.UtcNow;
+
+            await _context.SaveChangesAsync();
+        }
+    }
+}

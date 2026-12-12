@@ -23,6 +23,17 @@ const routes: RouteRecordRaw[] = [
     meta: { title: 'Home', requiresAuth: true },
   },
   {
+    path: '/afspraken',
+    name: 'Appointments',
+    component: () => import('@/views/appointments/AppointmentsView.vue'),
+    // Een huisarts ziet de afspraak zelf niet (interview 2, 38:16–38:34).
+    meta: {
+      title: 'Afspraken',
+      requiresAuth: true,
+      roles: ['Patient', 'Specialist', 'Ziekenhuismedewerker'],
+    },
+  },
+  {
     path: '/afspraken/nieuw-specialist',
     name: 'NewAppointmentSpecialist',
     component: () => import('@/views/appointments/AppointmentsFormSpecialist.vue'),
@@ -56,7 +67,11 @@ const routes: RouteRecordRaw[] = [
     path: '/verwijsbrieven',
     name: 'Referrals',
     component: () => import('@/views/referrals/ReferralsView.vue'),
-    meta: { title: 'Verwijsbrieven',requiresAuth: true, roles: ['Huisarts', 'Ziekenhuismedewerker'] },
+    meta: {
+      title: 'Verwijsbrieven',
+      requiresAuth: true,
+      roles: ['Huisarts', 'Ziekenhuismedewerker'],
+    },
     children: [
       {
         path: 'open',

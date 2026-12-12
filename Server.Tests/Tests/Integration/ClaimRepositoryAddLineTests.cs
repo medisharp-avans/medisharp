@@ -1,11 +1,10 @@
-﻿
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Server.Exceptions;
 using Server.Models;
-using Server.Models.Claims_and_invoices;
+using Server.Models.Claims;
 using Server.Models.Enums;
-using Server.Models.Enums.Claims_and_invoices;
-using Server.Repositories;
+using Server.Models.Enums.Claims;
+using Server.Repositories.Claims;
 using Server.Tests.TestDb.DataInitializers;
 using Server.Tests.Utils;
 

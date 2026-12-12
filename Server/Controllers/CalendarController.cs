@@ -14,7 +14,7 @@ namespace Server.Controllers
     [ApiController]
     [Route("api/calendar")]
     [Authorize]
-    public class CalendarController(IAgendaService service) : ControllerBase
+    public class CalendarController(IAgendaService service) : BaseApiController
     {
 
         /// <summary>
@@ -33,15 +33,9 @@ namespace Server.Controllers
 
             if (!ModelState.IsValid) return BadRequest();
 
-            try
-            {
-                await service.SaveAndSyncUrlAsync(userId, request.IcalUrl);
-                return Ok(new { message = "Agenda gekoppeld en gesynchroniseerd." });
-            }
-            catch (ArgumentException)
-            {
-                return BadRequest(new { message = "De iCal/ICS-link kon niet worden gevonden." });
-            }
+            // An invalid or unreachable link is an ArgumentException: a 400 with its message, via ApiExceptionHandler.
+            await service.SaveAndSyncUrlAsync(userId, request.IcalUrl);
+            return Ok(new { message = "Agenda gekoppeld en gesynchroniseerd." });
         }
 
         /// <summary>

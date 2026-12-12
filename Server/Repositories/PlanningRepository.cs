@@ -82,6 +82,22 @@ namespace Server.Repositories
             var externalEvents = await GetExternalCalendarIntervalsAsync(
                 specialistId, windowStart, windowEnd);
 
+            return [.. appointments, .. externalEvents];
+        }
+
+        /// <inheritdoc />
+        public async Task<List<(DateTime Start, DateTime End)>> GetBusyIntervalsExceptAsync(
+            int specialistId,
+            int excludedAppointmentId,
+            DateTime windowStart,
+            DateTime windowEnd)
+        {
+            var appointments = await GetAppointmentIntervalsAsync(
+                specialistId, windowStart, windowEnd, excludedAppointmentId);
+
+            var externalEvents = await GetExternalCalendarIntervalsAsync(
+                specialistId, windowStart, windowEnd);
+
             return appointments.Concat(externalEvents).ToList();
         }
 
@@ -98,11 +114,13 @@ namespace Server.Repositories
         /// <param name="specialistId">The unique identifier of the specialist.</param>
         /// <param name="windowStart">The start of the search window in local time.</param>
         /// <param name="windowEnd">The end of the search window in local time.</param>
+        /// <param name="excludedAppointmentId">An appointment that does not count as busy (the one being rescheduled), or <c>null</c>.</param>
         /// <returns>A list of appointment intervals represented by <c>(Start, End)</c> tuples.</returns>
         private async Task<List<(DateTime Start, DateTime End)>> GetAppointmentIntervalsAsync(
             int specialistId,
             DateTime windowStart,
-            DateTime windowEnd)
+            DateTime windowEnd,
+            int? excludedAppointmentId = null)
         {
             // Convert Dutch local time to UTC.
             var windowStartUtc = ConvertDateTimeTo.UtcTime(windowStart);
@@ -110,7 +128,9 @@ namespace Server.Repositories
 
             var appointments = await _context.Appointments
                 .Where(a => a.SpecialistId == specialistId
+                    && a.Id != excludedAppointmentId
                     && a.Status != AppointmentStatus.Geannuleerd
+                    && a.Status != AppointmentStatus.TeLaatGeannuleerd
                     && a.StartTime < windowEndUtc
                     && a.EndTime > windowStartUtc)
                 .Select(a => new
@@ -154,14 +174,14 @@ namespace Server.Repositories
                 .ToListAsync();
 
             // Convert UTC events back to Dutch local time.
-            return externalEvents.Select(e =>
+            return [.. externalEvents.Select(e =>
             {
                 var startLocal = ConvertDateTimeTo.DutchTime(e.StartUtc);
 
                 var endLocal = ConvertDateTimeTo.DutchTime(e.EndUtc);
 
                 return (startLocal, endLocal);
-            }).ToList();
+            })];
         }
     }
 }

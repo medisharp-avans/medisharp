@@ -1,0 +1,218 @@
+﻿using Server.Models;
+using Server.Models.Claims;
+using Server.Models.DTO;
+using Server.Models.DTO.Common;
+using Server.Models.DTO.Requests;
+using Server.Models.DTO.Responses.Claims;
+using Server.Models.Enums;
+using Server.Models.Enums.Claims;
+using Server.Repositories.InterFaces.Claims;
+using Server.Services.InterFaces;
+using Server.Services.InterFaces.Claims;
+using Server.Utils;
+
+namespace Server.Services.Claims
+{
+    public class ClaimService(IClaimRepository _repository, IEncryptionService _encryptionService) : IClaimService
+    {
+        private const string PatientPolicyNumberPurpose = "PatientPolicyNumbers";
+        private const string ClaimPolicyNumberPurpose = "ClaimPolicyNumbers";
+        /// <inheritdoc />
+        public async Task<PagedResult<ClaimOverviewDTO>> GetOverviewPageAsync(PagedQuery query, ClaimStatus? status = null)
+        {
+            var (items, totalCount) = await _repository.GetOverviewPageAsync(query, status);
+
+            var decryptedItems = items.Select(item => item with
+            {
+                PolicyNumber = string.IsNullOrWhiteSpace(item.PolicyNumber)
+                    ? item.PolicyNumber
+                    : _encryptionService.Decrypt(item.PolicyNumber, ClaimPolicyNumberPurpose)})
+                .ToList();
+
+            return new PagedResult<ClaimOverviewDTO>
+            {
+                Items = decryptedItems,
+                Page = query.Page,
+                PageSize = query.PageSize,
+                TotalCount = totalCount
+            };
+        }
+
+        /// <inheritdoc />
+        public Task<int> CountToReviewAsync() => _repository.CountToReviewAsync();
+
+        /// <inheritdoc />
+        public async Task<ClaimBatchResultDTO> SubmitBatchAsync(IReadOnlyCollection<int> claimIds, int sentByUserId)
+        {
+            // The messages end up in the client, so they are in Dutch.
+            if (claimIds.Count == 0)
+                throw new ArgumentException("Selecteer minstens één declaratie om in te dienen.", nameof(claimIds));
+
+            var ids = claimIds.Distinct().ToList();
+            if (ids.Count > ClaimSubmissionRules.MaxClaimsPerBatch)
+                throw new ArgumentException(ClaimSubmissionRules.TooManyClaimsMessage(ids.Count), nameof(claimIds));
+
+            var employee = await _repository.GetAdministrationEmployeeByUserIdAsync(sentByUserId)
+                ?? throw new InvalidOperationException("Alleen een medewerker van de administratie kan declaraties indienen.");
+
+            var claims = await _repository.GetForSubmissionAsync(ids);
+
+            var missing = ids.Except(claims.Select(c => c.Id)).ToList();
+            if (missing.Count > 0)
+                throw new KeyNotFoundException($"Declaratie {string.Join(", ", missing)} bestaat niet.");
+
+            // Check every claim first and only then change anything: one wrong claim refuses the whole batch.
+            foreach (var claim in claims)
+                EnsureCanBeSubmitted(claim);
+
+            var now = DateTime.UtcNow;
+            var batch = new ClaimBatch { SentById = employee.Id, SubmittedAt = now };
+
+            foreach (var claim in claims)
+            {
+                claim.Batch = batch;
+                // AC-DEC-01_6: "Ingediend" until the insurer answered all lines (ClaimProcessingService).
+                claim.Status = ClaimStatus.Submitted;
+                claim.SubmittedAt = now;
+                claim.LastModifiedAt = now;
+
+                foreach (var line in claim.ClaimLines)
+                {
+                    // AC-DEC-01_2: the fixed price of the treatment code is sent, not an amount entered by hand.
+                    line.SubmittedAmount = TreatmentCodeOf(line).Cost;
+                    line.Status = ClaimLineStatus.Pending;
+                    line.SubmittedAt = now;
+                    line.SubmissionCount++;
+                }
+            }
+
+            await _repository.AddBatchAsync(batch);
+            // One SaveChanges: either the batch and all claims are stored, or nothing is.
+            await _repository.SaveChangesAsync();
+
+            return new ClaimBatchResultDTO(batch.Id, now, [.. claims.Select(ToSubmission)]);
+        }
+
+        /// <inheritdoc />
+        public async Task<ClaimDetailsDTO?> GetDetailsAsync(int claimId)
+        {
+            var claim = await _repository.GetDetailsAsync(claimId);
+
+            if (claim is null)
+                return null;
+
+            return claim with
+            {
+                CreatedAt = ConvertDateTimeTo.DutchTime(claim.CreatedAt),
+                LastModifiedAt = ConvertDateTimeTo.DutchTime(claim.LastModifiedAt),
+                SubmittedAt = claim.SubmittedAt.HasValue
+                    ? (claim.SubmittedAt.Value)
+                    : null,
+                PolicyNumber = string.IsNullOrWhiteSpace(claim.PolicyNumber)
+                    ? claim.PolicyNumber
+                    : _encryptionService.Decrypt(
+                        claim.PolicyNumber,
+                        ClaimPolicyNumberPurpose)
+            };
+        }
+
+        /// <inheritdoc />
+        public async Task<Claim> AddClaimLineAsync(int appointmentId)
+        {
+            var claimingAppointment = await _repository.GetClaimableAppointmentAsync(appointmentId)
+                ?? throw new KeyNotFoundException("Afspraak waarvoor u een claim wilt maken bestaat niet.");
+
+            var (policyNumber, amount) = GetClaimableDetails(claimingAppointment);
+
+            return await _repository.AddLineToOpenClaimAsync(
+                claimingAppointment.PatientId, policyNumber, claimingAppointment.Id, amount);
+        }
+
+        /// <inheritdoc />
+        public async Task UpdateClaimStatus(int claimId, int userId, UpdateClaimStatusRequestDTO status)
+        {
+            if (!Enum.IsDefined(status.Status))
+                throw new ArgumentException("Ongeldige claimstatus.");
+
+            if (status.Status != ClaimStatus.ToReview &&
+                status.Status != ClaimStatus.ReadyToSend)
+            {
+                throw new ArgumentException("Deze claimstatus mag niet handmatig worden ingesteld.");
+            }
+
+            var employee = await _repository.GetAdministrationEmployeeByUserIdAsync(userId);
+
+            if (employee is null)
+                throw new UnauthorizedAccessException("De ingelogde gebruiker is geen ziekenhuismedewerker.");
+
+
+            await _repository.UpdateStatus(claimId, employee.Id, status.Status);
+        }
+
+        /// <inheritdoc />
+        public async Task UpdateClaimLineAmount(int claimLineId, int userId, decimal amount)
+        {
+            var employee = await _repository.GetAdministrationEmployeeByUserIdAsync(userId);
+
+            if (employee is null)
+                throw new UnauthorizedAccessException("De ingelogde gebruiker is geen ziekenhuismedewerker.");
+
+            if (amount <= 0)
+                throw new ArgumentException(message: "Het getal moet groter zijn dan 0");
+
+            await _repository.UpdateAmount(claimLineId, employee.Id, amount);
+        }
+
+        /// <summary>
+        /// Checks that the appointment may be claimed and returns the decrypted policy number and the amount to submit.
+        /// The database has the final say on double claims (unique index), so that is not checked here.
+        /// </summary>
+        private (string PolicyNumber, decimal Amount) GetClaimableDetails(ClaimableAppointment appointment)
+        {
+            if (appointment.Status != AppointmentStatus.Voltooid)
+                throw new InvalidOperationException("Afspraak is nog niet voltooid.");
+
+            if (!appointment.HasInsurance)
+                throw new InvalidOperationException("De patiënt heeft geen verzekering.");
+
+            if (string.IsNullOrWhiteSpace(appointment.EncryptedPolicyNumber))
+                throw new InvalidOperationException("De patiënt heeft geen polisnummer.");
+
+            if (appointment.Amount is not { } amount)
+                throw new InvalidOperationException("De afspraak heeft geen verwijzing met een behandeling en/of daarbijhorend behandelingsbedrag.");
+
+            if (amount <= 0)
+                throw new ArgumentException("De bijbehorende behandeling heeft geen positieve prijs.");
+
+            var policyNumber = _encryptionService.Decrypt(
+                appointment.EncryptedPolicyNumber,
+                PatientPolicyNumberPurpose);
+
+            return (policyNumber, amount);
+        }
+
+        /// <summary>Throws when a claim may not be sent to the insurer (the rule itself is in ClaimSubmissionRules).</summary>
+        private static void EnsureCanBeSubmitted(Claim claim)
+        {
+            var block = ClaimSubmissionRules.BlockOf(
+                isSubmitted: claim.BatchId != null || claim.SubmittedAt != null,
+                claim.Status,
+                claim.ClaimLines.Count,
+                hasTreatmentWithoutCode: claim.ClaimLines.Any(l => l.Appointment.Referral?.TreatmentCodeDetails == null));
+
+            if (block is { } reason)
+                throw new InvalidOperationException(ClaimSubmissionRules.MessageFor(claim.Id, reason));
+        }
+
+        private static TreatmentCode TreatmentCodeOf(ClaimLine line) => line.Appointment.Referral!.TreatmentCodeDetails;
+
+        /// <summary>
+        /// What the insurer receives for one claim: only the policy number and per line the code, price and date
+        /// (AC-DEC-01_4: no BSN, address, referral reason or other medical details).
+        /// </summary>
+        private ClaimSubmissionDTO ToSubmission(Claim claim) => new(
+            claim.Id,
+            _encryptionService.Decrypt(claim.EncryptedPolicyNumber, ClaimPolicyNumberPurpose),
+            [.. claim.ClaimLines.Select(l => new ClaimSubmissionLineDTO(TreatmentCodeOf(l).Code, l.SubmittedAmount, l.Appointment.StartTime))]);
+    }
+}

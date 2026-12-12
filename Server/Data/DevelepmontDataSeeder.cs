@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Server.Models;
-using Server.Models.Claims_and_invoices;
+using Server.Models.Claims;
 using Server.Models.Enums;
-using Server.Models.Enums.Claims_and_invoices;
+using Server.Models.Enums.Claims;
 using Server.Services.InterFaces;
 
 namespace Server.Data;
@@ -13,12 +13,15 @@ namespace Server.Data;
 /// before creating a fresh set. The same data is removed on graceful shutdown.
 ///
 /// Seeded data (all fictitious):
-///  - 1 GP (huisarts), 2 specialists (Cardiologie, Dermatologie), 2 patients, 1 hospital employee
+///  - 1 GP (huisarts), 2 specialists (Cardiologie, Dermatologie), 2 patients, 1 administration employee
+///    (Ziekenhuismedewerker) and 1 administration employee (Administratiemedewerker) who reviews claims
 ///  - 3 treatment codes (DEV-CONSULT, DEV-FOLLOWUP, DEV-CHECK)
 ///  - 2 referrals: #1 already planned (Ingepland, with an appointment), #2 still Open (to plan)
 ///  - 1 appointment for referral #1 on the next workday at 09:00
 ///  - 5 completed appointments in the past for patient #1, claimed in 4 claims
 ///    (2x ToReview, 1x ReadyToSend, 1x Processed) for the claims overview (DEC-01)
+///  - 24 more completed appointments for patient #1, each in its own ReadyToSend claim (25 ReadyToSend in total),
+///    so batches of 10 or more (TC-DEC-01_5, "10 of 25") can be submitted to the (fake) insurer several times
 /// </summary>
 public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : IHostedService
 {
@@ -47,6 +50,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         if (await HasSubmittedReferralsAsync(db, cancellationToken))
         {
             await UpdatePreservedDemoPatientsAsync(db, cancellationToken);
+            await EnsureAdministrationEmployeeAsync(db, cancellationToken);
             return;
         }
 
@@ -78,33 +82,52 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             (Email: "dev-patient-1@example.test", OldBsn: "000000001", Bsn: EmmaTestBsn, PostalCode: EmmaTestPostalCode, HouseNumber: "1"),
             (Email: "dev-patient-2@example.test", OldBsn: "000000002", Bsn: DaanTestBsn, PostalCode: DaanTestPostalCode, HouseNumber: "2")
         };
-        foreach (var update in updates)
+        foreach (var (email, oldBsn, bsn, postalCode, houseNumber) in updates)
         {
             var patient = await db.Patients.SingleOrDefaultAsync(p => p.User != null &&
-                p.User.Email == update.Email && (p.Bsn == update.OldBsn || p.Bsn == update.Bsn), cancellationToken);
+                p.User.Email == email && (p.Bsn == oldBsn || p.Bsn == bsn), cancellationToken);
             if (patient is null) continue;
 
-            if (patient.Bsn == update.OldBsn &&
-                !await db.Patients.AnyAsync(p => p.Bsn == update.Bsn, cancellationToken))
-                patient.Bsn = update.Bsn;
-            patient.PostalCode ??= update.PostalCode;
-            patient.HouseNumber ??= update.HouseNumber;
+            if (patient.Bsn == oldBsn &&
+                !await db.Patients.AnyAsync(p => p.Bsn == bsn, cancellationToken))
+                patient.Bsn = bsn;
+            patient.PostalCode ??= postalCode;
+            patient.HouseNumber ??= houseNumber;
         }
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    // The administration account was added after some local databases were already preserved;
+    // create it there too, so the claims overview (DEC-01) can be used without a reset.
+    private static async Task EnsureAdministrationEmployeeAsync(AppDbContext db, CancellationToken cancellationToken)
+    {
+        var email = $"{UserEmailPrefix}administratie{UserEmailDomain}";
+        var user = await db.Users.SingleOrDefaultAsync(u => u.Email == email, cancellationToken);
+        if (user is null)
+        {
+            user = CreateUser("administratie", UserRole.Administratiemedewerker, "Anna", "Administratie");
+            db.Users.Add(user);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        if (!await db.AdministrationEmployee.AnyAsync(e => e.UserId == user.Id, cancellationToken))
+        {
+            db.AdministrationEmployee.Add(new AdministrationEmployee { UserId = user.Id });
+            await db.SaveChangesAsync(cancellationToken);
+        }
     }
 
     private static async Task SeedAsync(AppDbContext db, IEncryptionService encryptionService, CancellationToken cancellationToken)
     {
         // ----- Users -----
-        // ----- Users -----
-        var gpUser = CreateUser("huisarts", UserRole.Huisarts, 1, "Dr.", "Visser");
-        var specialist1User = CreateUser("specialist-1", UserRole.Specialist, 2, "Dr.", "Jansen");
-        var specialist2User = CreateUser("specialist-2", UserRole.Specialist, 3, "Dr.", "Bakker");
-        var patient1User = CreateUser("patient-1", UserRole.Patient, 4, "Emma", "Testpersoon");
-        var patient2User = CreateUser("patient-2", UserRole.Patient, 5, "Daan", "Testpersoon");
-        var staffUser = CreateUser("medewerker", UserRole.Ziekenhuismedewerker, 6, "Sanne", "Medewerker");
-        var adminUser = CreateUser("administratie", UserRole.Administratiemedewerker, 7, "Mila", "Administratie");
-        var systemAdminUser = CreateUser("systeembeheerder", UserRole.Systeembeheerder, 8, "Sam", "Beheerder");
+        var gpUser = CreateUser("huisarts", UserRole.Huisarts, "Dr.", "Visser");
+        var specialist1User = CreateUser("specialist-1", UserRole.Specialist, "Dr.", "Jansen");
+        var specialist2User = CreateUser("specialist-2", UserRole.Specialist, "Dr.", "Bakker");
+        var patient1User = CreateUser("patient-1", UserRole.Patient, "Emma", "Testpersoon");
+        var patient2User = CreateUser("patient-2", UserRole.Patient, "Daan", "Testpersoon");
+        var staffUser = CreateUser("medewerker", UserRole.Ziekenhuismedewerker, "Sanne", "Medewerker");
+        var adminUser = CreateUser("administratie", UserRole.Administratiemedewerker, "Mila", "Administratie");
+        var systemAdminUser = CreateUser("systeembeheerder", UserRole.Systeembeheerder, "Sam", "Beheerder");
 
         db.Users.AddRange(gpUser, specialist1User, specialist2User, patient1User, patient2User, staffUser, adminUser, systemAdminUser);
 
@@ -118,7 +141,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         db.GeneralPractitioners.Add(gp);
         db.Specialists.AddRange(specialist1, specialist2);
 
-        // ----- Hospital employees -----
+        // ----- Administration employees -----
         var staff = new AdministrationEmployee
         {
             UserId = staffUser.Id,
@@ -129,7 +152,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             UserId = adminUser.Id,
         };
 
-        db.HospitalEmployees.AddRange(staff, admin);
+        db.AdministrationEmployee.AddRange(staff, admin);
         await db.SaveChangesAsync(cancellationToken);
 
         // ----- Patients (only patient #1 is insured) -----
@@ -175,12 +198,14 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         
         // ----- Completed appointments in the past for patient #1 -----
         // Each claim line needs its own appointment, because an appointment is claimed at most once.
+        // Each appointment also gets its own referral: the treatment code (and so the price sent to the insurer)
+        // comes from the referral, and a claim with a treatment without a code cannot be submitted.
         var today = DateTime.UtcNow.Date;
-        var pastConsult1 = CreateAppointment(patient1, specialist1, consult, today.AddDays(-10).AddHours(9), AppointmentStatus.Voltooid);
-        var pastFollowUp1 = CreateAppointment(patient1, specialist1, followUp, today.AddDays(-10).AddHours(11), AppointmentStatus.Voltooid);
-        var pastCheck = CreateAppointment(patient1, specialist1, check, today.AddDays(-7).AddHours(9), AppointmentStatus.Voltooid);
-        var pastFollowUp2 = CreateAppointment(patient1, specialist1, followUp, today.AddDays(-4).AddHours(9), AppointmentStatus.Voltooid);
-        var pastConsult2 = CreateAppointment(patient1, specialist1, consult, today.AddDays(-2).AddHours(9), AppointmentStatus.Voltooid);
+        var pastConsult1 = await CreateCompletedAppointmentAsync(db, patient1, gp, specialist1, consult, today.AddDays(-10).AddHours(9), cancellationToken);
+        var pastFollowUp1 = await CreateCompletedAppointmentAsync(db, patient1, gp, specialist1, followUp, today.AddDays(-10).AddHours(11), cancellationToken);
+        var pastCheck = await CreateCompletedAppointmentAsync(db, patient1, gp, specialist1, check, today.AddDays(-7).AddHours(9), cancellationToken);
+        var pastFollowUp2 = await CreateCompletedAppointmentAsync(db, patient1, gp, specialist1, followUp, today.AddDays(-4).AddHours(9), cancellationToken);
+        var pastConsult2 = await CreateCompletedAppointmentAsync(db, patient1, gp, specialist1, consult, today.AddDays(-2).AddHours(9), cancellationToken);
 
         db.Appointments.AddRange(pastConsult1, pastFollowUp1, pastCheck, pastFollowUp2, pastConsult2);
         await db.SaveChangesAsync(cancellationToken);
@@ -211,6 +236,23 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             [CreateClaimLine(pastFollowUp1, followUp)]);
 
         db.Claims.AddRange(processedClaim, readyToSendClaim, toReviewClaimTwoLines, toReviewClaimOneLine);
+        await db.SaveChangesAsync(cancellationToken);
+
+        // ----- Extra ReadyToSend claims, so batches can be submitted several times while testing -----
+        const int extraReadyToSendClaims = 24;
+        TreatmentCode[] treatments = [consult, followUp, check];
+        for (var i = 0; i < extraReadyToSendClaims; i++)
+        {
+            var treatment = treatments[i % treatments.Length];
+            var daysAgo = 12 + (i * 2);
+            var appointment = await CreateCompletedAppointmentAsync(db, patient1, gp, specialist1, treatment,
+                today.AddDays(-daysAgo).AddHours(10), cancellationToken);
+            db.Appointments.Add(appointment);
+            await db.SaveChangesAsync(cancellationToken);
+
+            db.Claims.Add(CreateClaim(encryptionService, patient1, ClaimStatus.ReadyToSend, createdDaysAgo: daysAgo - 1, lastModifiedDaysAgo: daysAgo - 2,
+                [CreateClaimLine(appointment, treatment)], reviewedBy: staff));
+        }
         await db.SaveChangesAsync(cancellationToken);
     }
 
@@ -281,8 +323,14 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             .Where(g => seededGpIds.Contains(g.Id))
             .ToListAsync(cancellationToken);
 
-        var hospitalEmployees = await db.HospitalEmployees
+        var administrationEmployees = await db.AdministrationEmployee
             .Where(h => seededUserIds.Contains(h.UserId))
+            .ToListAsync(cancellationToken);
+
+        // Batches that a seeded administration employee submitted in the UI, otherwise the employee cannot be deleted.
+        var administrationEmployeeIds = administrationEmployees.Select(h => h.Id).ToList();
+        var claimBatches = await db.ClaimBatches
+            .Where(b => administrationEmployeeIds.Contains(b.SentById))
             .ToListAsync(cancellationToken);
 
         var users = await db.Users
@@ -296,12 +344,13 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         // Delete dependents first because the relationships use NoAction.
         db.ClaimLines.RemoveRange(claims.SelectMany(c => c.ClaimLines));
         db.Claims.RemoveRange(claims);
+        db.ClaimBatches.RemoveRange(claimBatches);
         db.Appointments.RemoveRange(appointments);
         db.Referrals.RemoveRange(referrals);
         db.Patients.RemoveRange(patients);
         db.Specialists.RemoveRange(specialists);
         db.GeneralPractitioners.RemoveRange(generalPractitioners);
-        db.HospitalEmployees.RemoveRange(hospitalEmployees);
+        db.AdministrationEmployee.RemoveRange(administrationEmployees);
         db.Users.RemoveRange(users);
         db.TreatmentCodes.RemoveRange(treatmentCodes);
 
@@ -310,7 +359,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         // Reset identity counters only for tables that are now completely empty,
         // so the seed gets the same ids every run and non-seed records are never affected.
         foreach (var table in new[]
-                 { "claim_lines", "claims", "hospital_employees", "Users", "Patients", "Specialists", "GeneralPractitioners", "Referrals", "Appointments" })
+                 { "claim_lines", "claims", "claim_batches", "administration_employees", "Users", "Patients", "Specialists", "GeneralPractitioners", "Referrals", "Appointments" })
         {
             await ResetIdentityIfUnusedAsync(db, table, cancellationToken);
         }
@@ -338,7 +387,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
 
     // ===== Helpers to create the seed entities =====
 
-    private static User CreateUser(string name, UserRole role, int number, string firstName, string lastName) => new()
+    private static User CreateUser(string name, UserRole role, string firstName, string lastName) => new()
     {
         FirstName = firstName,
         LastName = lastName,
@@ -420,6 +469,28 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         Status = status,
         CreatedAt = DateTime.UtcNow.AddDays(-daysAgo)
     };
+
+    /// <summary>
+    /// A completed appointment in the past with its own referral (status "Afgerond"), saved so the appointment
+    /// can point to it. The referral was written two weeks before the appointment.
+    /// </summary>
+    private static async Task<Appointment> CreateCompletedAppointmentAsync(
+        AppDbContext db,
+        Patient patient,
+        GeneralPractitioner gp,
+        Specialist specialist,
+        TreatmentCode treatmentCode,
+        DateTime startTime,
+        CancellationToken cancellationToken)
+    {
+        var referral = CreateReferral(patient, gp, specialist, treatmentCode, "Afgerond",
+            daysAgo: (DateTime.UtcNow.Date - startTime.Date).Days + 14,
+            "Testverwijzing voor een afgeronde behandeling.", "Ontwikkeldata: afgeronde behandeling.");
+        db.Referrals.Add(referral);
+        await db.SaveChangesAsync(cancellationToken);
+
+        return CreateAppointment(patient, specialist, treatmentCode, startTime, AppointmentStatus.Voltooid, referral);
+    }
 
     /// <summary>The end time follows from the duration of the treatment code (in quarters of an hour).</summary>
     private static Appointment CreateAppointment(

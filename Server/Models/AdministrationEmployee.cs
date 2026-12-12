@@ -1,4 +1,4 @@
-﻿using Server.Models.Claims_and_invoices;
+﻿using Server.Models.Claims;
 
 namespace Server.Models
 {

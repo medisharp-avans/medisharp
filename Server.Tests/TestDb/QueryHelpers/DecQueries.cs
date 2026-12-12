@@ -1,6 +1,6 @@
 ﻿
 using Microsoft.Data.SqlClient;
-using Server.Models.Enums.Claims_and_invoices;
+using Server.Models.Enums.Claims;
 
 namespace Server.Tests.TestDb.QueryHelpers
 {

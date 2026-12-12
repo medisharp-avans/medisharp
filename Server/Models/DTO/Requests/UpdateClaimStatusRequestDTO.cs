@@ -1,5 +1,4 @@
-﻿using Server.Models.Enums;
-using Server.Models.Enums.Claims_and_invoices;
+﻿using Server.Models.Enums.Claims;
 using System.ComponentModel.DataAnnotations;
 
 namespace Server.Models.DTO.Requests
