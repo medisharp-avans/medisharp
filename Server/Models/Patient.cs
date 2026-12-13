@@ -1,34 +1,34 @@
-﻿
-using System.ComponentModel.DataAnnotations;
 
 namespace Server.Models
 {
     public class Patient
     {
-        [Key]
         public int Id { get; set; }
 
-        [Required]
-        public int UserId { get; set; }
+        public int? UserId { get; set; }
 
-        public User User { get; set; } = null!;
+        public User? User { get; set; }
 
-        [Required]
-        [StringLength(9, MinimumLength = 9)]
-        [RegularExpression(@"^\d{9}$")]
         public string Bsn { get; set; } = string.Empty;
 
-        [Required]
-        [Phone]
-        [StringLength(20)]
-        public string PhoneNumber { get; set; } = string.Empty;
+        public string? PhoneNumber { get; set; }
 
-        [Required]
-        [StringLength(100)]
+        /// <summary>The structured name used in referrals, including for patients with an account.</summary>
+        public string? FirstName { get; set; }
+
+        public string? NamePrefix { get; set; }
+
+        public string? LastName { get; set; }
+
+        public string? PostalCode { get; set; }
+
+        public string? HouseNumber { get; set; }
+
+        /// <summary>Contact email before an account is linked. A linked account provides the current email.</summary>
+        public string? Email { get; set; }
+
         public string Address { get; set; } = string.Empty;
 
-        [Required]
-        [StringLength(50)]
         public string City { get; set; } = string.Empty;
 
         public int? GeneralPractitionerId { get; set; }

@@ -1,10 +1,6 @@
-//TODO
-//  Add following meta information for routes:
-// - requiresAuth: for routes where authentication is required
-// - requiresRol(roltype): for routes that are only accessible for specific user roles
-// - hideLayout: for routes that do not or should not inquire the base layout of the application, see App.vue
+import type { RouteRecordRaw } from 'vue-router'
 
-const routes = [
+const routes: RouteRecordRaw[] = [
   //Auth routes
   {
     path: '/login',
@@ -30,31 +26,67 @@ const routes = [
     path: '/afspraken',
     name: 'Appointments',
     component: () => import('@/views/appointments/AppointmentsView.vue'),
-    meta: { requiresAuth: true },
+    // Een huisarts ziet de afspraak zelf niet (interview 2, 38:16–38:34).
+    meta: {
+      requiresAuth: true,
+      roles: ['Patient', 'Specialist', 'Ziekenhuismedewerker'],
+    },
+  },
+  {
+    path: '/afspraken/nieuw-specialist',
+    name: 'NewAppointmentSpecialist',
+    component: () => import('@/views/appointments/AppointmentsFormSpecialist.vue'),
+    meta: {
+      requiresAuth: true,
+      roles: ['Specialist'],
+    },
   },
   {
     path: '/medisch-dossier',
     name: 'MedicalFile',
     component: () => import('@/views/medicalFiles/MedicalFileView.vue'),
-    meta: { requiresAuth: true },
+    meta: {
+      requiresAuth: true,
+      roles: ['Patient'],
+    },
   },
   {
     path: '/verwijsbrieven',
     name: 'Referrals',
     component: () => import('@/views/referrals/ReferralsView.vue'),
-    meta: { requiresAuth: true },
+    meta: { requiresAuth: true, roles: ['Huisarts', 'Ziekenhuismedewerker'] },
+    children: [
+      {
+        path: 'open',
+        name: 'OpenReferrals',
+        component: () => import('@/views/referrals/OpenReferralsView.vue'),
+        meta: { roles: ['Huisarts', 'Ziekenhuismedewerker'] },
+      },
+      {
+        path: 'nieuw',
+        name: 'ReferralCreate',
+        component: () => import('@/views/referrals/ReferralCreateView.vue'),
+        meta: { roles: ['Huisarts'] },
+      },
+    ],
   },
   {
     path: '/patienten',
     name: 'Patients',
     component: () => import('@/views/patients/PatientsView.vue'),
-    meta: { requiresAuth: true },
+    meta: {
+      requiresAuth: true,
+      roles: ['Huisarts', 'Ziekenhuismedewerker'],
+    },
   },
   {
     path: '/onderzoeksresultaten',
     name: 'MedicalResults',
     component: () => import('@/views/medicalResults/MedicalResultsView.vue'),
-    meta: { requiresAuth: true },
+    meta: {
+      requiresAuth: true,
+      roles: ['Huisarts'],
+    },
   },
 
   // Error routes

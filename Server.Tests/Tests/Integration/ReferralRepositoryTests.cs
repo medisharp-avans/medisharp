@@ -1,198 +1,65 @@
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
-using Server.Models.DTO.Requests;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Server.Data;
+using Server.Exceptions;
+using Server.Models;
 using Server.Models.Enums;
 using Server.Repositories;
-using Server.Repositories.InterFaces;
 using Server.Tests.TestDb;
+using Server.Tests.TestDb.DataInitializers;
+using Server.Tests.Utils;
 
-namespace Server.Tests.Integration
+namespace Server.Tests.Tests.Integration;
+
+[TestClass]
+[TestCategory("Integration")]
+public class ReferralRepositoryTests : DatabaseTestBase
 {
-    [TestClass]
-    public class ReferralRepositoryTests : DatabaseTestBase
+    protected override Func<DbContext, Task> GetTestDataInitializer() => new BaseTestDataInitializer().SeedAsync;
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task ConcurrentRegistrationReusesThePatientOnlyIfDetailsMatch(bool matching)
     {
-        private IReferralRepository _sut = null!;
+        var registered = new Patient { Bsn = ReferralTestData.Bsn, FirstName = "Sam",
+            LastName = matching ? "Dalen" : "AndereTestnaam", PostalCode = "1234 AB" };
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(TestSettings.ConnectionString)
+            .AddInterceptors(new RegisterPatientBeforeSave(registered)).Options;
+        await using var concurrent = new AppDbContext(options);
+        var repo = new ReferralRepository(concurrent);
+        var submitted = new Patient { Bsn = ReferralTestData.Bsn, FirstName = "Sam", LastName = "Dalen",
+            PostalCode = "1234 AB" };
+        var referral = new Referral { GeneralPractitionerId = 1, Specialism = Specialism.KNO,
+            Reason = "Fictieve reden", TreatmentCode = "Z0005" };
 
-        [TestInitialize]
-        public void CreateSut()
+        if (matching)
         {
-            _sut = new ReferralRepository(DbContext);
+            await repo.AddIntakeAsync(submitted, referral, CancellationToken.None);
+            Assert.AreEqual(registered.Id, (await DbContext.Referrals.SingleAsync(r => r.Id == referral.Id)).PatientId);
         }
-
-        private static CreateReferralRequestDTO CreateValidDto() => new()
+        else
         {
-            PatientId = 1,
-            GeneralPractitionerId = 1,
-            Specialism = Specialism.Cardiologie,
-            Reason = "Pijn op de borst",
-            Urgency = "Normaal",
-            TreatmentCode = "ABC123",
-            Questionnaire = "Vragenlijst"
-        };
-
-        [TestMethod]
-        public async Task CreateAsync_ValidDto_StoresAllFields()
-        {
-            // Arrange
-            var dto = CreateValidDto();
-
-            // Act
-            var result = await _sut.CreateAsync(dto);
-
-            // Assert
-            Assert.IsTrue(result.Id > 0);
-
-            var rows = await TestDatabase.QueryAsync(
-                "SELECT * FROM Referrals WHERE Id = @id",
-                new SqlParameter("@id", result.Id));
-
-            Assert.AreEqual(1, rows.Rows.Count);
-            var row = rows.Rows[0];
-            Assert.AreEqual(dto.PatientId, row["PatientId"]);
-            Assert.AreEqual(dto.GeneralPractitionerId, row["GeneralPractitionerId"]);
-            Assert.AreEqual(dto.Reason, row["Reason"]);
-            Assert.AreEqual(dto.Questionnaire, row["Questionnaire"]);
-            Assert.AreEqual(dto.TreatmentCode, row["TreatmentCode"]);
+            await Assert.ThrowsAsync<PatientDetailsMismatchException>(() =>
+                repo.AddIntakeAsync(submitted, referral, CancellationToken.None));
+            Assert.IsFalse(await DbContext.Referrals.AnyAsync(r => r.PatientId == registered.Id));
         }
+        Assert.AreEqual(registered.Id, (await DbContext.Patients.SingleAsync(p => p.Bsn == submitted.Bsn)).Id);
+    }
 
-        [TestMethod]
-        public async Task CreateAsync_ValidDto_SetsStatusToOpen()
+    private class RegisterPatientBeforeSave(Patient patient) : SaveChangesInterceptor
+    {
+        private bool _registered;
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData,
+            InterceptionResult<int> result, CancellationToken cancellationToken = default)
         {
-            // Act
-            var result = await _sut.CreateAsync(CreateValidDto());
-
-            // Assert
-            var rows = await TestDatabase.QueryAsync(
-                "SELECT Status FROM Referrals WHERE Id = @id",
-                new SqlParameter("@id", result.Id));
-
-            Assert.AreEqual("Open", rows.Rows[0]["Status"]);
+            if (_registered) return result;
+            _registered = true;
+            await using var other = TestDatabase.CreateDbContext();
+            other.Patients.Add(patient);
+            await other.SaveChangesAsync(cancellationToken);
+            return result;
         }
-
-        [TestMethod]
-        public async Task CreateAsync_NullQuestionnaire_StoresEmptyString()
-        {
-            // Arrange
-            var dto = CreateValidDto();
-            dto.Questionnaire = null;
-
-            // Act
-            var result = await _sut.CreateAsync(dto);
-
-            // Assert
-            var rows = await TestDatabase.QueryAsync(
-                "SELECT Questionnaire FROM Referrals WHERE Id = @id",
-                new SqlParameter("@id", result.Id));
-
-            Assert.AreEqual(string.Empty, rows.Rows[0]["Questionnaire"]);
-        }
-
-        [TestMethod]
-        [DataRow(Specialism.Cardiologie)]
-        [DataRow(Specialism.KNO)]
-        [DataRow(Specialism.Algemeen)]
-        public async Task CreateAsync_Specialism_IsStoredCorrectly(Specialism specialism)
-        {
-            // Arrange
-            var dto = CreateValidDto();
-            dto.Specialism = specialism;
-
-            // Act
-            var result = await _sut.CreateAsync(dto);
-
-            // Assert
-            await using var verifyContext = TestDatabase.CreateDbContext();
-            var stored = await verifyContext.Referrals.SingleAsync(r => r.Id == result.Id);
-            Assert.AreEqual(specialism, stored.Specialism);
-        }
-
-        [TestMethod]
-        public async Task CreateAsync_ValidDto_SetsCreatedAtToUtcNow()
-        {
-            // Arrange
-            var before = DateTime.UtcNow;
-
-            // Act
-            var result = await _sut.CreateAsync(CreateValidDto());
-
-            // Assert
-            var after = DateTime.UtcNow;
-            Assert.IsTrue(result.CreatedAt >= before && result.CreatedAt <= after);
-
-            var rows = await TestDatabase.QueryAsync(
-                "SELECT CreatedAt FROM Referrals WHERE Id = @id",
-                new SqlParameter("@id", result.Id));
-            var stored = (DateTime)rows.Rows[0]["CreatedAt"];
-            Assert.IsTrue((stored - DateTime.UtcNow).Duration() < TimeSpan.FromSeconds(5));
-        }
-
-        [TestMethod]
-        public async Task CreateAsync_UnknownPatient_ThrowsDbUpdateException()
-        {
-            // Arrange
-            var dto = CreateValidDto();
-            dto.PatientId = 999;
-
-            // Act + Assert
-            await Assert.ThrowsAsync<DbUpdateException>(() => _sut.CreateAsync(dto));
-        }
-
-        [TestMethod]
-        public async Task CreateAsync_UnknownGeneralPractitioner_ThrowsDbUpdateException()
-        {
-            // Arrange
-            var dto = CreateValidDto();
-            dto.GeneralPractitionerId = 999;
-
-            // Act + Assert
-            await Assert.ThrowsAsync<DbUpdateException>(() => _sut.CreateAsync(dto));
-        }
-        [TestMethod]
-        public async Task CreateAsync_WithPreferredSpecialist_StoresPreferredSpecialistId()
-        {
-            // Arrange
-            var dto = CreateValidDto();
-            dto.PreferredSpecialistId = 1;
-
-            // Act
-            var result = await _sut.CreateAsync(dto);
-
-            // Assert
-            var rows = await TestDatabase.QueryAsync(
-                "SELECT PreferredSpecialistId FROM Referrals WHERE Id = @id",
-                new SqlParameter("@id", result.Id));
-            Assert.AreEqual(1, rows.Rows[0]["PreferredSpecialistId"]);
-        }
-
-        [TestMethod]
-        public async Task CreateAsync_UnknownPreferredSpecialist_ThrowsDbUpdateException()
-        {
-            // Arrange
-            var dto = CreateValidDto();
-            dto.PreferredSpecialistId = 999;
-
-            // Act
-            var exception = await Assert.ThrowsAsync<DbUpdateException>(() => _sut.CreateAsync(dto));
-
-            // Assert
-            var sqlException = Assert.IsInstanceOfType<SqlException>(exception.InnerException);
-            StringAssert.Contains(sqlException.Message, "FK_Referrals_Specialists_PreferredSpecialistId");
-        }
-
-        [TestMethod]
-        public async Task CreateAsync_UnknownTreatmentCode_ThrowsDbUpdateException()
-        {
-            // Arrange
-            var dto = CreateValidDto();
-            dto.TreatmentCode = "BESTAATNIET";
-
-            // Act
-            var exception = await Assert.ThrowsAsync<DbUpdateException>(() => _sut.CreateAsync(dto));
-
-            // Assert
-            var sqlException = Assert.IsInstanceOfType<SqlException>(exception.InnerException);
-            StringAssert.Contains(sqlException.Message, "FK_Referrals_TreatmentCodes_TreatmentCode");
-        }
-
     }
 }

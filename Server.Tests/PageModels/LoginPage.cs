@@ -50,14 +50,14 @@ namespace Server.Tests.PageModels
         public void SubmitCredentials(string email, string password)
         {
             Type(EmailField, email, "e-mailadres");
-            Type(PasswordField, password, "wachtwoord");
+            TypeSecret(PasswordField, password);
             SubmitAndWait("inloggen", d => Exists(CodeField));
         }
 
         /// <summary>Step 2: types the code, submits it and waits for the answer of the API.</summary>
         public void SubmitCode(string code)
         {
-            Type(CodeField, code, "verificatiecode");
+            TypeSecret(CodeField, code);
             SubmitAndWait("bevestigen", d => !IsOnLoginPage);
         }
 
@@ -120,6 +120,13 @@ namespace Server.Tests.PageModels
                     return false; // The view is being replaced; try again
                 }
             });
+        }
+
+        private void TypeSecret(By field, string text)
+        {
+            var input = Driver.WaitForElement(field);
+            input.Clear();
+            input.SendKeys(text);
         }
     }
 }

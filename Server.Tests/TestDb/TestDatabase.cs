@@ -1,6 +1,9 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Server.Data;
+using Server.Models;
 using Server.Tests.Utils;
 using System.Data;
 using System.Text;
@@ -25,7 +28,7 @@ namespace Server.Tests.TestDb
         /// and recreates it with the migrations, so new migrations are always applied.
         /// After that only the tables are emptied, which is much faster.
         /// </summary>
-        public static async Task ResetAsync()
+        public static async Task ResetAsync(Func<DbContext, Task>? seed = null)
         {
             // Safety check: this deletes all data, so never on a database that is not meant for testing
             var databaseName = new SqlConnectionStringBuilder(TestSettings.ConnectionString).InitialCatalog;
@@ -36,6 +39,10 @@ namespace Server.Tests.TestDb
             if (_isRecreated)
             {
                 await EmptyAllTablesAsync(context);
+                var model = context.GetService<IDesignTimeModel>().Model;
+                await RestoreReferenceDataAsync<TreatmentCode>(context, model);
+                await RestoreReferenceDataAsync<ReferralOption>(context, model);
+                await context.SaveChangesAsync();
             }
             else
             {
@@ -43,8 +50,22 @@ namespace Server.Tests.TestDb
                 await context.Database.MigrateAsync();
                 _isRecreated = true;
             }
-            await TestDbInitializer.SeedAsync(context);
+
+            if (seed != null)
+            {
+                await seed(context);
+            }
             TestLog.Step("Test database reset");
+        }
+
+        // The first migration run inserts these reference rows. Later resets restore the same model seed.
+        private static async Task RestoreReferenceDataAsync<TEntity>(AppDbContext context, IModel model)
+            where TEntity : class
+        {
+            var seedRows = model.FindEntityType(typeof(TEntity))!.GetSeedData();
+            foreach (var row in seedRows)
+                await context.Set<TEntity>().AddAsync(System.Text.Json.JsonSerializer.Deserialize<TEntity>(
+                    System.Text.Json.JsonSerializer.Serialize(row))!);
         }
 
         /// <summary>

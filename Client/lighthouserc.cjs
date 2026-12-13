@@ -1,21 +1,8 @@
-// Lighthouse CI config. URLs come from the Vue router via e2e/routes.ts,
-// so new routes are tested automatically.
-// Lighthouse CI only loads CommonJS configs, so require() is needed here.
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const { baseUrl, paths, previewPort } = require('./e2e/routes.ts')
-
+// Lighthouse CI config: the thresholds (assert) and where the reports go (upload).
+// The results are collected by e2e/lighthouse.ts, not by Lighthouse CI itself, because
+// most pages need a login first (see that file). `npm run test:lighthouse` runs all steps.
 module.exports = {
   ci: {
-    collect: {
-      startServerCommand: `npm run preview -- --port ${previewPort} --strictPort`,
-      startServerReadyPattern: 'Local',
-      url: paths.map((path) => baseUrl + path),
-      numberOfRuns: 1,
-      settings: {
-        preset: 'desktop',
-        chromeFlags: '--headless=new --no-sandbox',
-      },
-    },
     assert: {
       assertions: {
         'categories:performance': ['warn', { minScore: 0.9 }],
