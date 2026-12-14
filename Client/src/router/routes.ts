@@ -123,7 +123,7 @@ const routes: RouteRecordRaw[] = [
       title: 'Declaraties',
       requiresAuth: true,
       roles: ['Administratiemedewerker'],
-    }
+    },
   },
   {
     path: '/audit-trail',
