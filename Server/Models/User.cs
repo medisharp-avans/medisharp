@@ -26,7 +26,6 @@ namespace Server.Models
 
         public int FailedLoginAttempts { get; set; }
 
-        [StringLength(64)]
         public string? PasswordResetTokenHash { get; set; }
 
         public DateTime? PasswordResetTokenExpiresAt { get; set; }
