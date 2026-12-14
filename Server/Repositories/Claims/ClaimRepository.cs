@@ -252,7 +252,8 @@ namespace Server.Repositories.Claims
         }
 
         /// <summary>
-        /// Attempts to add a claim line to an existing open claim or creates a new open claim if none exists.
+        /// Attempts to add a claim line to an existing open claim or creates a new open claim if none exists
+        /// or the existing claim already contains 10 claim lines.
         /// Retries the operation if a database update fails due to a concurrent modification.
         /// Checks whether the appointment has already been claimed before retrying.
         /// </summary>
@@ -266,7 +267,12 @@ namespace Server.Repositories.Claims
         private async Task<Claim> TryAddLineAsync(int patientId, string policyNumber, int appointmentId, decimal amount)
         {
             var claim = await _context.Claims
-                .FirstOrDefaultAsync(c => c.PatientId == patientId && c.Status == ClaimStatus.ToReview);
+                .Include(c => c.ClaimLines)
+                .Where(c => c.PatientId == patientId
+                    && c.Status == ClaimStatus.ToReview
+                    && c.ClaimLines.Count < 10)
+                .OrderBy(c => c.CreatedAt)
+                .FirstOrDefaultAsync();
 
             if (claim is null)
             {
