@@ -33,7 +33,7 @@ describe('SelectionBar', () => {
       slots: { default: '<button>Actie</button>' },
     })
 
-    expect(wrapper.find('button').text()).toBe('Actie')
+    expect(wrapper.findAll('button').map((button) => button.text())).toContain('Actie')
   })
 
   it('sticks to the top by default and the corner button turns that off and on', async () => {

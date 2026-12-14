@@ -143,6 +143,10 @@ describe('ClaimsView', () => {
     await wrapper.find('[data-testid="claim-select-1"]').trigger('change')
     expect(count()).toContain('declaratie geselecteerd')
 
+    // Claim 1 is the only one that can be selected, so "select all" now clears it again.
+    await wrapper.find('[data-testid="claims-select-page"]').trigger('change')
+    expect(count()).toBe('Selecteer declaraties met de vakjes in de tabel')
+
     await wrapper.find('[data-testid="claims-select-page"]').trigger('change')
     // Processed and to-review claims have no checkbox, so "select all" skips them.
     expect(wrapper.find('[data-testid="claim-select-2"]').exists()).toBe(false)
