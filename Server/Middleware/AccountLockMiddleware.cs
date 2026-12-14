@@ -1,5 +1,5 @@
 using System.Security.Claims;
-using Server.Controllers;
+using Server.Models.DTO.Responses;
 using Server.Services.InterFaces;
 
 namespace Server.Middleware
@@ -19,7 +19,7 @@ namespace Server.Middleware
                 && await authService.IsLockedOutAsync(userId))
             {
                 context.Response.StatusCode = StatusCodes.Status423Locked;
-                await context.Response.WriteAsJsonAsync(AuthenticationController.AccountLockedBody, context.RequestAborted);
+                await context.Response.WriteAsJsonAsync(ErrorResponseDTO.AccountLocked, context.RequestAborted);
                 return;
             }
 

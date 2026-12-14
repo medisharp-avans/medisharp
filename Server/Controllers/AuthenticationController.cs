@@ -16,14 +16,7 @@ namespace Server.Controllers
     [Route("api/")]
     public class AuthenticationController(IAuthService authService, ILogger<AuthenticationController> logger) : ControllerBase
     {
-
-        public static readonly object AccountLockedBody = new
-        {
-            code = "account_locked",
-            message = "Uw account is geblokkeerd na te veel mislukte inlogpogingen. Stel een nieuw wachtwoord in om de blokkade op te heffen."
-        };
-
-        private ObjectResult AccountLocked() => StatusCode(StatusCodes.Status423Locked, AccountLockedBody);
+        private ObjectResult AccountLocked() => StatusCode(StatusCodes.Status423Locked, ErrorResponseDTO.AccountLocked);
 
         /// <summary>Step 1: checks email address and password and emails a verification code (PRI-04).</summary>
         /// <response code="200">Credentials correct; a code was sent. Continue with <c>POST /api/login/verify</c>.</response>
@@ -39,7 +32,7 @@ namespace Server.Controllers
         [ProducesResponseType<LoginChallengeDTO>(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        [ProducesResponseType(StatusCodes.Status423Locked)]
+        [ProducesResponseType<ErrorResponseDTO>(StatusCodes.Status423Locked)]
         [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
         public async Task<IActionResult> Login(LoginRequestDTO request)
         {
@@ -78,7 +71,7 @@ namespace Server.Controllers
         [ProducesResponseType<LoginResponseDTO>(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        [ProducesResponseType(StatusCodes.Status423Locked)]
+        [ProducesResponseType<ErrorResponseDTO>(StatusCodes.Status423Locked)]
         public async Task<IActionResult> VerifyLogin(VerifyLoginRequestDTO request)
         {
             LoginResponseDTO? result;
@@ -107,7 +100,7 @@ namespace Server.Controllers
         [ProducesResponseType<LoginResponseDTO>(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        [ProducesResponseType(StatusCodes.Status423Locked)]
+        [ProducesResponseType<ErrorResponseDTO>(StatusCodes.Status423Locked)]
         public async Task<IActionResult> Refresh(RefreshTokenRequestDTO request)
         {
             LoginResponseDTO? result;

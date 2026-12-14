@@ -27,6 +27,19 @@ namespace Server.Models.DTO.Responses
         public string MaskedEmail { get; set; } = string.Empty;
     }
 
+    public class ErrorResponseDTO
+    {
+        public string Code { get; init; } = string.Empty;
+
+        public string Message { get; init; } = string.Empty;
+
+        public static readonly ErrorResponseDTO AccountLocked = new()
+        {
+            Code = "account_locked",
+            Message = "Uw account is geblokkeerd na te veel mislukte inlogpogingen. Stel een nieuw wachtwoord in om de blokkade op te heffen."
+        };
+    }
+
     /// <summary>Result of a successful login.</summary>
     public class LoginResponseDTO
     {
