@@ -16,6 +16,7 @@ import ClaimStatusBadge from '@/components/claims/ClaimStatusBadge.vue'
 import FormMessage from '@/components/forms/FormMessage.vue'
 import { messageOf } from '@/composables/api/types'
 import { useFormMessage } from '@/composables/forms/useFormMessage'
+import { usePageShortcuts } from '@/composables/general/usePageShortcuts'
 import { usePolling } from '@/composables/general/usePolling'
 import { claimService } from '@/services/claimService'
 import {
@@ -269,6 +270,33 @@ async function submitSelection() {
   } finally {
     submitting.value = false
   }
+}
+
+// ----- Shortcuts (Ctrl + key), listed in the help icon in the header -----
+usePageShortcuts([
+  {
+    key: 'k',
+    description: 'Zoeken',
+    allowInInput: true,
+    run: () => document.getElementById('claims-search')?.focus(),
+  },
+  { key: 'a', description: 'Alles op deze pagina selecteren', run: toggleAllOnPage },
+  { key: 'd', description: 'Selectie wissen', run: clearSelection },
+  {
+    key: 'Enter',
+    description: 'Batch indienen',
+    allowInInput: true,
+    run: () => {
+      if (submitBlockedReason.value === null && !submitting.value) void submitSelection()
+    },
+  },
+  { key: 'ArrowLeft', description: 'Vorige pagina', run: () => goToPage(page.value - 1) },
+  { key: 'ArrowRight', description: 'Volgende pagina', run: () => goToPage(page.value + 1) },
+])
+
+function goToPage(target: number) {
+  if (!loading.value && target >= 1 && target <= (result.value?.totalPages ?? 0))
+    page.value = target
 }
 
 // Skipped while the user's own request is still running, so a refresh never cancels it.
