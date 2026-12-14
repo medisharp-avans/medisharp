@@ -30,8 +30,7 @@ namespace Server.Services
         public static readonly TimeSpan CodeLifetime = TimeSpan.FromMinutes(10);
         public const int MaxCodeAttempts = 5;
 
-        /// <summary>Wrong passwords in a row after which the account is blocked (BEH-03).</summary>
-        public const int MaxFailedLogins = 5;
+        public const int MaxFailedLogins = 8;
 
         private readonly JwtOptions _jwt = jwtOptions.Value;
         private readonly PasswordResetOptions _passwordReset = passwordResetOptions.Value;
