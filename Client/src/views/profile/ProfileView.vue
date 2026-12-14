@@ -8,7 +8,7 @@ const authStore = useAuthStore()
 
 <template>
   <div class="mx-auto w-full max-w-2xl px-6 py-8">
-    <ContentCard>
+    <ContentCard max-width="4xl">
       <template #title>Profiel</template>
       <template #description
         >Beheer hier je persoonlijke instellingen en profiel informatie</template
@@ -16,7 +16,7 @@ const authStore = useAuthStore()
     </ContentCard>
 
     <div v-if="authStore.user?.role === 'Specialist'" class="mt-6">
-      <ContentCard>
+      <ContentCard max-width="4xl">
         <template #title>Agenda koppeling</template>
         <template #description> Koppel je persoonlijke agenda aan het systeem </template>
         <CalendarSyncView />

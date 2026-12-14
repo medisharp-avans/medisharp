@@ -25,7 +25,7 @@ public class ReferralSchedulingTests : DatabaseTestBase
         var planningRepository = new PlanningRepository(DbContext);
         var calculateService = new CalculateService(new TreatmentCodeRepository(DbContext));
         var planningService = new PlanningService(planningRepository, calculateService,
-            agendaService ?? Mock.Of<IAgendaService>());
+            agendaService ?? Mock.Of<IAgendaService>(), Mock.Of<IAuditService>());
         return new AppointmentService(new AppointmentRepository(DbContext), planningService,
             planningRepository, calculateService);
     }

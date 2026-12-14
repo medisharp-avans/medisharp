@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// Gedeelde opmaak voor de foutpagina's (400, 401, 403, 404, 500).
-// Slot "title" = kop, default slot = uitleg. Wordt binnen <AppMain> gerenderd, dus geen eigen <main>.
 import { RouterLink } from 'vue-router'
 </script>
 
@@ -21,13 +19,15 @@ import { RouterLink } from 'vue-router'
       </div>
 
       <div class="flex flex-row justify-center gap-4">
-        <RouterLink
-          :to="{ name: 'Home' }"
-          class="inline-flex items-center justify-center px-5 py-3 bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm rounded-xl transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 shadow-sm"
-          data-testid="return-to-home"
-        >
-          Terug naar Home
-        </RouterLink>
+        <slot name="actions">
+          <RouterLink
+            :to="{ name: 'Home' }"
+            class="inline-flex items-center justify-center px-5 py-3 bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm rounded-xl transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 shadow-sm"
+            data-testid="return-to-home"
+          >
+            Terug naar Home
+          </RouterLink>
+        </slot>
         <!-- <RouterLink :to="{ name: 'Login' }" class="..." data-testid="return-to-login">Terug naar Login</RouterLink> -->
       </div>
     </div>

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Server.Data;
+using Server.Data.Interceptors;
 using Server.Models;
 using Server.Services.InterFaces;
 
@@ -46,6 +47,11 @@ namespace Server.Services
             services.AddScoped<IEmailService, EmailService>();
             services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
             services.AddScoped<IAuthService, AuthService>();
+
+            services.AddHttpContextAccessor();
+            services.AddScoped<ICurrentUserService, CurrentUserService>();
+            services.AddScoped<AuditSaveChangesInterceptor>();
+            services.AddScoped<IAuditService, AuditService>();
             services.AddScoped<IReferralIntakeService, ReferralIntakeService>();
             return services;
         }
