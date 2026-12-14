@@ -11,9 +11,10 @@ namespace Server.Services;
 /// before creating a fresh set. The same data is removed on graceful shutdown.
 ///
 /// Seeded data (all fictitious):
-///  - 1 GP (huisarts), 2 specialists (Cardiologie, Dermatologie), 2 patients, 1 hospital employee, 1 system administrator
+///  - 1 GP (huisarts), 2 specialists (Cardiologie, Dermatologie), 2 patients, 1 temporary patient without account, 1 hospital employee, 1 system administrator
 ///  - 3 treatment codes (DEV-CONSULT, DEV-FOLLOWUP, DEV-CHECK)
 ///  - 2 referrals: #1 already planned (Ingepland, with an appointment), #2 still Open (to plan)
+///  - 1 open referral (#3) for the temporary patient
 ///  - 1 appointment for referral #1 on the next workday at 09:00
 ///  - availability 08:00-17:00 for both specialists on the next 10 workdays
 /// </summary>
@@ -26,6 +27,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
     // Official RvIG test numbers: https://www.rvig.nl/aansluiting-testen-toetsen-bsn
     private const string EmmaTestBsn = "999994396";
     private const string DaanTestBsn = "999994931";
+    private const string NoorTestBsn = "999993653";
     private const string EmmaTestPostalCode = "1230 OO";
     private const string DaanTestPostalCode = "1240 II";
 
@@ -138,7 +140,24 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             HasInsurance = false
         };
 
-        db.Patients.AddRange(patient1, patient2);
+        // A patient without a user account, like one registered through a referral.
+        var temporaryPatient = new Patient
+        {
+            IsTemporaryPatient = true,
+            Bsn = NoorTestBsn,
+            FirstName = "Noor",
+            LastName = "Testpersoon",
+            Email = $"{UserEmailPrefix}patient-3{UserEmailDomain}",
+            PhoneNumber = "0611223344",
+            PostalCode = "1250 AA",
+            HouseNumber = "3",
+            Address = "Proefstraat 3",
+            City = "Utrecht",
+            GeneralPractitionerId = gp.Id,
+            HasInsurance = true
+        };
+
+        db.Patients.AddRange(patient1, patient2, temporaryPatient);
 
         // ----- Treatment codes -----
         var consult = new TreatmentCode
@@ -203,7 +222,20 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             CreatedAt = DateTime.UtcNow.AddDays(-1)
         };
 
-        db.Referrals.AddRange(referral1, referral2);
+        var referral3 = new Referral
+        {
+            PatientId = temporaryPatient.Id,
+            GeneralPractitionerId = gp.Id,
+            Specialism = Specialism.KNO,
+            Reason = "Testverwijzing voor een patiënt zonder account.",
+            Questionnaire = "Ontwikkeldata: klachten sinds een week.",
+            Urgency = ReferralUrgency.Regulier,
+            TreatmentCode = check.Code,
+            Status = "Open",
+            CreatedAt = DateTime.UtcNow
+        };
+
+        db.Referrals.AddRange(referral1, referral2, referral3);
         await db.SaveChangesAsync(cancellationToken);
 
         // ----- Appointment for referral #1 (DEV-CONSULT = 4 quarters = 1 hour) -----
@@ -231,7 +263,8 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             .ToListAsync(cancellationToken);
 
         var seededPatientIds = await db.Patients
-            .Where(p => p.UserId.HasValue && seededUserIds.Contains(p.UserId.Value))
+            .Where(p => (p.UserId.HasValue && seededUserIds.Contains(p.UserId.Value)) ||
+                (p.IsTemporaryPatient && p.Bsn == NoorTestBsn))
             .Select(p => p.Id)
             .ToListAsync(cancellationToken);
 
