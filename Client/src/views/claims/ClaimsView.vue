@@ -168,8 +168,19 @@ function resetFilters() {
 // Keyed by id, with the row itself, so the status of a selection on another page is still known.
 const selectedClaims = ref<Map<number, ClaimOverview>>(new Map())
 
+// Claims that still have to be reviewed, or that are already submitted or processed, can never be
+// added to a batch, so they get no checkbox.
+const isSelectable = (claim: ClaimOverview) =>
+  claim.status !== ClaimStatus.ToReview &&
+  claim.status !== ClaimStatus.Submitted &&
+  claim.status !== ClaimStatus.Processed
+
+const selectableOnPage = computed(() => claims.value.filter(isSelectable))
+
 const allOnPageSelected = computed(
-  () => claims.value.length > 0 && claims.value.every((c) => selectedClaims.value.has(c.id)),
+  () =>
+    selectableOnPage.value.length > 0 &&
+    selectableOnPage.value.every((c) => selectedClaims.value.has(c.id)),
 )
 
 function toggleSelected(claim: ClaimOverview) {
@@ -181,8 +192,8 @@ function toggleSelected(claim: ClaimOverview) {
 
 function toggleAllOnPage() {
   const next = new Map(selectedClaims.value)
-  if (allOnPageSelected.value) claims.value.forEach((c) => next.delete(c.id))
-  else claims.value.forEach((c) => next.set(c.id, c))
+  if (allOnPageSelected.value) selectableOnPage.value.forEach((c) => next.delete(c.id))
+  else selectableOnPage.value.forEach((c) => next.set(c.id, c))
   selectedClaims.value = next
 }
 
@@ -397,6 +408,7 @@ const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToRevi
                   class="h-5 w-5 cursor-pointer accent-blue-600"
                   name="claims-select-page"
                   :checked="allOnPageSelected"
+                  :disabled="selectableOnPage.length === 0"
                   aria-label="Alle declaraties op deze pagina selecteren"
                   data-testid="claims-select-page"
                   @change="toggleAllOnPage"
@@ -430,6 +442,7 @@ const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToRevi
             >
               <td class="px-4 py-3" @click.stop>
                 <input
+                  v-if="isSelectable(claim)"
                   type="checkbox"
                   class="h-5 w-5 cursor-pointer accent-blue-600"
                   name="selected-claims"

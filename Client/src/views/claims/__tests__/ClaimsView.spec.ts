@@ -131,7 +131,11 @@ describe('ClaimsView', () => {
 
   it('selects one claim, all claims on the page, and clears the selection', async () => {
     getOverview.mockResolvedValue(
-      pageOf([claim(1, ClaimStatus.ToReview), claim(2, ClaimStatus.Processed)]),
+      pageOf([
+        claim(1, ClaimStatus.ReadyToSend),
+        claim(2, ClaimStatus.Processed),
+        claim(3, ClaimStatus.ToReview),
+      ]),
     )
     const wrapper = await mountView()
     const count = () => wrapper.find('[data-testid="selection-count"]').text()
@@ -140,8 +144,11 @@ describe('ClaimsView', () => {
     expect(count()).toContain('declaratie geselecteerd')
 
     await wrapper.find('[data-testid="claims-select-page"]').trigger('change')
-    expect(count()).toContain('2 declaraties geselecteerd')
-    expect(wrapper.find('[data-testid="selection-badge"]').text()).toBe('2')
+    // Processed and to-review claims have no checkbox, so "select all" skips them.
+    expect(wrapper.find('[data-testid="claim-select-2"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="claim-select-3"]').exists()).toBe(false)
+    expect(count()).toContain('1 declaratie geselecteerd')
+    expect(wrapper.find('[data-testid="selection-badge"]').text()).toBe('1')
 
     await wrapper.find('[data-testid="claims-clear-selection"]').trigger('click')
     expect(count()).toBe('Selecteer declaraties met de vakjes in de tabel')
@@ -163,8 +170,8 @@ describe('ClaimsView', () => {
     getOverview.mockResolvedValue(
       pageOf([
         claim(1, ClaimStatus.ReadyToSend),
-        claim(2, ClaimStatus.ToReview, { submitBlock: 'NotReadyToSend' }),
-        claim(3, ClaimStatus.Processed, { submitBlock: 'NotReadyToSend' }),
+        claim(2, ClaimStatus.HandledManually, { submitBlock: 'NotReadyToSend' }),
+        claim(3, ClaimStatus.HandledManually, { submitBlock: 'NotReadyToSend' }),
         claim(4, ClaimStatus.ReadyToSend, {
           submittedAt: '2026-12-08T10:00:00Z',
           submitBlock: 'AlreadySubmitted',
