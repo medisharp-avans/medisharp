@@ -27,12 +27,6 @@ namespace Server.Data.Configurations.Claims
             builder.Property(c => c.LastModifiedAt).HasColumnName("last_modified_at");
             builder.Property(c => c.RowVersion).HasColumnName("row_version").IsRowVersion();
 
-            // A patient has at most one open claim (status ToReview). The status is stored as text, so the filter compares with the text.
-            builder.HasIndex(c => c.PatientId)
-                .IsUnique()
-                .HasFilter("[status] = 'ToReview'")
-                .HasDatabaseName("UX_claims_patient_open");
-
             // Restrict-style deletes everywhere, like the rest of the model: SQL Server refuses multiple cascade paths.
             builder.HasOne(c => c.Patient).WithMany().HasForeignKey(c => c.PatientId).OnDelete(DeleteBehavior.NoAction);
             builder.HasOne(c => c.Batch).WithMany(b => b.Claims).HasForeignKey(c => c.BatchId).OnDelete(DeleteBehavior.NoAction);

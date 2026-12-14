@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Server.Extensions;
 using Server.Models.Claims;
 using Server.Models.DTO.Common;
@@ -108,6 +109,16 @@ namespace Server.Controllers.Claims
             return Ok(await _service.SubmitBatchAsync(request.ClaimIds, userId));
         }
 
+        /// <summary>
+        /// Updates the submitted amount for a specific claim line.
+        /// </summary>
+        /// <param name="claimLineId">The ID of the claim line to update.</param>
+        /// <param name="amount">The new submitted amount in the request body.</param>
+        /// <returns>
+        /// <c>204 No Content</c> when updated; <c>400 Bad Request</c> for invalid input;
+        /// <c>401 Unauthorized</c> when the user ID cannot be resolved; <c>403 Forbidden</c> when the user is not authorized;
+        /// <c>404 Not Found</c> when the claim line does not exist; or <c>409 Conflict</c> when the claim state does not allow the change.
+        /// </returns>
         [HttpPut("lines/{claimLineId:int}/update-amount")]
         public async Task<ActionResult> UpdateSubmittedAmount(int claimLineId, [FromBody] decimal amount)
         {
@@ -163,8 +174,8 @@ namespace Server.Controllers.Claims
 
             try
             {
-                await _service.UpdateClaimStatus(claimId, userId, status);
-                return NoContent();
+                var user = await _service.UpdateClaimStatus(claimId, userId, status);
+                return Ok(user);
             }
             catch (KeyNotFoundException ex)
             {
@@ -185,6 +196,12 @@ namespace Server.Controllers.Claims
             catch (CryptographicException ex)
             {
                 return BadRequest(ex.Message);
+            }
+            catch (DbUpdateException)
+            {
+                return StatusCode(
+                    StatusCodes.Status500InternalServerError,
+                    "De wijziging kon niet worden opgeslagen in de database.");
             }
         }
     }

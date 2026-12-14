@@ -54,12 +54,21 @@ function closeClaimDetails() {
   selectedClaimId.value = null
 }
 
-function updateClaimStatus(claimId: number, status: ClaimStatus) {
+function updateClaimStatus(claimId: number, status: ClaimStatus, reviewedByName = '') {
   if (!result.value) return
 
   result.value = {
     ...result.value,
-    items: result.value.items.map((claim) => (claim.id === claimId ? { ...claim, status } : claim)),
+    items: result.value.items.map((claim) =>
+      claim.id === claimId
+        ? {
+            ...claim,
+            status,
+            reviewedByName,
+            lastModifiedAt: new Date().toISOString(),
+          }
+        : claim,
+    ),
   }
 }
 

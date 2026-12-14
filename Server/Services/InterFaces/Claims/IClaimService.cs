@@ -1,9 +1,10 @@
-﻿using Server.Models.Claims;
-using Server.Models.DTO.Common;
-using Server.Models.DTO.Responses.Claims;
+﻿using Microsoft.EntityFrameworkCore;
 using Server.Exceptions;
-using Server.Models.Enums.Claims;
+using Server.Models.Claims;
+using Server.Models.DTO.Common;
 using Server.Models.DTO.Requests;
+using Server.Models.DTO.Responses.Claims;
+using Server.Models.Enums.Claims;
 
 namespace Server.Services.InterFaces.Claims
 {
@@ -77,8 +78,24 @@ namespace Server.Services.InterFaces.Claims
         /// The claim cannot be updated because its current status does not allow changes,
         /// or the requested status is already its current status.
         /// </exception>
-        Task UpdateClaimStatus(int claimId, int userId, UpdateClaimStatusRequestDTO status);
+        Task<string> UpdateClaimStatus(int claimId, int userId, UpdateClaimStatusRequestDTO status);
 
-        Task UpdateClaimLineAmount(int claimId, int userId, decimal amount);
+        /// <summary>
+        /// Updates the submitted amount of a claim line on behalf of an administration employee.
+        /// </summary>
+        /// <param name="claimLineId">The ID of the claim line to update.</param>
+        /// <param name="userId">The ID of the logged-in user performing the update.</param>
+        /// <param name="amount">The new amount; must be greater than zero.</param>
+        /// <returns>The full name of the administration employee who performed the update.</returns>
+        /// <exception cref="UnauthorizedAccessException">
+        /// The user is not associated with an administration employee.
+        /// </exception>
+        /// <exception cref="ArgumentException">
+        /// <paramref name="amount"/> is less than or equal to zero.
+        /// </exception>
+        /// <exception cref="DbUpdateException">
+        /// Saving the updated amount to the database failed.
+        /// </exception>
+        Task UpdateClaimLineAmount(int claimLineId, int userId, decimal amount);
     }
 }

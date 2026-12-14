@@ -82,18 +82,12 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         db.GeneralPractitioners.Add(gp);
         db.Specialists.AddRange(specialist1, specialist2);
 
-        // ----- Administration employees -----
-        var staff = new AdministrationEmployee
-        {
-            UserId = staffUser.Id,
-        };
-
         var admin = new AdministrationEmployee
         {
-            UserId = adminUser.Id,
+            UserId = administrationUser.Id,
         };
 
-        db.AdministrationEmployee.AddRange(staff, admin);
+        db.AdministrationEmployee.AddRange(admin);
         await db.SaveChangesAsync(cancellationToken);
 
         // ----- Patients (only patient #1 is insured) -----
@@ -154,10 +148,10 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         // ----- Claims for the claims overview (DEC-01): 1x Processed, 1x ReadyToSend, 2x ToReview -----
         var processedClaim = CreateClaim(encryptionService, patient1, ClaimStatus.Processed, createdDaysAgo: 9, lastModifiedDaysAgo: 8,
             [CreateReimbursedClaimLine(pastConsult1, consult, reimbursedAmount: 50.00m, submittedDaysAgo: 8)],
-            submittedDaysAgo: 8, reviewedBy: staff);
+            submittedDaysAgo: 8, reviewedBy: admin);
 
         var readyToSendClaim = CreateClaim(encryptionService, patient1, ClaimStatus.ReadyToSend, createdDaysAgo: 6, lastModifiedDaysAgo: 5,
-            [CreateClaimLine(pastCheck, check)], reviewedBy: staff);
+            [CreateClaimLine(pastCheck, check)], reviewedBy: admin);
 
         // Two treatment codes on one claim (AC-DEC-01_1): 45 + 75 = 120.
         var toReviewClaimTwoLines = CreateClaim(
@@ -192,7 +186,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             await db.SaveChangesAsync(cancellationToken);
 
             db.Claims.Add(CreateClaim(encryptionService, patient1, ClaimStatus.ReadyToSend, createdDaysAgo: daysAgo - 1, lastModifiedDaysAgo: daysAgo - 2,
-                [CreateClaimLine(appointment, treatment)], reviewedBy: staff));
+                [CreateClaimLine(appointment, treatment)], reviewedBy: admin));
         }
         await db.SaveChangesAsync(cancellationToken);
     }

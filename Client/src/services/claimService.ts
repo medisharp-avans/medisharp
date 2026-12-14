@@ -53,8 +53,9 @@ export const claimService = {
     return response.data
   },
 
-  async updateClaimStatus(claimId: number, status: ClaimStatus): Promise<void> {
-    await api.put(`claims/${claimId}/status`, { status })
+  async updateClaimStatus(claimId: number, status: ClaimStatus): Promise<string> {
+    const response = await api.put(`claims/${claimId}/status`, { status })
+    return response.data
   },
 
   async updateAmount(claimLineId: number, amount: number): Promise<void> {

@@ -95,7 +95,9 @@ namespace Server.Repositories.Claims
 
         /// <inheritdoc />
         public Task<AdministrationEmployee?> GetAdministrationEmployeeByUserIdAsync(int userId) =>
-            _context.AdministrationEmployee.SingleOrDefaultAsync(e => e.UserId == userId);
+            _context.AdministrationEmployee
+                .Include(e => e.User)
+                .SingleOrDefaultAsync(e => e.UserId == userId);
 
         /// <inheritdoc />
         public Task<List<ClaimLine>> GetLinesAwaitingInsurerAsync() =>
@@ -294,7 +296,7 @@ namespace Server.Repositories.Claims
         }
 
         /// <inheritdoc />
-        public async Task UpdateStatus(int claimId, int hospitalUserId, ClaimStatus status)
+        public async Task UpdateStatus(int claimId, int administrationUserId, ClaimStatus status)
         {
             var claim = await this.GetByIdAsync(claimId);
 
@@ -312,7 +314,7 @@ namespace Server.Repositories.Claims
 
             if (status == ClaimStatus.ReadyToSend)
             {
-                claim.ReviewedById = hospitalUserId;
+                claim.ReviewedById = administrationUserId;
             }
             else
             {

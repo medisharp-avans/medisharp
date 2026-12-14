@@ -1,5 +1,6 @@
-﻿using Server.Models;
+﻿using Microsoft.EntityFrameworkCore;
 using Server.Exceptions;
+using Server.Models;
 using Server.Models.Claims;
 using Server.Models.DTO;
 using Server.Models.DTO.Common;
@@ -77,6 +78,14 @@ namespace Server.Repositories.InterFaces.Claims
         /// </exception>
         Task UpdateStatus(int claimId, int hospitalUserId, ClaimStatus status);
 
-        Task UpdateAmount(int claimId, int userId, decimal amount);
+        /// <summary>
+        /// Updates the amount of a specific claim line and records the employee who updated it.
+        /// </summary>
+        /// <param name="claimLineId">The ID of the claim line to update.</param>
+        /// <param name="userId">The ID of the administration employee performing the update.</param>
+        /// <param name="amount">The new amount for the claim line.</param>
+        /// <exception cref="KeyNotFoundException">The claim line does not exist.</exception>
+        /// <exception cref="DbUpdateException">Persisting the updated amount to the database failed.</exception>
+        Task UpdateAmount(int claimLineId, int userId, decimal amount);
     }
 }

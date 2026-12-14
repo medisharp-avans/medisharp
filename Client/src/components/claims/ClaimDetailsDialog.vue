@@ -22,7 +22,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   close: []
-  'update:status': [claimId: number, status: ClaimStatus]
+  'update:status': [claimId: number, status: ClaimStatus, reviewedByName?: string]
   'update:amount': [claimId: number, amount: number]
 }>()
 
@@ -75,14 +75,18 @@ async function updateStatus() {
   statusUpdateError.value = ''
 
   try {
-    await claimService.updateClaimStatus(claimId, status)
+    const updatedBy = await claimService.updateClaimStatus(claimId, status)
+
+    const isToReview = status === ClaimStatus.ToReview
 
     claim.value = {
       ...claim.value,
       status,
+      reviewedByName: isToReview ? 'Nog niet gecontroleerd' : updatedBy,
+      lastModifiedAt: new Date().toISOString(),
     }
 
-    emit('update:status', claimId, status)
+    emit('update:status', claimId, status, isToReview ? '' : updatedBy)
   } catch {
     statusUpdateError.value = 'De status kon niet worden bijgewerkt. Probeer het opnieuw.'
   } finally {
@@ -187,7 +191,7 @@ onMounted(async () => {
 
 <template>
   <div
-    class="fixed inset-0 z-100 backdrop-blur-sm"
+    class="fixed inset-0 z-100 overflow-y-auto backdrop-blur-sm"
     @click.self="closeDialog"
     data-testid="claim-details-backdrop"
   >
@@ -196,7 +200,7 @@ onMounted(async () => {
         role="dialog"
         aria-modal="true"
         :aria-labelledby="`claim-dialog-title-${claimId}`"
-        class="relative w-full max-w-4xl rounded-2xl bg-white shadow-xl"
+        class="relative flex max-h-[90vh] w-full max-w-4xl flex-col rounded-2xl bg-white shadow-xl"
         data-testid="claim-details-dialog"
       >
         <header class="flex items-center justify-between border-b border-gray-200 px-6 py-4">

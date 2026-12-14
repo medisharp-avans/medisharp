@@ -1,4 +1,6 @@
-﻿using Server.Models;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.Identity.Client.NativeInterop;
+using Server.Models;
 using Server.Models.Claims;
 using Server.Models.DTO;
 using Server.Models.DTO.Common;
@@ -94,6 +96,7 @@ namespace Server.Services.Claims
         }
 
         /// <inheritdoc />
+        /// <inheritdoc />
         public async Task<ClaimDetailsDTO?> GetDetailsAsync(int claimId)
         {
             var claim = await _repository.GetDetailsAsync(claimId);
@@ -106,13 +109,23 @@ namespace Server.Services.Claims
                 CreatedAt = ConvertDateTimeTo.DutchTime(claim.CreatedAt),
                 LastModifiedAt = ConvertDateTimeTo.DutchTime(claim.LastModifiedAt),
                 SubmittedAt = claim.SubmittedAt.HasValue
-                    ? (claim.SubmittedAt.Value)
+                    ? ConvertDateTimeTo.DutchTime(claim.SubmittedAt.Value)
                     : null,
                 PolicyNumber = string.IsNullOrWhiteSpace(claim.PolicyNumber)
                     ? claim.PolicyNumber
                     : _encryptionService.Decrypt(
                         claim.PolicyNumber,
-                        ClaimPolicyNumberPurpose)
+                        ClaimPolicyNumberPurpose),
+                ClaimLines = claim.ClaimLines
+                    .Select(line => line with
+                    {
+                        AppointmentStartTime = ConvertDateTimeTo.DutchTime(line.AppointmentStartTime),
+                        AppointmentEndTime = ConvertDateTimeTo.DutchTime(line.AppointmentEndTime),
+                        SubmittedAt = line.SubmittedAt.HasValue
+                            ? ConvertDateTimeTo.DutchTime(line.SubmittedAt.Value)
+                            : null
+                    })
+                    .ToList()
             };
         }
 
@@ -129,7 +142,7 @@ namespace Server.Services.Claims
         }
 
         /// <inheritdoc />
-        public async Task UpdateClaimStatus(int claimId, int userId, UpdateClaimStatusRequestDTO status)
+        public async Task<string> UpdateClaimStatus(int claimId, int userId, UpdateClaimStatusRequestDTO status)
         {
             if (!Enum.IsDefined(status.Status))
                 throw new ArgumentException("Ongeldige claimstatus.");
@@ -140,27 +153,31 @@ namespace Server.Services.Claims
                 throw new ArgumentException("Deze claimstatus mag niet handmatig worden ingesteld.");
             }
 
-            var employee = await _repository.GetAdministrationEmployeeByUserIdAsync(userId);
+            var administrationUser = await _repository.GetAdministrationEmployeeByUserIdAsync(userId);
 
-            if (employee is null)
+            if (administrationUser is null)
                 throw new UnauthorizedAccessException("De ingelogde gebruiker is geen ziekenhuismedewerker.");
 
+            await _repository.UpdateStatus(claimId, administrationUser.Id, status.Status);
 
-            await _repository.UpdateStatus(claimId, employee.Id, status.Status);
+            return status.Status == ClaimStatus.ReadyToSend
+                ? administrationUser.User.FullName
+                : "Nog niet gecontroleerd";
+
         }
 
         /// <inheritdoc />
         public async Task UpdateClaimLineAmount(int claimLineId, int userId, decimal amount)
         {
-            var employee = await _repository.GetAdministrationEmployeeByUserIdAsync(userId);
+            var administrationUser = await _repository.GetAdministrationEmployeeByUserIdAsync(userId);
 
-            if (employee is null)
+            if (administrationUser is null)
                 throw new UnauthorizedAccessException("De ingelogde gebruiker is geen ziekenhuismedewerker.");
 
             if (amount <= 0)
                 throw new ArgumentException(message: "Het getal moet groter zijn dan 0");
 
-            await _repository.UpdateAmount(claimLineId, employee.Id, amount);
+            await _repository.UpdateAmount(claimLineId, administrationUser.Id, amount);
         }
 
         /// <summary>
