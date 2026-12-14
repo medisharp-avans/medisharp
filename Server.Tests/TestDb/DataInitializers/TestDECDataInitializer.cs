@@ -6,6 +6,7 @@ using Server.Tests.Utils;
 using Server.Models.Claims;
 using Server.Models.Enums;
 using Server.Models.Enums.Claims;
+using Server.Data;
 
 namespace Server.Tests.TestDb.DataInitializers
 {
@@ -21,6 +22,7 @@ namespace Server.Tests.TestDb.DataInitializers
 
         public static async Task SeedAsync(DbContext context)
         {
+            var db = (AppDbContext)context;
             // Users
             var janUser = CreateUser("jan.jansen", "Jan", "Jansen", UserRole.Patient);
             var emmaUser = CreateUser("emma.devries", "Emma", "de Vries", UserRole.Patient);
@@ -43,9 +45,9 @@ namespace Server.Tests.TestDb.DataInitializers
             await context.SaveChangesAsync();
 
             // Patients
-            var jan = CreatePatient(janUser, gp, "100000001", "PATIENT-JAN");
-            var emma = CreatePatient(emmaUser, gp, "100000002", "PATIENT-EMMA");
-            var piet = CreatePatient(pietUser, gp, "100000003", "PATIENT-PIET");
+            var jan = CreatePatient(db, janUser, gp, "100000001", "PATIENT-JAN");
+            var emma = CreatePatient(db, emmaUser, gp, "100000002", "PATIENT-EMMA");
+            var piet = CreatePatient(db, pietUser, gp, "100000003", "PATIENT-PIET");
 
             context.Set<Patient>().AddRange(jan, emma, piet);
             await context.SaveChangesAsync();
@@ -95,11 +97,11 @@ namespace Server.Tests.TestDb.DataInitializers
 
             // Claims
             context.Set<Claim>().AddRange(
-                Submitted(CreateClaim("POLIS-AAA", jan, ClaimStatus.Processed, lastModifiedDaysAgo: 0, staff, (appointments[0], 75m)), daysAgo: 8),
+                Submitted(CreateClaim(db, "POLIS-AAA", jan, ClaimStatus.Processed, lastModifiedDaysAgo: 0, staff, (appointments[0], 75m)), daysAgo: 8),
                 // Submitted before, then rejected by the insurer and back to review.
-                Submitted(CreateClaim("POLIS-BBB", emma, ClaimStatus.ToReview, lastModifiedDaysAgo: 5, null, (appointments[1], 300m), (appointments[2], 120m)), daysAgo: 3),
-                CreateClaim("POLIS-CCC", piet, ClaimStatus.ReadyToSend, lastModifiedDaysAgo: 1, staff, (appointments[3], 45m)),
-                CreateClaim("POLIS-DDD", jan, ClaimStatus.ToReview, lastModifiedDaysAgo: 1, null, (appointments[4], 35m)));
+                Submitted(CreateClaim(db, "POLIS-BBB", emma, ClaimStatus.ToReview, lastModifiedDaysAgo: 5, null, (appointments[1], 300m), (appointments[2], 120m)), daysAgo: 3),
+                CreateClaim(db, "POLIS-CCC", piet, ClaimStatus.ReadyToSend, lastModifiedDaysAgo: 1, staff, (appointments[3], 45m)),
+                CreateClaim(db, "POLIS-DDD", jan, ClaimStatus.ToReview, lastModifiedDaysAgo: 1, null, (appointments[4], 35m)));
             await context.SaveChangesAsync();
         }
 
@@ -118,7 +120,7 @@ namespace Server.Tests.TestDb.DataInitializers
             return user;
         }
 
-        private static Patient CreatePatient(User user, GeneralPractitioner gp, string bsn, string policyNumber) => new()
+        private static Patient CreatePatient(AppDbContext db, User user, GeneralPractitioner gp, string bsn, string policyNumber) => new()
         {
             UserId = user.Id,
             Bsn = bsn,
@@ -127,26 +129,33 @@ namespace Server.Tests.TestDb.DataInitializers
             City = "Breda",
             GeneralPractitionerId = gp.Id,
             HasInsurance = true,
-            EncryptedPolicyNumber = EncryptionService.Encrypt(policyNumber, "PatientPolicyNumbers")
+            EncryptedPolicyNumber = TestEncryptionService.Encrypt(db, policyNumber,"PatientPolicyNumbers")
         };
 
         private static Claim CreateClaim(
-            string policyNumber,
-            Patient patient,
-            ClaimStatus status,
-            int lastModifiedDaysAgo,
-            AdministrationEmployee? reviewedBy,
-            params (Appointment Appointment, decimal Amount)[] lines) => new()
+        AppDbContext db,
+        string policyNumber,
+        Patient patient,
+        ClaimStatus status,
+        int lastModifiedDaysAgo,
+        AdministrationEmployee? reviewedBy,
+        params (Appointment Appointment, decimal Amount)[] lines) => new()
         {
             PatientId = patient.Id,
-            EncryptedPolicyNumber = EncryptionService.Encrypt(policyNumber, "ClaimPolicyNumbers"),
+            EncryptedPolicyNumber = TestEncryptionService.Encrypt(
+            db,
+            policyNumber,
+            "ClaimPolicyNumbers"),
             Status = status,
             ReviewedById = reviewedBy?.Id,
             CreatedAt = Now.AddDays(-10),
             LastModifiedAt = Now.AddDays(-lastModifiedDaysAgo),
-            ClaimLines = [.. lines.Select(l => new ClaimLine { AppointmentId = l.Appointment.Id, SubmittedAmount = l.Amount })]
+            ClaimLines = [.. lines.Select(l => new ClaimLine
+        {
+            AppointmentId = l.Appointment.Id,
+            SubmittedAmount = l.Amount
+        })]
         };
-
         private static Claim Submitted(Claim claim, int daysAgo)
         {
             claim.SubmittedAt = Now.AddDays(-daysAgo);

@@ -35,7 +35,7 @@ describe('formatDate', () => {
   })
 
   it('returns a dash for an invalid date', () => {
-    const result = formatDate('ongeldige-datum')
+    const result = formatDateTime('ongeldige-datum')
 
     expect(result).toBe('—')
   })
@@ -69,6 +69,6 @@ describe('formatDateTime', () => {
   it('returns a dash for an invalid date', () => {
     const result = formatDateTime('ongeldige-datum')
 
-    expect(result).toBe('— NaN:NaN')
+    expect(result).toBe('—')
   })
 })

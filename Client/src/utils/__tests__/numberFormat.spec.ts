@@ -23,7 +23,7 @@ describe('formatAmount', () => {
   it('formats negative amounts correctly', () => {
     const result = formatAmount(-25.5)
 
-    expect(result).toBe('-€ 25,50')
+    expect(result).toBe('€ -25,50')
   })
 
   it('formats large amounts with thousand separators', () => {

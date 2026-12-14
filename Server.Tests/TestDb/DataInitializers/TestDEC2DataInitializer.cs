@@ -41,14 +41,28 @@ namespace Server.Tests.TestDb
                 PreferredSpecialistId = specialist.Id,
                 Reason = "Controle voor DEC-05-test",
                 Questionnaire = "Testvragenlijst",
-                TreatmentCode = treatmentCode.Code
+                Urgency = ReferralUrgency.Regulier,
+                TreatmentCode = treatmentCode.Code,
+                Status = "Ingepland",
+                CreatedAt = DateTime.UtcNow
             };
             context.Set<Referral>().Add(referral);
             await context.SaveChangesAsync();
 
-            // Same convention as the other end-to-end seeds: the local Dutch time, stored as is.
+            // Create the appointment at 12:00 Dutch local time and convert it to UTC for storage.
             var dutchTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam");
-            var startTime = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, dutchTimeZone).Date.AddHours(12);
+
+            var dutchDate = TimeZoneInfo.ConvertTimeFromUtc(
+                DateTime.UtcNow,
+                dutchTimeZone).Date;
+
+            var localStartTime = DateTime.SpecifyKind(
+                dutchDate.AddHours(12),
+                DateTimeKind.Unspecified);
+
+            var startTime = TimeZoneInfo.ConvertTimeToUtc(
+                localStartTime,
+                dutchTimeZone);
 
             context.Set<Appointment>().Add(new Appointment
             {
@@ -59,6 +73,7 @@ namespace Server.Tests.TestDb
                 EndTime = startTime.AddHours(1),
                 Status = AppointmentStatus.Ingepland
             });
+
             await context.SaveChangesAsync();
         }
     }

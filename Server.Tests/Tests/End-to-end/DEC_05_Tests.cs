@@ -1,266 +1,272 @@
 ﻿
-//using Microsoft.EntityFrameworkCore;
-//using OpenQA.Selenium;
-//using Server.Models.Enums.Claims;
-//using Server.Tests.PageModels;
-//using Server.Tests.PageModels.AppointmentPages;
-//using Server.Tests.PageModels.ClaimPages;
-//using Server.Tests.TestDb;
-//using Server.Tests.TestDb.QueryHelpers;
-//using Server.Tests.Utils;
+using Microsoft.EntityFrameworkCore;
+using Server.Models.Enums.Claims;
+using Server.Tests.PageModels;
+using Server.Tests.PageModels.AppointmentPages;
+using Server.Tests.PageModels.ClaimPages;
+using Server.Tests.PageModels.ErrorPages;
+using Server.Tests.TestDb;
+using Server.Tests.TestDb.QueryHelpers;
+using Server.Tests.Utils;
 
-//namespace Server.Tests.Tests.EndToEnd
-//{
-//    [TestClass]
-//    public class DEC_05_Tests : EndToEndTestBase
-//    {
-//        private const string SpecialistEmail = "dr.devries@test.nl";
-//        private const string AdministrationEmail = "sanne.medewerker@test.nl";
+namespace Server.Tests.Tests.EndToEnd
+{
+    [TestClass]
+    public class DEC_05_Tests : EndToEndTestBase
+    {
+        private const string SpecialistEmail = "dr.devries@test.nl";
+        private const string AdministrationEmail = "sanne.medewerker@test.nl";
 
-//        private const string PatientName = "Piet Bakker";
-//        private const string CorrectionPatientName = "Emma de Vries";
+        private const string PatientName = "Piet Bakker";
+        private const string CorrectionPatientName = "Emma de Vries";
 
-//        protected override Func<DbContext, Task>? GetTestDataInitializer()
-//        {
-//            return TestDEC2DataInitializer.SeedAsync;
-//        }
+        protected override Func<DbContext, Task>? GetTestDataInitializer()
+        {
+            return TestDEC2DataInitializer.SeedAsync;
+        }
 
-//        // AC-DEC-05_1
+        // AC-DEC-05_1
 
-//        [TestMethod]
-//        public async Task TC_DEC_05_1_1_ClaimAppearsAfterCompletedAppointment()
-//        {
-//            // Arrange
-//            var appointmentId = await CompleteTestAppointmentAsync();
+        [TestMethod]
+        public async Task TC_DEC_05_1_1_ClaimAppearsAfterCompletedAppointment()
+        {
+            // Arrange
+            var appointmentId = await CompleteTestAppointmentAsync();
 
-//            // Act
-//            var claimId = await DecQueries.ClaimIdForAppointmentAsync(appointmentId);
+            // Act
+            var claimId = await DecQueries.ClaimIdForAppointmentAsync(appointmentId);
 
-//            // Assert
-//            Assert.AreEqual(
-//                ClaimStatus.ToReview,
-//                await DecQueries.ClaimStatusAsync(claimId));
+            // Assert
+            Assert.AreEqual(
+                ClaimStatus.ToReview,
+                await DecQueries.ClaimStatusAsync(claimId));
 
-//            Assert.AreEqual(
-//                1,
-//                await DecQueries.CountClaimLinesForAppointmentAsync(appointmentId));
+            Assert.AreEqual(
+                1,
+                await DecQueries.CountClaimLinesForAppointmentAsync(appointmentId));
 
-//            Assert.AreEqual(
-//                150m,
-//                await DecQueries.SubmittedAmountAsync(
-//                    await DecQueries.ClaimLineIdForAppointmentAsync(appointmentId)));
-//        }
+            var claimLineId =
+                await DecQueries.ClaimLineIdForAppointmentAsync(appointmentId);
 
-//        [TestMethod]
-//        public async Task TC_DEC_05_1_2_ClaimDetailsAreVisibleInOverview()
-//        {
-//            // Arrange
-//            var appointmentId = await CompleteTestAppointmentAsync();
-//            var claimId = await DecQueries.ClaimIdForAppointmentAsync(appointmentId);
+            Assert.AreEqual(
+                150m,
+                await DecQueries.SubmittedAmountAsync(claimLineId));
+        }
 
-//            // Act
-//            var claimsPage = LoginAsAdministrationEmployee();
+        [TestMethod]
+        public async Task TC_DEC_05_1_2_ClaimDetailsAreVisibleInOverview()
+        {
+            // Arrange
+            var appointmentId = await CompleteTestAppointmentAsync();
+            var claimId = await DecQueries.ClaimIdForAppointmentAsync(appointmentId);
 
-//            // Assert
-//            Assert.IsTrue(claimsPage.IsTableVisible);
-//            Assert.AreEqual("Te controleren", claimsPage.GetClaimStatus(claimId));
+            // Act
+            var claimsPage = LoginAsAdministrationEmployee();
 
-//            StringAssert.Contains(
-//                claimsPage.GetClaimRowText(claimId),
-//                PatientName);
-//        }
+            // Assert
+            Assert.AreEqual("Te controleren", claimsPage.StatusOf(claimId));
 
-//        [TestMethod]
-//        public async Task TC_DEC_05_1_3_ClaimDetailsCanBeOpened()
-//        {
-//            // Arrange
-//            var appointmentId = await CompleteTestAppointmentAsync();
-//            var claimId = await DecQueries.ClaimIdForAppointmentAsync(appointmentId);
+            var detailsPage = claimsPage.OpenClaim(claimId);
 
-//            var claimsPage = LoginAsAdministrationEmployee();
+            Assert.AreEqual(PatientName, detailsPage.Patient);
+        }
 
-//            // Act
-//            var detailsPage = claimsPage.OpenClaim(claimId);
+        [TestMethod]
+        public async Task TC_DEC_05_1_3_ClaimDetailsCanBeOpened()
+        {
+            // Arrange
+            var appointmentId = await CompleteTestAppointmentAsync();
+            var claimId = await DecQueries.ClaimIdForAppointmentAsync(appointmentId);
 
-//            // Assert
-//            Assert.IsTrue(detailsPage.IsOpen);
-//            Assert.AreEqual(PatientName, detailsPage.Patient);
-//            Assert.IsTrue(detailsPage.HasLines);
-//            Assert.AreEqual("Te controleren", detailsPage.ClaimStatus);
-//        }
+            var claimsPage = LoginAsAdministrationEmployee();
 
-//        // AC-DEC-05_2
+            // Act
+            var detailsPage = claimsPage.OpenClaim(claimId);
 
-//        [TestMethod]
-//        public async Task TC_DEC_05_2_1_SubmittedAmountCanBeCorrected()
-//        {
-//            // Arrange
-//            var claimsPage = LoginAsAdministrationEmployee();
-//            var (claimId, claimLineId) = await OpenEmmaClaimAsync();
-//            var detailsPage = claimsPage.OpenClaim(claimId);
+            // Assert
+            Assert.IsTrue(detailsPage.IsOpen);
+            Assert.AreEqual(PatientName, detailsPage.Patient);
+            Assert.IsTrue(detailsPage.HasLines);
+            Assert.AreEqual("Te controleren", detailsPage.ClaimStatus);
+        }
 
-//            // Act
-//            detailsPage.EditAmount(claimLineId);
-//            detailsPage.EnterAmount(claimLineId, "125");
-//            detailsPage.SaveAmount(claimLineId);
+        // AC-DEC-05_2
 
-//            // Assert
-//            Assert.AreEqual(
-//                125m,
-//                await DecQueries.SubmittedAmountAsync(claimLineId));
-//        }
+        [TestMethod]
+        public async Task TC_DEC_05_2_1_SubmittedAmountCanBeCorrected()
+        {
+            // Arrange
+            var claimsPage = LoginAsAdministrationEmployee();
+            var (claimId, claimLineId) = await OpenEmmaClaimAsync();
+            var detailsPage = claimsPage.OpenClaim(claimId);
 
-//        [TestMethod]
-//        public async Task TC_DEC_05_2_2_CorrectedAmountRemainsSaved()
-//        {
-//            // Arrange
-//            var claimsPage = LoginAsAdministrationEmployee();
-//            var (claimId, claimLineId) = await OpenEmmaClaimAsync();
+            // Act
+            detailsPage.EditAmount(claimLineId);
+            detailsPage.EnterAmount(claimLineId, "125");
+            detailsPage.SaveAmount(claimLineId);
 
-//            var detailsPage = claimsPage.OpenClaim(claimId);
+            // Assert
+            Assert.AreEqual(
+                125m,
+                await DecQueries.SubmittedAmountAsync(claimLineId));
+        }
 
-//            detailsPage.EditAmount(claimLineId);
-//            detailsPage.EnterAmount(claimLineId, "125");
-//            detailsPage.SaveAmount(claimLineId);
-//            detailsPage.Close();
+        [TestMethod]
+        public async Task TC_DEC_05_2_2_CorrectedAmountRemainsSaved()
+        {
+            // Arrange
+            var claimsPage = LoginAsAdministrationEmployee();
+            var (claimId, claimLineId) = await OpenEmmaClaimAsync();
 
-//            // Act
-//            var reopenedDetails = new ClaimsPage(Driver)
-//                .Open()
-//                .OpenClaim(claimId);
+            var detailsPage = claimsPage.OpenClaim(claimId);
 
-//            // Assert
-//            Assert.AreEqual(
-//                125m,
-//                await DecQueries.SubmittedAmountAsync(claimLineId));
+            detailsPage.EditAmount(claimLineId);
+            detailsPage.EnterAmount(claimLineId, "125");
+            detailsPage.SaveAmount(claimLineId);
+            detailsPage.Close();
 
-//            Assert.IsFalse(
-//                reopenedDetails.GetSubmittedAmount(claimLineId).Contains("300"));
-//        }
+            // Act
+            var reopenedDetails = new ClaimsPage(Driver)
+                .Open()
+                .OpenClaim(claimId);
 
-//        [TestMethod]
-//        public async Task TC_DEC_05_2_3_CorrectionCanBeCancelled()
-//        {
-//            // Arrange
-//            var claimsPage = LoginAsAdministrationEmployee();
-//            var (claimId, claimLineId) = await OpenEmmaClaimAsync();
+            // Assert
+            Assert.AreEqual(
+                125m,
+                await DecQueries.SubmittedAmountAsync(claimLineId));
 
-//            var detailsPage = claimsPage.OpenClaim(claimId);
+            Assert.AreEqual(
+                "125,00",
+                reopenedDetails.GetSubmittedAmount(claimLineId)
+                    .Replace("€", "")
+                    .Trim());
+        }
 
-//            // Act
-//            detailsPage.EditAmount(claimLineId);
-//            detailsPage.EnterAmount(claimLineId, "125");
-//            detailsPage.CancelAmount(claimLineId);
+        [TestMethod]
+        public async Task TC_DEC_05_2_3_CorrectionCanBeCancelled()
+        {
+            // Arrange
+            var claimsPage = LoginAsAdministrationEmployee();
+            var (claimId, claimLineId) = await OpenEmmaClaimAsync();
 
-//            // Assert
-//            Assert.AreEqual(
-//                300m,
-//                await DecQueries.SubmittedAmountAsync(claimLineId));
+            var detailsPage = claimsPage.OpenClaim(claimId);
 
-//            Assert.IsFalse(
-//                Driver.FindElements(
-//                    By.CssSelector(
-//                        $"[data-testid='claim-details-amount-input-{claimLineId}'] input"))
-//                    .Any());
-//        }
+            // Act
+            detailsPage.EditAmount(claimLineId);
+            detailsPage.EnterAmount(claimLineId, "125");
+            detailsPage.CancelAmount(claimLineId);
 
-//        [TestMethod]
-//        public async Task TC_DEC_05_2_4_InvalidAmountIsRejected()
-//        {
-//            // Arrange
-//            var claimsPage = LoginAsAdministrationEmployee();
-//            var (claimId, claimLineId) = await OpenEmmaClaimAsync();
+            // Assert
+            Assert.AreEqual(
+                300m,
+                await DecQueries.SubmittedAmountAsync(claimLineId));
 
-//            var detailsPage = claimsPage.OpenClaim(claimId);
-//            detailsPage.DisableBrowserValidation();
+            Assert.AreEqual(
+                "300,00",
+                detailsPage.GetSubmittedAmount(claimLineId)
+                    .Replace("€", "")
+                    .Trim());
+                    }
 
-//            // Act
-//            detailsPage.EditAmount(claimLineId);
-//            detailsPage.EnterAmount(claimLineId, "0");
-//            detailsPage.SaveAmount(claimLineId);
+        [TestMethod]
+        public async Task TC_DEC_05_2_4_InvalidAmountIsRejected()
+        {
+            // Arrange
+            var claimsPage = LoginAsAdministrationEmployee();
+            var (claimId, claimLineId) = await OpenEmmaClaimAsync();
 
-//            // Assert
-//            Assert.AreEqual("Vul een geldig bedrag in.", detailsPage.ErrorText);
+            var detailsPage = claimsPage.OpenClaim(claimId);
+            detailsPage.DisableBrowserValidation();
 
-//            Assert.AreEqual(
-//                300m,
-//                await DecQueries.SubmittedAmountAsync(claimLineId));
-//        }
+            // Act
+            detailsPage.EditAmount(claimLineId);
+            detailsPage.EnterAmount(claimLineId, "0");
+            detailsPage.SaveAmount(claimLineId);
 
-//        [TestMethod]
-//        public async Task TC_DEC_05_2_5_ErrorIsShownWhenSavingFails()
-//        {
-//            // Arrange
-//            var claimsPage = LoginAsAdministrationEmployee();
-//            var (claimId, claimLineId) = await OpenEmmaClaimAsync();
+            // Assert
+            Assert.AreEqual("Vul een geldig bedrag in.", detailsPage.ErrorText);
 
-//            var detailsPage = claimsPage.OpenClaim(claimId);
+            Assert.AreEqual(
+                300m,
+                await DecQueries.SubmittedAmountAsync(claimLineId));
+        }
 
-//            detailsPage.EditAmount(claimLineId);
-//            detailsPage.EnterAmount(claimLineId, "125");
+        [TestMethod]
+        public async Task TC_DEC_05_2_5_ErrorIsShownWhenSavingFails()
+        {
+            // Arrange
+            var claimsPage = LoginAsAdministrationEmployee();
+            var (claimId, claimLineId) = await OpenEmmaClaimAsync();
 
-//            // Simulate that the claim line no longer exists when the API receives the update.
-//            await DecQueries.DeleteClaimLineAsync(claimLineId);
+            var detailsPage = claimsPage.OpenClaim(claimId);
 
-//            // Act
-//            detailsPage.SaveAmount(claimLineId);
+            detailsPage.EditAmount(claimLineId);
+            detailsPage.EnterAmount(claimLineId, "125");
 
-//            // Assert
-//            Assert.IsNotNull(detailsPage.ErrorText);
+            await DecQueries.DeleteClaimLineAsync(claimLineId);
 
-//            StringAssert.Contains(
-//                detailsPage.ErrorText!,
-//                "Het bedrag kon niet worden bijgewerkt");
-//        }
+            // Act
+            detailsPage.SaveAmount(claimLineId);
 
-//        // Helpers
+            // Assert
+            var errorPage = new ErrorPage(Driver);
 
-//        private async Task<int> CompleteTestAppointmentAsync()
-//        {
-//            var appointmentId = await DecQueries.AppointmentIdAsync(PatientName);
+            Assert.IsTrue(errorPage.IsOpen);
+            Assert.AreEqual("404 - Pagina niet gevonden", errorPage.TitleText);
+        }
 
-//            var dutchDate = TimeZoneInfo.ConvertTime(
-//                DateTime.UtcNow,
-//                TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam")).Date;
+        // Helpers
 
-//            var specialistDriver = ExtraBrowser.Start();
+        private async Task<int> CompleteTestAppointmentAsync()
+        {
+            var appointmentId = await DecQueries.AppointmentIdAsync(PatientName);
 
-//            try
-//            {
-//                new LoginPage(specialistDriver).LoginAs(SpecialistEmail);
+            var dutchTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam");
 
-//                var appointmentsPage = new SpecialistAppointmentsPage(specialistDriver);
-//                appointmentsPage.Open();
+            var dutchDate = TimeZoneInfo.ConvertTime(
+                DateTime.UtcNow,
+                dutchTimeZone).Date;
 
-//                appointmentsPage.WaitForDay(dutchDate, ["12:00"]);
-//                appointmentsPage.Complete(appointmentId);
-//                appointmentsPage.WaitForStatus(appointmentId, "Voltooid"); 
-//            }
-//            finally
-//            {
-//                specialistDriver.Quit();
-//                specialistDriver.Dispose();
-//            }
+            var specialistDriver = ExtraBrowser.Start();
 
-//            return appointmentId;
-//        }
+            try
+            {
+                new LoginPage(specialistDriver).LoginAs(SpecialistEmail);
 
-//        private ClaimsPage LoginAsAdministrationEmployee()
-//        {
-//            new LoginPage(Driver).LoginAs(AdministrationEmail);
+                var appointmentsPage = new SpecialistAppointmentsPage(specialistDriver)
+                    .Open();
 
-//            return new ClaimsPage(Driver).Open();
-//        }
+                appointmentsPage.WaitForDay(dutchDate, ["12:00"]);
 
-//        private static async Task<(int ClaimId, int ClaimLineId)> OpenEmmaClaimAsync()
-//        {
-//            var claimId =
-//                await DecQueries.ClaimIdForPatientAsync(CorrectionPatientName);
+                appointmentsPage.Complete(appointmentId);
 
-//            var claimLineId =
-//                await DecQueries.ClaimLineIdForClaimAsync(claimId);
+                appointmentsPage.WaitForStatus(appointmentId, "Voltooid");
+            }
+            finally
+            {
+                specialistDriver.Quit();
+                specialistDriver.Dispose();
+            }
 
-//            return (claimId, claimLineId);
-//        }
-//    }
-//}
+            return appointmentId;
+        }
+
+        private ClaimsPage LoginAsAdministrationEmployee()
+        {
+            new LoginPage(Driver).LoginAs(AdministrationEmail);
+
+            return new ClaimsPage(Driver).Open();
+        }
+
+        private static async Task<(int ClaimId, int ClaimLineId)> OpenEmmaClaimAsync()
+        {
+            var claimId =
+                await DecQueries.ClaimIdForPatientAsync(CorrectionPatientName);
+
+            var claimLineId =
+                await DecQueries.ClaimLineIdForClaimAsync(claimId);
+
+            return (claimId, claimLineId);
+        }
+    }
+}

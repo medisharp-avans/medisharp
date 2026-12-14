@@ -1,5 +1,8 @@
 ﻿
 using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using Server.Models;
+using Server.Models.Claims;
 using Server.Models.Enums.Claims;
 
 namespace Server.Tests.TestDb.QueryHelpers
@@ -30,96 +33,97 @@ namespace Server.Tests.TestDb.QueryHelpers
         /// <summary>Gets the claim ID linked to an appointment.</summary>
         public static async Task<int> ClaimIdForAppointmentAsync(int appointmentId)
         {
-            var result = await TestDatabase.QueryAsync(@"
-                SELECT c.Id
-                FROM Claims c
-                JOIN ClaimLines cl ON cl.ClaimId = c.Id
-                WHERE cl.AppointmentId = @appointmentId;",
-                new SqlParameter("@appointmentId", appointmentId));
+            await using var context = TestDatabase.CreateDbContext();
 
-            return Convert.ToInt32(result.Rows[0]["Id"]);
+            return await context.Set<ClaimLine>()
+                .Where(cl => cl.AppointmentId == appointmentId)
+                .Select(cl => cl.ClaimId)
+                .SingleAsync();
         }
 
         /// <summary>Gets the claim line ID linked to an appointment.</summary>
         public static async Task<int> ClaimLineIdForAppointmentAsync(int appointmentId)
         {
-            var result = await TestDatabase.QueryAsync(@"
-                SELECT Id
-                FROM ClaimLines
-                WHERE AppointmentId = @appointmentId;",
-                new SqlParameter("@appointmentId", appointmentId));
+            await using var context = TestDatabase.CreateDbContext();
 
-            return Convert.ToInt32(result.Rows[0]["Id"]);
+            return await context.Set<ClaimLine>()
+                .Where(cl => cl.AppointmentId == appointmentId)
+                .Select(cl => cl.Id)
+                .SingleAsync();
         }
 
         /// <summary>Gets the current status of a claim.</summary>
         public static async Task<ClaimStatus> ClaimStatusAsync(int claimId)
         {
-            var result = await TestDatabase.QueryAsync(
-                "SELECT Status FROM Claims WHERE Id = @id;",
-                new SqlParameter("@id", claimId));
+            await using var context = TestDatabase.CreateDbContext();
 
-            return Enum.Parse<ClaimStatus>(result.Rows[0]["Status"].ToString()!);
+            return await context.Set<Claim>()
+                .Where(c => c.Id == claimId)
+                .Select(c => c.Status)
+                .SingleAsync();
         }
 
         /// <summary>Gets the submitted amount of a claim line.</summary>
         public static async Task<decimal> SubmittedAmountAsync(int claimLineId)
         {
-            var result = await TestDatabase.QueryAsync(
-                "SELECT SubmittedAmount FROM ClaimLines WHERE Id = @id;",
-                new SqlParameter("@id", claimLineId));
+            await using var context = TestDatabase.CreateDbContext();
 
-            return Convert.ToDecimal(result.Rows[0]["SubmittedAmount"]);
+            return await context.Set<ClaimLine>()
+                .Where(cl => cl.Id == claimLineId)
+                .Select(cl => cl.SubmittedAmount)
+                .SingleAsync();
         }
 
         /// <summary>Counts the claim lines linked to an appointment.</summary>
         public static async Task<int> CountClaimLinesForAppointmentAsync(int appointmentId)
         {
-            var result = await TestDatabase.QueryAsync(
-                "SELECT COUNT(*) AS Total FROM ClaimLines WHERE AppointmentId = @id;",
-                new SqlParameter("@id", appointmentId));
+            await using var context = TestDatabase.CreateDbContext();
 
-            return Convert.ToInt32(result.Rows[0]["Total"]);
+            return await context.Set<ClaimLine>()
+                .CountAsync(cl => cl.AppointmentId == appointmentId);
         }
-
 
         /// <summary>Gets the claim ID belonging to a patient.</summary>
         public static async Task<int> ClaimIdForPatientAsync(string patient)
         {
-            var result = await TestDatabase.QueryAsync(@"
-                SELECT TOP (1) c.Id
-                FROM Claims c
-                JOIN Patients p ON p.Id = c.PatientId
-                JOIN Users u ON u.Id = p.UserId
-                WHERE CONCAT(u.FirstName, ' ', u.LastName) = @patient
-                  AND c.Status = @status
-                ORDER BY c.Id;",
-                new SqlParameter("@patient", patient),
-                new SqlParameter("@status", ClaimStatus.ToReview.ToString()));
+            await using var context = TestDatabase.CreateDbContext();
 
-            return Convert.ToInt32(result.Rows[0]["Id"]);
+            var query =
+                from claim in context.Set<Claim>()
+                join p in context.Set<Patient>()
+                    on claim.PatientId equals p.Id
+                join u in context.Set<User>()
+                    on p.UserId equals u.Id
+                where u.FirstName + " " + u.LastName == patient
+                    && claim.Status == ClaimStatus.ToReview
+                orderby claim.Id
+                select claim.Id;
+
+            return await query.FirstAsync();
         }
 
         /// <summary>Gets the first claim line ID belonging to a claim.</summary>
         public static async Task<int> ClaimLineIdForClaimAsync(int claimId)
         {
-            var result = await TestDatabase.QueryAsync(@"
-                SELECT TOP (1) Id
-                FROM ClaimLines
-                WHERE ClaimId = @claimId
-                ORDER BY Id;",
-                new SqlParameter("@claimId", claimId));
+            await using var context = TestDatabase.CreateDbContext();
 
-            return Convert.ToInt32(result.Rows[0]["Id"]);
+            return await context.Set<ClaimLine>()
+                .Where(cl => cl.ClaimId == claimId)
+                .OrderBy(cl => cl.Id)
+                .Select(cl => cl.Id)
+                .FirstAsync();
         }
 
         /// <summary>Deletes a claim line to simulate an update request for a missing record.</summary>
         public static async Task DeleteClaimLineAsync(int claimLineId)
         {
-            await TestDatabase.ExecuteAsync(
-                "DELETE FROM ClaimLines WHERE Id = @id;",
-                new SqlParameter("@id", claimLineId));
-        }
+            await using var context = TestDatabase.CreateDbContext();
 
+            var claimLine = await context.Set<ClaimLine>()
+                .SingleAsync(cl => cl.Id == claimLineId);
+
+            context.Remove(claimLine);
+            await context.SaveChangesAsync();
+        }
     }
 }

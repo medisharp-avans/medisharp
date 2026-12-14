@@ -73,9 +73,12 @@ namespace Server.Tests.PageModels.ClaimPages
                 "bedrag opslaan");
 
             var editButton = TestId($"claim-details-amount-edit-{claimLineId}");
+            var errorPageTitle = TestId("error-page-title");
 
             new WebDriverWait(Driver, TestSettings.Timeout).Until(_ =>
-                Exists(editButton) || ErrorText != null);
+                Driver.FindElements(editButton).Any(element => element.Displayed)
+                || Driver.FindElements(ErrorMessage).Any(element => element.Displayed)
+                || Driver.FindElements(errorPageTitle).Any(element => element.Displayed));
         }
 
         /// <summary>Cancels editing the submitted amount.</summary>
@@ -97,12 +100,10 @@ namespace Server.Tests.PageModels.ClaimPages
         /// <summary>Closes the claim details dialog.</summary>
         public void Close()
         {
-            var dialog = Driver.WaitForElement(Dialog);
-
             Click(CloseButton, "declaratiedetails sluiten");
 
             new WebDriverWait(Driver, TestSettings.Timeout)
-                .Until(_ => !dialog.Displayed);
+                .Until(_ => !Driver.FindElements(Dialog).Any(element => element.Displayed));
         }
     }
 }
