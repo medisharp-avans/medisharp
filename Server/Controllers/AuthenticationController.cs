@@ -15,13 +15,11 @@ namespace Server.Controllers
     [Route("api/")]
     public class AuthenticationController(IAuthService authService) : BaseApiController
     {
-        private ObjectResult AccountLocked() => StatusCode(StatusCodes.Status423Locked, ErrorResponseDTO.AccountLocked);
-
         /// <summary>Step 1: checks email address and password and emails a verification code (PRI-04).</summary>
         /// <response code="200">Credentials correct; a code was sent. Continue with <c>POST /api/login/verify</c>.</response>
         /// <response code="400">The request is invalid (missing fields).</response>
         /// <response code="401">Wrong credentials, or the account is inactive.</response>
-        /// <response code="423">The account is blocked after 5 wrong passwords in a row (BEH-03); set a new password via <c>POST /api/password/forgot</c>.</response>
+        /// <response code="423">The account is blocked after too many wrong passwords in a row (BEH-03); set a new password via <c>POST /api/password/forgot</c>.</response>
         /// <response code="429">Too many attempts from this IP address; try again later (see Retry-After).</response>
         /// <response code="503">The verification code could not be emailed (check the SMTP settings in the server log).</response>
         [HttpPost("login")]
@@ -31,11 +29,11 @@ namespace Server.Controllers
         [ProducesResponseType<LoginChallengeDTO>(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        [ProducesResponseType<ErrorResponseDTO>(StatusCodes.Status423Locked)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status423Locked)]
         [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
         public async Task<IActionResult> Login(LoginRequestDTO request)
         {
-            // EmailDeliveryException becomes a 503 in ApiExceptionHandler, which also logs it.
+            // AccountLockedException (423) and EmailDeliveryException (503) are turned into answers by ApiExceptionHandler.
             var result = await authService.LoginAsync(request);
 
             if (result is null)
@@ -57,18 +55,10 @@ namespace Server.Controllers
         [ProducesResponseType<LoginResponseDTO>(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        [ProducesResponseType<ErrorResponseDTO>(StatusCodes.Status423Locked)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status423Locked)]
         public async Task<IActionResult> VerifyLogin(VerifyLoginRequestDTO request)
         {
-            LoginResponseDTO? result;
-            try
-            {
-                result = await authService.VerifyLoginAsync(request);
-            }
-            catch (AccountLockedException)
-            {
-                return AccountLocked();
-            }
+            var result = await authService.VerifyLoginAsync(request);
 
             if (result is null)
                 return Unauthorized(new { message = "Ongeldige of verlopen verificatiecode." });
@@ -86,18 +76,10 @@ namespace Server.Controllers
         [ProducesResponseType<LoginResponseDTO>(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        [ProducesResponseType<ErrorResponseDTO>(StatusCodes.Status423Locked)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status423Locked)]
         public async Task<IActionResult> Refresh(RefreshTokenRequestDTO request)
         {
-            LoginResponseDTO? result;
-            try
-            {
-                result = await authService.RefreshAsync(request);
-            }
-            catch (AccountLockedException)
-            {
-                return AccountLocked();
-            }
+            var result = await authService.RefreshAsync(request);
 
             if (result is null)
                 return Unauthorized(new { message = "Sessie is verlopen. Log opnieuw in." });
@@ -132,17 +114,8 @@ namespace Server.Controllers
         [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
         public async Task<IActionResult> ForgotPassword(ForgotPasswordRequestDTO request)
         {
-            try
-            {
-                await authService.RequestPasswordResetAsync(request);
-            }
-            catch (EmailDeliveryException ex)
-            {
-                logger.LogError(ex, "Sending the password reset email failed. Check the SMTP settings.");
-                return StatusCode(StatusCodes.Status503ServiceUnavailable,
-                    new { message = "De e-mail kon niet worden verstuurd. Probeer het later opnieuw." });
-            }
-
+            // EmailDeliveryException becomes a 503 in ApiExceptionHandler, which also logs it.
+            await authService.RequestPasswordResetAsync(request);
             return Accepted();
         }
 

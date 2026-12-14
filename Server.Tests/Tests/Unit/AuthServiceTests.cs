@@ -110,9 +110,9 @@ namespace Server.Tests.Tests.Unit
                 .Callback<string, string, string>((to, _, body) => { _sentTo = to; _sentBody = body; })
                 .Returns(Task.CompletedTask);
             _clock = new FixedTimeProvider(Now);
-            _sut = new AuthService(_usersMock.Object, _refreshTokens, _hasherMock.Object, Options.Create(_jwt), _clock,
+            _sut = new AuthService(_usersMock.Object, _refreshTokens, _hasherMock.Object, Microsoft.Extensions.Options.Options.Create(_jwt), _clock,
                 _emailMock.Object, new MemoryCache(new MemoryCacheOptions()),
-                Options.Create(new PasswordResetOptions { ClientUrl = "https://medisharp.test/", TokenMinutes = 30 }));
+                Microsoft.Extensions.Options.Options.Create(new PasswordResetOptions { ClientUrl = "https://medisharp.test/", TokenMinutes = 30 }));
 
             _user = new User
             {
