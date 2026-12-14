@@ -7,6 +7,7 @@ using Microsoft.OpenApi;
 using Server.Options;
 using Server.Data;
 using Server.Exceptions;
+using Server.Data.Interceptors;
 using Server.Repositories;
 using Server.Services;
 using System.Reflection;
@@ -36,8 +37,10 @@ namespace Server
                     "Connection string 'DefaultConnection' is missing. Set it locally with: " +
                     "dotnet user-secrets set \"ConnectionStrings:DefaultConnection\" \"Server=localhost,1433;...\"");
 
-            builder.Services.AddDbContext<AppDbContext>(options =>
-                options.UseSqlServer(connectionString));
+            // The interceptor logs every add, change and delete by a logged in user in the audit trail (PRI-02).
+            builder.Services.AddDbContext<AppDbContext>((serviceProvider, options) =>
+                options.UseSqlServer(connectionString)
+                    .AddInterceptors(serviceProvider.GetRequiredService<AuditSaveChangesInterceptor>()));
             var applyMigrations = builder.Configuration.GetValue("Database:ApplyMigrationsOnStartup", true);
             builder.Services.AddRegisteredRepositories();
             builder.Services.AddRegisteredServices();

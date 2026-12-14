@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Server.Options;
 using Server.Data;
+using Server.Data.Interceptors;
 using Server.Models;
 using Server.Services.Claims;
 using Server.Services.InterFaces;
@@ -73,6 +74,12 @@ namespace Server.Services
             // PRI: login with email code and password
             services.AddScoped<IAuthService, AuthService>();
             services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
+
+            // BEH: System controls
+            services.AddHttpContextAccessor();
+            services.AddScoped<ICurrentUserService, CurrentUserService>();
+            services.AddScoped<AuditSaveChangesInterceptor>();
+            services.AddScoped<IAuditService, AuditService>();
 
             return services;
         }

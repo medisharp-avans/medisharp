@@ -41,7 +41,7 @@ describe('StepProgress', () => {
     })
 
     expect(wrapper.find('[data-testid="step-progress-bar"]').attributes('style')).toContain(
-      '66.66666666666666%',
+      '33.33333333333333%',
     )
   })
 

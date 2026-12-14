@@ -13,11 +13,20 @@ const props = withDefaults(
     maxlength?: number
     inputmode?: 'text' | 'numeric' | 'email' | 'tel'
     autocomplete?: string
+    placeholder?: string
     required?: boolean
     disabled?: boolean
     error?: string | null
   }>(),
-  { type: 'text', autocomplete: 'off', required: false, disabled: false, error: null },
+  {
+    type: 'text',
+    autocomplete: 'off',
+    placeholder: undefined,
+    maxlength: undefined,
+    required: false,
+    disabled: false,
+    error: null,
+  },
 )
 
 const generatedId = useId()
@@ -44,6 +53,7 @@ const describedBy = computed(
       :maxlength="props.maxlength"
       :inputmode="props.inputmode"
       :autocomplete="props.autocomplete"
+      :placeholder="props.placeholder"
       :required="props.required"
       :disabled="props.disabled"
       :aria-invalid="props.error ? 'true' : undefined"

@@ -13,8 +13,7 @@ namespace Server.Data;
 /// before creating a fresh set. The same data is removed on graceful shutdown.
 ///
 /// Seeded data (all fictitious):
-///  - 1 GP (huisarts), 2 specialists (Cardiologie, Dermatologie), 2 patients, 1 administration employee
-///    (Ziekenhuismedewerker) and 1 administration employee (Administratiemedewerker) who reviews claims
+///  - 1 GP (huisarts), 2 specialists (Cardiologie, Dermatologie), 2 patients, 1 hospital employee, 1 system administrator
 ///  - 3 treatment codes (DEV-CONSULT, DEV-FOLLOWUP, DEV-CHECK)
 ///  - 2 referrals: #1 already planned (Ingepland, with an appointment), #2 still Open (to plan)
 ///  - 1 appointment for referral #1 on the next workday at 09:00
@@ -127,9 +126,9 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         var patient2User = CreateUser("patient-2", UserRole.Patient, "Daan", "Testpersoon");
         var staffUser = CreateUser("medewerker", UserRole.Ziekenhuismedewerker, "Sanne", "Medewerker");
         var adminUser = CreateUser("administratie", UserRole.Administratiemedewerker, "Mila", "Administratie");
-        var systemAdminUser = CreateUser("systeembeheerder", UserRole.Systeembeheerder, "Sam", "Beheerder");
+        var systemAdminUser = CreateUser("systeembeheerder", UserRole.Systeembeheerder, "Bram", "Beheerder");
 
-        db.Users.AddRange(gpUser, specialist1User, specialist2User, patient1User, patient2User, staffUser, adminUser, systemAdminUser);
+        db.Users.AddRange(gpUser, specialist1User, specialist2User, patient1User, patient2User, staffUser, adminUser);
 
         await db.SaveChangesAsync(cancellationToken);
 

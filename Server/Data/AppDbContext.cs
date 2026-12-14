@@ -42,6 +42,7 @@ namespace Server.Data
 
         // Store for Data keys, used mainly now for encryption
         public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
+        public DbSet<AuditLog> AuditLogs { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
