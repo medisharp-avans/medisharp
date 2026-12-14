@@ -9,6 +9,7 @@ using Server.Models.Enums;
 using Server.Repositories;
 using Server.Services;
 using Server.Services.InterFaces;
+using Server.Tests.TestDb;
 using Server.Tests.TestDb.DataInitializers;
 using Server.Tests.Utils;
 
@@ -18,6 +19,8 @@ namespace Server.Tests.Tests.Integration;
 [TestCategory("Integration")]
 public class ReferralSchedulingTests : DatabaseTestBase
 {
+    private static readonly TimeZoneInfo DutchTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam");
+
     protected override Func<DbContext, Task> GetTestDataInitializer() => new BaseTestDataInitializer().SeedAsync;
 
     private AppointmentService CreateService(IAgendaService? agendaService = null)
@@ -78,6 +81,192 @@ public class ReferralSchedulingTests : DatabaseTestBase
         Assert.AreEqual("Ingepland", stored.Referral!.Status);
         Assert.AreEqual(1, await DbContext.Referrals.CountAsync(r => r.PatientId == referral.PatientId));
     }
+
+    [TestMethod]
+    [TestCategory("TC-AFS-06_1_2")]
+    public async Task ScheduleReferralAsync_PreferenceOnlyFreeAfterDeadline_BooksColleagueWithinTarget()
+    {
+        var today = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, DutchTimeZone).Date;
+        var colleagueStart = NextWorkday(today.AddDays(10)).AddHours(14);
+        var preferredStart = NextWorkday(today.AddDays(28)).AddHours(11);
+        var referral = NewKnoReferral(preferredSpecialistId: 1);
+        DbContext.Referrals.Add(referral);
+        DbContext.ExternalCalendarEvents.AddRange(
+            CalendarBlock(1, "preferred-unavailable", today, preferredStart),
+            CalendarBlock(2, "colleague-unavailable", today, colleagueStart));
+        await DbContext.SaveChangesAsync();
+
+        await CreateService().ScheduleReferralAsync(referral);
+
+        var appointment = await DbContext.Appointments.AsNoTracking().Include(a => a.Referral)
+            .SingleAsync(a => a.ReferralId == referral.Id);
+        Assert.AreEqual(2, appointment.SpecialistId);
+        Assert.AreEqual(colleagueStart, appointment.StartTime);
+        Assert.AreEqual(AppointmentStatus.Ingepland, appointment.Status);
+        Assert.AreEqual("Ingepland", appointment.Referral!.Status);
+
+        var notices = await new AppointmentRepository(DbContext)
+            .GetOverdueReferralAppointmentsAsync(1, CancellationToken.None);
+        Assert.IsEmpty(notices.Items);
+    }
+
+    [TestMethod]
+    [TestCategory("TC-AFS-06_1_4")]
+    public async Task ScheduleReferralAsync_TwoReferralsInitiallyChooseSameSlot_BooksDistinctSlots()
+    {
+        var today = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, DutchTimeZone).Date;
+        var firstSlot = NextWorkday(today.AddDays(1)).AddHours(10);
+        var secondSlot = firstSlot.AddHours(1);
+        var firstReferral = NewKnoReferral(preferredSpecialistId: 1, patientId: 1);
+        var secondReferral = NewKnoReferral(preferredSpecialistId: 1, patientId: 2);
+        DbContext.Referrals.AddRange(firstReferral, secondReferral);
+        DbContext.ExternalCalendarEvents.AddRange(
+            CalendarBlock(1, "before-free-slots", today, firstSlot),
+            CalendarBlock(1, "after-free-slots", secondSlot.AddHours(1), today.AddDays(22)),
+            CalendarBlock(2, "colleague-unavailable", today, today.AddDays(22)));
+        await DbContext.SaveChangesAsync();
+
+        var bothSelected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var selections = 0;
+        async Task BookAsync(int referralId)
+        {
+            await using var context = TestDatabase.CreateDbContext();
+            var planningRepository = new PlanningRepository(context);
+            var calculator = new CalculateService(new TreatmentCodeRepository(context));
+            var planner = new PlanningService(planningRepository, calculator,
+                Mock.Of<IAgendaService>(), Mock.Of<IAuditService>());
+            var synchronizedPlanner = new Mock<IPlanningService>();
+            var firstSearch = true;
+            synchronizedPlanner.Setup(p => p.FindSlotForReferralAsync(It.IsAny<Referral>(), It.IsAny<CancellationToken>()))
+                .Returns(async (Referral candidate, CancellationToken token) =>
+                {
+                    var slot = await planner.FindSlotForReferralAsync(candidate, token);
+                    if (firstSearch)
+                    {
+                        firstSearch = false;
+                        // Force both requests to choose the same slot before either writes to SQL Server.
+                        Assert.AreEqual(firstSlot, slot?.StartTime);
+                        if (Interlocked.Increment(ref selections) == 2) bothSelected.SetResult();
+                        await bothSelected.Task.WaitAsync(TimeSpan.FromSeconds(15), token);
+                    }
+                    return slot;
+                });
+            var service = new AppointmentService(new AppointmentRepository(context), synchronizedPlanner.Object,
+                planningRepository, calculator);
+            var referral = await context.Referrals.SingleAsync(r => r.Id == referralId);
+            Assert.IsNotNull(await service.ScheduleReferralAsync(referral));
+        }
+
+        await Task.WhenAll(BookAsync(firstReferral.Id), BookAsync(secondReferral.Id));
+
+        var appointments = await DbContext.Appointments.AsNoTracking().Include(a => a.Referral)
+            .Where(a => a.ReferralId == firstReferral.Id || a.ReferralId == secondReferral.Id)
+            .OrderBy(a => a.StartTime).ToListAsync();
+        Assert.HasCount(2, appointments);
+        CollectionAssert.AreEqual(new[] { firstSlot, secondSlot }, appointments.Select(a => a.StartTime).ToArray());
+        CollectionAssert.AreEquivalent(new[] { firstReferral.Id, secondReferral.Id },
+            appointments.Select(a => a.ReferralId!.Value).ToArray());
+        Assert.IsTrue(appointments.All(a => a.SpecialistId == 1 && a.PatientId == a.Referral!.PatientId &&
+            a.Referral.Status == "Ingepland" && a.Status == AppointmentStatus.Ingepland && a.IsAutoScheduled));
+        Assert.IsTrue(appointments[0].EndTime <= appointments[1].StartTime);
+    }
+
+    [TestMethod]
+    [TestCategory("TC-AFS-06_1_5")]
+    public async Task ScheduleReferralAsync_ConnectedCalendarBlocksFirstSlot_BooksAfterImportedEvent()
+    {
+        var tomorrow = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, DutchTimeZone).Date.AddDays(1);
+        var workStart = NextWorkday(tomorrow).AddHours(9);
+        var expectedStart = workStart.AddMinutes(90);
+        const int preferredSpecialistId = 1;
+        using var feed = new TestIcsServer();
+        var url = feed.AddCalendar(workStart, expectedStart - workStart);
+
+        await using var api = await ReferralTestApi.StartAsync();
+        var specialistUserId = await DbContext.Specialists.Where(s => s.Id == preferredSpecialistId)
+            .Select(s => s.UserId).SingleAsync();
+        using var specialist = api.CreateClient(UserRole.Specialist, specialistUserId);
+        using var response = await specialist.PostAsJsonAsync("/api/calendar/connect", new { icalUrl = url });
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+        var blocker = await DbContext.ExternalCalendarEvents.AsNoTracking()
+            .SingleAsync(e => e.SpecialistId == preferredSpecialistId);
+        Assert.AreEqual(TimeZoneInfo.ConvertTimeToUtc(workStart, DutchTimeZone), blocker.StartUtc);
+        Assert.AreEqual(TimeZoneInfo.ConvertTimeToUtc(expectedStart, DutchTimeZone), blocker.EndUtc);
+
+        var referral = NewKnoReferral(preferredSpecialistId: preferredSpecialistId);
+        referral.TreatmentCode = "Z0005"; // Consult oren, 45 minuten.
+        DbContext.Referrals.Add(referral);
+        await DbContext.SaveChangesAsync();
+        await CreateService(Mock.Of<IAgendaService>(MockBehavior.Strict)).ScheduleReferralAsync(referral);
+
+        var appointment = await DbContext.Appointments.AsNoTracking().SingleAsync(a => a.ReferralId == referral.Id);
+        Assert.AreEqual(preferredSpecialistId, appointment.SpecialistId);
+        Assert.AreEqual(expectedStart, appointment.StartTime);
+        Assert.AreEqual(expectedStart.AddMinutes(45), appointment.EndTime);
+        Assert.AreEqual(AppointmentStatus.Ingepland, appointment.Status);
+    }
+
+    [TestMethod]
+    [TestCategory("TC-AFS-06_2_2")]
+    [DataRow(0, false, DisplayName = "Precies op de grens van 21 dagen")]
+    [DataRow(15, true, DisplayName = "15 minuten voorbij de grens op dag 21")]
+    [DataRow(1440, true, DisplayName = "Dag 22 op hetzelfde tijdstip")]
+    public async Task ScheduleReferralAsync_AtOrAfterDeadline_BooksFirstSlotWithCorrectNotice(int minutesAfterDeadline,
+        bool expectedNotice)
+    {
+        var today = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, DutchTimeZone).Date;
+        var receiptDate = today.AddDays(-1);
+        while (receiptDate.DayOfWeek is DayOfWeek.Friday or DayOfWeek.Saturday or DayOfWeek.Sunday)
+            receiptDate = receiptDate.AddDays(-1);
+
+        var receivedAt = receiptDate.AddHours(10);
+        var firstFreeSlot = receivedAt.AddDays(21).AddMinutes(minutesAfterDeadline);
+        var referral = NewKnoReferral();
+        referral.CreatedAt = TimeZoneInfo.ConvertTimeToUtc(receivedAt, DutchTimeZone);
+        DbContext.Referrals.Add(referral);
+        DbContext.ExternalCalendarEvents.AddRange(
+            CalendarBlock(1, "specialist-unavailable", today, firstFreeSlot),
+            CalendarBlock(2, "colleague-unavailable", today, firstFreeSlot.AddHours(1)));
+        await DbContext.SaveChangesAsync();
+
+        await CreateService().ScheduleReferralAsync(referral);
+
+        var appointment = await DbContext.Appointments.AsNoTracking().SingleAsync(a => a.ReferralId == referral.Id);
+        Assert.AreEqual(firstFreeSlot, appointment.StartTime);
+        Assert.AreEqual(AppointmentStatus.Ingepland, appointment.Status);
+        Assert.AreEqual("Ingepland", referral.Status);
+        await using var api = await ReferralTestApi.StartAsync();
+        using var administration = api.CreateClient(UserRole.Ziekenhuismedewerker);
+        var notices = await administration.GetFromJsonAsync<OverdueReferralAppointmentsPageDTO>(
+            "/api/appointments/overdue-referrals");
+        Assert.AreEqual(expectedNotice, notices!.Items.Any(item => item.ReferralId == referral.Id));
+    }
+
+    private static DateTime NextWorkday(DateTime date)
+    {
+        while (date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+            date = date.AddDays(1);
+        return date;
+    }
+
+    private static Referral NewKnoReferral(int? preferredSpecialistId = null, int patientId = 2) => new()
+    {
+        PatientId = patientId,
+        GeneralPractitionerId = 1,
+        Specialism = Specialism.KNO,
+        PreferredSpecialistId = preferredSpecialistId,
+        TreatmentCode = "KNO002",
+        Reason = "Fictieve verwijzing voor een KNO-consult"
+    };
+
+    private static ExternalCalendarEvent CalendarBlock(int specialistId, string uid, DateTime from, DateTime until) => new()
+    {
+        SpecialistId = specialistId,
+        ExternalUid = uid,
+        Title = "Fictieve blokkade",
+        StartUtc = TimeZoneInfo.ConvertTimeToUtc(from, DutchTimeZone),
+        EndUtc = TimeZoneInfo.ConvertTimeToUtc(until, DutchTimeZone)
+    };
 
     [TestMethod]
     [DataRow(28)]
