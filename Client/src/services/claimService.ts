@@ -1,5 +1,4 @@
 import api from '@/services/api'
-import { endpoints } from '@/services/endpoints'
 import type {
   ClaimBatchResult,
   ClaimOverview,
@@ -15,7 +14,7 @@ export const claimService = {
     query: ClaimOverviewQuery,
     signal?: AbortSignal,
   ): Promise<PagedResult<ClaimOverview>> {
-    const { data } = await api.get<PagedResult<ClaimOverview>>(endpoints.claims.overview, {
+    const { data } = await api.get<PagedResult<ClaimOverview>>('Claims', {
       params: query,
       signal,
     })
@@ -24,13 +23,13 @@ export const claimService = {
 
   /** Number of claims that still have to be reviewed (all pages). */
   async getToReviewCount(): Promise<number> {
-    const { data } = await api.get<number>(endpoints.claims.toReviewCount)
+    const { data } = await api.get<number>('Claims/to-review-count')
     return data
   },
 
   /** The most claims one batch may hold (set by the server). */
   async getMaxBatchSize(): Promise<number> {
-    const { data } = await api.get<number>(endpoints.claims.maxBatchSize)
+    const { data } = await api.get<number>('Claims/batches/max-size')
     return data
   },
 
@@ -40,7 +39,7 @@ export const claimService = {
    */
   async submitBatch(claimIds: number[]): Promise<ClaimBatchResult> {
     const request: SubmitClaimBatchRequest = { claimIds }
-    const { data } = await api.post<ClaimBatchResult>(endpoints.claims.submitBatch, request, {
+    const { data } = await api.post<ClaimBatchResult>('Claims/batches', request, {
       skipErrorRedirect: true,
     })
     return data
