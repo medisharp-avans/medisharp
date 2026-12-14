@@ -16,6 +16,7 @@ namespace Server.Tests.Tests.EndToEnd
         private const string PatientEmail = "jan.jansen@test.nl";
         private const string DeVries = "Dr. De Vries";
         private const string DeVriesEmail = "devries@test.nl";
+        private const string EmployeeEmail = "medewerker.a@test.nl";
         private const string Location = "Onderwijsboulevard 215, 5223 DE 's-Hertogenbosch";
 
         private static readonly TimeZoneInfo DutchTimeZone =
@@ -94,7 +95,36 @@ namespace Server.Tests.Tests.EndToEnd
             StringAssert.Contains(overview.WaitForMessage(), "De afspraak is verzet naar");
 
             var email = TestMailbox.WaitForMailTo(PatientEmail, mailsBefore);
-            StringAssert.Contains(email, $"Datum: {newStart.ToString("dddd d MMMM yyyy", CultureInfo.GetCultureInfo("nl-NL"))}");
+            var culture = CultureInfo.GetCultureInfo("nl-NL");
+            StringAssert.Contains(email, $"Uw afspraak van {oldStart.ToString("dddd d MMMM yyyy 'om' HH:mm", culture)}");
+            StringAssert.Contains(email, $"Datum: {newStart.ToString("dddd d MMMM yyyy", culture)}");
+            StringAssert.Contains(email, $"Tijd: {newStart:HH:mm} - {newStart.AddHours(1):HH:mm}");
+        }
+
+        [TestMethod, TestCategory("TC-AFS-09_2")]
+        public async Task TC_AFS_09_2_Medewerker_VerzetAfspraak_EmailNaarPatient()
+        {
+            var oldStart = FirstSlot;
+            var newStart = FirstSlot.AddDays(7);
+            var appointmentId = await AfsAppointmentsQueries.CreateAppointmentAsync(
+                Patient, DeVries, oldStart);
+
+            new LoginPage(Driver).LoginAs(EmployeeEmail);
+            var mailsBefore = TestMailbox.Snapshot();
+
+            var overview = new AppointmentsOverviewPage(Driver).Open();
+            overview.StartReschedule(appointmentId)
+                .ChooseSlot(newStart)
+                .ConfirmReschedule();
+
+            StringAssert.Contains(overview.WaitForMessage(), "De afspraak is verzet naar");
+
+            var email = TestMailbox.WaitForMailTo(PatientEmail, mailsBefore);
+            var culture = CultureInfo.GetCultureInfo("nl-NL");
+            StringAssert.Contains(email, $"To: {PatientEmail}");
+            StringAssert.Contains(email, "Subject: Uw afspraak bij Heelmeesters is verplaatst.");
+            StringAssert.Contains(email, $"Uw afspraak van {oldStart.ToString("dddd d MMMM yyyy 'om' HH:mm", culture)}");
+            StringAssert.Contains(email, $"Datum: {newStart.ToString("dddd d MMMM yyyy", culture)}");
             StringAssert.Contains(email, $"Tijd: {newStart:HH:mm} - {newStart.AddHours(1):HH:mm}");
         }
 
@@ -105,6 +135,31 @@ namespace Server.Tests.Tests.EndToEnd
                 Patient, DeVries, FirstSlot);
 
             new LoginPage(Driver).LoginAs(DeVriesEmail);
+            var mailsBefore = TestMailbox.Snapshot();
+
+            var overview = new AppointmentsOverviewPage(Driver).Open();
+            overview.StartCancel(appointmentId)
+                .ConfirmCancel();
+
+            StringAssert.Contains(overview.WaitForMessage(), "De afspraak is geannuleerd");
+
+            var email = TestMailbox.WaitForMailTo(PatientEmail, mailsBefore);
+            var date = FirstSlot.ToString("dddd d MMMM yyyy", CultureInfo.GetCultureInfo("nl-NL"));
+            StringAssert.Contains(email, $"To: {PatientEmail}");
+            StringAssert.Contains(email, "Subject: Uw afspraak van Heelmeesters is geannuleerd.");
+            StringAssert.Contains(email, $"Datum: {date}");
+            StringAssert.Contains(email, $"Tijd: {FirstSlot:HH:mm} - {FirstSlot.AddHours(1):HH:mm}");
+            StringAssert.Contains(email, $"Specialist: {DeVries}");
+            StringAssert.Contains(email, $"Locatie: {Location}");
+        }
+
+        [TestMethod, TestCategory("TC-AFS-09_2")]
+        public async Task TC_AFS_09_2_Medewerker_AnnuleertAfspraak_EmailNaarPatient()
+        {
+            var appointmentId = await AfsAppointmentsQueries.CreateAppointmentAsync(
+                Patient, DeVries, FirstSlot);
+
+            new LoginPage(Driver).LoginAs(EmployeeEmail);
             var mailsBefore = TestMailbox.Snapshot();
 
             var overview = new AppointmentsOverviewPage(Driver).Open();
