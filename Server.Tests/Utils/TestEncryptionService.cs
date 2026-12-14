@@ -27,14 +27,10 @@ namespace Server.Tests.Utils
 
         private static string WithDatabaseKeyRing(AppDbContext dbContext, Func<IEncryptionService, string> action)
         {
-            var connectionString = dbContext.Database
-                .GetDbConnection()
-                .ConnectionString;
-
             var services = new ServiceCollection();
 
             services.AddDbContext<AppDbContext>(options =>
-                options.UseSqlServer(connectionString));
+                options.UseSqlServer(TestSettings.ConnectionString));
 
             services.AddDataProtection()
                 .SetApplicationName("Medisharp")
