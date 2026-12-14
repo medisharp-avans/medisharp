@@ -1,7 +1,7 @@
 <script setup lang="ts">
 withDefaults(
   defineProps<{
-    maxWidth?: 'md' | 'lg' | 'xl' | '2xl' | '4xl'
+    maxWidth?: 'md' | 'lg' | 'xl' | '2xl' | '4xl' | '6xl' | '7xl'
   }>(),
   {
     maxWidth: '2xl',
@@ -14,6 +14,8 @@ const widthClasses: Record<string, string> = {
   xl: 'max-w-xl',
   '2xl': 'max-w-2xl',
   '4xl': 'max-w-4xl',
+  '6xl': 'max-w-6xl',
+  '7xl': 'max-w-7xl',
 }
 </script>
 
