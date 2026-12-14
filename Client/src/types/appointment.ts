@@ -35,7 +35,7 @@ export interface TreatmentCode {
 }
 
 export interface OverdueReferralAppointmentsPage {
-  items: { referralId: number; specialism: string; startTime: string }[]
+  items: { referralId: number; patientName: string; specialism: string; startTime: string }[]
   hasNextPage: boolean
 }
 

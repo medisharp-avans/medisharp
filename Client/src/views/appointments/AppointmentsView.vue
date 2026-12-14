@@ -249,14 +249,14 @@ onMounted(reloadAppointmentData)
           </caption>
           <thead class="bg-gray-50">
             <tr>
-              <th scope="col" class="p-3">Verwijzing</th>
+              <th scope="col" class="p-3">Patiënt</th>
               <th scope="col" class="p-3">Specialisme</th>
               <th scope="col" class="p-3">Afspraak</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-gray-200">
             <tr v-for="item in overdue.items" :key="item.referralId">
-              <td class="p-3">{{ item.referralId }}</td>
+              <td class="p-3">{{ item.patientName || 'Naam onbekend' }}</td>
               <td class="p-3">{{ item.specialism }}</td>
               <td class="p-3">
                 <time :datetime="item.startTime">{{

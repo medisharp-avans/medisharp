@@ -147,9 +147,9 @@ public class ReferralSchedulingTests : DatabaseTestBase
         var receivedAt = new DateTime(2027, 3, 11, 9, 0, 0, DateTimeKind.Utc);
         // The clocks change during the three weeks. 09:00 UTC on receipt was 10:00 Dutch time.
         var deadline = new DateTime(2027, 4, 1, 10, 0, 0);
-        Appointment AppointmentAt(DateTime start, bool automatic, AppointmentStatus status) => new()
+        Appointment AppointmentAt(DateTime start, bool automatic, AppointmentStatus status, int patientId = 2) => new()
         {
-            PatientId = 2,
+            PatientId = patientId,
             SpecialistId = 1,
             StartTime = start,
             EndTime = start.AddHours(1),
@@ -157,7 +157,7 @@ public class ReferralSchedulingTests : DatabaseTestBase
             Status = status,
             Referral = new Referral
             {
-                PatientId = 2,
+                PatientId = patientId,
                 GeneralPractitionerId = 1,
                 Specialism = Specialism.KNO,
                 Reason = "Fictieve verwijzing voor een KNO-consult",
@@ -166,11 +166,19 @@ public class ReferralSchedulingTests : DatabaseTestBase
             }
         };
 
+        var patientWithoutAccount = await DbContext.Patients.SingleAsync(patient => patient.Id == 3);
+        patientWithoutAccount.UserId = null;
+        patientWithoutAccount.FirstName = "Anna";
+        patientWithoutAccount.NamePrefix = "de";
+        patientWithoutAccount.LastName = "Boer";
+
         var late = AppointmentAt(deadline.AddMinutes(15), true, AppointmentStatus.Ingepland);
+        var later = AppointmentAt(deadline.AddDays(1), true, AppointmentStatus.Ingepland, patientWithoutAccount.Id);
         DbContext.Appointments.AddRange(
+            later,
             AppointmentAt(deadline, true, AppointmentStatus.Ingepland),
             late,
-            AppointmentAt(deadline.AddDays(1), false, AppointmentStatus.Ingepland),
+            AppointmentAt(deadline.AddDays(1).AddHours(1), false, AppointmentStatus.Ingepland),
             AppointmentAt(deadline.AddDays(2), true, AppointmentStatus.Geannuleerd));
         await DbContext.SaveChangesAsync();
 
@@ -178,10 +186,13 @@ public class ReferralSchedulingTests : DatabaseTestBase
         using var administration = api.CreateClient(UserRole.Ziekenhuismedewerker);
         var page = await administration.GetFromJsonAsync<OverdueReferralAppointmentsPageDTO>(
             "/api/appointments/overdue-referrals");
-        var notice = page!.Items.Single();
-        Assert.AreEqual(late.ReferralId, notice.ReferralId);
-        Assert.AreEqual(late.StartTime, notice.StartTime);
-        Assert.AreEqual(Specialism.KNO, notice.Specialism);
+        Assert.HasCount(2, page!.Items);
+        Assert.AreEqual(late.ReferralId, page.Items[0].ReferralId);
+        Assert.AreEqual(late.StartTime, page.Items[0].StartTime);
+        Assert.AreEqual(Specialism.KNO, page.Items[0].Specialism);
+        Assert.AreEqual("Piet Pietersen", page.Items[0].PatientName);
+        Assert.AreEqual(later.ReferralId, page.Items[1].ReferralId);
+        Assert.AreEqual("Anna de Boer", page.Items[1].PatientName);
         Assert.IsFalse(page.HasNextPage);
     }
 

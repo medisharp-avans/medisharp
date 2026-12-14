@@ -47,7 +47,14 @@ namespace Server.Repositories
                         row.Appointment.StartTime.TimeOfDay > row.ReceivedAt.TimeOfDay))
                 .OrderBy(row => row.Appointment.StartTime).ThenBy(row => row.Appointment.Id)
                 .Skip((page - 1) * pageSize).Take(pageSize + 1)
-                .Select(row => new OverdueReferralAppointmentDTO(row.Appointment.ReferralId!.Value,
+                .Select(row => new OverdueReferralAppointmentDTO(
+                    row.Appointment.ReferralId!.Value,
+                    row.Appointment.Patient.FirstName != null && row.Appointment.Patient.LastName != null
+                        ? row.Appointment.Patient.FirstName + " " +
+                            (row.Appointment.Patient.NamePrefix == null ? "" : row.Appointment.Patient.NamePrefix + " ") +
+                            row.Appointment.Patient.LastName
+                        : (row.Appointment.Patient.User == null ? "" :
+                            row.Appointment.Patient.User.FirstName + " " + row.Appointment.Patient.User.LastName),
                     row.Appointment.Referral!.Specialism, row.Appointment.StartTime))
                 .ToListAsync(cancellationToken);
 

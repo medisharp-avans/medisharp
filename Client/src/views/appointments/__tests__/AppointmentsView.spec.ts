@@ -29,7 +29,20 @@ it('toont termijnmeldingen aan de administratie en vraagt de volgende pagina op'
   request.mockResolvedValueOnce(Response.json([]))
   request.mockResolvedValueOnce(
     Response.json({
-      items: [{ referralId: 42, specialism: 'KNO', startTime: '2027-01-21T11:00:00' }],
+      items: [
+        {
+          referralId: 42,
+          patientName: 'Emma Testpersoon',
+          specialism: 'KNO',
+          startTime: '2027-01-21T11:00:00',
+        },
+        {
+          referralId: 43,
+          patientName: 'Anna de Boer',
+          specialism: 'Cardiologie',
+          startTime: '2027-01-22T11:00:00',
+        },
+      ],
       hasNextPage: true,
     }),
   )
@@ -38,8 +51,10 @@ it('toont termijnmeldingen aan de administratie en vraagt de volgende pagina op'
 
   await flushPromises()
   expect(wrapper.text()).toContain('Streeftermijn overschreden')
-  expect(wrapper.get('tbody').text()).toContain('42')
-  expect(wrapper.get('tbody').text()).toContain('KNO')
+  expect(wrapper.findAll('tbody tr').map((row) => row.get('td').text())).toEqual([
+    'Emma Testpersoon',
+    'Anna de Boer',
+  ])
   await wrapper.get('button').trigger('click')
   await flushPromises()
   expect(wrapper.text()).toContain('Geen termijnmeldingen')
