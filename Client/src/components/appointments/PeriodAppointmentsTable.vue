@@ -12,7 +12,6 @@ import {
   statusLabel,
 } from '@/utils/appointmentFormat'
 
-
 const props = defineProps<{
   appointments: AppointmentOverviewItem[]
   role?: UserRole
