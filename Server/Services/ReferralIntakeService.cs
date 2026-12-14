@@ -66,7 +66,8 @@ public class ReferralIntakeService(IReferralRepository repository, ITreatmentCod
             HouseNumber = request.PatientHouseNumber!.Trim(),
             PhoneNumber = Optional(request.PatientPhoneNumber),
             Email = request.PatientEmailAddress!.Trim(),
-            GeneralPractitionerId = gpId
+            GeneralPractitionerId = gpId,
+            IsTemporaryPatient = true
         };
         var referral = new Referral
         {

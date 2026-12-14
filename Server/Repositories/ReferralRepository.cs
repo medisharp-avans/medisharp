@@ -88,6 +88,10 @@ namespace Server.Repositories
         /// <summary>Reuses a matching BSN and commits any new patient and referral together.</summary>
         public async Task AddIntakeAsync(Patient submittedPatient, Referral referral, CancellationToken cancellationToken)
         {
+            if (submittedPatient is { UserId: null, User: null, IsTemporaryPatient: false })
+                throw new ArgumentException("A patient without a user account must be temporary.",
+                    nameof(submittedPatient));
+
             var existing = await FindPatientAsync(submittedPatient.Bsn, cancellationToken);
             referral.Patient = existing ?? submittedPatient;
             if (existing is not null) CompletePatient(existing, submittedPatient);

@@ -357,6 +357,7 @@ public class ReferralSchedulingTests : DatabaseTestBase
 
         var patientWithoutAccount = await DbContext.Patients.SingleAsync(patient => patient.Id == 3);
         patientWithoutAccount.UserId = null;
+        patientWithoutAccount.IsTemporaryPatient = true;
         patientWithoutAccount.FirstName = "Anna";
         patientWithoutAccount.NamePrefix = "de";
         patientWithoutAccount.LastName = "Boer";

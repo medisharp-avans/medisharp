@@ -295,6 +295,11 @@ namespace Server.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<bool>("IsTemporaryPatient")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("LastName")
                         .IsConcurrencyToken()
                         .HasMaxLength(200)
@@ -334,6 +339,8 @@ namespace Server.Migrations
                     b.ToTable("Patients", t =>
                         {
                             t.HasCheckConstraint("CK_Patients_Bsn", "LEN([Bsn]) = 9 AND [Bsn] NOT LIKE '%[^0-9]%'");
+
+                            t.HasCheckConstraint("CK_Patients_UserId_Temporary", "[IsTemporaryPatient] = 1 OR [UserId] IS NOT NULL");
                         });
                 });
 

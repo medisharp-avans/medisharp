@@ -48,6 +48,7 @@ public class ReferralIntakeApiTests : DatabaseTestBase
         Assert.AreEqual(request.PatientEmailAddress, stored.Patient.Email);
         Assert.AreEqual(request.PatientLastName, stored.Patient.LastName);
         Assert.IsNull(stored.Patient.UserId);
+        Assert.IsTrue(stored.Patient.IsTemporaryPatient);
         Assert.IsNull(stored.Patient.PhoneNumber);
 
         // AFS-03: the appointment is planned automatically, from tomorrow, on a weekday between 09:00 and 17:00.
@@ -317,7 +318,7 @@ public class ReferralIntakeApiTests : DatabaseTestBase
         DbContext.Patients.AddRange(names.Select((name, index) => new Patient
         {
             Bsn = $"10000{index:D4}", FirstName = name.Item1, LastName = name.Item2,
-            NamePrefix = name.Item1 == "Mila" ? "van" : null, GeneralPractitionerId = gpId
+            NamePrefix = name.Item1 == "Mila" ? "van" : null, GeneralPractitionerId = gpId, IsTemporaryPatient = true
         }));
         await DbContext.SaveChangesAsync();
         await using var api = await ReferralTestApi.StartAsync();
@@ -352,9 +353,9 @@ public class ReferralIntakeApiTests : DatabaseTestBase
             }
         };
         DbContext.Patients.AddRange(
-            new Patient { Bsn = "100000001", FirstName = "Eva", LastName = "Testveld", GeneralPractitioner = firstGp },
-            new Patient { Bsn = "100000002", FirstName = "Noor", LastName = "Testveld", GeneralPractitioner = secondGp },
-            new Patient { Bsn = "100000003", FirstName = "Sam", LastName = "Testveld" });
+            new Patient { Bsn = "100000001", FirstName = "Eva", LastName = "Testveld", GeneralPractitioner = firstGp, IsTemporaryPatient = true },
+            new Patient { Bsn = "100000002", FirstName = "Noor", LastName = "Testveld", GeneralPractitioner = secondGp, IsTemporaryPatient = true },
+            new Patient { Bsn = "100000003", FirstName = "Sam", LastName = "Testveld", IsTemporaryPatient = true });
         await DbContext.SaveChangesAsync();
 
         await using var api = await ReferralTestApi.StartAsync();

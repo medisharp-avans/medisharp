@@ -9,6 +9,9 @@ namespace Server.Models
 
         public User? User { get; set; }
 
+        /// <summary>A patient without a user account, such as one registered through a referral.</summary>
+        public bool IsTemporaryPatient { get; set; }
+
         public string Bsn { get; set; } = string.Empty;
 
         public string? PhoneNumber { get; set; }
