@@ -28,7 +28,7 @@ function press(key: string, init: KeyboardEventInit = { ctrlKey: true }, target?
 
 describe('usePageShortcuts', () => {
   it('runs the shortcut on Ctrl + key and blocks the browser default', () => {
-    const run = vi.fn()
+    const run = vi.fn<() => void>()
     const wrapper = mountWith([{ key: 'a', description: 'Test', run }])
 
     const event = press('A')
@@ -39,7 +39,7 @@ describe('usePageShortcuts', () => {
   })
 
   it('ignores the key without Ctrl or with extra modifiers', () => {
-    const run = vi.fn()
+    const run = vi.fn<() => void>()
     const wrapper = mountWith([{ key: 'a', description: 'Test', run }])
 
     press('a', {})
@@ -51,8 +51,8 @@ describe('usePageShortcuts', () => {
   })
 
   it('does not fire while typing in a field, unless the shortcut allows it', () => {
-    const plain = vi.fn()
-    const inField = vi.fn()
+    const plain = vi.fn<() => void>()
+    const inField = vi.fn<() => void>()
     const wrapper = mountWith([
       { key: 'a', description: 'Plain', run: plain },
       { key: 'k', description: 'In field', run: inField, allowInInput: true },
@@ -68,7 +68,7 @@ describe('usePageShortcuts', () => {
   })
 
   it('lists the shortcuts while mounted and stops listening after unmount', () => {
-    const run = vi.fn()
+    const run = vi.fn<() => void>()
     const wrapper = mountWith([{ key: 'd', description: 'Wissen', run }])
     expect(registeredShortcuts.value.map((s) => s.description)).toContain('Wissen')
 
