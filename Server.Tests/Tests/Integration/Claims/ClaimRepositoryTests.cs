@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Server.Data;
 using Server.Models;
 using Server.Models.Claims;
 using Server.Models.DTO.Common;
@@ -35,7 +36,8 @@ namespace Server.Tests.Tests.Integration.Claims
         }
 
         private string DecryptPolicyNumber(string encryptedPolicyNumber) =>
-            TestDECDataInitializer.EncryptionService.Decrypt(
+            TestEncryptionService.Decrypt(
+                DbContext,
                 encryptedPolicyNumber,
                 _purpose);
 
@@ -109,7 +111,7 @@ namespace Server.Tests.Tests.Integration.Claims
             DbContext.Set<Claim>().Add(new Claim
             {
                 PatientId = patient.Id,
-                EncryptedPolicyNumber = TestEncryptionService.Instance.Encrypt("POLIS-EEE", _purpose),
+                EncryptedPolicyNumber = TestEncryptionService.Encrypt((AppDbContext)DbContext, "POLIS-EEE", _purpose),
                 Status = ClaimStatus.ReadyToSend,
                 CreatedAt = TestDECDataInitializer.Now,
                 LastModifiedAt = TestDECDataInitializer.Now,

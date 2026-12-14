@@ -205,7 +205,11 @@ onMounted(loadAppointments)
       </div>
 
       <p
-        v-if="loading && ((viewMode === 'period' && periodAppointments.length === 0) || (viewMode === 'day' && dayAppointments.length === 0))"
+        v-if="
+          loading &&
+          ((viewMode === 'period' && periodAppointments.length === 0) ||
+            (viewMode === 'day' && dayAppointments.length === 0))
+        "
         role="status"
         data-testid="appointments-loading"
       >
@@ -232,7 +236,9 @@ onMounted(loadAppointments)
             class="block w-full border-collapse text-left text-sm md:table md:min-w-xl"
             data-testid="appointments-table"
           >
-            <caption class="sr-only">Afspraken, gesorteerd op datum</caption>
+            <caption class="sr-only">
+              Afspraken, gesorteerd op datum
+            </caption>
             <thead class="hidden md:table-header-group">
               <tr class="border-b border-gray-300">
                 <th scope="col" class="py-2 pr-4 font-semibold">Datum</th>
@@ -240,7 +246,11 @@ onMounted(loadAppointments)
                 <th v-if="columns.includes('patient')" scope="col" class="py-2 pr-4 font-semibold">
                   Patiënt
                 </th>
-                <th v-if="columns.includes('specialist')" scope="col" class="py-2 pr-4 font-semibold">
+                <th
+                  v-if="columns.includes('specialist')"
+                  scope="col"
+                  class="py-2 pr-4 font-semibold"
+                >
                   Specialist
                 </th>
                 <th scope="col" class="py-2 pr-4 font-semibold">Specialisme</th>
@@ -264,7 +274,11 @@ onMounted(loadAppointments)
                 <td v-if="columns.includes('patient')" :class="cellClass" data-label="Patiënt">
                   {{ item.patientName }}
                 </td>
-                <td v-if="columns.includes('specialist')" :class="cellClass" data-label="Specialist">
+                <td
+                  v-if="columns.includes('specialist')"
+                  :class="cellClass"
+                  data-label="Specialist"
+                >
                   {{ item.specialistName }}
                 </td>
                 <td :class="cellClass" data-label="Specialisme">{{ item.specialism }}</td>
@@ -319,12 +333,11 @@ onMounted(loadAppointments)
           Er zijn geen afspraken gevonden op deze datum.
         </p>
 
-        <div
-          v-else
-          class="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm"
-        >
+        <div v-else class="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
           <table class="w-full min-w-150 border-collapse text-left text-sm">
-            <caption class="sr-only">Afspraken op de geselecteerde datum</caption>
+            <caption class="sr-only">
+              Afspraken op de geselecteerde datum
+            </caption>
             <thead class="bg-gray-50 text-gray-900">
               <tr>
                 <th scope="col" class="px-5 py-4 font-semibold">Afspraaknummer</th>

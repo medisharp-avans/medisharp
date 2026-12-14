@@ -12,7 +12,11 @@ import { RouterLink } from 'vue-router'
     <div
       class="text-center max-w-md w-full p-8 bg-white rounded-2xl border border-gray-200 shadow-sm"
     >
-      <h1 id="error-title" class="text-2xl font-bold text-gray-900 mb-4 leading-tight" data-testid="error-page-title">
+      <h1
+        id="error-title"
+        class="text-2xl font-bold text-gray-900 mb-4 leading-tight"
+        data-testid="error-page-title"
+      >
         <slot name="title">Er is iets misgegaan.</slot>
       </h1>
 

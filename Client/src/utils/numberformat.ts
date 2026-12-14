@@ -1,8 +1,8 @@
 const currency = new Intl.NumberFormat('nl-NL', {
-    style: 'currency',
-    currency: 'EUR',
+  style: 'currency',
+  currency: 'EUR',
 })
 
 export function formatAmount(amount: number): string {
-    return currency.format(amount)
+  return currency.format(amount)
 }

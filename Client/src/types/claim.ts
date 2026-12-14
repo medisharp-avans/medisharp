@@ -22,7 +22,6 @@ export const claimLineStatusClasses: Record<ClaimLineStatus, string> = {
   [ClaimLineStatus.Rejected]: 'bg-red-100 text-red-900 border-red-200',
 }
 
-
 /** Mirrors Server.Models.Enums.ClaimStatus (serialized as a number). */
 export enum ClaimStatus {
   ToReview = 0,
@@ -143,7 +142,6 @@ export interface ClaimBatchResult {
   submittedAt: string
   claims: ClaimSubmission[]
 }
-
 
 /** Details of GET api/Claims/{id} (ClaimDetailsDTO). */
 export interface ClaimDetails {

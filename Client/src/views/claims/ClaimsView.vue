@@ -59,11 +59,7 @@ function updateClaimStatus(claimId: number, status: ClaimStatus) {
 
   result.value = {
     ...result.value,
-    items: result.value.items.map((claim) =>
-      claim.id === claimId
-        ? { ...claim, status }
-        : claim,
-    ),
+    items: result.value.items.map((claim) => (claim.id === claimId ? { ...claim, status } : claim)),
   }
 }
 
@@ -77,7 +73,6 @@ function updateClaimAmount(claimId: number, difference: number) {
         ? {
             ...claim,
             totalAmount: Number((claim.totalAmount + difference).toFixed(2)),
-            
           }
         : claim,
     ),

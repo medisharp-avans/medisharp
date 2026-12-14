@@ -20,7 +20,11 @@ const authStore = useAuthStore()
 
 const navigationItems = [
   { routeName: 'Home', label: 'Home', icon: Home01Icon },
-  { routeName: 'NewAppointmentSpecialist', label: 'Eigen afspraak maken', icon: CalendarCheckIn01Icon },
+  {
+    routeName: 'NewAppointmentSpecialist',
+    label: 'Eigen afspraak maken',
+    icon: CalendarCheckIn01Icon,
+  },
   { routeName: 'AppointmentsSpecialist', label: 'Afspraken ', icon: Calendar03Icon },
   { routeName: 'Appointments', label: 'Afspraken', icon: Calendar03Icon },
   { routeName: 'MedicalFile', label: 'Medisch Dossier', icon: MedicalFileIcon },

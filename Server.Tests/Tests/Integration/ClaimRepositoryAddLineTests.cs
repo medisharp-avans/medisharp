@@ -115,7 +115,8 @@ namespace Server.Tests.Tests.Integration
             Assert.AreEqual(patientId, result.PatientId);
             Assert.IsTrue(result.HasInsurance);
             Assert.AreEqual("PATIENT-EMMA",
-                TestEncryptionService.Instance.Decrypt(
+                TestEncryptionService.Decrypt(
+                    DbContext,
                     patient.EncryptedPolicyNumber!,
                     "PatientPolicyNumbers"));
             Assert.AreEqual(patient.EncryptedPolicyNumber, result.EncryptedPolicyNumber);
