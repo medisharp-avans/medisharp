@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { type UserRole } from '@/types/authentication'
 import BaseButton from '@/components/elements/BaseButton.vue'
 import type { AppointmentOverviewItem } from '@/types/appointmentOverview'
 import {
@@ -11,9 +12,10 @@ import {
   statusLabel,
 } from '@/utils/appointmentFormat'
 
+
 const props = defineProps<{
   appointments: AppointmentOverviewItem[]
-  role?: string
+  role?: UserRole
 }>()
 
 const emit = defineEmits<{
