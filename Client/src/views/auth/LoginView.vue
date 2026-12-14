@@ -43,7 +43,7 @@ function statusOf(err: unknown): number | undefined {
 }
 
 // 429: de server laat per IP-adres maar een paar pogingen per minuut toe.
-const TOO_MANY_ATTEMPTS = 'Te veel pogingen. Wacht een minuut en probeer het opnieuw.'
+const TOO_MANY_ATTEMPTS = 'Te veel pogingen. Wacht maximaal een minuut en probeer het opnieuw.'
 // 503: de server kon de e-mail met de code niet versturen.
 const CODE_NOT_SENT = 'De verificatiecode kon niet worden verstuurd. Probeer het later opnieuw.'
 // 423: het account is geblokkeerd; alleen een nieuw wachtwoord heft dat op.

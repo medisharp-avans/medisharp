@@ -56,7 +56,7 @@ async function onSubmit() {
       linkInvalid.value = true
       error.value = 'Deze link is ongeldig of verlopen. Vraag een nieuwe link aan.'
     } else if (status === 429) {
-      error.value = 'Te veel pogingen. Wacht een minuut en probeer het opnieuw.'
+      error.value = 'Te veel pogingen. Wacht maximaal een minuut en probeer het opnieuw.'
     } else {
       error.value = 'Het wachtwoord kon niet worden gewijzigd. Probeer het later opnieuw.'
     }

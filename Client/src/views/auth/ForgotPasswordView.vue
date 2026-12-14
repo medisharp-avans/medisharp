@@ -33,7 +33,7 @@ async function onSubmit() {
       status === 400
         ? 'Vul een geldig e-mailadres in.'
         : status === 429
-          ? 'Te veel pogingen. Wacht een minuut en probeer het opnieuw.'
+          ? 'Te veel pogingen. Wacht maximaal een minuut en probeer het opnieuw.'
           : 'De e-mail kon niet worden verstuurd. Probeer het later opnieuw.'
   } finally {
     loading.value = false
