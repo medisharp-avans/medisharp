@@ -34,10 +34,11 @@ namespace Server.Tests.Tests.Unit
         [TestMethod]
         public void Map_EmailDeliveryException_Gives503WithAFixedMessage()
         {
-            var (status, _, detail) = ApiExceptionHandler.Map(new EmailDeliveryException("SMTP 535 authentication failed"));
+            var (status, _, detail) = ApiExceptionHandler.Map(
+                new EmailDeliveryException("SMTP 535 authentication failed"));
 
             Assert.AreEqual(StatusCodes.Status503ServiceUnavailable, status);
-            Assert.AreEqual("De verificatiecode kon niet worden verstuurd. Probeer het later opnieuw.", detail);
+            Assert.AreEqual("De e-mail kon niet worden verstuurd. Probeer het later opnieuw.", detail);
         }
 
         [TestMethod]
