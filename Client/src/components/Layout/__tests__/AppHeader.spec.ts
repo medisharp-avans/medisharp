@@ -57,4 +57,31 @@ describe('AppHeader', () => {
     await header.vm.$nextTick()
     expect(header.find('#shortcuts-button').exists()).toBe(false)
   })
+
+  it('opens and closes the shortcuts tooltip with a tap, so it also works on a touch screen', async () => {
+    const page = mount(
+      defineComponent({
+        setup() {
+          usePageShortcuts([{ key: 'k', description: 'Zoeken', run: () => {} }])
+          return () => h('div')
+        },
+      }),
+    )
+    const header = mountHeader()
+    const button = header.find('#shortcuts-button')
+    const tooltip = () => header.find('#shortcuts-tooltip')
+
+    expect(button.attributes('aria-expanded')).toBe('false')
+    expect(tooltip().classes()).not.toContain('opacity-100')
+
+    await button.trigger('click')
+    expect(button.attributes('aria-expanded')).toBe('true')
+    expect(tooltip().classes()).toContain('opacity-100')
+
+    await button.trigger('click')
+    expect(button.attributes('aria-expanded')).toBe('false')
+    expect(tooltip().classes()).not.toContain('opacity-100')
+
+    page.unmount()
+  })
 })

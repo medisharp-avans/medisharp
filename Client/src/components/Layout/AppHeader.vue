@@ -35,12 +35,18 @@ function closeMenu(returnFocus = false) {
   if (returnFocus) menuButton.value?.focus()
 }
 
+// The shortcuts tooltip also opens and closes with a tap or click, because a touch screen has no hover.
+const isHelpOpen = ref(false)
+const helpRoot = ref<HTMLElement | null>(null)
+
 function onDocumentClick(event: MouseEvent) {
   if (menuRoot.value && !menuRoot.value.contains(event.target as Node)) closeMenu()
+  if (helpRoot.value && !helpRoot.value.contains(event.target as Node)) isHelpOpen.value = false
 }
 
 function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape' && isMenuOpen.value) closeMenu(true)
+  if (event.key === 'Escape') isHelpOpen.value = false
 }
 
 async function handleLogout() {
@@ -101,20 +107,28 @@ onBeforeUnmount(() => {
 
     <div class="flex shrink-0 items-center gap-1">
       <!-- Only on pages that have shortcuts; the tooltip shows on hover and on keyboard focus. -->
-      <div v-if="registeredShortcuts.length > 0" class="group relative" id="shortcuts-help">
+      <div
+        v-if="registeredShortcuts.length > 0"
+        ref="helpRoot"
+        class="group relative"
+        id="shortcuts-help"
+      >
         <button
           type="button"
           class="flex items-center justify-center w-8 h-8 rounded-full text-gray-900 hover:bg-gray-200 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
           aria-label="Sneltoetsen"
           aria-describedby="shortcuts-tooltip"
+          :aria-expanded="isHelpOpen"
           id="shortcuts-button"
+          @click="isHelpOpen = !isHelpOpen"
         >
           <HugeiconsIcon :icon="HelpCircleIcon" class="w-5.5 h-5.5" aria-hidden="true" />
         </button>
         <div
           id="shortcuts-tooltip"
           role="tooltip"
-          class="pointer-events-none absolute right-0 top-full z-60 mt-2 w-72 max-w-[85vw] rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-900 opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+          class="pointer-events-none absolute right-0 top-full z-60 mt-2 w-72 max-w-[85vw] rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-900 shadow-lg transition-opacity group-hover:opacity-100 group-has-focus-visible:opacity-100"
+          :class="isHelpOpen ? 'opacity-100' : 'opacity-0'"
         >
           <p class="mb-2 font-semibold">Sneltoetsen op deze pagina</p>
           <ul class="space-y-1.5">
