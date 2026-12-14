@@ -14,7 +14,7 @@ namespace Server.Tests.PageModels.AppointmentPages
         private const string RowPrefix = "appointment-row-";
 
         // BaseInput puts the data-testid on its wrapper, so the input is found inside it
-        private static readonly By DayViewButton = By.XPath("//button[normalize-space(.)='Per dag']");
+        private static readonly By DayViewButton = TestId("appointments-mode-day");
         private static readonly By DateField = By.CssSelector("[data-testid='appointments-date'] input");
         private static readonly By PreviousDayButton = TestId("appointments-previous-day");
         private static readonly By NextDayButton = TestId("appointments-next-day");
@@ -25,7 +25,7 @@ namespace Server.Tests.PageModels.AppointmentPages
         /// <summary>Opens the overview and waits until the date picker is there.</summary>
         public SpecialistAppointmentsPage Open()
         {
-            Navigate("afspraken/specialist");
+            Navigate("afspraken");
             // The page opens on the 30/90 days overview (AFS-04); the day overview of ZKH-03 sits behind this button.
             Click(DayViewButton, "per dag");
             Driver.WaitForElement(DateField);

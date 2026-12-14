@@ -25,7 +25,6 @@ const navigationItems = [
     label: 'Eigen afspraak maken',
     icon: CalendarCheckIn01Icon,
   },
-  { routeName: 'AppointmentsSpecialist', label: 'Afspraken ', icon: Calendar03Icon },
   { routeName: 'Appointments', label: 'Afspraken', icon: Calendar03Icon },
   { routeName: 'MedicalFile', label: 'Medisch Dossier', icon: MedicalFileIcon },
   { routeName: 'Referrals', label: 'Verwijsbrieven', icon: FileExportIcon },
