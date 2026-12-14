@@ -30,6 +30,9 @@ ALTER ROLE [db_datareader] ADD MEMBER [$(READONLY_DB_USER)];
 DENY SELECT ON OBJECT::dbo.Users (PasswordHash) TO [$(READONLY_DB_USER)];
 IF OBJECT_ID(N'dbo.RefreshTokens') IS NOT NULL
     DENY SELECT ON OBJECT::dbo.RefreshTokens TO [$(READONLY_DB_USER)];
+-- Only the system administrator may see the audit trail, through the application (AC-PRI-02_4).
+IF OBJECT_ID(N'dbo.AuditLogs') IS NOT NULL
+    DENY SELECT ON OBJECT::dbo.AuditLogs TO [$(READONLY_DB_USER)];
 GO
 
 PRINT 'Read-only login is ready.';

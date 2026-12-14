@@ -7,13 +7,15 @@ using Microsoft.OpenApi;
 using Server.Options;
 using Server.Data;
 using Server.Exceptions;
+using Server.Data.Interceptors;
+using Server.Middleware;
 using Server.Repositories;
 using Server.Services;
 using System.Reflection;
-using System.Text.Json.Serialization;
 using System.Security.Claims;
 using System.Text;
 using System.Threading.RateLimiting;
+using Server.Configuration;
 
 namespace Server
 {
@@ -36,8 +38,10 @@ namespace Server
                     "Connection string 'DefaultConnection' is missing. Set it locally with: " +
                     "dotnet user-secrets set \"ConnectionStrings:DefaultConnection\" \"Server=localhost,1433;...\"");
 
-            builder.Services.AddDbContext<AppDbContext>(options =>
-                options.UseSqlServer(connectionString));
+            // The interceptor logs every add, change and delete by a logged in user in the audit trail (PRI-02).
+            builder.Services.AddDbContext<AppDbContext>((serviceProvider, options) =>
+                options.UseSqlServer(connectionString)
+                    .AddInterceptors(serviceProvider.GetRequiredService<AuditSaveChangesInterceptor>()));
             var applyMigrations = builder.Configuration.GetValue("Database:ApplyMigrationsOnStartup", true);
             builder.Services.AddRegisteredRepositories();
             builder.Services.AddRegisteredServices();
@@ -61,7 +65,10 @@ namespace Server
 
             // Insurer API for submitted claims (DEC-01): base URL, fake or real client, and how often lines are sent.
             builder.Services.AddOptions<InsurerOptions>()
-                .Bind(builder.Configuration.GetSection(InsurerOptions.SectionName))
+                .Bind(builder.Configuration.GetSection(InsurerOptions.SectionName));
+
+            builder.Services.AddOptions<PasswordResetOptions>()
+                .Bind(builder.Configuration.GetSection(PasswordResetOptions.SectionName))
                 .ValidateDataAnnotations()
                 .ValidateOnStart();
 
@@ -199,6 +206,7 @@ namespace Server
             app.UseRateLimiter();
 
             app.UseAuthentication();
+            app.UseMiddleware<AccountLockMiddleware>();
             app.UseAuthorization();
 
 

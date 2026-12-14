@@ -9,6 +9,24 @@ const routes: RouteRecordRaw[] = [
     meta: { hideLayout: true },
   },
   {
+    path: '/wachtwoord-vergeten',
+    name: 'ForgotPassword',
+    component: () => import('@/views/auth/ForgotPasswordView.vue'),
+    meta: { hideLayout: true },
+  },
+  {
+    path: '/wachtwoord-herstellen',
+    name: 'ResetPassword',
+    component: () => import('@/views/auth/ResetPasswordView.vue'),
+    meta: { hideLayout: true },
+  },
+  {
+    path: '/account-geblokkeerd',
+    name: 'AccountLocked',
+    component: () => import('@/views/auth/AccountLockedView.vue'),
+    meta: { hideLayout: true },
+  },
+  {
     path: '/profiel',
     name: 'Profile',
     component: () => import('@/views/profile/ProfileView.vue'),
@@ -105,6 +123,15 @@ const routes: RouteRecordRaw[] = [
       title: 'Declaraties',
       requiresAuth: true,
       roles: ['Administratiemedewerker'],
+    }
+  },
+  {
+    path: '/audit-trail',
+    name: 'AuditTrail',
+    component: () => import('@/views/admin/AuditTrailView.vue'),
+    meta: {
+      requiresAuth: true,
+      roles: ['Systeembeheerder'],
     },
   },
 

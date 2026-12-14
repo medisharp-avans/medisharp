@@ -34,7 +34,7 @@ namespace Server.Repositories
 
             // PRI: login sessions
             repositories.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
-
+            repositories.AddScoped<IAuditLogRepository, AuditLogRepository>();
             return repositories;
         }
     }

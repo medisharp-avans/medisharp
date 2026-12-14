@@ -28,7 +28,7 @@ public class ReferralMigrationTests : DatabaseTestBase
         await using var db = new AppDbContext(options);
         try
         {
-            await db.GetService<IMigrator>().MigrateAsync("20261204103714_AddComputedFullNameProperty");
+            await db.GetService<IMigrator>().MigrateAsync("20261204113332_AddAccountLockoutAndPasswordReset");
             var user = TestDbInitializer.CreateUser("Jan", "Jansen", "jan@example.test", UserRole.Patient);
             var gp = new GeneralPractitioner
             {

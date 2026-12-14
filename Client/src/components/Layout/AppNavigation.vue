@@ -12,6 +12,7 @@ import {
   UserGroupIcon,
   ClipboardIcon,
   Invoice01Icon,
+  AuditIcon,
 } from '@hugeicons/core-free-icons'
 
 const router = useRouter()
@@ -34,6 +35,7 @@ const navigationItems = [
     icon: ClipboardIcon,
   },
   { routeName: 'Claims', label: 'Declaraties', icon: Invoice01Icon },
+  { routeName: 'AuditTrail', label: 'Audit trail', icon: AuditIcon },
 ]
 
 const visibleNavigationItems = computed(() =>

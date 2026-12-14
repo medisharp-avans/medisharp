@@ -16,6 +16,7 @@ const seedUsers: Partial<Record<UserRole, string>> = {
   Patient: 'dev-patient-1@example.test',
   Ziekenhuismedewerker: 'dev-medewerker@example.test',
   Administratiemedewerker: 'dev-administratie@example.test',
+  Systeembeheerder: 'dev-systeembeheerder@example.test',
 }
 
 /**
