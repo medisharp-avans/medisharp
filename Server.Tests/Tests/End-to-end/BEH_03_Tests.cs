@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using OpenQA.Selenium;
+using Server.Services;
 using Server.Tests.PageModels;
 using Server.Tests.TestDb;
 using Server.Tests.TestDb.DataInitializers;
@@ -15,8 +16,8 @@ namespace Server.Tests.Tests.EndToEnd
         private const string NewPassword = "NieuwWachtwoord1!";
 
         private const string MsgWrongCredentials = "Ongeldig e-mailadres of wachtwoord.";
-        private const string MsgLocked =
-            "Uw account is geblokkeerd na 5 mislukte inlogpogingen. Stel een nieuw wachtwoord in om de blokkade op te heffen.";
+        private static readonly string MsgLocked =
+            $"Uw account is geblokkeerd na {AuthService.MaxFailedLogins} mislukte inlogpogingen. Stel een nieuw wachtwoord in om de blokkade op te heffen.";
 
         private LoginPage _login = null!;
 
@@ -26,15 +27,15 @@ namespace Server.Tests.Tests.EndToEnd
         public void OpenLoginPage() => _login = new LoginPage(Driver).Open();
 
         [TestMethod, TestCategory("TC-BEH-03_1_1")]
-        public async Task TC_BEH_03_1_1_VijfdeFoutePoging_BlokkeertAccountDirect()
+        public async Task TC_BEH_03_1_1_LaatsteFoutePoging_BlokkeertAccountDirect()
         {
-            // Arrange: four wrong passwords do not block the account yet
-            for (var attempt = 1; attempt <= 4; attempt++)
+            // Arrange: one wrong password below the limit does not block the account yet
+            for (var attempt = 1; attempt < AuthService.MaxFailedLogins; attempt++)
             {
                 _login.SubmitCredentials(Patient, WrongPassword);
                 Assert.AreEqual(MsgWrongCredentials, _login.ErrorMessage, $"Attempt {attempt}");
             }
-            Assert.IsFalse(await LoginData.IsLockedOutAsync(Patient), "Blocked before the fifth wrong password.");
+            Assert.IsFalse(await LoginData.IsLockedOutAsync(Patient), "Blocked before the last allowed wrong password.");
 
             // Act
             _login.SubmitCredentials(Patient, WrongPassword);
@@ -47,7 +48,7 @@ namespace Server.Tests.Tests.EndToEnd
         }
 
         [TestMethod, TestCategory("TC-BEH-03_1_2")]
-        public async Task TC_BEH_03_1_2_ZesdePoging_GeweigerdVoordatGegevensWordenGecontroleerd()
+        public async Task TC_BEH_03_1_2_VolgendePoging_GeweigerdVoordatGegevensWordenGecontroleerd()
         {
             // Arrange
             await LoginData.SetLockedOutAsync(Patient, true);
@@ -60,14 +61,14 @@ namespace Server.Tests.Tests.EndToEnd
             Assert.AreEqual(MsgLocked, _login.ErrorMessage);
             Assert.IsTrue(_login.IsOnCredentialsStep);
             Assert.IsFalse(TestMailbox.HasMailTo(Patient, mailsBefore), "A login code was sent to a blocked account.");
-            Assert.AreEqual(5, await LoginData.FailedLoginAttemptsAsync(Patient), "The password of a blocked account was checked.");
+            Assert.AreEqual(AuthService.MaxFailedLogins, await LoginData.FailedLoginAttemptsAsync(Patient), "The password of a blocked account was checked.");
         }
 
         [TestMethod, TestCategory("TC-BEH-03_1_3")]
         public async Task TC_BEH_03_1_3_JuistWachtwoordTussendoor_ZetTellerTerug()
         {
             // Arrange
-            for (var attempt = 1; attempt <= 4; attempt++)
+            for (var attempt = 1; attempt < AuthService.MaxFailedLogins; attempt++)
                 _login.SubmitCredentials(Patient, WrongPassword);
 
             // Act
@@ -81,8 +82,8 @@ namespace Server.Tests.Tests.EndToEnd
         [TestMethod, TestCategory("TC-BEH-03_2_1")]
         public async Task TC_BEH_03_2_1_NieuwWachtwoord_HeftBlokkadeOpEnInloggenWerkt()
         {
-            // Arrange: blocked by five wrong passwords
-            for (var attempt = 1; attempt <= 5; attempt++)
+            // Arrange: blocked by too many wrong passwords
+            for (var attempt = 1; attempt <= AuthService.MaxFailedLogins; attempt++)
                 _login.SubmitCredentials(Patient, WrongPassword);
             Assert.AreEqual(MsgLocked, _login.ErrorMessage);
 

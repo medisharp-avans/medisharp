@@ -575,19 +575,19 @@ namespace Server.Tests.Tests.Unit
         }
 
         [TestMethod]
-        public async Task LoginAsync_FourWrongPasswords_NotBlocked()
+        public async Task LoginAsync_OneBelowLimit_NotBlocked()
         {
-            await FailLoginsAsync(4);
+            await FailLoginsAsync(AuthService.MaxFailedLogins - 1);
 
             Assert.IsFalse(_user.IsLockedOut);
-            Assert.AreEqual(4, _user.FailedLoginAttempts);
-            Assert.IsNotNull(await _sut.LoginAsync(Request()), "The correct password still works after 4 wrong ones.");
+            Assert.AreEqual(AuthService.MaxFailedLogins - 1, _user.FailedLoginAttempts);
+            Assert.IsNotNull(await _sut.LoginAsync(Request()), "The correct password still works one below the limit.");
         }
 
         [TestMethod]
-        public async Task LoginAsync_FifthWrongPassword_BlocksAccountImmediately()
+        public async Task LoginAsync_LastAllowedWrongPassword_BlocksAccountImmediately()
         {
-            await FailLoginsAsync(4);
+            await FailLoginsAsync(AuthService.MaxFailedLogins - 1);
 
             await Assert.ThrowsExactlyAsync<AccountLockedException>(() => _sut.LoginAsync(Request(password: "fout")));
 
@@ -595,9 +595,9 @@ namespace Server.Tests.Tests.Unit
         }
 
         [TestMethod]
-        public async Task LoginAsync_Blocked_SixthAttemptRefusedBeforePasswordIsChecked()
+        public async Task LoginAsync_Blocked_NextAttemptRefusedBeforePasswordIsChecked()
         {
-            await FailLoginsAsync(5);
+            await FailLoginsAsync(AuthService.MaxFailedLogins);
             _hasherMock.Invocations.Clear();
 
             await Assert.ThrowsExactlyAsync<AccountLockedException>(() => _sut.LoginAsync(Request()));
@@ -609,10 +609,10 @@ namespace Server.Tests.Tests.Unit
         [TestMethod]
         public async Task LoginAsync_CorrectPassword_ResetsCounter()
         {
-            await FailLoginsAsync(4);
+            await FailLoginsAsync(AuthService.MaxFailedLogins - 1);
 
             await _sut.LoginAsync(Request());
-            await FailLoginsAsync(4);
+            await FailLoginsAsync(AuthService.MaxFailedLogins - 1);
 
             Assert.IsFalse(_user.IsLockedOut, "Only wrong passwords in a row count.");
         }
@@ -623,7 +623,7 @@ namespace Server.Tests.Tests.Unit
             var login = await FullLoginAsync();
             Assert.IsNotNull(login);
 
-            await FailLoginsAsync(5);
+            await FailLoginsAsync(AuthService.MaxFailedLogins);
 
             Assert.IsNotNull(_refreshTokens.Tokens.Single().RevokedAt);
         }
@@ -707,7 +707,7 @@ namespace Server.Tests.Tests.Unit
         [TestMethod]
         public async Task ResetPasswordAsync_Blocked_LiftsBlockAndNewPasswordWorks()
         {
-            await FailLoginsAsync(5);
+            await FailLoginsAsync(AuthService.MaxFailedLogins);
             Assert.IsTrue(_user.IsLockedOut);
             await _sut.RequestPasswordResetAsync(new ForgotPasswordRequestDTO { Email = "jan@example.com" });
             _hasherMock.Setup(h => h.HashPassword(_user, "NieuwWachtwoord1!")).Returns("new-hash");
@@ -785,7 +785,7 @@ namespace Server.Tests.Tests.Unit
         [TestMethod]
         public async Task ResetPasswordAsync_ExpiredLink_RefusedAndStillBlocked()
         {
-            await FailLoginsAsync(5);
+            await FailLoginsAsync(AuthService.MaxFailedLogins);
             await _sut.RequestPasswordResetAsync(new ForgotPasswordRequestDTO { Email = "jan@example.com" });
             _clock.Now = Now.AddMinutes(30);
 

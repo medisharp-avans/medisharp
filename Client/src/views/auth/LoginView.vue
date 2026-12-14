@@ -48,7 +48,7 @@ const TOO_MANY_ATTEMPTS = 'Te veel pogingen. Wacht maximaal een minuut en probee
 const CODE_NOT_SENT = 'De verificatiecode kon niet worden verstuurd. Probeer het later opnieuw.'
 // 423: het account is geblokkeerd; alleen een nieuw wachtwoord heft dat op.
 const ACCOUNT_LOCKED =
-  'Uw account is geblokkeerd na 5 mislukte inlogpogingen. Stel een nieuw wachtwoord in om de blokkade op te heffen.'
+  'Uw account is geblokkeerd na 8 mislukte inlogpogingen. Stel een nieuw wachtwoord in om de blokkade op te heffen.'
 
 function showLocked() {
   challenge.value = null

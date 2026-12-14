@@ -24,7 +24,7 @@ namespace Server.Tests.TestDb
 
         public static Task SetLockedOutAsync(string email, bool isLockedOut) =>
             TestDatabase.ExecuteAsync("UPDATE Users SET IsLockedOut = @l, FailedLoginAttempts = @n WHERE Email = @e",
-                new SqlParameter("@l", isLockedOut), new SqlParameter("@n", isLockedOut ? 5 : 0), new SqlParameter("@e", email));
+                new SqlParameter("@l", isLockedOut), new SqlParameter("@n", isLockedOut ? Server.Services.AuthService.MaxFailedLogins : 0), new SqlParameter("@e", email));
 
         /// <summary>True when the account is blocked.</summary>
         public static async Task<bool> IsLockedOutAsync(string email) =>

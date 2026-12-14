@@ -7,7 +7,7 @@ import ErrorTemplate from '@/views/errors/ErrorTemplate.vue'
   <ErrorTemplate>
     <template #title>Account geblokkeerd</template>
     <p data-testid="account-locked-message">
-      Uw account is geblokkeerd na 5 mislukte inlogpogingen. U heeft daarom geen toegang tot deze
+      Uw account is geblokkeerd na 8 mislukte inlogpogingen. U heeft daarom geen toegang tot deze
       pagina. Stel een nieuw wachtwoord in om de blokkade zelf op te heffen.
     </p>
     <template #actions>

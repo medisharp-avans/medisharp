@@ -25,7 +25,6 @@ export { TOKEN_KEY } from './authSession'
 
 /**
  * True als de server de request weigerde omdat het account geblokkeerd is (423 Locked, BEH-03).
- * Gebeurt na 5 foute wachtwoorden; een nieuw wachtwoord instellen heft de blokkade op.
  */
 export function isAccountLockedError(err: unknown): boolean {
   return axios.isAxiosError(err) && err.response?.status === 423
