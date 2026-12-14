@@ -35,10 +35,16 @@ namespace Server.Tests.Utils
                 }
             });
 
-        /// <summary>
-        /// Waits for a new email to this address with a login code, deletes it and returns the code.
-        /// </summary>
-        public static string WaitForLoginCode(string email, HashSet<string> before)
+
+        public static string WaitForLoginCode(string email, HashSet<string> before) =>
+            WaitForMatch(email, before, _code, "login code");
+
+        public static string WaitForPasswordResetLink(string email, HashSet<string> before) =>
+            WaitForMatch(email, before, _resetLink, "password reset link");
+
+        private static readonly Regex _resetLink = new(@"https?://[^/\s]+/(wachtwoord-herstellen\?token=[A-Za-z0-9_-]+)", RegexOptions.Compiled);
+
+        private static string WaitForMatch(string email, HashSet<string> before, Regex pattern, string description)
         {
             var stopwatch = Stopwatch.StartNew();
             while (stopwatch.Elapsed < TestSettings.Timeout)
@@ -48,8 +54,8 @@ namespace Server.Tests.Utils
                     string text;
                     try
                     {
-                        // Undo the quoted-printable soft line breaks
-                        text = File.ReadAllText(file).Replace("=\r\n", "");
+   
+                        text = File.ReadAllText(file).Replace("=\r\n", "").Replace("=3D", "=");
                     }
                     catch (IOException)
                     {
@@ -59,19 +65,19 @@ namespace Server.Tests.Utils
                     if (!text.Contains($"To: {email}", StringComparison.OrdinalIgnoreCase))
                         continue;
 
-                    var match = _code.Match(text);
+                    var match = pattern.Match(text);
                     if (!match.Success)
                         continue;
 
                     File.Delete(file);
-                    TestLog.Step($"Login code for {email} read from the test mailbox");
+                    TestLog.Step($"{description} for {email} read from the test mailbox");
                     return match.Groups[1].Value;
                 }
                 Thread.Sleep(100);
             }
 
             throw new TimeoutException(
-                $"No login code for {email} in {Directory} within {TestSettings.Timeout.TotalSeconds} s. " +
+                $"No {description} for {email} in {Directory} within {TestSettings.Timeout.TotalSeconds} s. " +
                 "Is the API started with the 'Tests' launch profile?");
         }
     }
