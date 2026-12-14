@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Server.Models.DTO.Responses;
 
 namespace Server.Exceptions
 {
@@ -14,6 +15,7 @@ namespace Server.Exceptions
     /// <item><term><see cref="KeyNotFoundException"/></term><description>404: something does not exist.</description></item>
     /// <item><term><see cref="SlotUnavailableException"/></term><description>409: the time slot is taken.</description></item>
     /// <item><term><see cref="InvalidOperationException"/></term><description>409: not allowed in the current state.</description></item>
+    /// <item><term><see cref="AccountLockedException"/></term><description>423: the account is blocked (BEH-03).</description></item>
     /// <item><term><see cref="EmailDeliveryException"/></term><description>503: the email could not be sent (logged).</description></item>
     /// <item><term>anything else</term><description>500 with a fixed message and the trace id; only the exception type is logged.</description></item>
     /// </list>
@@ -52,8 +54,9 @@ namespace Server.Exceptions
             KeyNotFoundException => (StatusCodes.Status404NotFound, "Niet gevonden", exception.Message),
             ArgumentException => (StatusCodes.Status400BadRequest, "Ongeldige invoer", exception.Message),
             InvalidOperationException => (StatusCodes.Status409Conflict, "Niet mogelijk", exception.Message),
+            AccountLockedException => (StatusCodes.Status423Locked, "Account geblokkeerd", ErrorResponseDTO.AccountLocked.Message),
             EmailDeliveryException => (StatusCodes.Status503ServiceUnavailable, "E-mail niet verstuurd",
-                "De verificatiecode kon niet worden verstuurd. Probeer het later opnieuw."),
+                "De e-mail kon niet worden verstuurd. Probeer het later opnieuw."),
             _ => (StatusCodes.Status500InternalServerError, "Er is iets misgegaan",
                 "De aanvraag kon niet worden verwerkt. Probeer het later opnieuw.")
         };

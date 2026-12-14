@@ -29,7 +29,11 @@ const navigationItems = [
   { routeName: 'MedicalFile', label: 'Medisch Dossier', icon: MedicalFileIcon },
   { routeName: 'Referrals', label: 'Verwijsbrieven', icon: FileExportIcon },
   { routeName: 'Patients', label: 'Patiënten', icon: UserGroupIcon },
-  { routeName: 'MedicalResults', label: 'Onderzoeksuitslagen', icon: ClipboardIcon },
+  {
+    routeName: 'MedicalResults',
+    label: 'Onderzoeksuitslagen',
+    icon: ClipboardIcon,
+  },
   { routeName: 'Claims', label: 'Declaraties', icon: Invoice01Icon },
   { routeName: 'AuditTrail', label: 'Audit trail', icon: AuditIcon },
 ]

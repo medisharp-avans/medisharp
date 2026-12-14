@@ -46,13 +46,6 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var encryptionService = scope.ServiceProvider.GetRequiredService<IEncryptionService>();
 
-        if (await HasSubmittedReferralsAsync(db, cancellationToken))
-        {
-            await UpdatePreservedDemoPatientsAsync(db, cancellationToken);
-            await EnsureAdministrationEmployeeAsync(db, cancellationToken);
-            return;
-        }
-
         // Also removes leftovers from a previous run that did not shut down cleanly.
         await RemoveSeedDataAsync(db, cancellationToken);
         await SeedAsync(db, encryptionService, cancellationToken);
@@ -63,57 +56,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        if (!await HasSubmittedReferralsAsync(db, cancellationToken))
-            await RemoveSeedDataAsync(db, cancellationToken);
-    }
-
-    // Keep demo accounts and patients once a manually submitted referral depends on them.
-    private static Task<bool> HasSubmittedReferralsAsync(AppDbContext db, CancellationToken cancellationToken) =>
-        db.Referrals.AnyAsync(referral => referral.MedicalInformation != null &&
-            (referral.GeneralPractitioner.User.Email.StartsWith(UserEmailPrefix) ||
-             (referral.Patient.User != null && referral.Patient.User.Email.StartsWith(UserEmailPrefix))), cancellationToken);
-
-    // Update only the original demo records, in place, so their IDs and referrals remain linked.
-    private static async Task UpdatePreservedDemoPatientsAsync(AppDbContext db, CancellationToken cancellationToken)
-    {
-        var updates = new[]
-        {
-            (Email: "dev-patient-1@example.test", OldBsn: "000000001", Bsn: EmmaTestBsn, PostalCode: EmmaTestPostalCode, HouseNumber: "1"),
-            (Email: "dev-patient-2@example.test", OldBsn: "000000002", Bsn: DaanTestBsn, PostalCode: DaanTestPostalCode, HouseNumber: "2")
-        };
-        foreach (var (email, oldBsn, bsn, postalCode, houseNumber) in updates)
-        {
-            var patient = await db.Patients.SingleOrDefaultAsync(p => p.User != null &&
-                p.User.Email == email && (p.Bsn == oldBsn || p.Bsn == bsn), cancellationToken);
-            if (patient is null) continue;
-
-            if (patient.Bsn == oldBsn &&
-                !await db.Patients.AnyAsync(p => p.Bsn == bsn, cancellationToken))
-                patient.Bsn = bsn;
-            patient.PostalCode ??= postalCode;
-            patient.HouseNumber ??= houseNumber;
-        }
-        await db.SaveChangesAsync(cancellationToken);
-    }
-
-    // The administration account was added after some local databases were already preserved;
-    // create it there too, so the claims overview (DEC-01) can be used without a reset.
-    private static async Task EnsureAdministrationEmployeeAsync(AppDbContext db, CancellationToken cancellationToken)
-    {
-        var email = $"{UserEmailPrefix}administratie{UserEmailDomain}";
-        var user = await db.Users.SingleOrDefaultAsync(u => u.Email == email, cancellationToken);
-        if (user is null)
-        {
-            user = CreateUser("administratie", UserRole.Administratiemedewerker, "Anna", "Administratie");
-            db.Users.Add(user);
-            await db.SaveChangesAsync(cancellationToken);
-        }
-
-        if (!await db.AdministrationEmployee.AnyAsync(e => e.UserId == user.Id, cancellationToken))
-        {
-            db.AdministrationEmployee.Add(new AdministrationEmployee { UserId = user.Id });
-            await db.SaveChangesAsync(cancellationToken);
-        }
+        await RemoveSeedDataAsync(db, cancellationToken);
     }
 
     private static async Task SeedAsync(AppDbContext db, IEncryptionService encryptionService, CancellationToken cancellationToken)
@@ -125,13 +68,12 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         var patient1User = CreateUser("patient-1", UserRole.Patient, "Emma", "Testpersoon");
         var patient2User = CreateUser("patient-2", UserRole.Patient, "Daan", "Testpersoon");
         var staffUser = CreateUser("medewerker", UserRole.Ziekenhuismedewerker, "Sanne", "Medewerker");
-        var adminUser = CreateUser("administratie", UserRole.Administratiemedewerker, "Mila", "Administratie");
-        var systemAdminUser = CreateUser("systeembeheerder", UserRole.Systeembeheerder, "Bram", "Beheerder");
+        var administrationUser = CreateUser("administratie", UserRole.Administratiemedewerker, "Anna", "Administratie");
+        var adminUser = CreateUser("systeembeheerder", UserRole.Systeembeheerder, "Bram", "Beheerder");
 
-        db.Users.AddRange(gpUser, specialist1User, specialist2User, patient1User, patient2User, staffUser, adminUser);
+        db.Users.AddRange(gpUser, specialist1User, specialist2User, patient1User, patient2User, staffUser, administrationUser, adminUser);
 
         await db.SaveChangesAsync(cancellationToken);
-
         // ----- General practitioner and specialists -----
         var gp = CreateGeneralPractitioner(gpUser);
         var specialist1 = CreateSpecialist(specialist1User, Specialism.Cardiologie);

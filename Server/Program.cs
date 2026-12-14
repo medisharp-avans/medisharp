@@ -8,10 +8,10 @@ using Server.Options;
 using Server.Data;
 using Server.Exceptions;
 using Server.Data.Interceptors;
+using Server.Middleware;
 using Server.Repositories;
 using Server.Services;
 using System.Reflection;
-using System.Text.Json.Serialization;
 using System.Security.Claims;
 using System.Text;
 using System.Threading.RateLimiting;
@@ -64,7 +64,10 @@ namespace Server
 
             // Insurer API for submitted claims (DEC-01): base URL, fake or real client, and how often lines are sent.
             builder.Services.AddOptions<InsurerOptions>()
-                .Bind(builder.Configuration.GetSection(InsurerOptions.SectionName))
+                .Bind(builder.Configuration.GetSection(InsurerOptions.SectionName));
+
+            builder.Services.AddOptions<PasswordResetOptions>()
+                .Bind(builder.Configuration.GetSection(PasswordResetOptions.SectionName))
                 .ValidateDataAnnotations()
                 .ValidateOnStart();
 
@@ -202,6 +205,7 @@ namespace Server
             app.UseRateLimiter();
 
             app.UseAuthentication();
+            app.UseMiddleware<AccountLockMiddleware>();
             app.UseAuthorization();
 
 
