@@ -14,9 +14,11 @@ namespace Server.Services
     /// </summary>
     /// <param name="repository">The repository used to retrieve planning data and specialist availability.</param>
     /// <param name="calculateService">The service used to calculate appointment durations.</param>
+    /// <param name="auditService">The service used to write audit log entries.</param>
     public class PlanningService(
         IPlanningRepository repository,
-        ICalculateService calculateService) : IPlanningService
+        ICalculateService calculateService,
+        IAuditService auditService) : IPlanningService
     {
         private static readonly TimeZoneInfo DutchTimeZone =
             TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam");
@@ -27,7 +29,10 @@ namespace Server.Services
         /// <inheritdoc />
         public async Task<List<PlanningResponseDTO>> GetPatientsAsync()
         {
-            return await repository.GetAllPatientsAsync();
+            var patients = await repository.GetAllPatientsAsync();
+            if (patients == null) throw new ArgumentNullException(nameof(patients));
+            await auditService.LogViewAsync(nameof(Patient), details: $"Patiëntenlijst ({patients.Count} patiënten)");
+            return patients;
         }
 
         /// <inheritdoc />
@@ -69,7 +74,7 @@ namespace Server.Services
                 candidateSpecialistIds.Add(dto.PreferredSpecialistId.Value);
             }
 
-            // Without a specialism only the preferred specialist (if any) is a candidate.
+            // Specialism is optional: without it, only the preferred specialist is a candidate.
             if (dto.Specialism is { } specialism)
             {
                 var specialistsInSpecialism = await repository.GetSpecialistsBySpecialism(specialism.ToString());
