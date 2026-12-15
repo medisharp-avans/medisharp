@@ -4,12 +4,33 @@
 import AppHeader from '@/components/Layout/AppHeader.vue'
 import AppMain from '@/components/Layout/AppMain.vue'
 import AppNavigation from '@/components/Layout/AppNavigation.vue'
+import { nextTick, onMounted, onUnmounted, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import { useKeyboardShortcuts } from '@/composables/general/useKeyboardShortcuts'
+import { useMobileNavigation } from '@/composables/general/useMobileNavigation'
 
 const route = useRoute()
+const { isOpen: navigationOpen, close: closeNavigation } = useMobileNavigation()
 
 useKeyboardShortcuts()
+
+watch(() => route.fullPath, closeNavigation)
+
+watch(navigationOpen, async (open) => {
+  await nextTick()
+  const target = open
+    ? document.getElementById('main-navigation')?.querySelector<HTMLElement>('a')
+    : document.getElementById('menu-button')
+  if (target?.getClientRects().length) target.focus()
+})
+
+const largeScreen = window.matchMedia?.('(min-width: 1024px)')
+function closeOnLargeScreen(event: MediaQueryListEvent) {
+  if (event.matches) closeNavigation()
+}
+
+onMounted(() => largeScreen?.addEventListener('change', closeOnLargeScreen))
+onUnmounted(() => largeScreen?.removeEventListener('change', closeOnLargeScreen))
 </script>
 
 <template>
@@ -26,17 +47,29 @@ useKeyboardShortcuts()
     </AppMain>
   </div>
 
-  <div v-else class="min-h-screen flex flex-col bg-white">
+  <div v-else class="min-h-screen flex flex-col bg-white" @keydown.esc="closeNavigation">
     <AppHeader />
 
-    <div class="flex flex-1 flex-col md:flex-row">
+    <div class="relative flex flex-1">
+      <div
+        v-if="navigationOpen"
+        class="fixed inset-x-0 bottom-0 top-18 z-30 bg-gray-900/40 sm:top-20 lg:hidden"
+        aria-hidden="true"
+        @click="closeNavigation"
+      ></div>
       <aside
-        class="w-full border-b border-gray-200 bg-gray-100 md:w-1/8 md:min-w-62.5 md:max-w-[25%] md:border-r md:border-b-0"
+        id="main-navigation-panel"
+        class="border-r border-gray-200 bg-gray-100 lg:static lg:block lg:w-1/8 lg:min-w-62.5 lg:max-w-[25%]"
+        :class="
+          navigationOpen
+            ? 'fixed bottom-0 left-0 top-18 z-40 block w-72 max-w-[85%] overflow-y-auto shadow-xl sm:top-20'
+            : 'hidden'
+        "
       >
         <AppNavigation />
       </aside>
 
-      <AppMain>
+      <AppMain :inert="navigationOpen">
         <RouterView />
       </AppMain>
     </div>

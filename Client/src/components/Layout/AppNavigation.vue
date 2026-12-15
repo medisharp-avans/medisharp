@@ -52,7 +52,7 @@ const visibleNavigationItems = computed(() =>
 
 <template>
   <nav id="main-navigation" aria-label="Hoofdnavigatie" class="h-full py-4 text-gray-900">
-    <ul class="grid grid-cols-2 gap-1 px-2 sm:grid-cols-3 md:flex md:flex-col">
+    <ul class="flex flex-col gap-1 px-2">
       <AppNavigationItem
         v-for="item in visibleNavigationItems"
         :key="item.routeName"

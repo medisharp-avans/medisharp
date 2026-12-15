@@ -4,13 +4,21 @@ import IconLogo from '@/components/icons/IconLogo.vue'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { HugeiconsIcon } from '@hugeicons/vue'
-import { Logout01Icon, UserCircleIcon, UserIcon } from '@hugeicons/core-free-icons'
+import {
+  Cancel01Icon,
+  Logout01Icon,
+  Menu01Icon,
+  UserCircleIcon,
+  UserIcon,
+} from '@hugeicons/core-free-icons'
 import { useAuthStore } from '@/stores/auth'
 import { getEnvironmentLabel } from '@/composables/useEnvironmentLabel'
+import { useMobileNavigation } from '@/composables/general/useMobileNavigation'
 
 const router = useRouter()
 const auth = useAuthStore()
 const environmentLabel = getEnvironmentLabel()
+const { isOpen: navigationOpen, toggle: toggleNavigation } = useMobileNavigation()
 
 const isMenuOpen = ref(false)
 const menuRoot = ref<HTMLElement | null>(null)
@@ -51,9 +59,24 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <header
-    class="flex justify-between items-center gap-3 px-4 py-4 bg-gray-100 border-b border-gray-200 text-gray-900 sm:px-6"
+    class="flex justify-between items-center gap-2 px-3 py-3 bg-gray-100 border-b border-gray-200 text-gray-900 sm:px-6 sm:py-4"
   >
-    <div class="flex min-w-0 items-center gap-3">
+    <div class="flex min-w-0 items-center gap-1 sm:gap-3">
+      <button
+        id="menu-button"
+        type="button"
+        class="flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-gray-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 lg:hidden"
+        :aria-expanded="navigationOpen"
+        aria-controls="main-navigation-panel"
+        :aria-label="navigationOpen ? 'Menu sluiten' : 'Menu openen'"
+        @click="toggleNavigation"
+      >
+        <HugeiconsIcon
+          :icon="navigationOpen ? Cancel01Icon : Menu01Icon"
+          class="h-7 w-7"
+          aria-hidden="true"
+        />
+      </button>
       <RouterLink
         :to="{ name: 'Home' }"
         class="flex shrink-0 items-center justify-center w-12 h-12 rounded-full cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
@@ -62,7 +85,7 @@ onBeforeUnmount(() => {
       >
         <IconLogo class="w-10 h-10 text-gray-900" />
       </RouterLink>
-      <h1 class="text-lg font-semibold">De Zachte Heelmeesters</h1>
+      <h1 class="truncate text-base font-semibold sm:text-lg">De Zachte Heelmeesters</h1>
       <span
         v-if="environmentLabel"
         class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wide ring-1 ring-inset"
