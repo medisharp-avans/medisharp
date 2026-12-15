@@ -19,6 +19,7 @@ import {
   type TreatmentCode,
 } from '@/types/appointment'
 import ContentCard from '@/components/Layout/ContentCard.vue'
+import AppointmentCreated from '@/components/appointments/AppointmentCreated.vue'
 
 const steps = [
   {
@@ -61,7 +62,15 @@ const treatmentCodes = ref<TreatmentCode[]>([])
 const loading = ref(false)
 const loadingData = ref(false)
 
-const { message, clear: clearMessage, success, error: showError, fail } = useFormMessage()
+/** De zojuist aangemaakte afspraak; zolang die er is, staat het bevestigingsscherm in beeld. */
+const created = ref<{
+  patient: string
+  startTime?: string
+  endTime?: string
+  details: { label: string; value: string }[]
+} | null>(null)
+
+const { message, clear: clearMessage, error: showError, fail } = useFormMessage()
 
 const specialismOptions = enumToOptions(Specialism)
 const urgencyOptions = enumToOptions(ReferralUrgency)
@@ -197,7 +206,7 @@ async function submit() {
   loading.value = true
 
   try {
-    await appointmentService.createAppointment({
+    const appointment = await appointmentService.createAppointment({
       patientId: patient.value.patientId,
       specialism: Number(form.value.specialism),
       preferredSpecialistId: specialist.value?.specialistId ?? null,
@@ -207,18 +216,34 @@ async function submit() {
       treatmentCode: treatmentCode.value.code,
     })
 
-    success('De afspraak is succesvol aangemaakt.')
-
-    form.value = emptyForm()
-    patientText.value = ''
-    specialistText.value = ''
-    codeText.value = ''
-    step.value = 0
+    created.value = {
+      patient: patientText.value,
+      startTime: appointment.startTime,
+      endTime: appointment.endTime,
+      details: [
+        { label: 'Specialisme', value: specialismName.value ?? '' },
+        {
+          label: 'Behandelcode',
+          value: `${treatmentCode.value.code} – ${treatmentCode.value.description}`,
+        },
+      ],
+    }
   } catch (error: unknown) {
     fail(error, 'Er is iets misgegaan bij het opslaan van de afspraak.')
   } finally {
     loading.value = false
   }
+}
+
+/** Terug naar een leeg formulier om nog een afspraak in te plannen. */
+function planAnother() {
+  form.value = emptyForm()
+  patientText.value = ''
+  specialistText.value = ''
+  codeText.value = ''
+  step.value = 0
+  clearMessage()
+  created.value = null
 }
 </script>
 
@@ -227,98 +252,109 @@ async function submit() {
     <template #title>Afspraak aanmaken</template>
     <template #description>Velden zonder "optioneel" zijn verplicht.</template>
 
-    <FormMessage :message="message" class="mb-6" />
+    <AppointmentCreated
+      v-if="created"
+      :patient="created.patient"
+      :start-time="created.startTime"
+      :end-time="created.endTime"
+      :details="created.details"
+      @plan-another="planAnother"
+    />
 
-    <StepForm
-      v-model="step"
-      :steps="steps"
-      :loading="loading || loadingData"
-      submit-label="Afspraak aanmaken"
-      @submit="submit"
-    >
-      <!-- Stap 1: patiënt & specialisme -->
-      <template #step-patient>
-        <DatalistField
-          id="patientId"
-          v-model="patientText"
-          label="Patiënt"
-          hint="Zoek op naam, BSN, e-mailadres, telefoonnummer, adres, postcode of woonplaats en kies een patiënt uit de lijst."
-          :options="patientOptions"
-          placeholder="Zoek op naam, BSN, e-mail, postcode…"
-          data-testid="patient-id"
-          required
-        />
+    <template v-else>
+      <FormMessage :message="message" class="mb-6" />
 
-        <SelectField
-          id="specialism"
-          v-model="form.specialism"
-          label="Specialisme"
-          :options="specialismOptions"
-          placeholder="Kies een specialisme"
-          data-testid="specialism"
-          required
-        />
-      </template>
+      <StepForm
+        v-model="step"
+        :steps="steps"
+        :loading="loading || loadingData"
+        submit-label="Afspraak aanmaken"
+        @submit="submit"
+      >
+        <!-- Stap 1: patiënt & specialisme -->
+        <template #step-patient>
+          <DatalistField
+            id="patientId"
+            v-model="patientText"
+            label="Patiënt"
+            hint="Zoek op naam, BSN, e-mailadres, telefoonnummer, adres, postcode of woonplaats en kies een patiënt uit de lijst."
+            :options="patientOptions"
+            placeholder="Zoek op naam, BSN, e-mail, postcode…"
+            data-testid="patient-id"
+            required
+          />
 
-      <!-- Stap 2: behandeling -->
-      <template #step-care>
-        <DatalistField
-          id="specialistId"
-          v-model="specialistText"
-          label="Voorkeursspecialist"
-          hint="Laat leeg als er geen voorkeur is."
-          :options="specialistOptions"
-          :disabled="form.specialism === '' || loadingData"
-          :placeholder="form.specialism === '' ? 'Kies eerst een specialisme' : 'Zoek op naam…'"
-          data-testid="specialist-id"
-          optional
-        />
+          <SelectField
+            id="specialism"
+            v-model="form.specialism"
+            label="Specialisme"
+            :options="specialismOptions"
+            placeholder="Kies een specialisme"
+            data-testid="specialism"
+            required
+          />
+        </template>
 
-        <DatalistField
-          id="treatmentCode"
-          v-model="codeText"
-          label="Behandelcode"
-          :options="codeOptions"
-          :disabled="form.specialism === '' || loadingData"
-          :placeholder="form.specialism === '' ? 'Kies eerst een specialisme' : 'Zoek op code…'"
-          data-testid="treatment-code"
-          required
-        />
-      </template>
+        <!-- Stap 2: behandeling -->
+        <template #step-care>
+          <DatalistField
+            id="specialistId"
+            v-model="specialistText"
+            label="Voorkeursspecialist"
+            hint="Laat leeg als er geen voorkeur is."
+            :options="specialistOptions"
+            :disabled="form.specialism === '' || loadingData"
+            :placeholder="form.specialism === '' ? 'Kies eerst een specialisme' : 'Zoek op naam…'"
+            data-testid="specialist-id"
+            optional
+          />
 
-      <!-- Stap 3: details -->
-      <template #step-details>
-        <TextAreaField
-          id="reason"
-          v-model="form.reason"
-          label="Reden"
-          :maxlength="500"
-          data-testid="reason"
-          required
-        />
+          <DatalistField
+            id="treatmentCode"
+            v-model="codeText"
+            label="Behandelcode"
+            :options="codeOptions"
+            :disabled="form.specialism === '' || loadingData"
+            :placeholder="form.specialism === '' ? 'Kies eerst een specialisme' : 'Zoek op code…'"
+            data-testid="treatment-code"
+            required
+          />
+        </template>
 
-        <TextAreaField
-          id="questionnaire"
-          v-model="form.questionnaire"
-          label="Vragenlijst"
-          data-testid="questionnaire"
-          optional
-        />
+        <!-- Stap 3: details -->
+        <template #step-details>
+          <TextAreaField
+            id="reason"
+            v-model="form.reason"
+            label="Reden"
+            :maxlength="500"
+            data-testid="reason"
+            required
+          />
 
-        <SelectField
-          id="urgency"
-          v-model="form.urgency"
-          label="Urgentie"
-          :options="urgencyOptions"
-          data-testid="urgency"
-          required
-        />
-      </template>
+          <TextAreaField
+            id="questionnaire"
+            v-model="form.questionnaire"
+            label="Vragenlijst"
+            data-testid="questionnaire"
+            optional
+          />
 
-      <!-- Stap 4: controleren -->
-      <template #step-review>
-        <SummaryList :items="summaryItems" @edit="step = $event" />
-      </template>
-    </StepForm>
+          <SelectField
+            id="urgency"
+            v-model="form.urgency"
+            label="Urgentie"
+            :options="urgencyOptions"
+            data-testid="urgency"
+            required
+          />
+        </template>
+
+        <!-- Stap 4: controleren -->
+        <template #step-review>
+          <SummaryList :items="summaryItems" @edit="step = $event" />
+        </template>
+      </StepForm>
+    </template>
   </ContentCard>
 </template>

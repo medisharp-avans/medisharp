@@ -1,6 +1,7 @@
-
+﻿
 using Microsoft.EntityFrameworkCore;
 using OpenQA.Selenium;
+using OpenQA.Selenium.Support.UI;
 using Server.Models.Enums;
 using Server.Tests.PageModels;
 using Server.Tests.PageModels.AppointmentPages;
@@ -143,7 +144,8 @@ namespace Server.Tests.Tests.EndToEnd
             Book(plan, Jan);
 
             Assert.IsTrue(plan.HasSuccessMessage, plan.Message);
-            Assert.AreEqual("patient", plan.CurrentStepId);
+            Assert.IsTrue(plan.IsCreatedScreenShown);
+            Assert.IsFalse(plan.IsStepFormShown);
             Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsAsync(DeVries, FirstSlot));
             Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsOfPatientAsync(Jan));
             Assert.AreEqual(referralsBefore + 1, await AfsAppointmentsQueries.CountReferralsOfPatientAsync(Jan));
@@ -333,7 +335,38 @@ namespace Server.Tests.Tests.EndToEnd
             Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsOfPatientAsync(Jan));
         }
 
-        // =========================================================
+        [TestMethod, TestCategory("TC-AFS-03_1_3")]
+        public async Task TC_AFS_03_1_3_Medewerker_NaInplannen_KanNogEenAfspraakPlannen()
+        {
+            var plan =
+                await OpenPlanningAsync(Driver, "devries@test.nl");
+
+            Book(plan, Jan);
+
+            Assert.IsTrue(plan.IsCreatedScreenShown);
+            Assert.AreEqual(Jan, plan.CreatedPatient);
+
+            plan.PlanAnother();
+
+            Assert.IsFalse(plan.IsCreatedScreenShown);
+            Assert.AreEqual("patient", plan.CurrentStepId);
+            Assert.IsFalse(plan.HasMessage);
+        }
+
+        [TestMethod, TestCategory("TC-AFS-03_1_4")]
+        public async Task TC_AFS_03_1_4_Medewerker_NaInplannen_GaatNaarAfspraken()
+        {
+            var plan =
+                await OpenPlanningAsync(Driver, "devries@test.nl");
+
+            Book(plan, Jan);
+            plan.GoToAppointments();
+
+            new WebDriverWait(Driver, TimeSpan.FromSeconds(10))
+                .Until(d => new Uri(d.Url).AbsolutePath.TrimEnd('/') == "/afspraken");
+        }
+
+                // =========================================================
         // AC-AFS-03_4 – Het handmatige afsprakenformulier
         // =========================================================
 

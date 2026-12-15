@@ -13,6 +13,7 @@ import { useFormMessage } from '@/composables/forms/useFormMessage'
 import { enumToOptions } from '@/utils/enumToOptions'
 import { ReferralUrgency, type Patient, type TreatmentCode } from '@/types/appointment'
 import ContentCard from '@/components/Layout/ContentCard.vue'
+import AppointmentCreated from '@/components/appointments/AppointmentCreated.vue'
 
 const steps = [
   {
@@ -51,7 +52,15 @@ const patients = ref<Patient[]>([])
 const treatmentCodes = ref<TreatmentCode[]>([])
 const loading = ref(false)
 
-const { message, clear: clearMessage, success, error: showError, fail } = useFormMessage()
+/** De zojuist aangemaakte afspraak; zolang die er is, staat het bevestigingsscherm in beeld. */
+const created = ref<{
+  patient: string
+  startTime: string
+  endTime: string
+  treatment: string
+} | null>(null)
+
+const { message, clear: clearMessage, error: showError, fail } = useFormMessage()
 
 const urgencyOptions = enumToOptions(ReferralUrgency)
 
@@ -141,7 +150,7 @@ async function submit() {
   loading.value = true
 
   try {
-    await appointmentService.createManualAppointment({
+    const appointment = await appointmentService.createManualAppointment({
       patientId: patient.value.patientId,
       startTime: form.value.startTime,
       reason: form.value.reason,
@@ -150,17 +159,27 @@ async function submit() {
       treatmentCode: treatmentCode.value.code,
     })
 
-    success('De afspraak is succesvol aangemaakt.')
-
-    form.value = emptyForm()
-    patientText.value = ''
-    codeText.value = ''
-    step.value = 0
+    created.value = {
+      patient: patientText.value,
+      startTime: appointment.startTime,
+      endTime: appointment.endTime,
+      treatment: `${treatmentCode.value.code} – ${treatmentCode.value.description}`,
+    }
   } catch (error) {
     fail(getErrorMessage(error), 'Er is iets misgegaan bij het opslaan van de afspraak.')
   } finally {
     loading.value = false
   }
+}
+
+/** Terug naar een leeg formulier om nog een afspraak in te plannen. */
+function planAnother() {
+  form.value = emptyForm()
+  patientText.value = ''
+  codeText.value = ''
+  step.value = 0
+  clearMessage()
+  created.value = null
 }
 
 function getErrorMessage(error: unknown): string | undefined {
@@ -203,89 +222,100 @@ function getErrorMessage(error: unknown): string | undefined {
     <template #title>Handmatige afspraak aanmaken</template>
     <template #description>Velden zonder "optioneel" zijn verplicht.</template>
 
-    <FormMessage :message="message" class="mb-6" />
+    <AppointmentCreated
+      v-if="created"
+      :patient="created.patient"
+      :start-time="created.startTime"
+      :end-time="created.endTime"
+      :details="[{ label: 'Behandelcode', value: created.treatment }]"
+      @plan-another="planAnother"
+    />
 
-    <StepForm
-      v-model="step"
-      :steps="steps"
-      :loading="loading"
-      submit-label="Afspraak aanmaken"
-      @submit="submit"
-    >
-      <!-- Stap 1: patiënt -->
-      <template #step-patient>
-        <DatalistField
-          id="patientId"
-          v-model="patientText"
-          label="Patiënt"
-          hint="Zoek op naam, BSN, e-mailadres, telefoonnummer, adres, postcode of woonplaats en kies een patiënt uit de lijst."
-          :options="patientOptions"
-          placeholder="Zoek op naam, BSN, e-mail, postcode…"
-          data-testid="patient-id"
-          required
-        />
-      </template>
+    <template v-else>
+      <FormMessage :message="message" class="mb-6" />
 
-      <!-- Stap 2: behandeling -->
-      <template #step-care>
-        <DatalistField
-          id="treatmentCode"
-          v-model="codeText"
-          label="Behandelcode"
-          :options="codeOptions"
-          placeholder="Zoek op code…"
-          data-testid="treatment-code"
-          required
-        />
-      </template>
-
-      <!-- Stap 3: afspraakgegevens -->
-      <template #step-details>
-        <div>
-          <label for="startTime" class="mb-2 block text-sm font-medium">
-            Startdatum en -tijd
-          </label>
-          <input
-            id="startTime"
-            v-model="form.startTime"
-            type="datetime-local"
-            data-testid="start-time"
+      <StepForm
+        v-model="step"
+        :steps="steps"
+        :loading="loading"
+        submit-label="Afspraak aanmaken"
+        @submit="submit"
+      >
+        <!-- Stap 1: patiënt -->
+        <template #step-patient>
+          <DatalistField
+            id="patientId"
+            v-model="patientText"
+            label="Patiënt"
+            hint="Zoek op naam, BSN, e-mailadres, telefoonnummer, adres, postcode of woonplaats en kies een patiënt uit de lijst."
+            :options="patientOptions"
+            placeholder="Zoek op naam, BSN, e-mail, postcode…"
+            data-testid="patient-id"
             required
-            class="w-full cursor-pointer rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
           />
-        </div>
+        </template>
 
-        <TextAreaField
-          id="reason"
-          v-model="form.reason"
-          label="Reden"
-          :maxlength="500"
-          data-testid="reason"
-          required
-        />
+        <!-- Stap 2: behandeling -->
+        <template #step-care>
+          <DatalistField
+            id="treatmentCode"
+            v-model="codeText"
+            label="Behandelcode"
+            :options="codeOptions"
+            placeholder="Zoek op code…"
+            data-testid="treatment-code"
+            required
+          />
+        </template>
 
-        <TextAreaField
-          id="questionnaire"
-          v-model="form.questionnaire"
-          label="Vragenlijst"
-          data-testid="questionnaire"
-          optional
-        />
+        <!-- Stap 3: afspraakgegevens -->
+        <template #step-details>
+          <div>
+            <label for="startTime" class="mb-2 block text-sm font-medium">
+              Startdatum en -tijd
+            </label>
+            <input
+              id="startTime"
+              v-model="form.startTime"
+              type="datetime-local"
+              data-testid="start-time"
+              required
+              class="w-full cursor-pointer rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            />
+          </div>
 
-        <SelectField
-          id="urgency"
-          v-model="form.urgency"
-          label="Urgentie"
-          :options="urgencyOptions"
-          data-testid="urgency"
-          required
-        />
-      </template>
+          <TextAreaField
+            id="reason"
+            v-model="form.reason"
+            label="Reden"
+            :maxlength="500"
+            data-testid="reason"
+            required
+          />
 
-      <!-- Stap 4: controleren -->
-      <template #step-review>
-        <SummaryList :items="summaryItems" @edit="step = $event" />
-      </template>
-    </StepForm>
+          <TextAreaField
+            id="questionnaire"
+            v-model="form.questionnaire"
+            label="Vragenlijst"
+            data-testid="questionnaire"
+            optional
+          />
+
+          <SelectField
+            id="urgency"
+            v-model="form.urgency"
+            label="Urgentie"
+            :options="urgencyOptions"
+            data-testid="urgency"
+            required
+          />
+        </template>
+
+        <!-- Stap 4: controleren -->
+        <template #step-review>
+          <SummaryList :items="summaryItems" @edit="step = $event" />
+        </template>
+      </StepForm>
+    </template>
   </ContentCard>
 </template>

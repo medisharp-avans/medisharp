@@ -7,6 +7,17 @@ import type {
   RescheduleAppointmentResult,
 } from '@/types/appointmentOverview'
 
+/** Antwoord van de API na het aanmaken van een afspraak (AppointmentResponseDTO). */
+export interface CreatedAppointment {
+  id: number
+  patientId: number
+  specialistId: number
+  referralId: number | null
+  startTime: string
+  endTime: string
+  status: string | number
+}
+
 export const appointmentService = {
   async getPatients(): Promise<Patient[]> {
     const response = await api.get('planning/search/patients')
@@ -35,8 +46,8 @@ export const appointmentService = {
     questionnaire: string | null
     urgency: number
     treatmentCode: string
-  }) {
-    const response = await api.post('appointments/automatic', data, {
+  }): Promise<CreatedAppointment> {
+    const response = await api.post<CreatedAppointment>('appointments/automatic', data, {
       skipErrorRedirect: true,
     })
 
@@ -50,8 +61,8 @@ export const appointmentService = {
     questionnaire: string | null
     urgency: number
     treatmentCode: string
-  }) {
-    const response = await api.post('appointments/manual', data, {
+  }): Promise<CreatedAppointment> {
+    const response = await api.post<CreatedAppointment>('appointments/manual', data, {
       skipErrorRedirect: true,
     })
 
