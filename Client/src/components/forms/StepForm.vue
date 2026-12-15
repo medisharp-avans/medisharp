@@ -9,6 +9,11 @@ const props = withDefaults(
     modelValue: number
     loading?: boolean
     submitLabel?: string
+    /**
+     * Controleert de velden van een stap voordat de gebruiker verder mag (of, op de laatste stap, opslaat).
+     * Geeft `false` terug als er fouten zijn; de view toont die dan bij de velden.
+     */
+    validate?: (stepId: string) => boolean | Promise<boolean>
   }>(),
   { loading: false, submitLabel: 'Opslaan' },
 )
@@ -19,6 +24,8 @@ const emit = defineEmits<{
 }>()
 
 const headingRef = ref<HTMLElement | null>(null)
+const formRef = ref<HTMLFormElement | null>(null)
+const validating = ref(false)
 
 const activeStep = computed(() => props.steps[props.modelValue])
 const isFirst = computed(() => props.modelValue === 0)
@@ -28,9 +35,25 @@ function go(index: number) {
   emit('update:modelValue', Math.min(Math.max(index, 0), props.steps.length - 1))
 }
 
-// Alleen de velden van de huidige stap staan in de DOM, dus de native
-// validatie van de browser controleert precies die stap voordat dit afgaat.
-function onSubmit() {
+// Alleen de velden van de huidige stap staan in de DOM, dus `validate` hoeft
+// alleen die stap te controleren. Bij fouten blijft de gebruiker op deze stap
+// en krijgt het eerste veld met een fout de focus.
+async function onSubmit() {
+  if (validating.value || !activeStep.value) return
+
+  if (props.validate) {
+    validating.value = true
+    try {
+      if (!(await props.validate(activeStep.value.id))) {
+        await nextTick()
+        formRef.value?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+        return
+      }
+    } finally {
+      validating.value = false
+    }
+  }
+
   if (isLast.value) emit('submit')
   else go(props.modelValue + 1)
 }
@@ -50,7 +73,14 @@ watch(
   <div>
     <StepProgress :steps="steps" :current="modelValue" @select="go" />
 
-    <form class="mt-6 space-y-6" data-testid="step-form" @submit.prevent="onSubmit">
+    <!-- novalidate: de view toont zelf duidelijke meldingen onder de velden in plaats van de browserballonnen. -->
+    <form
+      ref="formRef"
+      class="mt-6 space-y-6"
+      data-testid="step-form"
+      :novalidate="!!validate"
+      @submit.prevent="onSubmit"
+    >
       <section
         v-if="activeStep"
         :aria-labelledby="`${activeStep.id}-heading`"
@@ -87,7 +117,11 @@ watch(
         </button>
         <span v-else />
 
-        <PrimaryButton :data-testid="isLast ? 'submit' : 'step-next'" :loading="isLast && loading">
+        <PrimaryButton
+          :data-testid="isLast ? 'submit' : 'step-next'"
+          :loading="validating || (isLast && loading)"
+          :loading-label="validating ? 'Controleren...' : undefined"
+        >
           {{ isLast ? submitLabel : 'Volgende' }}
         </PrimaryButton>
       </div>

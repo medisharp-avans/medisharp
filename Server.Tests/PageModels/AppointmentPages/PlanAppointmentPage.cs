@@ -44,6 +44,16 @@ namespace Server.Tests.PageModels.AppointmentPages
             return this;
         }
 
+        /// <summary>Typt vrije tekst in het patiëntveld, zonder een patiënt uit de lijst te kiezen.</summary>
+        public PlanAppointmentPage TypePatient(string text)
+        {
+            Type(TestId("patient-id"), text, "patiënt");
+
+            // Sluit de suggestielijst, zodat die de knoppen eronder niet bedekt.
+            Driver.FindElement(TestId("patient-id")).SendKeys(Keys.Escape);
+            return this;
+        }
+
         /// <summary>Stap "care": behandelcode selecteren.</summary>
         public PlanAppointmentPage FillCareStep(string treatmentCode = "KNO002")
         {
@@ -58,7 +68,7 @@ namespace Server.Tests.PageModels.AppointmentPages
             ReferralUrgency urgency = ReferralUrgency.Regulier,
             string? questionnaire = null)
         {
-            TypeDateTimeLocal(
+            TypeInDatePicker(
                 TestId("start-time"),
                 startTime,
                 "starttijd");
@@ -89,6 +99,47 @@ namespace Server.Tests.PageModels.AppointmentPages
 
             return this;
         }
+
+        /// <summary>
+        /// Vult patiënt, behandeling en details in en blijft op de detailstap.
+        /// Daarna kun je NextStep("review") of NextStepExpectingError(...) aanroepen.
+        /// </summary>
+        public PlanAppointmentPage FillUntilDetails(
+            string patient,
+            DateTime startTime,
+            string treatmentCode = "KNO002",
+            string reason = "Testafspraak")
+        {
+            FillPatientStep(patient).NextStep("care");
+            FillCareStep(treatmentCode).NextStep("details");
+            FillDetailsStep(startTime, reason);
+
+            return this;
+        }
+
+        /// <summary>
+        /// Klikt op "Volgende" en wacht op de foutmelding onder het veld; de pagina blijft dan op dezelfde stap.
+        /// </summary>
+        /// <param name="fieldId">Het id van het veld, bijvoorbeeld "startTime" of "patientId".</param>
+        public PlanAppointmentPage NextStepExpectingError(string fieldId)
+        {
+            Click(TestId("step-next"), "Volgende");
+            WaitForFieldError(fieldId);
+            return this;
+        }
+
+        // =========================================================
+        // Foutmeldingen bij een veld
+        // =========================================================
+
+        private static By FieldErrorBy(string fieldId) => By.Id($"{fieldId}-error");
+
+        public void WaitForFieldError(string fieldId) => Driver.WaitForElement(FieldErrorBy(fieldId));
+
+        public bool HasFieldError(string fieldId) => Exists(FieldErrorBy(fieldId));
+
+        /// <summary>De melding onder een veld, bijvoorbeeld FieldError("startTime").</summary>
+        public string FieldError(string fieldId) => Driver.FindElement(FieldErrorBy(fieldId)).Text;
 
         // =========================================================
         // Controle-stap
@@ -144,6 +195,30 @@ namespace Server.Tests.PageModels.AppointmentPages
         public bool HasErrorMessage =>
             Driver.FindElement(TestId("message"))
                 .GetAttribute("role") == "alert";
+
+        // =========================================================
+        // Bevestigingsscherm na het aanmaken
+        // =========================================================
+
+        /// <summary>Na een geslaagde afspraak vervangt het bevestigingsscherm het stappenformulier.</summary>
+        public bool IsCreatedScreenShown => Exists(TestId("appointment-created"));
+
+        public bool IsStepFormShown => Exists(TestId("step-form"));
+
+        /// <summary>De patiënt zoals die op het bevestigingsscherm staat.</summary>
+        public string CreatedPatient => Driver.FindElement(TestId("created-patient")).Text;
+
+        /// <summary>Klikt op "Plan nog een afspraak" en wacht op een leeg formulier.</summary>
+        public PlanAppointmentPage PlanAnother()
+        {
+            Click(TestId("plan-another"), "Plan nog een afspraak");
+            _steps.WaitForStep("patient");
+            return this;
+        }
+
+        /// <summary>Klikt op "Ga naar afspraken".</summary>
+        public void GoToAppointments() =>
+            Click(TestId("go-to-appointments"), "Ga naar afspraken");
 
         /// <summary>Alleen de velden van de huidige stap staan in de pagina.</summary>
         public bool HasField(string id) => Exists(TestId(id));
