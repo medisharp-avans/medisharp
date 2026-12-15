@@ -13,6 +13,8 @@ services:
       MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}"
     volumes:
       - mssql_data:/var/opt/mssql
+    ports:
+      - "${MSSQL_PORT:-1433}:1433"
     healthcheck:
       test:
         [
