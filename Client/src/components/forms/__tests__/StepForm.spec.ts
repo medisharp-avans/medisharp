@@ -134,7 +134,7 @@ describe('StepForm', () => {
   })
 
   it('goes to the next step when validate passes, and validates the current step', async () => {
-    const validate = vi.fn().mockResolvedValue(true)
+    const validate = vi.fn<(stepId: string) => Promise<boolean>>().mockResolvedValue(true)
     const wrapper = mount(StepForm, { props: { steps, modelValue: 1, validate } })
 
     await wrapper.find('[data-testid="step-form"]').trigger('submit')
