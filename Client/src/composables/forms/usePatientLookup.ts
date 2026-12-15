@@ -8,7 +8,8 @@ import { useLookup } from './useLookup'
  * postal code, street or city also finds the patient (feedback AFS-03).
  */
 export function patientDescription(patient: Patient): string | undefined {
-  const street = patient.address?.trim() || (patient.houseNumber ? `nr. ${patient.houseNumber}` : '')
+  const street =
+    patient.address?.trim() || (patient.houseNumber ? `nr. ${patient.houseNumber}` : '')
   const location = [patient.postalCode, patient.city].filter(Boolean).join(' ')
 
   const parts = [
