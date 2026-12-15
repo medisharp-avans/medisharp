@@ -1,23 +1,62 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import HomeView from '../views/HomeView.vue'
+import routes from './routes'
+import { useAuthStore } from '@/stores/auth'
+import type { UserRole } from '@/types/authentication'
+import { isFeatureEnabled, type FeatureName } from '@/features'
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    roles?: UserRole[]
+    /** Feature flag die aan moet staan; anders 404 en geen menu-item (zie `@/features`). */
+    feature?: FeatureName
+  }
+}
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
-  routes: [
-    {
-      path: '/',
-      name: 'home',
-      component: HomeView,
-    },
-    {
-      path: '/about',
-      name: 'about',
-      // route level code-splitting
-      // this generates a separate chunk (About.[hash].js) for this route
-      // which is lazy-loaded when the route is visited.
-      component: () => import('../views/AboutView.vue'),
-    },
-  ],
+  routes,
+})
+
+router.beforeEach(async (to) => {
+  // Een pagina achter een uitgeschakelde feature bestaat niet, ook niet via de URL.
+  if (to.meta.feature && !isFeatureEnabled(to.meta.feature)) {
+    return { name: '404' }
+  }
+
+  const authStore = useAuthStore()
+
+  // Een geblokkeerd account krijgt geen toegang tot pagina's achter de login.
+  if (to.meta.requiresAuth) {
+    if (authStore.accountLocked) {
+      return { name: 'AccountLocked' }
+    }
+
+    if (!authStore.isAuthenticated) {
+      return {
+        name: 'Login',
+        query: { redirect: to.fullPath },
+      }
+    }
+
+    if (!(await authStore.checkAccountAccess())) {
+      return { name: 'AccountLocked' }
+    }
+  }
+
+  // Controleer of de gebruiker de juiste rol heeft voor de pagina.
+  const allowedRoles = to.meta.roles
+
+  if (allowedRoles) {
+    if (!authStore.user) {
+      return { name: '403' }
+    }
+
+    if (!allowedRoles.includes(authStore.user.role)) {
+      return { name: '403' }
+    }
+  }
+
+  return true
 })
 
 export default router
