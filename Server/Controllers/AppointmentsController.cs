@@ -228,18 +228,6 @@ namespace Server.Controllers
         }
 
         /// <summary>
-        /// Creates a manual appointment for the authenticated specialist and automatically
-        /// creates the associated referral.
-        /// The specialist and specialism are retrieved from the authenticated user's account.
-        /// </summary>
-        /// <param name="dto">The request containing the patient, start time and referral details.</param>
-        /// <returns>The created appointment, including its associated referral information.</returns>
-        /// <response code="200">The appointment and associated referral were successfully created.</response>
-        /// <response code="400">The request is invalid or contains an invalid appointment time.</response>
-        /// <response code="401">The authenticated user could not be identified.</response>
-        /// <response code="404">The patient or specialist could not be found.</response>
-        /// <response code="409">The requested time slot is unavailable.</response>
-        /// <summary>
         /// Checks whether the logged-in specialist can plan an appointment at this time for this treatment,
         /// without saving anything. The form calls this before the review step.
         /// </summary>
@@ -269,6 +257,18 @@ namespace Server.Controllers
             }
         }
 
+        /// <summary>
+        /// Creates a manual appointment for the authenticated specialist and automatically
+        /// creates the associated referral.
+        /// The specialist and specialism are retrieved from the authenticated user's account.
+        /// </summary>
+        /// <param name="dto">The request containing the patient, start time and referral details.</param>
+        /// <returns>The created appointment, including its associated referral information.</returns>
+        /// <response code="200">The appointment and associated referral were successfully created.</response>
+        /// <response code="400">The request is invalid or contains an invalid appointment time.</response>
+        /// <response code="401">The authenticated user could not be identified.</response>
+        /// <response code="404">The patient or specialist could not be found.</response>
+        /// <response code="409">The requested time slot is unavailable.</response>
         [HttpPost("manual")]
         [Authorize(Roles = nameof(UserRole.Specialist))]
         public async Task<ActionResult<AppointmentResponseDTO>> PostManualAppointment(CreateAppointmentWithReferralRequestDTO dto)
