@@ -34,4 +34,19 @@ export const authService = {
   async logout(refreshToken: string): Promise<void> {
     await api.post('logout', { refreshToken }, AUTH_REQUEST)
   },
+
+  /** Haalt de ingelogde gebruiker op; faalt met 403 als het account geblokkeerd is. Stuurt wel het JWT mee. */
+  async me(): Promise<void> {
+    await api.get('me', { skipErrorRedirect: true })
+  },
+
+  /** Vraagt een e-mail aan met een link om een nieuw wachtwoord in te stellen (BEH-03). */
+  async forgotPassword(email: string): Promise<void> {
+    await api.post('password/forgot', { email }, AUTH_REQUEST)
+  },
+
+  /** Stelt het nieuwe wachtwoord in met de token uit de link. */
+  async resetPassword(token: string, newPassword: string): Promise<void> {
+    await api.post('password/reset', { token, newPassword }, AUTH_REQUEST)
+  },
 }
