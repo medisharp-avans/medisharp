@@ -1,0 +1,75 @@
+export type ReferralDraft = Record<
+  | 'specialism'
+  | 'treatmentCode'
+  | 'bsn'
+  | 'patientFirstName'
+  | 'patientNamePrefix'
+  | 'patientLastName'
+  | 'patientPostalCode'
+  | 'patientHouseNumber'
+  | 'patientPhoneNumber'
+  | 'patientEmailAddress'
+  | 'reasonForReferral'
+  | 'medicalInformation'
+  | 'medication'
+  | 'allergies'
+  | 'urgency',
+  string
+>
+
+export type ReferralSaveResult =
+  { saved: true } | { saved: false; message: string; fields: string[] }
+
+export interface OpenReferral {
+  id: number
+  specialism: string
+  treatmentCode: string
+  patientName: string
+  bsn: string
+}
+
+export interface ReferralPatient {
+  bsn: string
+  patientFirstName: string
+  patientNamePrefix: string | null
+  patientLastName: string
+  patientPostalCode: string
+  patientHouseNumber: string
+  patientPhoneNumber: string | null
+  patientEmailAddress: string
+}
+
+export interface ReferralPatientSearch {
+  patients: ReferralPatient[]
+  hasMore: boolean
+}
+
+export interface ReferralOptions {
+  medication: string[]
+  allergies: string[]
+}
+
+export interface TreatmentCodeDTO {
+  code: string
+  description: string
+  durationInQuarters: number
+}
+
+export const referralFieldLabels: Record<string, string> = {
+  bsn: 'BSN',
+  patientFirstName: 'Voornaam',
+  patientNamePrefix: 'Tussenvoegsel',
+  patientLastName: 'Achternaam',
+  patientPostalCode: 'Postcode',
+  patientHouseNumber: 'Huisnummer',
+  patientPhoneNumber: 'Telefoonnummer',
+  patientEmailAddress: 'E-mailadres',
+  specialism: 'Specialisme',
+  treatmentCode: 'Behandeling',
+  reasonForReferral: 'Reden van verwijzing en vraagstelling aan de specialist',
+  medicalInformation: 'Relevante medische gegevens',
+  medication: 'Medicatie',
+  allergies: 'Allergieën',
+  urgency: 'Urgentie',
+  attachments: 'Bijlagen',
+}

@@ -14,6 +14,8 @@ namespace Server.Tests.PageModels
         private static readonly By CodeField = By.CssSelector("[data-testid='login-code'] input");
         private static readonly By SubmitButton = TestId("login-submit");
         private static readonly By ResendButton = TestId("login-resend");
+        private static readonly By ResetPasswordButton = TestId("login-reset-password");
+        private static readonly By ForgotPasswordLink = TestId("login-forgot-password");
         private static readonly By SuccessBox = TestId("auth-success");
         private static readonly By ErrorBox = TestId("auth-error");
         private static readonly By Title = By.Id("auth-title");
@@ -50,14 +52,14 @@ namespace Server.Tests.PageModels
         public void SubmitCredentials(string email, string password)
         {
             Type(EmailField, email, "e-mailadres");
-            Type(PasswordField, password, "wachtwoord");
+            TypeSecret(PasswordField, password);
             SubmitAndWait("inloggen", d => Exists(CodeField));
         }
 
         /// <summary>Step 2: types the code, submits it and waits for the answer of the API.</summary>
         public void SubmitCode(string code)
         {
-            Type(CodeField, code, "verificatiecode");
+            TypeSecret(CodeField, code);
             SubmitAndWait("bevestigen", d => !IsOnLoginPage);
         }
 
@@ -73,6 +75,25 @@ namespace Server.Tests.PageModels
         /// <summary>Waits until the app has left the login page after a successful login.</summary>
         public void WaitUntilLoggedIn() =>
             new WebDriverWait(Driver, TestSettings.Timeout).Until(_ => !IsOnLoginPage);
+
+        /// <summary>Shown after a blocked login (BEH-03): goes to the page to request a reset link.</summary>
+        public ForgotPasswordPage ClickResetPassword()
+        {
+            Click(ResetPasswordButton, "nieuw wachtwoord instellen");
+            return new ForgotPasswordPage(Driver).WaitUntilOpen();
+        }
+
+        /// <summary>The "Wachtwoord vergeten?" link under the form.</summary>
+        public ForgotPasswordPage ClickForgotPassword()
+        {
+            Click(ForgotPasswordLink, "wachtwoord vergeten");
+            return new ForgotPasswordPage(Driver).WaitUntilOpen();
+        }
+
+        public bool HasResetPasswordButton => Exists(ResetPasswordButton);
+
+        /// <summary>The confirmation above the form, or null when there is none.</summary>
+        public string? SuccessMessage => Driver.FindElements(SuccessBox).FirstOrDefault()?.Text;
 
         public bool IsOnLoginPage => new Uri(Driver.Url).AbsolutePath.StartsWith("/login");
         public bool IsOnCredentialsStep => Exists(EmailField) && Exists(PasswordField) && !Exists(CodeField);
@@ -120,6 +141,13 @@ namespace Server.Tests.PageModels
                     return false; // The view is being replaced; try again
                 }
             });
+        }
+
+        private void TypeSecret(By field, string text)
+        {
+            var input = Driver.WaitForElement(field);
+            input.Clear();
+            input.SendKeys(text);
         }
     }
 }

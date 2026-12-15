@@ -13,6 +13,8 @@ namespace Server.Tests.TestDb
     {
         /// <summary>The password of every test user.</summary>
         public const string Password = "Test123!";
+        public const string GpEmail = "visser@test.nl";
+        public const string StaffEmail = "medewerker.a@test.nl";
 
         private static readonly PasswordHasher<User> PasswordHasher = new();
 

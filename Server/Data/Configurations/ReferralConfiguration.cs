@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Server.Models;
 using Server.Models.Enums;
@@ -32,7 +32,8 @@ namespace Server.Data.Configurations
                 .OnDelete(DeleteBehavior.NoAction);
 
             builder.Property(r => r.Specialism).IsRequired().HasConversion<string>();
-            builder.Property(r => r.Reason).IsRequired().HasMaxLength(500);
+            builder.Property(r => r.Reason).IsRequired();
+            builder.HasIndex(r => new { r.Status, r.CreatedAt });
             builder.Property(r => r.Questionnaire).IsRequired().HasMaxLength(1000);
             builder.Property(r => r.Urgency)
                 .IsRequired()

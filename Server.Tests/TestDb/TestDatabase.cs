@@ -1,6 +1,9 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Server.Data;
+using Server.Models;
 using Server.Tests.Utils;
 using System.Data;
 using System.Text;
@@ -36,6 +39,10 @@ namespace Server.Tests.TestDb
             if (_isRecreated)
             {
                 await EmptyAllTablesAsync(context);
+                var model = context.GetService<IDesignTimeModel>().Model;
+                await RestoreReferenceDataAsync<TreatmentCode>(context, model);
+                await RestoreReferenceDataAsync<ReferralOption>(context, model);
+                await context.SaveChangesAsync();
             }
             else
             {
@@ -49,6 +56,16 @@ namespace Server.Tests.TestDb
                 await seed(context);
             }
             TestLog.Step("Test database reset");
+        }
+
+        // The first migration run inserts these reference rows. Later resets restore the same model seed.
+        private static async Task RestoreReferenceDataAsync<TEntity>(AppDbContext context, IModel model)
+            where TEntity : class
+        {
+            var seedRows = model.FindEntityType(typeof(TEntity))!.GetSeedData();
+            foreach (var row in seedRows)
+                await context.Set<TEntity>().AddAsync(System.Text.Json.JsonSerializer.Deserialize<TEntity>(
+                    System.Text.Json.JsonSerializer.Serialize(row))!);
         }
 
         /// <summary>
@@ -131,11 +148,11 @@ namespace Server.Tests.TestDb
             // The foreign keys are switched off while deleting, so the order of the tables does not matter.
             var sql = new StringBuilder();
             foreach (var table in tables)
-                sql.AppendLine($"ALTER TABLE {table} NOCHECK CONSTRAINT ALL;");
+                sql.AppendLine($"ALTER TABLE {table} NOCHECK CONSTRAINT ALL; ALTER TABLE {table} DISABLE TRIGGER ALL;");
             foreach (var table in tables)
                 sql.AppendLine($"DELETE FROM {table};");
             foreach (var table in tables)
-                sql.AppendLine($"ALTER TABLE {table} WITH CHECK CHECK CONSTRAINT ALL;");
+                sql.AppendLine($"ALTER TABLE {table} WITH CHECK CHECK CONSTRAINT ALL; ALTER TABLE {table} ENABLE TRIGGER ALL;");
             foreach (var table in identityTables)
                 sql.AppendLine($"DBCC CHECKIDENT ('{table}', RESEED, 0) WITH NO_INFOMSGS;");
 

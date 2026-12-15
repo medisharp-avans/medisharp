@@ -1,17 +1,31 @@
-﻿
+
 namespace Server.Models
 {
     public class Patient
     {
         public int Id { get; set; }
 
-        public int UserId { get; set; }
+        public int? UserId { get; set; }
 
-        public User User { get; set; } = null!;
+        public User? User { get; set; }
 
         public string Bsn { get; set; } = string.Empty;
 
-        public string PhoneNumber { get; set; } = string.Empty;
+        public string? PhoneNumber { get; set; }
+
+        /// <summary>The structured name used in referrals, including for patients with an account.</summary>
+        public string? FirstName { get; set; }
+
+        public string? NamePrefix { get; set; }
+
+        public string? LastName { get; set; }
+
+        public string? PostalCode { get; set; }
+
+        public string? HouseNumber { get; set; }
+
+        /// <summary>Contact email before an account is linked. A linked account provides the current email.</summary>
+        public string? Email { get; set; }
 
         public string Address { get; set; } = string.Empty;
 

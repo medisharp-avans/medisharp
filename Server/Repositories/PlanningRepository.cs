@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Server.Data;
 using Server.Models;
 using Server.Models.DTO.Responses;
@@ -24,7 +24,9 @@ namespace Server.Repositories
                 .Select(p => new PlanningResponseDTO
                 {
                     patientId = p.Id,
-                    patientFullName = p.User.FullName,
+                    patientFullName = p.FirstName != null && p.LastName != null
+                        ? p.FirstName + " " + (p.NamePrefix == null ? "" : p.NamePrefix + " ") + p.LastName
+                        : (p.User == null ? null : p.User.FirstName + " " + p.User.LastName),
                 })
                 .ToListAsync();
         }
@@ -51,7 +53,7 @@ namespace Server.Repositories
                 .Select(s => new PlanningResponseDTO
                 {
                     SpecialistId = s.Id,
-                    SpecialistFullName = s.User.FullName,
+                    SpecialistFullName = s.User.FirstName + " " + s.User.LastName,
                     Specialism = s.Specialism.ToString()
                 })
                 .ToListAsync();
@@ -86,6 +88,22 @@ namespace Server.Repositories
         }
 
         /// <inheritdoc />
+        public async Task<List<(DateTime Start, DateTime End)>> GetBusyIntervalsExceptAsync(
+            int specialistId,
+            int excludedAppointmentId,
+            DateTime windowStart,
+            DateTime windowEnd)
+        {
+            var appointments = await GetAppointmentIntervalsAsync(
+                specialistId, windowStart, windowEnd, excludedAppointmentId);
+
+            var externalEvents = await GetExternalCalendarIntervalsAsync(
+                specialistId, windowStart, windowEnd);
+
+            return appointments.Concat(externalEvents).ToList();
+        }
+
+        /// <inheritdoc />
         public async Task<Specialist?> GetSpecialistAsync(int userId)
         {
             return await _context.Specialists.FirstOrDefaultAsync(x => x.UserId == userId);
@@ -98,15 +116,19 @@ namespace Server.Repositories
         /// <param name="specialistId">The unique identifier of the specialist.</param>
         /// <param name="windowStart">The start of the search window in local time.</param>
         /// <param name="windowEnd">The end of the search window in local time.</param>
+        /// <param name="excludedAppointmentId">An appointment that does not count as busy (the one being rescheduled), or <c>null</c>.</param>
         /// <returns>A list of appointment intervals represented by <c>(Start, End)</c> tuples.</returns>
         private async Task<List<(DateTime Start, DateTime End)>> GetAppointmentIntervalsAsync(
             int specialistId,
             DateTime windowStart,
-            DateTime windowEnd)
+            DateTime windowEnd,
+            int? excludedAppointmentId = null)
         {
             var appointments = await _context.Appointments
                 .Where(a => a.SpecialistId == specialistId
+                    && a.Id != excludedAppointmentId
                     && a.Status != AppointmentStatus.Geannuleerd
+                    && a.Status != AppointmentStatus.TeLaatGeannuleerd
                     && a.StartTime < windowEnd
                     && a.EndTime > windowStart)
                 .Select(a => new

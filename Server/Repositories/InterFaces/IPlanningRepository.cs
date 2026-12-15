@@ -48,6 +48,17 @@ namespace Server.Repositories.InterFaces
         Task<List<(DateTime Start, DateTime End)>> GetBusyIntervalsAsync(int specialistId, DateTime windowStart, DateTime windowEnd);
 
         /// <summary>
+        /// Same as <see cref="GetBusyIntervalsAsync"/>, but without one appointment: the appointment that is being rescheduled (AFS-04b),
+        /// which may overlap its own current time.
+        /// </summary>
+        /// <param name="specialistId">The unique identifier of the specialist.</param>
+        /// <param name="excludedAppointmentId">The id of the appointment that does not count as busy.</param>
+        /// <param name="windowStart">The start of the search window in Dutch local time.</param>
+        /// <param name="windowEnd">The end of the search window in Dutch local time.</param>
+        /// <returns>A list of <c>(Start, End)</c> tuples in Dutch local time representing unavailable intervals.</returns>
+        Task<List<(DateTime Start, DateTime End)>> GetBusyIntervalsExceptAsync(int specialistId, int excludedAppointmentId, DateTime windowStart, DateTime windowEnd);
+
+        /// <summary>
         /// Retrieves the specialist associated with the specified user.
         /// </summary>
         /// <param name="userId">The unique identifier of the user.</param>

@@ -9,6 +9,24 @@ const routes: RouteRecordRaw[] = [
     meta: { hideLayout: true },
   },
   {
+    path: '/wachtwoord-vergeten',
+    name: 'ForgotPassword',
+    component: () => import('@/views/auth/ForgotPasswordView.vue'),
+    meta: { hideLayout: true },
+  },
+  {
+    path: '/wachtwoord-herstellen',
+    name: 'ResetPassword',
+    component: () => import('@/views/auth/ResetPasswordView.vue'),
+    meta: { hideLayout: true },
+  },
+  {
+    path: '/account-geblokkeerd',
+    name: 'AccountLocked',
+    component: () => import('@/views/auth/AccountLockedView.vue'),
+    meta: { hideLayout: true },
+  },
+  {
     path: '/profiel',
     name: 'Profile',
     component: () => import('@/views/profile/ProfileView.vue'),
@@ -26,7 +44,11 @@ const routes: RouteRecordRaw[] = [
     path: '/afspraken',
     name: 'Appointments',
     component: () => import('@/views/appointments/AppointmentsView.vue'),
-    meta: { requiresAuth: true },
+    // Een huisarts ziet de afspraak zelf niet (interview 2, 38:16–38:34).
+    meta: {
+      requiresAuth: true,
+      roles: ['Patient', 'Specialist', 'Ziekenhuismedewerker'],
+    },
   },
   {
     path: '/roosters',
@@ -59,10 +81,21 @@ const routes: RouteRecordRaw[] = [
     path: '/verwijsbrieven',
     name: 'Referrals',
     component: () => import('@/views/referrals/ReferralsView.vue'),
-    meta: {
-      requiresAuth: true,
-      roles: ['Huisarts'],
-    },
+    meta: { requiresAuth: true, roles: ['Huisarts', 'Ziekenhuismedewerker'] },
+    children: [
+      {
+        path: 'open',
+        name: 'OpenReferrals',
+        component: () => import('@/views/referrals/OpenReferralsView.vue'),
+        meta: { roles: ['Huisarts', 'Ziekenhuismedewerker'] },
+      },
+      {
+        path: 'nieuw',
+        name: 'ReferralCreate',
+        component: () => import('@/views/referrals/ReferralCreateView.vue'),
+        meta: { roles: ['Huisarts'] },
+      },
+    ],
   },
   {
     path: '/patienten',
@@ -80,6 +113,15 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: true,
       roles: ['Huisarts'],
+    },
+  },
+  {
+    path: '/audit-trail',
+    name: 'AuditTrail',
+    component: () => import('@/views/admin/AuditTrailView.vue'),
+    meta: {
+      requiresAuth: true,
+      roles: ['Systeembeheerder'],
     },
   },
 

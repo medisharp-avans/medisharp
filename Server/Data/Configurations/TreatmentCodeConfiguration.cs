@@ -1,5 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Server.Data.SeedData;
 using Server.Models;
 
 namespace Server.Data.Configurations
@@ -9,6 +10,7 @@ namespace Server.Data.Configurations
         public void Configure(EntityTypeBuilder<TreatmentCode> builder)
         {
             builder.HasKey(t => t.Code);
+            builder.HasData(TreatmentSeedData.Read());
 
             builder.Property(t => t.Code).IsRequired().HasMaxLength(20);
             builder.Property(t => t.Description).IsRequired().HasMaxLength(250);

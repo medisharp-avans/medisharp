@@ -1,15 +1,17 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import FormField from './FormField.vue'
 
 // Attributen zoals data-testid komen op de <textarea> terecht.
 defineOptions({ inheritAttrs: false })
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     id: string
     label: string
     modelValue: string
     hint?: string
+    error?: string
     optional?: boolean
     required?: boolean
     rows?: number
@@ -19,15 +21,22 @@ withDefaults(
 )
 
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
+const fieldHint = computed(() => {
+  const count = props.maxlength
+    ? `${props.modelValue.length} / ${props.maxlength} tekens`
+    : undefined
+  return [props.hint, count].filter(Boolean).join(' · ') || undefined
+})
 </script>
 
 <template>
   <FormField
     :id="id"
     :label="label"
-    :hint="hint"
+    :hint="fieldHint"
+    :error="error"
     :optional="optional"
-    v-slot="{ id: fieldId, describedBy }"
+    v-slot="{ id: fieldId, describedBy, invalid }"
   >
     <textarea
       v-bind="$attrs"
@@ -37,6 +46,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
       :maxlength="maxlength"
       :required="required"
       :aria-describedby="describedBy"
+      :aria-invalid="invalid || undefined"
       class="mt-1 w-full rounded-md border bg-white px-3 py-2"
       @input="emit('update:modelValue', ($event.target as HTMLTextAreaElement).value)"
     />
