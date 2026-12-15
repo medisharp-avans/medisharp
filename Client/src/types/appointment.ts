@@ -39,6 +39,7 @@ export interface Specialist {
 export interface TreatmentCode {
   code: string
   description: string
+  durationInQuarters?: number
 }
 
 /** GET /api/timeslots?specialism=KNO&treatmentCode=KNO002&from=2027-01-11&days=14 */

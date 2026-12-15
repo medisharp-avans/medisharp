@@ -68,7 +68,7 @@ namespace Server.Tests.PageModels.AppointmentPages
             ReferralUrgency urgency = ReferralUrgency.Regulier,
             string? questionnaire = null)
         {
-            TypeDateTimeLocal(
+            TypeInDatePicker(
                 TestId("start-time"),
                 startTime,
                 "starttijd");

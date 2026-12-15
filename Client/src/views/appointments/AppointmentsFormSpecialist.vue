@@ -5,7 +5,7 @@ import FormMessage from '@/components/forms/FormMessage.vue'
 import StepForm from '@/components/forms/StepForm.vue'
 import SummaryList from '@/components/forms/SummaryList.vue'
 import SelectField from '@/components/forms/SelectField.vue'
-import FormField from '@/components/forms/FormField.vue'
+import DateTimeField from '@/components/forms/DateTimeField.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { appointmentService } from '@/services/appointmentService'
 import { useLookup } from '@/composables/forms/useLookup'
@@ -50,8 +50,6 @@ const emptyForm = () => ({
 })
 
 const form = ref(emptyForm())
-const now = new Date()
-const minStartTime = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}T09:00`
 const patients = ref<Patient[]>([])
 const treatmentCodes = ref<TreatmentCode[]>([])
 const loading = ref(false)
@@ -65,6 +63,28 @@ const created = ref<{
 } | null>(null)
 
 const { message, clear: clearMessage, error: showError, fail } = useFormMessage()
+
+const PLANNING_WINDOW_DAYS = 21
+const today = new Date()
+today.setHours(0, 0, 0, 0)
+const firstPlanDay = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1)
+const lastPlanDay = new Date(
+  today.getFullYear(),
+  today.getMonth(),
+  today.getDate() + PLANNING_WINDOW_DAYS,
+)
+
+const latestStartTime = computed(() => {
+  const minutes = (treatmentCode.value?.durationInQuarters ?? 1) * 15
+  const latest = 17 * 60 - minutes
+  return { hours: Math.floor(latest / 60), minutes: latest % 60 }
+})
+
+const startTimeHint = computed(() => {
+  const { hours, minutes } = latestStartTime.value
+  const latest = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
+  return `Op een werkdag, vanaf morgen tot drie weken vooruit. Starttijd tussen 09:00 en ${latest}, zodat de behandeling om 17:00 klaar is.`
+})
 
 /** Foutmelding per veld (op id), getoond onder het veld zelf. */
 const errors = ref<Partial<Record<'patientId' | 'treatmentCode' | 'startTime' | 'reason', string>>>(
@@ -208,18 +228,19 @@ function getStartTimeProblem(startTime: string): string | null {
   const selected = new Date(startTime)
   if (Number.isNaN(selected.getTime())) return 'Vul een geldige datum en tijd in.'
 
-  if (startTime.slice(0, 10) < minStartTime.slice(0, 10)) {
-    return 'Kies vandaag of later.'
+  if (selected < firstPlanDay) {
+    return 'Een afspraak kan pas vanaf morgen worden ingepland. Kies een latere datum.'
+  }
+  if (selected >= new Date(lastPlanDay.getTime() + 24 * 60 * 60 * 1000)) {
+    return 'Een afspraak kan maximaal drie weken vooruit worden ingepland. Kies een eerdere datum.'
   }
   if (selected.getDay() === 0 || selected.getDay() === 6) {
     return 'Afspraken kunnen alleen op werkdagen worden ingepland.'
   }
-  if (
-    selected.getHours() < 9 ||
-    selected.getHours() > 17 ||
-    (selected.getHours() === 17 && selected.getMinutes() > 0)
-  ) {
-    return 'Kies een starttijd tussen 09:00 en 17:00.'
+  const startMinutes = selected.getHours() * 60 + selected.getMinutes()
+  const { hours, minutes } = latestStartTime.value
+  if (startMinutes < 9 * 60 || startMinutes > hours * 60 + minutes) {
+    return startTimeHint.value
   }
   if (selected.getMinutes() % 15 !== 0) {
     return 'Kies een starttijd in stappen van 15 minuten.'
@@ -369,26 +390,20 @@ function planAnother() {
 
         <!-- Stap 3: afspraakgegevens -->
         <template #step-details>
-          <FormField
+          <DateTimeField
             id="startTime"
+            v-model="form.startTime"
             label="Startdatum en -tijd"
-            hint="Vanaf vandaag, op werkdagen tussen 09:00 en 17:00, in stappen van 15 minuten."
+            :hint="startTimeHint"
             :error="errors.startTime"
-            v-slot="{ id: fieldId, describedBy, invalid }"
-          >
-            <input
-              :id="fieldId"
-              v-model="form.startTime"
-              type="datetime-local"
-              data-testid="start-time"
-              step="900"
-              :min="minStartTime"
-              required
-              :aria-describedby="describedBy"
-              :aria-invalid="invalid || undefined"
-              class="mt-1 w-full cursor-pointer rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 aria-invalid:border-red-600"
-            />
-          </FormField>
+            :min-date="firstPlanDay"
+            :max-date="lastPlanDay"
+            :min-time="{ hours: 9, minutes: 0 }"
+            :max-time="latestStartTime"
+            weekdays-only
+            data-testid="start-time"
+            required
+          />
 
           <TextAreaField
             id="reason"
