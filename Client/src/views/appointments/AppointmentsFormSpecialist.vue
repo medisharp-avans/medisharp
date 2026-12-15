@@ -8,6 +8,7 @@ import SelectField from '@/components/forms/SelectField.vue'
 import { computed, onMounted, ref } from 'vue'
 import { appointmentService } from '@/services/appointmentService'
 import { useLookup } from '@/composables/forms/useLookup'
+import { usePatientLookup } from '@/composables/forms/usePatientLookup'
 import { useFormMessage } from '@/composables/forms/useFormMessage'
 import { enumToOptions } from '@/utils/enumToOptions'
 import { ReferralUrgency, type Patient, type TreatmentCode } from '@/types/appointment'
@@ -69,15 +70,7 @@ onMounted(async () => {
 })
 
 // Zoekvelden
-const {
-  text: patientText,
-  options: patientOptions,
-  selected: patient,
-} = useLookup(
-  patients,
-  (p) => p.patientId,
-  (p) => p.patientFullName,
-)
+const { text: patientText, options: patientOptions, selected: patient } = usePatientLookup(patients)
 
 const {
   text: codeText,
@@ -225,9 +218,9 @@ function getErrorMessage(error: unknown): string | undefined {
           id="patientId"
           v-model="patientText"
           label="Patiënt"
-          hint="Typ een naam en kies een patiënt uit de lijst."
+          hint="Zoek op naam, BSN, e-mailadres, telefoonnummer, adres, postcode of woonplaats en kies een patiënt uit de lijst."
           :options="patientOptions"
-          placeholder="Zoek op naam…"
+          placeholder="Zoek op naam, BSN, e-mail, postcode…"
           data-testid="patient-id"
           required
         />
@@ -266,7 +259,6 @@ function getErrorMessage(error: unknown): string | undefined {
           id="reason"
           v-model="form.reason"
           label="Reden"
-          hint="Maximaal 500 tekens."
           :maxlength="500"
           data-testid="reason"
           required

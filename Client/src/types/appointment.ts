@@ -22,6 +22,13 @@ export enum ReferralUrgency {
 export interface Patient {
   patientId: number | null
   patientFullName: string | null
+  bsn?: string | null
+  email?: string | null
+  phoneNumber?: string | null
+  address?: string | null
+  postalCode?: string | null
+  houseNumber?: string | null
+  city?: string | null
 }
 
 export interface Specialist {
