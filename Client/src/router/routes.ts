@@ -1,3 +1,4 @@
+import { Feature } from '../features.ts'
 import type { RouteRecordRaw } from 'vue-router'
 
 // Feature-namen als tekst: dit bestand wordt ook door e2e/routes.ts in Node geladen, zonder '@/'-alias.
