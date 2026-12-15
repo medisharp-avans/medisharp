@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { Feature, features, isFeatureEnabled, loadFeatures } from '@/features'
+import { Feature, features, isFeatureEnabled, loadFeatures, type FeatureName } from '@/features'
 import router from '..'
 
 router.addRoute({
   path: '/test-feature',
   name: 'TestFeature',
   component: { template: '<div />' },
-  meta: { feature: 'testFeature' },
+  // Bestaat niet in de echte lijst; alleen voor deze test.
+  meta: { feature: 'testFeature' as FeatureName },
 })
 
 beforeEach(async () => {

@@ -2,13 +2,13 @@ import { createRouter, createWebHistory } from 'vue-router'
 import routes from './routes'
 import { useAuthStore } from '@/stores/auth'
 import type { UserRole } from '@/types/authentication'
-import { isFeatureEnabled } from '@/features'
+import { isFeatureEnabled, type FeatureName } from '@/features'
 
 declare module 'vue-router' {
   interface RouteMeta {
     roles?: UserRole[]
     /** Feature flag die aan moet staan; anders 404 en geen menu-item (zie `@/features`). */
-    feature?: string
+    feature?: FeatureName
   }
 }
 

@@ -22,6 +22,8 @@ export const Feature = {
   AuditTrail: 'auditTrail',
 } as const
 
+export type FeatureName = (typeof Feature)[keyof typeof Feature]
+
 export function isFeatureEnabled(feature: string): boolean {
   return features[feature] === true
 }
