@@ -14,6 +14,7 @@ namespace Server.Controllers
     /// Provides HTTP endpoints for creating and managing appointments.
     /// </summary>
     /// <param name="service">The appointment service used to handle appointment-related business logic.</param>
+    [RequiresFeature(Feature.Appointments)]
     [Route("api/[controller]")]
     [ApiController]
     [Authorize]
