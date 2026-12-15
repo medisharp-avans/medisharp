@@ -5,12 +5,14 @@ import FormMessage from '@/components/forms/FormMessage.vue'
 import StepForm from '@/components/forms/StepForm.vue'
 import SummaryList from '@/components/forms/SummaryList.vue'
 import SelectField from '@/components/forms/SelectField.vue'
-import { computed, onMounted, ref } from 'vue'
+import FormField from '@/components/forms/FormField.vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { appointmentService } from '@/services/appointmentService'
 import { useLookup } from '@/composables/forms/useLookup'
 import { usePatientLookup } from '@/composables/forms/usePatientLookup'
 import { useFormMessage } from '@/composables/forms/useFormMessage'
 import { enumToOptions } from '@/utils/enumToOptions'
+import { getApiErrorMessage, getApiErrorStatus } from '@/utils/apiError'
 import { ReferralUrgency, type Patient, type TreatmentCode } from '@/types/appointment'
 import ContentCard from '@/components/Layout/ContentCard.vue'
 import AppointmentCreated from '@/components/appointments/AppointmentCreated.vue'
@@ -48,6 +50,8 @@ const emptyForm = () => ({
 })
 
 const form = ref(emptyForm())
+const now = new Date()
+const minStartTime = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}T09:00`
 const patients = ref<Patient[]>([])
 const treatmentCodes = ref<TreatmentCode[]>([])
 const loading = ref(false)
@@ -62,6 +66,11 @@ const created = ref<{
 
 const { message, clear: clearMessage, error: showError, fail } = useFormMessage()
 
+/** Foutmelding per veld (op id), getoond onder het veld zelf. */
+const errors = ref<Partial<Record<'patientId' | 'treatmentCode' | 'startTime' | 'reason', string>>>(
+  {},
+)
+
 const urgencyOptions = enumToOptions(ReferralUrgency)
 
 onMounted(async () => {
@@ -74,7 +83,7 @@ onMounted(async () => {
     patients.value = patientData
     treatmentCodes.value = treatmentCodeData
   } catch (error) {
-    fail(getErrorMessage(error), 'Er is iets misgegaan bij het ophalen van de gegevens.')
+    fail(error, 'De patiënten en behandelcodes konden niet worden opgehaald. Ververs de pagina.')
   }
 })
 
@@ -134,16 +143,112 @@ const summaryItems = computed(() => [
   },
 ])
 
+// Een fout verdwijnt zodra de gebruiker het veld aanpast.
+watch(patientText, () => delete errors.value.patientId)
+watch(codeText, () => {
+  delete errors.value.treatmentCode
+  // De duur hangt af van de behandeling, dus een eerder gecontroleerde tijd kan nu wel of niet passen.
+  delete errors.value.startTime
+})
+watch(
+  () => form.value.startTime,
+  () => delete errors.value.startTime,
+)
+watch(
+  () => form.value.reason,
+  () => delete errors.value.reason,
+)
+
+/**
+ * Controleert de velden van een stap zodra de gebruiker op "Volgende" klikt,
+ * zodat een fout op de stap zelf verschijnt en niet pas bij het opslaan.
+ */
+async function validateStep(stepId: string): Promise<boolean> {
+  clearMessage()
+  const found: typeof errors.value = {}
+
+  if (stepId === 'patient') {
+    if (!patientText.value.trim()) {
+      found.patientId = 'Kies voor wie de afspraak is.'
+    } else if (!patient.value) {
+      found.patientId = `"${patientText.value}" staat niet in de lijst. Typ een deel van de naam, het BSN of het e-mailadres en klik op een patiënt in de suggesties.`
+    }
+  }
+
+  if (stepId === 'care') {
+    if (!codeText.value.trim()) {
+      found.treatmentCode = 'Kies een behandelcode.'
+    } else if (!treatmentCode.value) {
+      found.treatmentCode = `Behandelcode "${codeText.value}" bestaat niet. Kies een code uit de suggesties.`
+    }
+  }
+
+  if (stepId === 'details') {
+    if (!form.value.reason.trim()) {
+      found.reason = 'Vul de reden voor de afspraak in.'
+    }
+
+    if (!form.value.startTime) {
+      found.startTime = 'Vul de datum en starttijd van de afspraak in.'
+    } else if (getStartTimeProblem(form.value.startTime)) {
+      found.startTime = getStartTimeProblem(form.value.startTime)!
+    } else if (treatmentCode.value) {
+      // De server weet de werktijden, de termijn en de agenda van de specialist.
+      const problem = await checkStartTime(form.value.startTime, treatmentCode.value.code)
+      if (problem) found.startTime = problem
+    }
+  }
+
+  errors.value = found
+  return Object.keys(found).length === 0
+}
+
+/** Enforceer werkdagen, openingstijden en kwartierintervallen voordat de server wordt geraadpleegd. */
+function getStartTimeProblem(startTime: string): string | null {
+  const selected = new Date(startTime)
+  if (Number.isNaN(selected.getTime())) return 'Vul een geldige datum en tijd in.'
+
+  if (startTime.slice(0, 10) < minStartTime.slice(0, 10)) {
+    return 'Kies vandaag of later.'
+  }
+  if (selected.getDay() === 0 || selected.getDay() === 6) {
+    return 'Afspraken kunnen alleen op werkdagen worden ingepland.'
+  }
+  if (
+    selected.getHours() < 9 ||
+    selected.getHours() > 17 ||
+    (selected.getHours() === 17 && selected.getMinutes() > 0)
+  ) {
+    return 'Kies een starttijd tussen 09:00 en 17:00.'
+  }
+  if (selected.getMinutes() % 15 !== 0) {
+    return 'Kies een starttijd in stappen van 15 minuten.'
+  }
+
+  return null
+}
+
+/** Vraagt de server of de specialist op dit tijdstip kan; geeft de reden terug als dat niet zo is. */
+async function checkStartTime(startTime: string, code: string): Promise<string | null> {
+  try {
+    const result = await appointmentService.checkManualAppointmentTime(startTime, code)
+    return result.available
+      ? null
+      : (result.message ?? 'Op dit tijdstip kan geen afspraak worden ingepland.')
+  } catch (error) {
+    return (
+      getApiErrorMessage(error) ??
+      'De starttijd kon niet worden gecontroleerd. Probeer het opnieuw.'
+    )
+  }
+}
+
 async function submit() {
   clearMessage()
 
+  // Via de stappen is dit al gecontroleerd; dit vangt alleen een onverwachte toestand af.
   if (!patient.value || patient.value.patientId === null || !treatmentCode.value) {
     showError('Kies een patiënt en behandelcode uit de lijst.')
-    return
-  }
-
-  if (!form.value.startTime) {
-    showError('Vul een starttijd in.')
     return
   }
 
@@ -166,10 +271,34 @@ async function submit() {
       treatment: `${treatmentCode.value.code} – ${treatmentCode.value.description}`,
     }
   } catch (error) {
-    fail(getErrorMessage(error), 'Er is iets misgegaan bij het opslaan van de afspraak.')
+    showSubmitError(error)
   } finally {
     loading.value = false
   }
+}
+
+/**
+ * Toont een fout bij het opslaan op de stap waar die over gaat, met de melding van de server.
+ * Bijvoorbeeld: het tijdstip is net door iemand anders geboekt, dan gaat de gebruiker terug naar "Details".
+ */
+function showSubmitError(error: unknown) {
+  const text =
+    getApiErrorMessage(error) ?? 'De afspraak kon niet worden opgeslagen. Probeer het opnieuw.'
+  const status = getApiErrorStatus(error)
+
+  let field: keyof typeof errors.value | undefined
+  if (/patiënt/i.test(text)) field = 'patientId'
+  else if (/zorgcode|behandelcode/i.test(text)) field = 'treatmentCode'
+  else if (status === 409 || /tijdstip|tijdslot|starttijd/i.test(text)) field = 'startTime'
+
+  if (!field) {
+    showError(text)
+    return
+  }
+
+  errors.value = { [field]: text }
+  showError('De afspraak is niet opgeslagen. Pas het gemarkeerde veld aan en probeer het opnieuw.')
+  step.value = { patientId: 0, treatmentCode: 1, startTime: 2, reason: 2 }[field]
 }
 
 /** Terug naar een leeg formulier om nog een afspraak in te plannen. */
@@ -179,41 +308,8 @@ function planAnother() {
   codeText.value = ''
   step.value = 0
   clearMessage()
+  errors.value = {}
   created.value = null
-}
-
-function getErrorMessage(error: unknown): string | undefined {
-  if (typeof error !== 'object' || error === null || !('response' in error)) {
-    return undefined
-  }
-
-  const response = error.response
-
-  if (typeof response !== 'object' || response === null || !('data' in response)) {
-    return undefined
-  }
-
-  const data = response.data
-
-  if (typeof data === 'string') {
-    return data
-  }
-
-  if (typeof data === 'object' && data !== null) {
-    if ('detail' in data && typeof data.detail === 'string') {
-      return data.detail
-    }
-
-    if ('title' in data && typeof data.title === 'string') {
-      return data.title
-    }
-
-    if ('message' in data && typeof data.message === 'string') {
-      return data.message
-    }
-  }
-
-  return undefined
 }
 </script>
 
@@ -239,6 +335,7 @@ function getErrorMessage(error: unknown): string | undefined {
         :steps="steps"
         :loading="loading"
         submit-label="Afspraak aanmaken"
+        :validate="validateStep"
         @submit="submit"
       >
         <!-- Stap 1: patiënt -->
@@ -250,6 +347,7 @@ function getErrorMessage(error: unknown): string | undefined {
             hint="Zoek op naam, BSN, e-mailadres, telefoonnummer, adres, postcode of woonplaats en kies een patiënt uit de lijst."
             :options="patientOptions"
             placeholder="Zoek op naam, BSN, e-mail, postcode…"
+            :error="errors.patientId"
             data-testid="patient-id"
             required
           />
@@ -263,6 +361,7 @@ function getErrorMessage(error: unknown): string | undefined {
             label="Behandelcode"
             :options="codeOptions"
             placeholder="Zoek op code…"
+            :error="errors.treatmentCode"
             data-testid="treatment-code"
             required
           />
@@ -270,25 +369,33 @@ function getErrorMessage(error: unknown): string | undefined {
 
         <!-- Stap 3: afspraakgegevens -->
         <template #step-details>
-          <div>
-            <label for="startTime" class="mb-2 block text-sm font-medium">
-              Startdatum en -tijd
-            </label>
+          <FormField
+            id="startTime"
+            label="Startdatum en -tijd"
+            hint="Vanaf vandaag, op werkdagen tussen 09:00 en 17:00, in stappen van 15 minuten."
+            :error="errors.startTime"
+            v-slot="{ id: fieldId, describedBy, invalid }"
+          >
             <input
-              id="startTime"
+              :id="fieldId"
               v-model="form.startTime"
               type="datetime-local"
               data-testid="start-time"
+              step="900"
+              :min="minStartTime"
               required
-              class="w-full cursor-pointer rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              :aria-describedby="describedBy"
+              :aria-invalid="invalid || undefined"
+              class="mt-1 w-full cursor-pointer rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 aria-invalid:border-red-600"
             />
-          </div>
+          </FormField>
 
           <TextAreaField
             id="reason"
             v-model="form.reason"
             label="Reden"
             :maxlength="500"
+            :error="errors.reason"
             data-testid="reason"
             required
           />

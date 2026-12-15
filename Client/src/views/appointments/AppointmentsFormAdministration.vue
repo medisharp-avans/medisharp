@@ -116,6 +116,60 @@ const {
   (c) => c.description,
 )
 
+/** Foutmelding per veld (op id), getoond onder het veld zelf. */
+const errors = ref<
+  Partial<Record<'patientId' | 'specialism' | 'specialistId' | 'treatmentCode' | 'reason', string>>
+>({})
+
+// Een fout verdwijnt zodra de gebruiker het veld aanpast.
+watch(patientText, () => delete errors.value.patientId)
+watch(
+  () => form.value.specialism,
+  () => delete errors.value.specialism,
+)
+watch(specialistText, () => delete errors.value.specialistId)
+watch(codeText, () => delete errors.value.treatmentCode)
+watch(
+  () => form.value.reason,
+  () => delete errors.value.reason,
+)
+
+/**
+ * Controleert de velden van een stap zodra de gebruiker op "Volgende" klikt,
+ * zodat een fout op de stap zelf verschijnt en niet pas bij het opslaan.
+ */
+function validateStep(stepId: string): boolean {
+  clearMessage()
+  const found: typeof errors.value = {}
+
+  if (stepId === 'patient') {
+    if (!patientText.value.trim()) {
+      found.patientId = 'Kies voor wie de afspraak is.'
+    } else if (!patient.value) {
+      found.patientId = `"${patientText.value}" staat niet in de lijst. Typ een deel van de naam, het BSN of het e-mailadres en klik op een patiënt in de suggesties.`
+    }
+    if (form.value.specialism === '') found.specialism = 'Kies een specialisme.'
+  }
+
+  if (stepId === 'care') {
+    if (specialistText.value.trim() && !specialist.value) {
+      found.specialistId = `"${specialistText.value}" is geen specialist van ${specialismName.value}. Kies iemand uit de suggesties of laat het veld leeg.`
+    }
+    if (!codeText.value.trim()) {
+      found.treatmentCode = 'Kies een behandelcode.'
+    } else if (!treatmentCode.value) {
+      found.treatmentCode = `Behandelcode "${codeText.value}" hoort niet bij ${specialismName.value}. Kies een code uit de suggesties.`
+    }
+  }
+
+  if (stepId === 'details' && !form.value.reason.trim()) {
+    found.reason = 'Vul de reden voor de afspraak in.'
+  }
+
+  errors.value = found
+  return Object.keys(found).length === 0
+}
+
 // Haal specialisten en behandelcodes op zodra het specialisme verandert.
 watch(specialismName, async (specialism) => {
   specialists.value = []
@@ -229,7 +283,7 @@ async function submit() {
       ],
     }
   } catch (error: unknown) {
-    fail(error, 'Er is iets misgegaan bij het opslaan van de afspraak.')
+    fail(error, 'De afspraak kon niet worden opgeslagen. Probeer het opnieuw.')
   } finally {
     loading.value = false
   }
@@ -243,6 +297,7 @@ function planAnother() {
   codeText.value = ''
   step.value = 0
   clearMessage()
+  errors.value = {}
   created.value = null
 }
 </script>
@@ -269,6 +324,7 @@ function planAnother() {
         :steps="steps"
         :loading="loading || loadingData"
         submit-label="Afspraak aanmaken"
+        :validate="validateStep"
         @submit="submit"
       >
         <!-- Stap 1: patiënt & specialisme -->
@@ -280,6 +336,7 @@ function planAnother() {
             hint="Zoek op naam, BSN, e-mailadres, telefoonnummer, adres, postcode of woonplaats en kies een patiënt uit de lijst."
             :options="patientOptions"
             placeholder="Zoek op naam, BSN, e-mail, postcode…"
+            :error="errors.patientId"
             data-testid="patient-id"
             required
           />
@@ -290,6 +347,7 @@ function planAnother() {
             label="Specialisme"
             :options="specialismOptions"
             placeholder="Kies een specialisme"
+            :error="errors.specialism"
             data-testid="specialism"
             required
           />
@@ -305,6 +363,7 @@ function planAnother() {
             :options="specialistOptions"
             :disabled="form.specialism === '' || loadingData"
             :placeholder="form.specialism === '' ? 'Kies eerst een specialisme' : 'Zoek op naam…'"
+            :error="errors.specialistId"
             data-testid="specialist-id"
             optional
           />
@@ -316,6 +375,7 @@ function planAnother() {
             :options="codeOptions"
             :disabled="form.specialism === '' || loadingData"
             :placeholder="form.specialism === '' ? 'Kies eerst een specialisme' : 'Zoek op code…'"
+            :error="errors.treatmentCode"
             data-testid="treatment-code"
             required
           />
@@ -328,6 +388,7 @@ function planAnother() {
             v-model="form.reason"
             label="Reden"
             :maxlength="500"
+            :error="errors.reason"
             data-testid="reason"
             required
           />

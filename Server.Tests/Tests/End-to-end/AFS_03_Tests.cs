@@ -295,6 +295,10 @@ namespace Server.Tests.Tests.EndToEnd
             planA.WaitForMessage();
 
             Assert.IsTrue(planA.HasErrorMessage, planA.Message);
+
+            // A gaat terug naar de detailstap en ziet onder de starttijd waarom het niet lukte.
+            Assert.AreEqual("details", planA.CurrentStepId);
+            Assert.IsTrue(planA.HasFieldError("startTime"));
             Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsAsync(DeVries, FirstSlot));
             Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsOfPatientAsync(Piet));
             Assert.AreEqual(0, await AfsAppointmentsQueries.CountAppointmentsOfPatientAsync(Jan));
@@ -311,14 +315,12 @@ namespace Server.Tests.Tests.EndToEnd
             var plan =
                 await OpenPlanningAsync(Driver, "devries@test.nl");
 
-            plan.FillForm(Jan, FirstSlot);
+            // Eerste poging: het gekozen tijdstip is geblokkeerd. Dat blijkt al op de detailstap.
+            plan.FillUntilDetails(Jan, FirstSlot)
+                .NextStepExpectingError("startTime");
 
-            // Eerste poging: het gekozen tijdstip is geblokkeerd.
-            plan.Submit();
-            plan.WaitForMessage();
-
-            Assert.IsTrue(plan.HasErrorMessage, plan.Message);
-            Assert.AreEqual("review", plan.CurrentStepId);
+            Assert.AreEqual("details", plan.CurrentStepId);
+            StringAssert.Contains(plan.FieldError("startTime"), "niet beschikbaar");
 
             // De externe blokkade wordt verwijderd.
             await AfsAppointmentsQueries.ResetExternalEventsAsync();
@@ -327,6 +329,7 @@ namespace Server.Tests.Tests.EndToEnd
                 DeVries, Specialism.KNO, WindowStart, WindowEnd);
 
             // Tweede poging: hetzelfde tijdstip is nu vrij.
+            plan.NextStep("review");
             plan.Submit();
             plan.WaitForSuccessMessage();
 
@@ -393,6 +396,27 @@ namespace Server.Tests.Tests.EndToEnd
             plan.FillDetailsStep(FirstSlot).NextStep("review");
 
             Assert.IsTrue(plan.HasField("submit"));
+        }
+
+        [TestMethod, TestCategory("TC-AFS-03_4_2")]
+        public async Task TC_AFS_03_4_2_Medewerker_GaatVerderZonderPatientUitLijst_ZietFoutBijPatient()
+        {
+            var plan =
+                await OpenPlanningAsync(Driver, "devries@test.nl");
+
+            plan.NextStepExpectingError("patientId");
+
+            Assert.AreEqual("patient", plan.CurrentStepId);
+            Assert.AreEqual("Kies voor wie de afspraak is.", plan.FieldError("patientId"));
+
+            plan.TypePatient("Onbekende Patiënt")
+                .NextStepExpectingError("patientId");
+
+            Assert.AreEqual("patient", plan.CurrentStepId);
+            StringAssert.Contains(plan.FieldError("patientId"), "staat niet in de lijst");
+
+            // Met een patiënt uit de lijst mag de gebruiker wel verder.
+            plan.FillPatientStep(Jan).NextStep("care");
         }
 
         // =========================================================
@@ -548,9 +572,11 @@ namespace Server.Tests.Tests.EndToEnd
             var plan =
                 await OpenPlanningAsync(Driver, "devries@test.nl");
 
-            Book(plan, Jan, FirstSlot);
+            plan.FillUntilDetails(Jan, FirstSlot)
+                .NextStepExpectingError("startTime");
 
-            Assert.IsTrue(plan.HasErrorMessage, plan.Message);
+            Assert.AreEqual("details", plan.CurrentStepId);
+            StringAssert.Contains(plan.FieldError("startTime"), "niet beschikbaar");
             Assert.AreEqual(0, await AfsAppointmentsQueries.CountTotalAppointmentsOfSpecialistAsync(DeVries));
             Assert.AreEqual(referralsBefore, await AfsAppointmentsQueries.CountReferralsAsync());
         }

@@ -54,6 +54,21 @@ export const appointmentService = {
     return response.data
   },
 
+  /**
+   * Controleert vóór het opslaan of de ingelogde specialist op dit tijdstip een afspraak kan hebben
+   * voor deze behandeling (werkdag, 09:00–17:00, binnen de termijn en niet bezet).
+   */
+  async checkManualAppointmentTime(
+    startTime: string,
+    treatmentCode: string,
+  ): Promise<{ available: boolean; message: string | null }> {
+    const { data } = await api.get<{ available: boolean; message: string | null }>(
+      'appointments/manual/check',
+      { params: { startTime, treatmentCode }, skipErrorRedirect: true },
+    )
+    return data
+  },
+
   async createManualAppointment(data: {
     patientId: number
     startTime: string
