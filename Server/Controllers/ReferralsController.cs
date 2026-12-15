@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Server.Extensions;
 using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
 using Server.Models.Enums;
@@ -13,6 +14,7 @@ namespace Server.Controllers;
 
 /// <summary>Handles referral intake, lookups and the open referral queue.</summary>
 [ApiController]
+[RequiresFeature(Feature.Referrals)]
 [Route("api/referrals")]
 public class ReferralsController(IReferralIntakeService service) : ControllerBase
 {
