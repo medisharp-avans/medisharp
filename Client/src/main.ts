@@ -5,10 +5,14 @@ import { createPinia } from 'pinia'
 
 import App from './App.vue'
 import router from './router'
+import { loadFeatures } from './features'
 
-const app = createApp(App)
+// Eerst de feature flags, zodat de router bij de eerste navigatie al weet wat aan staat.
+loadFeatures().finally(() => {
+  const app = createApp(App)
 
-app.use(createPinia())
-app.use(router)
+  app.use(createPinia())
+  app.use(router)
 
-app.mount('#app')
+  app.mount('#app')
+})

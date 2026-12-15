@@ -26,6 +26,7 @@ namespace Server.Controllers
         /// <response code="429">Too many attempts from this IP address; try again later (see Retry-After).</response>
         /// <response code="503">The verification code could not be emailed (check the SMTP settings in the server log).</response>
         [HttpPost("login")]
+        [RequiresFeature(Feature.Login)]
         [AllowAnonymous]
         [EnableRateLimiting(RateLimitOptions.LoginPolicy)]
         [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
@@ -65,6 +66,7 @@ namespace Server.Controllers
         /// <response code="423">The account was blocked after the password step.</response>
         /// <response code="429">Too many attempts from this IP address; try again later (see Retry-After).</response>
         [HttpPost("login/verify")]
+        [RequiresFeature(Feature.TwoFactor)]
         [AllowAnonymous]
         [EnableRateLimiting(RateLimitOptions.LoginPolicy)]
         [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
@@ -96,6 +98,7 @@ namespace Server.Controllers
         /// <response code="401">Unknown, expired or already used refresh token. Log in again.</response>
         /// <response code="423">The account is blocked; the session has ended.</response>
         [HttpPost("login/refresh")]
+        [RequiresFeature(Feature.Login)]
         [AllowAnonymous]
         [ProducesResponseType<LoginResponseDTO>(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -123,6 +126,7 @@ namespace Server.Controllers
         /// <response code="204">Logged out (also when the token was unknown or already revoked).</response>
         /// <response code="400">The request is invalid (missing refresh token).</response>
         [HttpPost("logout")]
+        [RequiresFeature(Feature.Login)]
         [AllowAnonymous]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -138,6 +142,7 @@ namespace Server.Controllers
         /// <response code="429">Too many attempts from this IP address; try again later (see Retry-After).</response>
         /// <response code="503">The email could not be sent (check the SMTP settings in the server log).</response>
         [HttpPost("password/forgot")]
+        [RequiresFeature(Feature.PasswordReset)]
         [AllowAnonymous]
         [EnableRateLimiting(RateLimitOptions.LoginPolicy)]
         [ProducesResponseType(StatusCodes.Status202Accepted)]
@@ -165,6 +170,7 @@ namespace Server.Controllers
         /// <response code="400">Invalid request, or the link is unknown, expired or already used.</response>
         /// <response code="429">Too many attempts from this IP address; try again later (see Retry-After).</response>
         [HttpPost("password/reset")]
+        [RequiresFeature(Feature.PasswordReset)]
         [AllowAnonymous]
         [EnableRateLimiting(RateLimitOptions.LoginPolicy)]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -182,6 +188,7 @@ namespace Server.Controllers
         /// <response code="200">The logged in user.</response>
         /// <response code="401">No valid token, or the user no longer exists or is inactive.</response>
         [HttpGet("me")]
+        [RequiresFeature(Feature.Login)]
         [Authorize]
         [ProducesResponseType<AuthUserDTO>(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]

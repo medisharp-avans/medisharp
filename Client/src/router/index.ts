@@ -2,10 +2,13 @@ import { createRouter, createWebHistory } from 'vue-router'
 import routes from './routes'
 import { useAuthStore } from '@/stores/auth'
 import type { UserRole } from '@/types/authentication'
+import { isFeatureEnabled } from '@/features'
 
 declare module 'vue-router' {
   interface RouteMeta {
     roles?: UserRole[]
+    /** Feature flag die aan moet staan; anders 404 en geen menu-item (zie `@/features`). */
+    feature?: string
   }
 }
 
@@ -15,6 +18,11 @@ const router = createRouter({
 })
 
 router.beforeEach(async (to) => {
+  // Een pagina achter een uitgeschakelde feature bestaat niet, ook niet via de URL.
+  if (to.meta.feature && !isFeatureEnabled(to.meta.feature)) {
+    return { name: '404' }
+  }
+
   const authStore = useAuthStore()
 
   // Een geblokkeerd account krijgt geen toegang tot pagina's achter de login.

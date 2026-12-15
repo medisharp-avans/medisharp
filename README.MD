@@ -466,3 +466,24 @@ Locally: `dotnet user-secrets set "SMTP:Username" "..."` and `dotnet user-secret
 Set `Attachments:StoragePath` in server configuration or use `Attachments__StoragePath` as an environment variable to override the attachment directory. The local default is `MediSharp/attachments` under the server user's local application data directory. Use a private directory writable by the server user.
 
 In code you read the connection string with `builder.Configuration.GetConnectionString("DefaultConnection")` and the JWT settings through `JwtOptions` (section `Jwt`).
+
+### 3.5 Feature flags
+
+Feature flags let you merge an unfinished user story without showing it on test, staging or production. The backend decides what is on; the client asks for it once at startup (`GET /api/features`).
+
+1. Add the flag to the `Features` section. It is off in `appsettings.json` (used by Test, Staging and Production) and on in `appsettings.Development.json`:
+
+   ```json
+   // appsettings.json
+   "Features": { "notificaties": false }
+   // appsettings.Development.json
+   "Features": { "notificaties": true }
+   ```
+
+   A missing flag counts as off. To turn one on for a single environment only, add `appsettings.Test.json` or `appsettings.Staging.json` with just that flag.
+
+2. Block the endpoints with `[RequiresFeature("notificaties")]` on the controller or action. They return `404 Not Found` while the flag is off. **This is the real block**, because client code can be changed in the browser.
+
+3. Hide the page in the client with `meta: { feature: 'notificaties' }` on the route in `Client/src/router/routes.ts`. The router then sends the URL to 404 and the navigation hides the menu item. For other parts of a page use `isFeatureEnabled('notificaties')` from `@/features`.
+
+When the story is done, set the flag to `true` in `appsettings.json`, without changing any other code. Remove the flag and the attribute or route meta later. `GET /api/features` is public, so never put secret values in `Features`.
