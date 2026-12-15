@@ -199,6 +199,7 @@ namespace Server.Repositories
                     StartTime = a.StartTime,
                     EndTime = a.EndTime,
                     Status = a.Status.ToString(),
+                    // Patients referred without a portal account have their name on the patient record.
                     PatientName = a.Patient.FirstName != null && a.Patient.LastName != null
                         ? a.Patient.FirstName + " " +
                             (a.Patient.NamePrefix == null ? "" : a.Patient.NamePrefix + " ") + a.Patient.LastName

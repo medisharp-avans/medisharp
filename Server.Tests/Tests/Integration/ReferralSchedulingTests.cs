@@ -384,6 +384,11 @@ public class ReferralSchedulingTests : DatabaseTestBase
         Assert.AreEqual(later.ReferralId, page.Items[1].ReferralId);
         Assert.AreEqual("Anna de Boer", page.Items[1].PatientName);
         Assert.IsFalse(page.HasNextPage);
+
+        var overview = await new AppointmentRepository(DbContext)
+            .GetOverviewAsync(null, null, deadline.Date, deadline.Date.AddDays(3));
+        Assert.AreEqual("Piet Pietersen", overview.Single(row => row.Id == late.Id).PatientName);
+        Assert.AreEqual("Anna de Boer", overview.Single(row => row.Id == later.Id).PatientName);
     }
 
     [TestMethod]

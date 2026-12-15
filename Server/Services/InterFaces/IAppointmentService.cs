@@ -57,6 +57,17 @@ namespace Server.Services.InterFaces
         Task<Appointment> CreateManualAppointmentAsSpecialistAsync(int userId, CreateAppointmentWithReferralRequestDTO dto);
 
         /// <summary>
+        /// Checks, before saving, whether the logged-in specialist can see a patient at this time for this treatment,
+        /// so the form can show the problem on the step where the time is chosen.
+        /// </summary>
+        /// <param name="userId">The id of the logged-in specialist user.</param>
+        /// <param name="startTime">The requested start time in Dutch local time.</param>
+        /// <param name="treatmentCode">The treatment code, which sets the duration.</param>
+        /// <returns>Why the time cannot be planned, or <see langword="null"/> when it can.</returns>
+        /// <exception cref="KeyNotFoundException">There is no specialist linked to this account, or the treatment code does not exist.</exception>
+        Task<string?> CheckManualAppointmentTimeAsync(int userId, DateTime startTime, string treatmentCode);
+
+        /// <summary>
         /// Retrieves the appointments the user may see: a patient their own, a specialist their own,
         /// a hospital employee all of them. Each row says whether the user may cancel or reschedule it now.
         /// </summary>

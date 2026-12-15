@@ -47,7 +47,7 @@ const fieldHint = computed(() => {
       :required="required"
       :aria-describedby="describedBy"
       :aria-invalid="invalid || undefined"
-      class="mt-1 w-full rounded-md border bg-white px-3 py-2"
+      class="mt-1 w-full rounded-md border bg-white px-3 py-2 aria-[invalid=true]:border-red-600"
       @input="emit('update:modelValue', ($event.target as HTMLTextAreaElement).value)"
     />
   </FormField>

@@ -65,6 +65,53 @@ namespace Server.Tests.Tests.Integration
             }
         }
 
+        [TestMethod]
+        public async Task GetAllPatientsAsync_ReturnsSearchablePatientDetails()
+        {
+            // Arrange
+            var expected = await DbContext.Patients
+                .Include(p => p.User)
+                .FirstAsync(p => p.Bsn == "111222333", TestContext.CancellationToken);
+
+            // Act
+            var result = await _sut.GetAllPatientsAsync();
+
+            // Assert
+            var patient = result.Single(p => p.patientId == expected.Id);
+            Assert.AreEqual(expected.Bsn, patient.Bsn);
+            Assert.AreEqual(expected.User!.Email, patient.Email);
+            Assert.AreEqual(expected.PhoneNumber, patient.PhoneNumber);
+            Assert.AreEqual(expected.Address, patient.Address);
+            Assert.AreEqual(expected.City, patient.City);
+        }
+
+        [TestMethod]
+        public async Task GetAllPatientsAsync_PatientWithoutAccount_ReturnsContactEmailAndPostalCode()
+        {
+            // Arrange
+            var patientWithoutAccount = new Patient
+            {
+                IsTemporaryPatient = true,
+                Bsn = "123456782",
+                FirstName = "Emma",
+                LastName = "Verwezen",
+                Email = "emma@example.nl",
+                PostalCode = "1234 AB",
+                HouseNumber = "12"
+            };
+            DbContext.Patients.Add(patientWithoutAccount);
+            await DbContext.SaveChangesAsync(TestContext.CancellationToken);
+
+            // Act
+            var result = await _sut.GetAllPatientsAsync();
+
+            // Assert
+            var patient = result.Single(p => p.patientId == patientWithoutAccount.Id);
+            Assert.AreEqual("emma@example.nl", patient.Email);
+            Assert.AreEqual("1234 AB", patient.PostalCode);
+            Assert.AreEqual("12", patient.HouseNumber);
+        }
+
         #endregion
 
         #region GetCodesBySpecialism
