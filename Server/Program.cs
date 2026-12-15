@@ -6,6 +6,8 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Server.Configuration;
 using Server.Data;
+using Server.Data.Interceptors;
+using Server.Middleware;
 using Server.Repositories;
 using Server.Services;
 using System.Reflection;
@@ -35,8 +37,10 @@ namespace Server
                     "Connection string 'DefaultConnection' is missing. Set it locally with: " +
                     "dotnet user-secrets set \"ConnectionStrings:DefaultConnection\" \"Server=localhost,1433;...\"");
 
-            builder.Services.AddDbContext<AppDbContext>(options =>
-                options.UseSqlServer(connectionString));
+            // The interceptor logs every add, change and delete by a logged in user in the audit trail (PRI-02).
+            builder.Services.AddDbContext<AppDbContext>((serviceProvider, options) =>
+                options.UseSqlServer(connectionString)
+                    .AddInterceptors(serviceProvider.GetRequiredService<AuditSaveChangesInterceptor>()));
             var applyMigrations = builder.Configuration.GetValue("Database:ApplyMigrationsOnStartup", true);
             builder.Services.AddRegisteredRepositories();
             builder.Services.AddRegisteredServices();
@@ -55,6 +59,11 @@ namespace Server
             // JWT__Token environment variable in production). Startup fails when it is missing or too short.
             builder.Services.AddOptions<JwtOptions>()
                 .Bind(builder.Configuration.GetSection(JwtOptions.SectionName))
+                .ValidateDataAnnotations()
+                .ValidateOnStart();
+
+            builder.Services.AddOptions<PasswordResetOptions>()
+                .Bind(builder.Configuration.GetSection(PasswordResetOptions.SectionName))
                 .ValidateDataAnnotations()
                 .ValidateOnStart();
 
@@ -192,6 +201,7 @@ namespace Server
             app.UseRateLimiter();
 
             app.UseAuthentication();
+            app.UseMiddleware<AccountLockMiddleware>();
             app.UseAuthorization();
 
 

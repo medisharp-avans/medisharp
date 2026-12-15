@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 ﻿
 using Server.Models.Enums;
 
@@ -22,6 +23,12 @@ namespace Server.Models
         public bool IsActive { get; set; } = true;
 
         public bool IsLockedOut { get; set; } = false;
+
+        public int FailedLoginAttempts { get; set; }
+
+        public string? PasswordResetTokenHash { get; set; }
+
+        public DateTime? PasswordResetTokenExpiresAt { get; set; }
 
         /// <summary>Moment of the last successful login (UTC).</summary>
         public DateTime? LastLoginAt { get; set; }

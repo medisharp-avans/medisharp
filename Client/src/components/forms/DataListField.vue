@@ -11,6 +11,7 @@ defineProps<{
   modelValue: string
   options: { key: string | number; value: string; description?: string }[]
   hint?: string
+  error?: string
   optional?: boolean
   required?: boolean
 }>()
@@ -23,8 +24,9 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
     :id="id"
     :label="label"
     :hint="hint"
+    :error="error"
     :optional="optional"
-    v-slot="{ id: fieldId, describedBy }"
+    v-slot="{ id: fieldId, describedBy, invalid }"
   >
     <DatalistInput
       v-bind="$attrs"
@@ -33,6 +35,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
       :options="options"
       :required="required"
       :aria-describedby="describedBy"
+      :aria-invalid="invalid || undefined"
       @update:model-value="emit('update:modelValue', $event)"
     />
   </FormField>

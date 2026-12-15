@@ -148,11 +148,11 @@ namespace Server.Tests.TestDb
             // The foreign keys are switched off while deleting, so the order of the tables does not matter.
             var sql = new StringBuilder();
             foreach (var table in tables)
-                sql.AppendLine($"ALTER TABLE {table} NOCHECK CONSTRAINT ALL;");
+                sql.AppendLine($"ALTER TABLE {table} NOCHECK CONSTRAINT ALL; ALTER TABLE {table} DISABLE TRIGGER ALL;");
             foreach (var table in tables)
                 sql.AppendLine($"DELETE FROM {table};");
             foreach (var table in tables)
-                sql.AppendLine($"ALTER TABLE {table} WITH CHECK CHECK CONSTRAINT ALL;");
+                sql.AppendLine($"ALTER TABLE {table} WITH CHECK CHECK CONSTRAINT ALL; ALTER TABLE {table} ENABLE TRIGGER ALL;");
             foreach (var table in identityTables)
                 sql.AppendLine($"DBCC CHECKIDENT ('{table}', RESEED, 0) WITH NO_INFOMSGS;");
 
