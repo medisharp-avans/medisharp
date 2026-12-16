@@ -468,23 +468,41 @@ Locally: `dotnet user-secrets set "SMTP:Username" "..."` and `dotnet user-secret
 
 In code you read the connection string with `builder.Configuration.GetConnectionString("DefaultConnection")` and the JWT settings through `JwtOptions` (section `Jwt`).
 
-### 3.5 Feature flags
+### 3.5 Insurer API (claims, DEC-01)
+
+Submitted claims are sent to the insurer by a background worker (`InsurerBackgroundWorker`). The settings are in the `Insurer` section of `appsettings.json` and are read through `InsurerOptions`. They are checked at startup: the server does not start when a value is invalid. Override them with environment variables, for example in the `environment` of the server in `docker-compose.prod.yml`, or locally with `dotnet user-secrets set "Insurer:UseFake" "false"`.
+
+| Variable                       | Default                                 | Description                                                                                                                         |
+| ------------------------------ | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `Insurer__UseFake`             | `true`                                  | `true` uses `FakeInsurerClient`, which answers with fixed rules instead of calling the API. The real insurer API does not exist for this project, so leave it on. |
+| `Insurer__BaseUrl`             | `https://api.zorgverzekeraar.nl/v1/`    | Base URL of the insurer API (`POST declaraties`). Must be a valid URL, also when `UseFake` is `true`.                               |
+| `Insurer__PollIntervalSeconds` | `30` (`10` in Development)              | How often the worker sends the submitted claim lines that have no answer yet. Between 5 and 86400.                                  |
+| `Insurer__TimeoutSeconds`      | `10`                                    | Timeout of one request to the insurer. Between 1 and 300.                                                                           |
+
+Rules of the fake insurer, so you can predict its answers in a demo: a policy number containing `ONGELDIG` is rejected as an invalid policy number, an amount above € 1000 is rejected because the maximum is reached, and all other lines are reimbursed in full, partly (80%) or not at all, always the same for the same policy number and treatment code.
+
+### 3.6 Feature flags
 
 Feature flags decide per environment which parts of the application are live, so you can merge unfinished work without showing it in production. The backend decides what is on; the client asks for it once at startup (`GET /api/features`).
 
-| Flag             | Blocks (server)                                | Hides (client)                         | Development, Test, Staging | Production |
-| ---------------- | ---------------------------------------------- | -------------------------------------- | -------------------------- | ---------- |
-| `login`          | `login`, `login/refresh`, `logout`, `me`       | Login page                             | on                         | on         |
-| `twoFactor`      | `login/verify` (verification code)             | (code step of the login page)          | on                         | on         |
-| `passwordReset`  | `password/forgot`, `password/reset`            | Password pages and the links to them   | on                         | off        |
-| `profile`        |                                                | Profile page and the profile menu link | on                         | off        |
-| `appointments`   | `AppointmentsController`, `PlanningController` | Appointment pages                      | on                         | off        |
-| `calendarSync`   | `CalendarController`                           | Calendar card on the profile page      | on                         | off        |
-| `referrals`      | `ReferralsController` (incl. `api/treatments`) | Referral pages                         | on                         | off        |
-| `medicalFile`    |                                                | Medical file page                      | on                         | off        |
-| `patients`       |                                                | Patients page                          | on                         | off        |
-| `medicalResults` |                                                | Medical results page                   | on                         | off        |
-| `auditTrail`     | `AuditLogsController`                          | Audit trail page                       | on                         | off        |
+| Flag                    | Blocks (server)                                                       | Hides (client)                         | Development, Test, Staging | Production | User story                   |
+| ----------------------- | --------------------------------------------------------------------- | -------------------------------------- | -------------------------- | ---------- | ---------------------------- |
+| `login`                 | `login`, `login/refresh`, `logout`, `me`                              | Login page                             | on                         | on         | PRI-03                       |
+| `twoFactor`             | `login/verify` (verification code)                                    | (code step of the login page)          | on                         | on         | PRI-04                       |
+| `passwordReset`         | `password/forgot`, `password/reset`                                   | Password pages and the links to them   | on                         | off        | BEH-03 (reset)               |
+| `profile`               |                                                                       | Profile page and the profile menu link | on                         | on         | -                            |
+| `appointments`          | `GET appointments`                                                    | Appointment overview                   | on                         | off        | Overview for AFS-04a/04b     |
+| `appointmentPlanning`   | `appointments/automatic`, `appointments/manual`, `PlanningController` | New appointment page                   | on                         | off        | AFS-03                       |
+| `appointmentCancel`     | `appointments/{id}/cancel`                                            | Cancel button                          | on                         | off        | AFS-04a                      |
+| `appointmentReschedule` | `appointments/{id}/available-slots` and `reschedule`                  | Reschedule button                      | on                         | off        | AFS-04b                      |
+| `calendarSync`          | `CalendarController`                                                  | Calendar card on the profile page      | on                         | on         | AFS-07                       |
+| `referrals`             | `ReferralsController` (incl. `api/treatments`)                        | Referral pages                         | on                         | off        | AFS-01a                      |
+| `medicalFile`           |                                                                       | Medical file page                      | on                         | off        | PAT-01 (not built yet)       |
+| `patients`              |                                                                       | Patients page                          | on                         | off        | -                            |
+| `medicalResults`        |                                                                       | Medical results page                   | on                         | off        | HUI-02 (not built yet)       |
+| `auditTrail`            | `AuditLogsController`                                                 | Audit trail page                       | on                         | off        | PRI-02                       |
+| `claims`                | `ClaimsController`                                                    | Claims page (Declaraties)              | on                         | off        | DEC-03 (and the claims page) |
+| `claimsSubmit`          | `ClaimsController`: `claims/batches`                                  | Selection and submit button (DEC-01)   | on                         | off        | DEC-01                       |
 
 `login` and `twoFactor` belong together: login only works when both are on.
 

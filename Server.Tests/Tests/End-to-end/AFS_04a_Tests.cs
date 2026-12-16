@@ -46,7 +46,7 @@ namespace Server.Tests.Tests.EndToEnd
         /// <summary>Gisteren om 10:00: een afspraak die al geweest is.</summary>
         private static DateTime Yesterday => DutchNow.Date.AddDays(-1).AddHours(10);
 
-        protected override Func<DbContext, Task>? GetTestDataInitializer() => TestAFS04DataInitializer.SeedAsync;
+        protected override Func<DbContext, Task>? GetTestDataInitializer() => Afs04TestDataInitializer.SeedAsync;
 
         private AppointmentsOverviewPage OpenOverviewAs(string email)
         {
@@ -69,7 +69,7 @@ namespace Server.Tests.Tests.EndToEnd
         public async Task TC_AFS_04a_1_1_Medewerker_AnnuleertToekomstigeAfspraak_StatusGeannuleerdEnTijdslotVrij()
         {
             var id = await AfsAppointmentsQueries.CreateAppointmentAsync(Jan, DeVries, InThreeDays);
-            var overview = OpenOverviewAs(TestAFS04DataInitializer.EmployeeEmail);
+            var overview = OpenOverviewAs(Afs04TestDataInitializer.EmployeeEmail);
 
             overview.StartCancel(id);
             Assert.IsFalse(overview.IsLateWarningShown, "Een medewerker hoort geen kostenwaarschuwing te zien.");
@@ -89,7 +89,7 @@ namespace Server.Tests.Tests.EndToEnd
         public async Task TC_AFS_04a_1_1_NaAnnulering_ZienPatientEnSpecialistDeStatusGeannuleerd()
         {
             var id = await AfsAppointmentsQueries.CreateAppointmentAsync(Jan, DeVries, InThreeDays);
-            OpenOverviewAs(TestAFS04DataInitializer.EmployeeEmail).StartCancel(id).ConfirmCancel();
+            OpenOverviewAs(Afs04TestDataInitializer.EmployeeEmail).StartCancel(id).ConfirmCancel();
 
             Driver.Manage().Cookies.DeleteAllCookies();
             ((OpenQA.Selenium.IJavaScriptExecutor)Driver).ExecuteScript("sessionStorage.clear();");
@@ -121,7 +121,7 @@ namespace Server.Tests.Tests.EndToEnd
             var past = await AfsAppointmentsQueries.CreateAppointmentAsync(Jan, DeVries, Yesterday);
             var future = await AfsAppointmentsQueries.CreateAppointmentAsync(Jan, Bakker, InThreeDays);
 
-            var overview = OpenOverviewAs(TestAFS04DataInitializer.EmployeeEmail);
+            var overview = OpenOverviewAs(Afs04TestDataInitializer.EmployeeEmail);
 
             Assert.IsTrue(overview.HasRow(past));
             Assert.IsFalse(overview.HasCancelButton(past));
@@ -132,7 +132,7 @@ namespace Server.Tests.Tests.EndToEnd
         public async Task TC_AFS_04a_2_3_AfspraakInHetVerleden_AnnulerenViaApi_WordtGeweigerd()
         {
             var id = await AfsAppointmentsQueries.CreateAppointmentAsync(Jan, DeVries, Yesterday);
-            new LoginPage(Driver).LoginAs(TestAFS04DataInitializer.EmployeeEmail);
+            new LoginPage(Driver).LoginAs(Afs04TestDataInitializer.EmployeeEmail);
 
             var (status, _) = CancelViaApi(id);
 

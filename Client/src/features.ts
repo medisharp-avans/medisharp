@@ -14,12 +14,17 @@ export const Feature = {
   PasswordReset: 'passwordReset',
   Profile: 'profile',
   Appointments: 'appointments',
+  AppointmentPlanning: 'appointmentPlanning',
+  AppointmentCancel: 'appointmentCancel',
+  AppointmentReschedule: 'appointmentReschedule',
   CalendarSync: 'calendarSync',
   Referrals: 'referrals',
   MedicalFile: 'medicalFile',
   Patients: 'patients',
   MedicalResults: 'medicalResults',
   AuditTrail: 'auditTrail',
+  Claims: 'claims',
+  ClaimsSubmit: 'claimsSubmit',
 } as const
 
 export type FeatureName = (typeof Feature)[keyof typeof Feature]

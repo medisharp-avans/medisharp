@@ -7,12 +7,14 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
-using Server.Configuration;
+using Server.Options;
 using Server.Exceptions;
 using Server.Models;
 using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
 using Server.Repositories.InterFaces;
+// Server.Models also has a Claim (an insurance claim); the JWT needs the security claim.
+using Claim = System.Security.Claims.Claim;
 using Server.Services.InterFaces;
 
 namespace Server.Services
