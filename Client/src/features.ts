@@ -20,6 +20,8 @@ export const Feature = {
   Patients: 'patients',
   MedicalResults: 'medicalResults',
   AuditTrail: 'auditTrail',
+  Claims: 'claims',
+  ClaimsSubmit: 'claimsSubmit',
 } as const
 
 export type FeatureName = (typeof Feature)[keyof typeof Feature]

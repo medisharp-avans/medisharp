@@ -129,6 +129,7 @@ const routes: RouteRecordRaw[] = [
     name: 'Claims',
     component: () => import('@/views/claims/ClaimsView.vue'),
     meta: {
+      feature: 'claims',
       title: 'Declaraties',
       requiresAuth: true,
       roles: ['Administratiemedewerker'],

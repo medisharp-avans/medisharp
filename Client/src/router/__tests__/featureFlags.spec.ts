@@ -37,6 +37,7 @@ it.each([
   ['/afspraken', '404'],
   ['/verwijsbrieven/open', '404'],
   ['/audit-trail', '404'],
+  ['/declaraties', '404'],
 ])('laat met de productieflags (alleen login en 2FA) %s uitkomen op %s', async (path, expected) => {
   Object.assign(features, { [Feature.Login]: true, [Feature.TwoFactor]: true })
   await router.push(path)

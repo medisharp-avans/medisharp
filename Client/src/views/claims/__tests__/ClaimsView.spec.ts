@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
+import { Feature, features } from '@/features'
 import { ClaimStatus, type ClaimBatchResult, type ClaimOverview } from '@/types/claim'
 import type { PagedResult } from '@/types/pagination'
 
@@ -73,6 +74,18 @@ describe('ClaimsView', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it('hides selecting and submitting when the DEC-01 flag is off', async () => {
+    features[Feature.ClaimsSubmit] = false
+    getOverview.mockResolvedValue(pageOf([claim(1, ClaimStatus.ReadyToSend)]))
+    const wrapper = await mountView()
+
+    expect(wrapper.find('[data-testid="claim-row-1"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="claims-selection"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="claim-select-1"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="claims-select-page"]').exists()).toBe(false)
+    expect(getMaxBatchSize).not.toHaveBeenCalled()
   })
 
   it('marks claims that still need to be reviewed', async () => {

@@ -13,6 +13,8 @@ namespace Server.Extensions
         public const string Patients = "patients";
         public const string MedicalResults = "medicalResults";
         public const string AuditTrail = "auditTrail";
+        public const string Claims = "claims";
+        public const string ClaimsSubmit = "claimsSubmit";
     }
 
     public static class FeatureFlags

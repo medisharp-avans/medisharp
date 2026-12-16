@@ -497,6 +497,8 @@ Feature flags decide per environment which parts of the application are live, so
 | `patients`       |                                                | Patients page                          | on                         | off        |
 | `medicalResults` |                                                | Medical results page                   | on                         | off        |
 | `auditTrail`     | `AuditLogsController`                          | Audit trail page                       | on                         | off        |
+| `claims`         | `ClaimsController`                             | Claims page (Declaraties)              | on                         | off        |
+| `claimsSubmit`   | `ClaimsController`: `claims/batches`           | Selection and submit button (DEC-01)   | on                         | off        |
 
 `login` and `twoFactor` belong together: login only works when both are on.
 

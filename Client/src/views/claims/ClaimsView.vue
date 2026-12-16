@@ -18,6 +18,7 @@ import { messageOf } from '@/composables/api/types'
 import { useFormMessage } from '@/composables/forms/useFormMessage'
 import { usePageShortcuts } from '@/composables/general/usePageShortcuts'
 import { usePolling } from '@/composables/general/usePolling'
+import { Feature, isFeatureEnabled } from '@/features'
 import { claimService } from '@/services/claimService'
 import {
   ClaimStatus,
@@ -29,6 +30,9 @@ import {
   type ClaimSubmitBlock,
 } from '@/types/claim'
 import type { PagedResult } from '@/types/pagination'
+
+// DEC-01 (submitting a batch) has its own flag; the overview itself is behind the 'claims' flag.
+const canSubmit = isFeatureEnabled(Feature.ClaimsSubmit)
 
 const PAGE_SIZE = 20
 const SEARCH_DELAY_MS = 300
@@ -105,6 +109,7 @@ onMounted(loadToReviewCount)
 const maxBatchSize = ref<number | null>(null)
 
 onMounted(async () => {
+  if (!canSubmit) return
   try {
     maxBatchSize.value = await claimService.getMaxBatchSize()
   } catch {
@@ -280,16 +285,20 @@ usePageShortcuts([
     allowInInput: true,
     run: () => document.getElementById('claims-search')?.focus(),
   },
-  { key: 'a', description: 'Alles op deze pagina selecteren', run: toggleAllOnPage },
-  { key: 'd', description: 'Selectie wissen', run: clearSelection },
-  {
-    key: 'Enter',
-    description: 'Batch indienen',
-    allowInInput: true,
-    run: () => {
-      if (submitBlockedReason.value === null && !submitting.value) void submitSelection()
-    },
-  },
+  ...(canSubmit
+    ? [
+        { key: 'a', description: 'Alles op deze pagina selecteren', run: toggleAllOnPage },
+        { key: 'd', description: 'Selectie wissen', run: clearSelection },
+        {
+          key: 'Enter',
+          description: 'Batch indienen',
+          allowInInput: true,
+          run: () => {
+            if (submitBlockedReason.value === null && !submitting.value) void submitSelection()
+          },
+        },
+      ]
+    : []),
   { key: 'ArrowLeft', description: 'Vorige pagina', run: () => goToPage(page.value - 1) },
   { key: 'ArrowRight', description: 'Volgende pagina', run: () => goToPage(page.value + 1) },
 ])
@@ -400,6 +409,7 @@ const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToRevi
 
     <template v-else>
       <SelectionBar
+        v-if="canSubmit"
         :count="selectedClaims.size"
         singular="declaratie"
         plural="declaraties"
@@ -432,7 +442,7 @@ const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToRevi
           </caption>
           <thead class="bg-gray-50 text-gray-700">
             <tr>
-              <th scope="col" class="w-12 px-4 py-3">
+              <th v-if="canSubmit" scope="col" class="w-12 px-4 py-3">
                 <input
                   type="checkbox"
                   class="h-5 w-5 cursor-pointer accent-blue-600"
@@ -470,7 +480,7 @@ const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToRevi
               @click="openClaim(claim)"
               @keydown.enter="openClaim(claim)"
             >
-              <td class="px-4 py-3" @click.stop>
+              <td v-if="canSubmit" class="px-4 py-3" @click.stop>
                 <input
                   v-if="isSelectable(claim)"
                   type="checkbox"
