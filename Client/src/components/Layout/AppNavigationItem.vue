@@ -22,7 +22,7 @@ defineProps<{
       :id="routeName + 'Route-link'"
     >
       <HugeiconsIcon :icon="icon" class="w-6 h-6 shrink-0" aria-hidden="true" />
-      <span class="min-w-0 break-words"><slot></slot></span>
+      <span class="min-w-0 wrap-break-words"><slot></slot></span>
     </RouterLink>
   </li>
 </template>

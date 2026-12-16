@@ -67,6 +67,16 @@ const routes: RouteRecordRaw[] = [
       requiresAuth: true,
       roles: ['Patient'],
     },
+    children: [
+      {
+        path: 'onderzoeksresultaten',
+        name: 'PatientMedicalResults',
+        component: () => import('@/views/medicalFiles/medicalResults/MedicalResultsView.vue'),
+        meta: {
+          roles: ['Patient'],
+        },
+      },
+    ],
   },
   {
     path: '/verwijsbrieven',
@@ -95,15 +105,6 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: true,
       roles: ['Huisarts', 'Ziekenhuismedewerker'],
-    },
-  },
-  {
-    path: '/onderzoeksresultaten',
-    name: 'MedicalResults',
-    component: () => import('@/views/medicalResults/MedicalResultsView.vue'),
-    meta: {
-      requiresAuth: true,
-      roles: ['Huisarts'],
     },
   },
   {
