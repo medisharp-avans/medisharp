@@ -33,7 +33,7 @@ const routes: RouteRecordRaw[] = [
     path: '/profiel',
     name: 'Profile',
     component: () => import('@/views/profile/ProfileView.vue'),
-    meta: { feature: 'profile', requiresAuth: true },
+    meta: { feature: 'profile', title: 'Profiel', requiresAuth: true },
   },
 
   // Main routes
@@ -41,7 +41,7 @@ const routes: RouteRecordRaw[] = [
     path: '/',
     name: 'Home',
     component: () => import('@/views/HomeView.vue'),
-    meta: { requiresAuth: true },
+    meta: { title: 'Home', requiresAuth: true },
   },
   {
     path: '/afspraken',
@@ -50,6 +50,7 @@ const routes: RouteRecordRaw[] = [
     // Een huisarts ziet de afspraak zelf niet (interview 2, 38:16–38:34).
     meta: {
       feature: 'appointments',
+      title: 'Afspraken',
       requiresAuth: true,
       roles: ['Patient', 'Specialist', 'Ziekenhuismedewerker'],
     },
@@ -58,16 +59,21 @@ const routes: RouteRecordRaw[] = [
     path: '/afspraken/nieuw-specialist',
     name: 'NewAppointmentSpecialist',
     component: () => import('@/views/appointments/AppointmentsFormSpecialist.vue'),
-    meta: { feature: 'appointments', requiresAuth: true, roles: ['Specialist'] },
+    meta: {
+      feature: 'appointmentPlanning',
+      title: 'Eigen afspraak maken',
+      requiresAuth: true,
+      roles: ['Specialist'],
+    },
   },
   {
     path: '/medisch-dossier',
     name: 'MedicalFile',
     component: () => import('@/views/medicalFiles/MedicalFileView.vue'),
-    meta: { 
-      feature: 'medicalFile', 
-      requiresAuth: true, 
-      roles: ['Patient'] 
+    meta: {
+      feature: 'medicalFile',
+      requiresAuth: true,
+      roles: ['Patient'],
     },
     children: [
       {
@@ -87,6 +93,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/referrals/ReferralsView.vue'),
     meta: {
       feature: 'referrals',
+      title: 'Verwijsbrieven',
       requiresAuth: true,
       roles: ['Huisarts', 'Ziekenhuismedewerker'],
     },
@@ -111,8 +118,20 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/patients/PatientsView.vue'),
     meta: {
       feature: 'patients',
+      title: 'Patiënten',
       requiresAuth: true,
       roles: ['Huisarts', 'Ziekenhuismedewerker'],
+    },
+  },
+  {
+    path: '/declaraties',
+    name: 'Claims',
+    component: () => import('@/views/claims/ClaimsView.vue'),
+    meta: {
+      feature: 'claims',
+      title: 'Declaraties',
+      requiresAuth: true,
+      roles: ['Administratiemedewerker'],
     },
   },
   {
@@ -127,31 +146,31 @@ const routes: RouteRecordRaw[] = [
     path: '/400',
     name: '400',
     component: () => import('@/views/errors/400View.vue'),
-    meta: { hideLayout: true },
+    meta: { title: 'Ongeldig verzoek', hideLayout: true },
   },
   {
     path: '/401',
     name: '401',
     component: () => import('@/views/errors/401View.vue'),
-    meta: { hideLayout: true },
+    meta: { title: 'Niet ingelogd', hideLayout: true },
   },
   {
     path: '/403',
     name: '403',
     component: () => import('@/views/errors/403View.vue'),
-    meta: { hideLayout: true },
+    meta: { title: 'Geen toegang', hideLayout: true },
   },
   {
     path: '/404',
     name: '404',
     component: () => import('@/views/errors/404View.vue'),
-    meta: { hideLayout: true },
+    meta: { title: 'Pagina niet gevonden', hideLayout: true },
   },
   {
     path: '/500',
     name: '500',
     component: () => import('@/views/errors/500View.vue'),
-    meta: { hideLayout: true },
+    meta: { title: 'Er is iets misgegaan', hideLayout: true },
   },
 
   // Catch all route

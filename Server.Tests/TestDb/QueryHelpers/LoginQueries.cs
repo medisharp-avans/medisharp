@@ -1,8 +1,8 @@
 using Microsoft.Data.SqlClient;
 
-namespace Server.Tests.TestDb
+namespace Server.Tests.TestDb.QueryHelpers
 {
-    public static class LoginData
+    public static class LoginQueries
     {
         public static Task SetActiveAsync(string email, bool isActive) =>
             TestDatabase.ExecuteAsync("UPDATE Users SET IsActive = @a WHERE Email = @e",

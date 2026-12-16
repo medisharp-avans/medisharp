@@ -165,7 +165,9 @@ function formatSize(bytes: number) {
           :value="sortBy"
           data-testid="research-results-sort"
           class="min-h-11 w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-xs focus:border-blue-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
-          @change="toggleSort(($event.target as HTMLSelectElement).value as ResearchResultSortField)"
+          @change="
+            toggleSort(($event.target as HTMLSelectElement).value as ResearchResultSortField)
+          "
         >
           <option value="releasedat">Vrijgegeven op</option>
           <option value="type">Onderzoekstype</option>
@@ -194,7 +196,11 @@ function formatSize(bytes: number) {
       </button>
     </div>
 
-    <p v-if="loading && !result" data-testid="research-results-loading" class="text-sm text-gray-700">
+    <p
+      v-if="loading && !result"
+      data-testid="research-results-loading"
+      class="text-sm text-gray-700"
+    >
       Onderzoeksresultaten worden geladen...
     </p>
 
@@ -221,11 +227,7 @@ function formatSize(bytes: number) {
 
     <template v-else>
       <ul data-testid="research-results-list" class="flex flex-col gap-3">
-        <li
-          v-for="item in results"
-          :key="item.id"
-          :data-testid="`research-result-item-${item.id}`"
-        >
+        <li v-for="item in results" :key="item.id" :data-testid="`research-result-item-${item.id}`">
           <ExpandableCard
             :item-key="item.id"
             :expanded="isExpanded(item.id)"
@@ -249,7 +251,9 @@ function formatSize(bytes: number) {
                   #{{ item.id }}
                 </span>
               </div>
-              <div class="mt-1 flex flex-col gap-0.5 text-sm text-gray-700 sm:flex-row sm:items-center sm:gap-3">
+              <div
+                class="mt-1 flex flex-col gap-0.5 text-sm text-gray-700 sm:flex-row sm:items-center sm:gap-3"
+              >
                 <span :data-testid="`research-result-released-at-${item.id}`">
                   Vrijgegeven: {{ formatDate(item.releasedAt) }}
                 </span>
@@ -292,7 +296,10 @@ function formatSize(bytes: number) {
                 </div>
                 <div>
                   <dt class="font-semibold text-gray-700">Ingevoerd door</dt>
-                  <dd :data-testid="`research-result-author-${item.id}`" class="mt-0.5 text-gray-900">
+                  <dd
+                    :data-testid="`research-result-author-${item.id}`"
+                    class="mt-0.5 text-gray-900"
+                  >
                     {{ item.enteredByName || 'Niet vermeld' }}
                   </dd>
                 </div>

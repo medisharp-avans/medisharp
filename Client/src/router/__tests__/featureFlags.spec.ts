@@ -33,12 +33,19 @@ it('laat een route door als de feature aan staat', async () => {
 it.each([
   ['/login', 'Login'],
   ['/wachtwoord-vergeten', '404'],
-  ['/profiel', '404'],
+  ['/profiel', 'Login'],
   ['/afspraken', '404'],
+  ['/afspraken/nieuw-specialist', '404'],
   ['/verwijsbrieven/open', '404'],
   ['/audit-trail', '404'],
-])('laat met de productieflags (alleen login en 2FA) %s uitkomen op %s', async (path, expected) => {
-  Object.assign(features, { [Feature.Login]: true, [Feature.TwoFactor]: true })
+  ['/declaraties', '404'],
+])('laat met de productieflags %s uitkomen op %s', async (path, expected) => {
+  Object.assign(features, {
+    [Feature.Login]: true,
+    [Feature.TwoFactor]: true,
+    [Feature.Profile]: true,
+    [Feature.CalendarSync]: true,
+  })
   await router.push(path)
   expect(router.currentRoute.value.name).toBe(expected)
 })

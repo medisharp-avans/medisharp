@@ -6,6 +6,7 @@ using Server.Tests.PageModels.AuthPages;
 using Server.Tests.TestDb;
 using Server.Tests.TestDb.DataInitializers;
 using Server.Tests.Utils;
+using Server.Tests.TestDb.QueryHelpers;
 
 namespace Server.Tests.Tests.EndToEnd
 {
@@ -36,14 +37,14 @@ namespace Server.Tests.Tests.EndToEnd
                 _login.SubmitCredentials(Patient, WrongPassword);
                 Assert.AreEqual(MsgWrongCredentials, _login.ErrorMessage, $"Attempt {attempt}");
             }
-            Assert.IsFalse(await LoginData.IsLockedOutAsync(Patient), "Blocked before the last allowed wrong password.");
+            Assert.IsFalse(await LoginQueries.IsLockedOutAsync(Patient), "Blocked before the last allowed wrong password.");
 
             // Act
             _login.SubmitCredentials(Patient, WrongPassword);
 
             // Assert
             Assert.AreEqual(MsgLocked, _login.ErrorMessage);
-            Assert.IsTrue(await LoginData.IsLockedOutAsync(Patient));
+            Assert.IsTrue(await LoginQueries.IsLockedOutAsync(Patient));
             Assert.IsTrue(_login.IsOnCredentialsStep);
             Assert.IsTrue(_login.HasResetPasswordButton, "The user is not shown how to lift the block.");
         }
@@ -52,7 +53,7 @@ namespace Server.Tests.Tests.EndToEnd
         public async Task TC_BEH_03_1_2_VolgendePoging_GeweigerdVoordatGegevensWordenGecontroleerd()
         {
             // Arrange
-            await LoginData.SetLockedOutAsync(Patient, true);
+            await LoginQueries.SetLockedOutAsync(Patient, true);
             var mailsBefore = TestMailbox.Snapshot();
 
             // Act: the correct password
@@ -62,7 +63,7 @@ namespace Server.Tests.Tests.EndToEnd
             Assert.AreEqual(MsgLocked, _login.ErrorMessage);
             Assert.IsTrue(_login.IsOnCredentialsStep);
             Assert.IsFalse(TestMailbox.HasMailTo(Patient, mailsBefore), "A login code was sent to a blocked account.");
-            Assert.AreEqual(AuthService.MaxFailedLogins, await LoginData.FailedLoginAttemptsAsync(Patient), "The password of a blocked account was checked.");
+            Assert.AreEqual(AuthService.MaxFailedLogins, await LoginQueries.FailedLoginAttemptsAsync(Patient), "The password of a blocked account was checked.");
         }
 
         [TestMethod, TestCategory("TC-BEH-03_1_3")]
@@ -76,8 +77,8 @@ namespace Server.Tests.Tests.EndToEnd
             _login.RequestCode(Patient);
 
             // Assert: only wrong passwords in a row count
-            Assert.AreEqual(0, await LoginData.FailedLoginAttemptsAsync(Patient));
-            Assert.IsFalse(await LoginData.IsLockedOutAsync(Patient));
+            Assert.AreEqual(0, await LoginQueries.FailedLoginAttemptsAsync(Patient));
+            Assert.IsFalse(await LoginQueries.IsLockedOutAsync(Patient));
         }
 
         [TestMethod, TestCategory("TC-BEH-03_2_1")]
@@ -97,8 +98,8 @@ namespace Server.Tests.Tests.EndToEnd
             // Assert: back on the login page, no longer blocked, and logging in with the new password works
             Assert.IsTrue(_login.IsOnLoginPage);
             Assert.AreEqual("Uw wachtwoord is gewijzigd. Log in met uw nieuwe wachtwoord.", _login.SuccessMessage);
-            Assert.IsFalse(await LoginData.IsLockedOutAsync(Patient));
-            Assert.AreEqual(0, await LoginData.FailedLoginAttemptsAsync(Patient));
+            Assert.IsFalse(await LoginQueries.IsLockedOutAsync(Patient));
+            Assert.AreEqual(0, await LoginQueries.FailedLoginAttemptsAsync(Patient));
 
             _login.LoginAs(Patient, NewPassword);
             Assert.AreEqual("Jan Jansen", new PortalHeader(Driver).OpenProfileMenu().UserNameText);
@@ -108,7 +109,7 @@ namespace Server.Tests.Tests.EndToEnd
         public async Task TC_BEH_03_2_2_NaNieuwWachtwoord_WerktOudWachtwoordNietMeer()
         {
             // Arrange
-            await LoginData.SetLockedOutAsync(Patient, true);
+            await LoginQueries.SetLockedOutAsync(Patient, true);
             var link = _login.ClickForgotPassword().RequestResetLink(Patient);
             new ResetPasswordPage(Driver).Open(link).SetNewPassword(NewPassword);
 
@@ -124,7 +125,7 @@ namespace Server.Tests.Tests.EndToEnd
         public async Task TC_BEH_03_2_3_LinkTweedeKeerGebruikt_WordtGeweigerd()
         {
             // Arrange
-            await LoginData.SetLockedOutAsync(Patient, true);
+            await LoginQueries.SetLockedOutAsync(Patient, true);
             var link = _login.ClickForgotPassword().RequestResetLink(Patient);
             new ResetPasswordPage(Driver).Open(link).SetNewPassword(NewPassword);
 
@@ -143,7 +144,7 @@ namespace Server.Tests.Tests.EndToEnd
         public async Task TC_BEH_03_2_4_WachtwoordenVerschillend_ToontVeldfoutEnBlijftGeblokkeerd()
         {
             // Arrange
-            await LoginData.SetLockedOutAsync(Patient, true);
+            await LoginQueries.SetLockedOutAsync(Patient, true);
             var link = _login.ClickForgotPassword().RequestResetLink(Patient);
             var reset = new ResetPasswordPage(Driver).Open(link);
 
@@ -153,7 +154,7 @@ namespace Server.Tests.Tests.EndToEnd
             // Assert
             Assert.AreEqual("De wachtwoorden komen niet overeen.",
                 Driver.FindElement(By.CssSelector("[data-testid='reset-confirmation'] p")).Text);
-            Assert.IsTrue(await LoginData.IsLockedOutAsync(Patient));
+            Assert.IsTrue(await LoginQueries.IsLockedOutAsync(Patient));
         }
 
         [TestMethod, TestCategory("TC-BEH-03_2_5")]
@@ -173,7 +174,7 @@ namespace Server.Tests.Tests.EndToEnd
         {
             // Arrange: logged in, then blocked (for example by wrong passwords on another device)
             _login.LoginAs(Patient);
-            await LoginData.SetLockedOutAsync(Patient, true);
+            await LoginQueries.SetLockedOutAsync(Patient, true);
 
             // Act
             _login.Navigate("medisch-dossier");
@@ -189,7 +190,7 @@ namespace Server.Tests.Tests.EndToEnd
         {
             // Arrange
             _login.LoginAs(Patient);
-            await LoginData.SetLockedOutAsync(Patient, true);
+            await LoginQueries.SetLockedOutAsync(Patient, true);
             _login.Navigate("medisch-dossier");
             var locked = new AccountLockedPage(Driver).WaitUntilShown();
 

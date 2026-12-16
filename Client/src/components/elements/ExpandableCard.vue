@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import BaseButton from '@/components/elements/BaseButton.vue';
+import BaseButton from '@/components/elements/BaseButton.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -25,7 +25,9 @@ const triggerId = computed(() => `expandable-trigger-${String(props.itemKey)}`)
 
 <template>
   <article class="overflow-hidden rounded-xl border border-gray-300 bg-white shadow-xs">
-    <div class="flex flex-col justify-between gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:px-5">
+    <div
+      class="flex flex-col justify-between gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:px-5"
+    >
       <div class="min-w-0 flex-1">
         <slot name="summary" :expanded="expanded"></slot>
       </div>

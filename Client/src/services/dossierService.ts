@@ -3,7 +3,10 @@ import type { PagedResult } from '@/types/pagination'
 import type { ResearchResultItem, ResearchResultQuery } from '@/types/patient'
 
 export const dossierService = {
-  async getResearchResults(query: ResearchResultQuery = {}, signal?: AbortSignal): Promise<PagedResult<ResearchResultItem>> {
+  async getResearchResults(
+    query: ResearchResultQuery = {},
+    signal?: AbortSignal,
+  ): Promise<PagedResult<ResearchResultItem>> {
     const response = await api.get<PagedResult<ResearchResultItem>>('dossier/researchresults', {
       params: {
         search: query.search || undefined,
