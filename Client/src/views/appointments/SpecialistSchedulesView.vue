@@ -161,7 +161,7 @@ function formatDayLabel(dateKey: string): string {
           {{ specialistsError }}
         </p>
         <p v-else-if="specialism !== '' && specialistOptions.length === 0" role="status">
-          Geen specialisten gevonden voor dit specialisme.
+          Deze specialist heeft geen afspraken.
         </p>
 
         <p v-if="scheduleLoading" role="status">Rooster laden…</p>

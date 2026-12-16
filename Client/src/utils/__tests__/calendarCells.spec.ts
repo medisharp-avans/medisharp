@@ -26,4 +26,28 @@ describe('buildCalendarCells', () => {
     expect(cells.find((cell) => cell?.dateKey === '2026-06-01')?.intervals).toHaveLength(0)
     expect(cells.find((cell) => cell?.dateKey === '2026-06-02')?.intervals).toEqual([interval])
   })
+
+  it('toont een interval dat voor de zichtbare maand begint op de overlappende dag', () => {
+    const interval: SpecialistScheduleInterval = {
+      startTime: '2026-05-31T23:00:00+02:00',
+      endTime: '2026-06-01T01:00:00+02:00',
+    }
+
+    const cells = buildCalendarCells(new Date(2026, 5, 1), [interval])
+
+    expect(cells.find((cell) => cell?.dateKey === '2026-06-01')?.intervals).toEqual([interval])
+  })
+
+  it('toont een meerdaags interval op elke overlappende dag maar niet op de exclusieve einddag', () => {
+    const interval: SpecialistScheduleInterval = {
+      startTime: '2026-06-01T23:00:00+02:00',
+      endTime: '2026-06-03T00:00:00+02:00',
+    }
+
+    const cells = buildCalendarCells(new Date(2026, 5, 1), [interval])
+
+    expect(cells.find((cell) => cell?.dateKey === '2026-06-01')?.intervals).toEqual([interval])
+    expect(cells.find((cell) => cell?.dateKey === '2026-06-02')?.intervals).toEqual([interval])
+    expect(cells.find((cell) => cell?.dateKey === '2026-06-03')?.intervals).toHaveLength(0)
+  })
 })
