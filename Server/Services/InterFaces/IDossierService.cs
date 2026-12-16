@@ -1,9 +1,10 @@
-﻿using Server.Models.DTO.Responses;
+﻿using Server.Models.DTO.Common;
+using Server.Models.DTO.Responses;
 
 namespace Server.Services.InterFaces
 {
     public interface IDossierService
     {
-        Task<ResearchResultOverviewResponseDTO> GetResearchResultPatient(int userId);
+        Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResultPatient(PagedQuery query, int userId);
     }
 }

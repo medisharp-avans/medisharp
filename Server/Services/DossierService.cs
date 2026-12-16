@@ -7,9 +7,16 @@ namespace Server.Services
 {
     public class DossierService(IPatientRepository repository) : IDossierService
     {
-        public async Task<ResearchResultOverviewResponseDTO> GetResearchResultPatient(PagedQuery query, int userId)
+        public async Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResultPatient(
+            PagedQuery query,
+            int userId)
         {
-            return new ResearchResultOverviewResponseDTO();
+            var patient = await repository.GetPatientByUserIdAsync(userId);
+
+            if (patient == null)
+                throw new KeyNotFoundException($"Geen patiënt gevonden voor gebruiker {userId}.");
+
+            return await repository.GetResearchResultsPagedAsync(patient.Id, query);
         }
     }
 }

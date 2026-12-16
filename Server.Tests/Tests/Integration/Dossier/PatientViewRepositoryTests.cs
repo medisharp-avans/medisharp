@@ -1,0 +1,209 @@
+﻿using Microsoft.EntityFrameworkCore;
+using Server.Models;
+using Server.Models.DTO.Common;
+using Server.Models.Enums;
+using Server.Repositories;
+using Server.Tests.TestDb;
+using Server.Tests.TestDb.DataInitializers;
+
+namespace Server.Tests.Tests.Integration.Dossier
+{
+    [TestClass]
+    public class PatientViewRepositoryTests : DatabaseTestBase
+    {
+        private PatientRepository _sut = null!;
+
+        protected override Func<DbContext, Task>? GetTestDataInitializer()
+        {
+            return new BaseTestDataInitializer().SeedAsync;
+        }
+
+        [TestInitialize]
+        public void CreateSut()
+        {
+            _sut = new PatientRepository(DbContext);
+        }
+
+        private async Task<int> GetPatientIdByEmailAsync(string email)
+        {
+            return await DbContext.Set<Patient>()
+                .AsNoTracking()
+                .Where(p => p.User!.Email == email)
+                .Select(p => p.Id)
+                .SingleAsync();
+        }
+
+        private async Task<int> GetUserIdByEmailAsync(string email)
+        {
+            return await DbContext.Users
+                .AsNoTracking()
+                .Where(u => u.Email == email)
+                .Select(u => u.Id)
+                .SingleAsync();
+        }
+
+        private async Task<ResearchResult> AddResearchResultAsync(
+            int patientId,
+            int enteredById,
+            DateTime releasedAt,
+            string type = "Bloedonderzoek",
+            string value = "HbA1c: 42 mmol/mol",
+            string note = "Controleuitslag",
+            ResearchResultStatus status = ResearchResultStatus.Definitief,
+            ICollection<Attachment>? attachments = null)
+        {
+            var entity = new ResearchResult
+            {
+                PatientId = patientId,
+                EnteredById = enteredById,
+                ReleasedAt = releasedAt,
+                Type = type,
+                Value = value,
+                Note = note,
+                Status = status,
+                Attachments = attachments
+            };
+
+            DbContext.Set<ResearchResult>().Add(entity);
+            await DbContext.SaveChangesAsync();
+            return entity;
+        }
+
+        [TestMethod]
+        public async Task GetResearchResultsPagedAsync_DefaultQuery_OrdersByMostRecentAndCapsPageSizeAtTen()
+        {
+            var patientId = await GetPatientIdByEmailAsync("piet.pietersen@test.nl");
+            var enteredById = await GetUserIdByEmailAsync("devries@test.nl");
+            var baseTime = new DateTime(2026, 12, 1, 8, 0, 0, DateTimeKind.Utc);
+
+            for (var i = 0; i < 12; i++)
+            {
+                await AddResearchResultAsync(
+                    patientId: patientId,
+                    enteredById: enteredById,
+                    releasedAt: baseTime.AddHours(i),
+                    type: $"Onderzoek {i + 1}",
+                    value: $"Waarde {i + 1}");
+            }
+
+            var page1 = await _sut.GetResearchResultsPagedAsync(
+                patientId,
+                new PagedQuery { Page = 1, PageSize = 50 });
+
+            Assert.AreEqual(12, page1.TotalCount);
+            Assert.AreEqual(1, page1.Page);
+            Assert.AreEqual(10, page1.PageSize);
+            Assert.HasCount(10, page1.Items);
+
+            // Meest recente uitslag (uur +11) moet als eerste staan
+            Assert.AreEqual("Onderzoek 12", page1.Items[0].Type);
+            Assert.AreEqual("Onderzoek 3", page1.Items[9].Type);
+
+            var page2 = await _sut.GetResearchResultsPagedAsync(
+                patientId,
+                new PagedQuery { Page = 2, PageSize = 10 });
+
+            Assert.AreEqual(2, page2.Page);
+            Assert.HasCount(2, page2.Items);
+            Assert.AreEqual("Onderzoek 2", page2.Items[0].Type);
+            Assert.AreEqual("Onderzoek 1", page2.Items[1].Type);
+        }
+
+        [TestMethod]
+        public async Task GetResearchResultsPagedAsync_OnlyReturnsResultsForRequestedPatient()
+        {
+            var targetPatientId = await GetPatientIdByEmailAsync("jan.jansen@test.nl");
+            var otherPatientId = await GetPatientIdByEmailAsync("anna.deboer@test.nl");
+            var enteredById = await GetUserIdByEmailAsync("bakker@test.nl");
+
+            var targetResult = await AddResearchResultAsync(
+                patientId: targetPatientId,
+                enteredById: enteredById,
+                releasedAt: new DateTime(2026, 12, 5, 10, 0, 0, DateTimeKind.Utc),
+                type: "Bloedbeeld Jan Jansen");
+
+            await AddResearchResultAsync(
+                patientId: otherPatientId,
+                enteredById: enteredById,
+                releasedAt: new DateTime(2026, 12, 6, 10, 0, 0, DateTimeKind.Utc),
+                type: "Onderzoek Anna de Boer");
+
+            var result = await _sut.GetResearchResultsPagedAsync(targetPatientId, new PagedQuery());
+
+            Assert.IsTrue(result.Items.Any(r => r.Id == targetResult.Id));
+            Assert.IsFalse(result.Items.Any(r => r.Type == "Onderzoek Anna de Boer"));
+        }
+
+        [TestMethod]
+        public async Task GetResearchResultsPagedAsync_WithSearchTerm_FiltersMatchingResults()
+        {
+            var patientId = await GetPatientIdByEmailAsync("piet.pietersen@test.nl");
+            var enteredById = await GetUserIdByEmailAsync("devries@test.nl");
+
+            await AddResearchResultAsync(
+                patientId: patientId,
+                enteredById: enteredById,
+                releasedAt: new DateTime(2026, 12, 2, 9, 0, 0, DateTimeKind.Utc),
+                type: "Bloedonderzoek",
+                value: "HbA1c: 42 mmol/mol",
+                note: "Stabiele waarde");
+
+            await AddResearchResultAsync(
+                patientId: patientId,
+                enteredById: enteredById,
+                releasedAt: new DateTime(2026, 12, 3, 9, 0, 0, DateTimeKind.Utc),
+                type: "Röntgenfoto thorax",
+                value: "Geen afwijkingen",
+                note: "Normaal thoraxbeeld");
+
+            var result = await _sut.GetResearchResultsPagedAsync(
+                patientId,
+                new PagedQuery { Search = "HbA1c" });
+
+            Assert.AreEqual(1, result.TotalCount);
+            Assert.HasCount(1, result.Items);
+            Assert.AreEqual("Bloedonderzoek", result.Items[0].Type);
+            Assert.AreEqual("HbA1c: 42 mmol/mol", result.Items[0].Value);
+        }
+
+        [TestMethod]
+        public async Task GetResearchResultsPagedAsync_MapsEnteredByNameAndAttachments()
+        {
+            var patientId = await GetPatientIdByEmailAsync("anna.deboer@test.nl");
+            var enteredById = await GetUserIdByEmailAsync("smit@test.nl");
+            var uploadedAt = new DateTime(2026, 12, 4, 11, 30, 0, DateTimeKind.Utc);
+
+            var created = await AddResearchResultAsync(
+                patientId: patientId,
+                enteredById: enteredById,
+                releasedAt: new DateTime(2026, 12, 4, 11, 0, 0, DateTimeKind.Utc),
+                type: "CT-scan",
+                value: "Afgerond",
+                note: "Verslag bijgevoegd",
+                status: ResearchResultStatus.Definitief,
+                attachments:
+                [
+                    new Attachment
+                    {
+                        FileName = "ct-verslag.pdf",
+                        ContentType = "application/pdf",
+                        StorageKey = "secret-blob-key-123",
+                        SizeInBytes = 102400,
+                        UploadedAt = uploadedAt
+                    }
+                ]);
+
+            var result = await _sut.GetResearchResultsPagedAsync(
+                patientId,
+                new PagedQuery { Search = "CT-scan" });
+
+            var item = result.Items.Single(r => r.Id == created.Id);
+            Assert.Contains("Smit", item.EnteredByName);
+            Assert.HasCount(1, item.Attachments);
+            Assert.AreEqual("ct-verslag.pdf", item.Attachments[0].FileName);
+            Assert.AreEqual("application/pdf", item.Attachments[0].ContentType);
+            Assert.AreEqual(102400, item.Attachments[0].SizeInBytes);
+            Assert.AreEqual(uploadedAt, item.Attachments[0].UploadedAt);
+        }
+    }
+}

@@ -1,10 +1,9 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Server.Extensions;
-using Server.Services.InterFaces;
-using Server.Models.DTO.Responses;
 using Server.Models.DTO.Common;
-
+using Server.Models.DTO.Responses;
+using Server.Services.InterFaces;
 
 namespace Server.Controllers
 {
@@ -13,14 +12,16 @@ namespace Server.Controllers
     [ApiController]
     public class DossierController(IDossierService service) : ControllerBase
     {
-        // GET: api/<DossierController>
+        // GET: api/dossier/researchresults
         [HttpGet("researchresults")]
-        public async Task<ActionResult<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResultsForPatient(PagedQuery query)
+        public async Task<ActionResult<PagedResult<ResearchResultOverviewResponseDTO>>> GetResearchResultsForPatient(
+            [FromQuery] PagedQuery query)
         {
             if (!User.TryGetUserId(out var userId))
                 return Unauthorized();
 
-            return Ok(await service.GetResearchResultPatient(query, userId));          
+            var result = await service.GetResearchResultPatient(query, userId);
+            return Ok(result);
         }
     }
 }
