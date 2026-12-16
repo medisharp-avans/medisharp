@@ -1,43 +1,26 @@
 <script setup lang="ts">
-import DatalistField from '@/components/forms/DataListField.vue'
 import TextAreaField from '@/components/forms/TextAreaField.vue'
 import FormMessage from '@/components/forms/FormMessage.vue'
 import StepForm from '@/components/forms/StepForm.vue'
 import SummaryList from '@/components/forms/SummaryList.vue'
 import SelectField from '@/components/forms/SelectField.vue'
 import DateTimeField from '@/components/forms/DateTimeField.vue'
-import { computed, onMounted, ref, watch } from 'vue'
+import SearchDropdown from '@/components/elements/SearchDropdown.vue'
+import ContentCard from '@/components/Layout/ContentCard.vue'
+import AppointmentCreated from '@/components/appointments/AppointmentCreated.vue'
+import { computed, ref, watch } from 'vue'
+import api from '@/services/api'
 import { appointmentService } from '@/services/appointmentService'
-import { useLookup } from '@/composables/forms/useLookup'
-import { usePatientLookup } from '@/composables/forms/usePatientLookup'
 import { useFormMessage } from '@/composables/forms/useFormMessage'
 import { enumToOptions } from '@/utils/enumToOptions'
 import { getApiErrorMessage, getApiErrorStatus } from '@/utils/apiError'
 import { ReferralUrgency, type Patient, type TreatmentCode } from '@/types/appointment'
-import ContentCard from '@/components/Layout/ContentCard.vue'
-import AppointmentCreated from '@/components/appointments/AppointmentCreated.vue'
 
 const steps = [
-  {
-    id: 'patient',
-    title: 'Patiënt',
-    description: 'Voor wie is de afspraak?',
-  },
-  {
-    id: 'care',
-    title: 'Behandeling',
-    description: 'Kies de behandelcode.',
-  },
-  {
-    id: 'details',
-    title: 'Details',
-    description: 'Geef de afspraakgegevens op.',
-  },
-  {
-    id: 'review',
-    title: 'Controleren',
-    description: 'Controleer de gegevens en maak de afspraak aan.',
-  },
+  { id: 'patient', title: 'Patiënt', description: 'Voor wie is de afspraak?' },
+  { id: 'care', title: 'Behandeling', description: 'Kies de behandelcode.' },
+  { id: 'details', title: 'Details', description: 'Geef de afspraakgegevens op.' },
+  { id: 'review', title: 'Controleren', description: 'Controleer de gegevens en maak de afspraak aan.' },
 ]
 
 const step = ref(0)
@@ -50,11 +33,10 @@ const emptyForm = () => ({
 })
 
 const form = ref(emptyForm())
-const patients = ref<Patient[]>([])
-const treatmentCodes = ref<TreatmentCode[]>([])
+const selectedPatient = ref<Patient | null>(null)
+const selectedTreatmentCode = ref<TreatmentCode | null>(null)
 const loading = ref(false)
 
-/** De zojuist aangemaakte afspraak; zolang die er is, staat het bevestigingsscherm in beeld. */
 const created = ref<{
   patient: string
   startTime: string
@@ -62,7 +44,7 @@ const created = ref<{
   treatment: string
 } | null>(null)
 
-const { message, clear: clearMessage, error: showError, fail } = useFormMessage()
+const { message, clear: clearMessage, error: showError } = useFormMessage()
 
 const PLANNING_WINDOW_DAYS = 21
 const today = new Date()
@@ -75,7 +57,7 @@ const lastPlanDay = new Date(
 )
 
 const latestStartTime = computed(() => {
-  const minutes = (treatmentCode.value?.durationInQuarters ?? 1) * 15
+  const minutes = (selectedTreatmentCode.value?.durationInQuarters ?? 1) * 15
   const latest = 17 * 60 - minutes
   return { hours: Math.floor(latest / 60), minutes: latest % 60 }
 })
@@ -86,55 +68,51 @@ const startTimeHint = computed(() => {
   return `Op een werkdag, vanaf morgen tot drie weken vooruit. Starttijd tussen 09:00 en ${latest}, zodat de behandeling om 17:00 klaar is.`
 })
 
-/** Foutmelding per veld (op id), getoond onder het veld zelf. */
 const errors = ref<Partial<Record<'patientId' | 'treatmentCode' | 'startTime' | 'reason', string>>>(
   {},
 )
 
 const urgencyOptions = enumToOptions(ReferralUrgency)
 
-onMounted(async () => {
-  try {
-    const [patientData, treatmentCodeData] = await Promise.all([
-      appointmentService.getPatients(),
-      appointmentService.getTreatmentCodes(),
-    ])
+// Zoekfuncties via Axios (met AbortSignal + jouw interceptor-opties)
+async function searchPatients(q: string, signal?: AbortSignal): Promise<Patient[]> {
+  const { data } = await api.get<Patient[]>('/planning/search/patients', {
+    params: { q },
+    signal,
+    requiresAuth: true,
+    skipErrorRedirect: true,
+  })
+  return data
+}
 
-    patients.value = patientData
-    treatmentCodes.value = treatmentCodeData
-  } catch (error) {
-    fail(error, 'De patiënten en behandelcodes konden niet worden opgehaald. Ververs de pagina.')
-  }
-})
+async function searchTreatmentCodes(q: string, signal?: AbortSignal): Promise<TreatmentCode[]> {
+  const { data } = await api.get<TreatmentCode[]>('/planning/treatmentcodes', {
+    params: { q },
+    signal,
+    requiresAuth: true,
+    skipErrorRedirect: true,
+  })
+  return data
+}
 
-// Zoekvelden
-const { text: patientText, options: patientOptions, selected: patient } = usePatientLookup(patients)
+const getPatientLabel = (p: Patient) => p.patientFullName 
+const getPatientSublabel = (p: Patient) => p.email ?? p.bsn
+const getCodeLabel = (c: TreatmentCode) => c.code
+const getCodeSublabel = (c: TreatmentCode) => c.description
 
-const {
-  text: codeText,
-  options: codeOptions,
-  selected: treatmentCode,
-} = useLookup(
-  treatmentCodes,
-  (c) => c.code,
-  (c) => c.code,
-  (c) => c.description,
-)
-
-// Overzicht voor de laatste stap
 const summaryItems = computed(() => [
   {
     testid: 'patient',
     label: 'Patiënt',
-    value: patientText.value,
+    value: selectedPatient.value ? getPatientLabel(selectedPatient.value) : '',
     step: 0,
   },
   {
     testid: 'treatment-code',
     label: 'Behandelcode',
-    value: treatmentCode.value
-      ? `${treatmentCode.value.code} – ${treatmentCode.value.description}`
-      : codeText.value,
+    value: selectedTreatmentCode.value
+      ? `${selectedTreatmentCode.value.code} – ${selectedTreatmentCode.value.description}`
+      : '',
     step: 1,
   },
   {
@@ -163,11 +141,9 @@ const summaryItems = computed(() => [
   },
 ])
 
-// Een fout verdwijnt zodra de gebruiker het veld aanpast.
-watch(patientText, () => delete errors.value.patientId)
-watch(codeText, () => {
+watch(selectedPatient, () => delete errors.value.patientId)
+watch(selectedTreatmentCode, () => {
   delete errors.value.treatmentCode
-  // De duur hangt af van de behandeling, dus een eerder gecontroleerde tijd kan nu wel of niet passen.
   delete errors.value.startTime
 })
 watch(
@@ -179,27 +155,20 @@ watch(
   () => delete errors.value.reason,
 )
 
-/**
- * Controleert de velden van een stap zodra de gebruiker op "Volgende" klikt,
- * zodat een fout op de stap zelf verschijnt en niet pas bij het opslaan.
- */
 async function validateStep(stepId: string): Promise<boolean> {
   clearMessage()
   const found: typeof errors.value = {}
 
   if (stepId === 'patient') {
-    if (!patientText.value.trim()) {
-      found.patientId = 'Kies voor wie de afspraak is.'
-    } else if (!patient.value) {
-      found.patientId = `"${patientText.value}" staat niet in de lijst. Typ een deel van de naam, het BSN of het e-mailadres en klik op een patiënt in de suggesties.`
+    if (!selectedPatient.value) {
+      found.patientId =
+        'Kies een patiënt uit de zoekresultaten. Zonder gekozen patiënt kun je niet verder.'
     }
   }
 
   if (stepId === 'care') {
-    if (!codeText.value.trim()) {
-      found.treatmentCode = 'Kies een behandelcode.'
-    } else if (!treatmentCode.value) {
-      found.treatmentCode = `Behandelcode "${codeText.value}" bestaat niet. Kies een code uit de suggesties.`
+    if (!selectedTreatmentCode.value) {
+      found.treatmentCode = 'Kies een behandelcode uit de zoekresultaten.'
     }
   }
 
@@ -212,9 +181,11 @@ async function validateStep(stepId: string): Promise<boolean> {
       found.startTime = 'Vul de datum en starttijd van de afspraak in.'
     } else if (getStartTimeProblem(form.value.startTime)) {
       found.startTime = getStartTimeProblem(form.value.startTime)!
-    } else if (treatmentCode.value) {
-      // De server weet de werktijden, de termijn en de agenda van de specialist.
-      const problem = await checkStartTime(form.value.startTime, treatmentCode.value.code)
+    } else if (selectedTreatmentCode.value) {
+      const problem = await checkStartTime(
+        form.value.startTime,
+        selectedTreatmentCode.value.code,
+      )
       if (problem) found.startTime = problem
     }
   }
@@ -223,7 +194,6 @@ async function validateStep(stepId: string): Promise<boolean> {
   return Object.keys(found).length === 0
 }
 
-/** Enforceer werkdagen, openingstijden en kwartierintervallen voordat de server wordt geraadpleegd. */
 function getStartTimeProblem(startTime: string): string | null {
   const selected = new Date(startTime)
   if (Number.isNaN(selected.getTime())) return 'Vul een geldige datum en tijd in.'
@@ -249,7 +219,6 @@ function getStartTimeProblem(startTime: string): string | null {
   return null
 }
 
-/** Vraagt de server of de specialist op dit tijdstip kan; geeft de reden terug als dat niet zo is. */
 async function checkStartTime(startTime: string, code: string): Promise<string | null> {
   try {
     const result = await appointmentService.checkManualAppointmentTime(startTime, code)
@@ -267,29 +236,37 @@ async function checkStartTime(startTime: string, code: string): Promise<string |
 async function submit() {
   clearMessage()
 
-  // Via de stappen is dit al gecontroleerd; dit vangt alleen een onverwachte toestand af.
-  if (!patient.value || patient.value.patientId === null || !treatmentCode.value) {
-    showError('Kies een patiënt en behandelcode uit de lijst.')
+  const patient = selectedPatient.value
+  const treatmentCode = selectedTreatmentCode.value
+
+  if (!patient || !treatmentCode) {
+    errors.value = {
+      ...(!patient ? { patientId: 'Kies een patiënt uit de zoekresultaten.' } : {}),
+      ...(!treatmentCode ? { treatmentCode: 'Kies een behandelcode uit de zoekresultaten.' } : {}),
+    }
+    step.value = !patient ? 0 : 1
+    showError('Kies eerst een patiënt en behandelcode.')
     return
   }
 
   loading.value = true
 
   try {
+    // Hier zijn `patient` en `treatmentCode` gegarandeerd geen null voor TypeScript
     const appointment = await appointmentService.createManualAppointment({
-      patientId: patient.value.patientId,
+      patientId: patient.patientId,
       startTime: form.value.startTime,
       reason: form.value.reason,
       questionnaire: form.value.questionnaire || null,
       urgency: form.value.urgency,
-      treatmentCode: treatmentCode.value.code,
+      treatmentCode: treatmentCode.code,
     })
 
     created.value = {
-      patient: patientText.value,
+      patient: getPatientLabel(patient),
       startTime: appointment.startTime,
       endTime: appointment.endTime,
-      treatment: `${treatmentCode.value.code} – ${treatmentCode.value.description}`,
+      treatment: `${treatmentCode.code} – ${treatmentCode.description}`,
     }
   } catch (error) {
     showSubmitError(error)
@@ -298,10 +275,6 @@ async function submit() {
   }
 }
 
-/**
- * Toont een fout bij het opslaan op de stap waar die over gaat, met de melding van de server.
- * Bijvoorbeeld: het tijdstip is net door iemand anders geboekt, dan gaat de gebruiker terug naar "Details".
- */
 function showSubmitError(error: unknown) {
   const text =
     getApiErrorMessage(error) ?? 'De afspraak kon niet worden opgeslagen. Probeer het opnieuw.'
@@ -322,11 +295,10 @@ function showSubmitError(error: unknown) {
   step.value = { patientId: 0, treatmentCode: 1, startTime: 2, reason: 2 }[field]
 }
 
-/** Terug naar een leeg formulier om nog een afspraak in te plannen. */
 function planAnother() {
   form.value = emptyForm()
-  patientText.value = ''
-  codeText.value = ''
+  selectedPatient.value = null
+  selectedTreatmentCode.value = null
   step.value = 0
   clearMessage()
   errors.value = {}
@@ -359,36 +331,51 @@ function planAnother() {
         :validate="validateStep"
         @submit="submit"
       >
-        <!-- Stap 1: patiënt -->
         <template #step-patient>
-          <DatalistField
-            id="patientId"
-            v-model="patientText"
-            label="Patiënt"
-            hint="Zoek op naam, BSN, e-mailadres, telefoonnummer, adres, postcode of woonplaats en kies een patiënt uit de lijst."
-            :options="patientOptions"
-            placeholder="Zoek op naam, BSN, e-mail, postcode…"
-            :error="errors.patientId"
-            data-testid="patient-id"
-            required
-          />
+          <div class="space-y-1">
+            <label for="patientId" class="block text-sm font-medium">
+              Patiënt <span class="text-red-600">*</span>
+            </label>
+            <SearchDropdown
+              id="patientId"
+              v-model="selectedPatient"
+              :search-fn="searchPatients"
+              :get-label="getPatientLabel"
+              :get-sublabel="getPatientSublabel"
+              :get-key="(p) => p.patientId"
+              placeholder="Zoek op naam, BSN, e-mail..."
+              data-testid="patient-id"
+            />
+            <p class="text-xs text-gray-500">
+              Zoek op naam, BSN, e-mailadres, telefoonnummer, adres, postcode of woonplaats en kies een patiënt uit de lijst.
+            </p>
+            <p v-if="errors.patientId" class="text-sm text-red-600">
+              {{ errors.patientId }}
+            </p>
+          </div>
         </template>
 
-        <!-- Stap 2: behandeling -->
         <template #step-care>
-          <DatalistField
-            id="treatmentCode"
-            v-model="codeText"
-            label="Behandelcode"
-            :options="codeOptions"
-            placeholder="Zoek op code…"
-            :error="errors.treatmentCode"
-            data-testid="treatment-code"
-            required
-          />
+          <div class="space-y-1">
+            <label for="treatmentCode" class="block text-sm font-medium">
+              Behandelcode <span class="text-red-600">*</span>
+            </label>
+            <SearchDropdown
+              id="treatmentCode"
+              v-model="selectedTreatmentCode"
+              :search-fn="searchTreatmentCodes"
+              :get-label="getCodeLabel"
+              :get-sublabel="getCodeSublabel"
+              :get-key="(c) => c.code"
+              placeholder="Zoek op code of omschrijving..."
+              data-testid="treatment-code"
+            />
+            <p v-if="errors.treatmentCode" class="text-sm text-red-600">
+              {{ errors.treatmentCode }}
+            </p>
+          </div>
         </template>
 
-        <!-- Stap 3: afspraakgegevens -->
         <template #step-details>
           <DateTimeField
             id="startTime"
@@ -433,7 +420,6 @@ function planAnother() {
           />
         </template>
 
-        <!-- Stap 4: controleren -->
         <template #step-review>
           <SummaryList :items="summaryItems" @edit="step = $event" />
         </template>
