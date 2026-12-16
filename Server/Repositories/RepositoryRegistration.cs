@@ -25,6 +25,7 @@ namespace Server.Repositories
             repositories.AddScoped<IUserRepository, UserRepository>();
             repositories.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
             repositories.AddScoped<IAuditLogRepository, AuditLogRepository>();
+            repositories.AddScoped<IPatientRepository, PatientRepository>();
             return repositories;
         }
     }

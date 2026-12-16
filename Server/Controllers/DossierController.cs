@@ -1,5 +1,9 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Server.Extensions;
+using Server.Services.InterFaces;
+using Server.Models.DTO.Responses;
+using Server.Models.DTO.Common;
 
 
 namespace Server.Controllers
@@ -7,38 +11,16 @@ namespace Server.Controllers
     [Route("api/[controller]")]
     [Authorize]
     [ApiController]
-    public class DossierController() : ControllerBase
+    public class DossierController(IDossierService service) : ControllerBase
     {
         // GET: api/<DossierController>
-        [HttpGet]
-        public IEnumerable<string> Get()
+        [HttpGet("researchresults")]
+        public async Task<ActionResult<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResultsForPatient(PagedQuery query)
         {
-            return new string[] { "value1", "value2" };
-        }
+            if (!User.TryGetUserId(out var userId))
+                return Unauthorized();
 
-        // GET api/<DossierController>/5
-        [HttpGet("{id}")]
-        public string Get(int id)
-        {
-            return "value";
-        }
-
-        // POST api/<DossierController>
-        [HttpPost]
-        public void Post([FromBody] string value)
-        {
-        }
-
-        // PUT api/<DossierController>/5
-        [HttpPut("{id}")]
-        public void Put(int id, [FromBody] string value)
-        {
-        }
-
-        // DELETE api/<DossierController>/5
-        [HttpDelete("{id}")]
-        public void Delete(int id)
-        {
+            return Ok(await service.GetResearchResultPatient(query, userId));          
         }
     }
 }

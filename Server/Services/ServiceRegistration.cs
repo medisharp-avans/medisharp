@@ -53,6 +53,9 @@ namespace Server.Services
             services.AddScoped<AuditSaveChangesInterceptor>();
             services.AddScoped<IAuditService, AuditService>();
             services.AddScoped<IReferralIntakeService, ReferralIntakeService>();
+
+            services.AddScoped<IDossierService, DossierService>();
+
             return services;
         }
     }
