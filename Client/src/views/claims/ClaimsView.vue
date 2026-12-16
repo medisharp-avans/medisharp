@@ -7,7 +7,6 @@ import { HugeiconsIcon } from '@hugeicons/vue'
 import { AlertCircleIcon, FilterRemoveIcon, SentIcon } from '@hugeicons/core-free-icons'
 import BaseButton from '@/components/elements/BaseButton.vue'
 import PaginationControls from '@/components/elements/PaginationControls.vue'
-import BaseSelect from '@/components/elements/BaseSelect.vue'
 import BaseTooltip from '@/components/elements/BaseTooltip.vue'
 import SearchField from '@/components/elements/SearchField.vue'
 import SelectionBar from '@/components/elements/SelectionBar.vue'
@@ -15,9 +14,12 @@ import SortableColumnHeader from '@/components/elements/SortableColumnHeader.vue
 import ClaimStatusBadge from '@/components/claims/ClaimStatusBadge.vue'
 import ClaimDetailsDialog from '@/components/claims/ClaimDetailsDialog.vue'
 import FormMessage from '@/components/forms/FormMessage.vue'
+import SelectField from '@/components/forms/SelectField.vue'
 import { messageOf } from '@/composables/api/types'
 import { useFormMessage } from '@/composables/forms/useFormMessage'
+import { usePageShortcuts } from '@/composables/general/usePageShortcuts'
 import { usePolling } from '@/composables/general/usePolling'
+import { Feature, isFeatureEnabled } from '@/features'
 import { claimService } from '@/services/claimService'
 import {
   ClaimStatus,
@@ -32,14 +34,17 @@ import type { PagedResult } from '@/types/pagination'
 import { formatDate } from '@/utils/dateFormat'
 import { formatAmount } from '@/utils/numberformat'
 
+// DEC-01 (submitting a batch) has its own flag; the overview itself is behind the 'claims' flag.
+const canSubmit = isFeatureEnabled(Feature.ClaimsSubmit)
+
 const PAGE_SIZE = 20
 const SEARCH_DELAY_MS = 300
 /** The insurer handles submitted claims in the background; refresh this often to show their new status. */
 const REFRESH_INTERVAL_MS = 15_000
 
 const searchInput = ref('')
-/** Only claims with this status; null shows all claims. */
-const statusFilter = ref<ClaimStatus | null>(null)
+/** Only claims with this status; '' shows all claims. */
+const statusFilter = ref<ClaimStatus | ''>('')
 const search = ref('')
 const sortBy = ref<ClaimSortField | null>(null)
 const sortDescending = ref(false)
@@ -95,7 +100,7 @@ const error = ref<string | null>(null)
 
 const query = computed<ClaimOverviewQuery>(() => ({
   search: search.value || undefined,
-  status: statusFilter.value ?? undefined,
+  status: statusFilter.value === '' ? undefined : statusFilter.value,
   sortBy: sortBy.value ?? undefined,
   sortDescending: sortBy.value ? sortDescending.value : undefined,
   page: page.value,
@@ -150,6 +155,7 @@ onMounted(loadToReviewCount)
 const maxBatchSize = ref<number | null>(null)
 
 onMounted(async () => {
+  if (!canSubmit) return
   try {
     maxBatchSize.value = await claimService.getMaxBatchSize()
   } catch {
@@ -198,13 +204,13 @@ function toggleSort(field: ClaimSortField) {
 
 // ----- Reset search, status filter and sort -----
 const hasFilters = computed(
-  () => searchInput.value.trim() !== '' || statusFilter.value !== null || sortBy.value !== null,
+  () => searchInput.value.trim() !== '' || statusFilter.value !== '' || sortBy.value !== null,
 )
 
 function resetFilters() {
   clearTimeout(searchTimer)
   searchInput.value = ''
-  statusFilter.value = null
+  statusFilter.value = ''
   search.value = ''
   sortBy.value = null
   sortDescending.value = false
@@ -214,8 +220,19 @@ function resetFilters() {
 // Keyed by id, with the row itself, so the status of a selection on another page is still known.
 const selectedClaims = ref<Map<number, ClaimOverview>>(new Map())
 
+// Claims that still have to be reviewed, or that are already submitted or processed, can never be
+// added to a batch, so they get no checkbox.
+const isSelectable = (claim: ClaimOverview) =>
+  claim.status !== ClaimStatus.ToReview &&
+  claim.status !== ClaimStatus.Submitted &&
+  claim.status !== ClaimStatus.Processed
+
+const selectableOnPage = computed(() => claims.value.filter(isSelectable))
+
 const allOnPageSelected = computed(
-  () => claims.value.length > 0 && claims.value.every((c) => selectedClaims.value.has(c.id)),
+  () =>
+    selectableOnPage.value.length > 0 &&
+    selectableOnPage.value.every((c) => selectedClaims.value.has(c.id)),
 )
 
 function toggleSelected(claim: ClaimOverview) {
@@ -227,8 +244,8 @@ function toggleSelected(claim: ClaimOverview) {
 
 function toggleAllOnPage() {
   const next = new Map(selectedClaims.value)
-  if (allOnPageSelected.value) claims.value.forEach((c) => next.delete(c.id))
-  else claims.value.forEach((c) => next.set(c.id, c))
+  if (allOnPageSelected.value) selectableOnPage.value.forEach((c) => next.delete(c.id))
+  else selectableOnPage.value.forEach((c) => next.set(c.id, c))
   selectedClaims.value = next
 }
 
@@ -306,6 +323,37 @@ async function submitSelection() {
   }
 }
 
+// ----- Shortcuts (Ctrl + key), listed in the help icon in the header -----
+usePageShortcuts([
+  {
+    key: 'k',
+    description: 'Zoeken',
+    allowInInput: true,
+    run: () => document.getElementById('claims-search')?.focus(),
+  },
+  ...(canSubmit
+    ? [
+        { key: 'a', description: 'Alles op deze pagina selecteren', run: toggleAllOnPage },
+        { key: 'd', description: 'Selectie wissen', run: clearSelection },
+        {
+          key: 'Enter',
+          description: 'Batch indienen',
+          allowInInput: true,
+          run: () => {
+            if (submitBlockedReason.value === null && !submitting.value) void submitSelection()
+          },
+        },
+      ]
+    : []),
+  { key: 'ArrowLeft', description: 'Vorige pagina', run: () => goToPage(page.value - 1) },
+  { key: 'ArrowRight', description: 'Volgende pagina', run: () => goToPage(page.value + 1) },
+])
+
+function goToPage(target: number) {
+  if (!loading.value && target >= 1 && target <= (result.value?.totalPages ?? 0))
+    page.value = target
+}
+
 // Skipped while the user's own request is still running, so a refresh never cancels it.
 usePolling(() => {
   if (loading.value || submitting.value) return
@@ -351,15 +399,17 @@ const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToRevi
         class="min-w-0 basis-full sm:basis-auto sm:flex-1"
         data-testid="claims-search"
       />
-      <BaseSelect
-        id="claims-status-filter"
-        v-model="statusFilter"
-        label="Status"
-        :options="claimStatusOptions"
-        empty-label="Alle statussen"
-        class="min-w-0 flex-1 sm:w-56 sm:flex-none"
-        data-testid="claims-status-filter"
-      />
+      <div class="min-w-0 flex-1 sm:w-56 sm:flex-none">
+        <SelectField
+          id="claims-status-filter"
+          v-model="statusFilter"
+          label="Status"
+          :options="claimStatusOptions"
+          empty-label="Alle statussen"
+          class="h-10"
+          data-testid="claims-status-filter"
+        />
+      </div>
       <button
         type="button"
         :disabled="!hasFilters"
@@ -396,6 +446,7 @@ const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToRevi
 
     <template v-else>
       <SelectionBar
+        v-if="canSubmit"
         :count="selectedClaims.size"
         singular="declaratie"
         plural="declaraties"
@@ -428,12 +479,13 @@ const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToRevi
           </caption>
           <thead class="bg-gray-50 text-gray-700">
             <tr>
-              <th scope="col" class="w-12 px-4 py-3">
+              <th v-if="canSubmit" scope="col" class="w-12 px-4 py-3">
                 <input
                   type="checkbox"
                   class="h-5 w-5 cursor-pointer accent-blue-600"
                   name="claims-select-page"
                   :checked="allOnPageSelected"
+                  :disabled="selectableOnPage.length === 0"
                   aria-label="Alle declaraties op deze pagina selecteren"
                   data-testid="claims-select-page"
                   @change="toggleAllOnPage"
@@ -465,8 +517,9 @@ const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToRevi
               @click="openClaim(claim)"
               @keydown.enter="openClaim(claim)"
             >
-              <td class="px-4 py-3" @click.stop>
+              <td v-if="canSubmit" class="px-4 py-3" @click.stop>
                 <input
+                  v-if="isSelectable(claim)"
                   type="checkbox"
                   class="h-5 w-5 cursor-pointer accent-blue-600"
                   name="selected-claims"

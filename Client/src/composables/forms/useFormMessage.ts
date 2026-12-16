@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import axios from 'axios'
+import { getApiErrorMessage } from '@/utils/apiError'
 
 export interface FormMessageData {
   type: 'error' | 'success'
@@ -32,18 +32,14 @@ export function useFormMessage() {
   }
 
   /**
-   * Handles an error (typically from an API call), extracting server-provided
-   * error text (e.g., from a 409 Conflict) or falling back to a default string.
+   * Handles an error (typically from an API call), extracting the server-provided
+   * error text (plain text, ProblemDetails or validation errors) or falling back to a default string.
    *
    * @param err - The caught error object, which may be an AxiosError.
    * @param fallback - The default message to display if no server message is available.
    */
   function fail(err: unknown, fallback: string) {
-    error(
-      axios.isAxiosError(err) && typeof err.response?.data === 'string'
-        ? err.response.data
-        : fallback,
-    )
+    error(getApiErrorMessage(err) ?? fallback)
   }
 
   return { message, clear, success, error, fail }

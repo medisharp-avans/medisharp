@@ -19,6 +19,7 @@ namespace Server.Controllers.Claims
     /// </summary>
     [Route("api/[controller]")]
     // Only the hospital administration handles claims (AC-DEC-01_3).
+    [RequiresFeature(Feature.Claims)]
     [Authorize(Roles = nameof(UserRole.Administratiemedewerker))]
     public class ClaimsController(IClaimService _service) : BaseApiController
     {
@@ -77,6 +78,7 @@ namespace Server.Controllers.Claims
         /// before it is sent. SubmitBatch refuses a bigger batch anyway.
         /// </summary>
         /// <response code="200">Returns the maximum number of claims per batch.</response>
+        [RequiresFeature(Feature.ClaimsSubmit)]
         [HttpGet("batches/max-size")]
         [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
         public ActionResult<int> GetMaxBatchSize()
@@ -94,6 +96,7 @@ namespace Server.Controllers.Claims
         /// <response code="401">Not logged in.</response>
         /// <response code="404">A selected claim does not exist.</response>
         /// <response code="409">A selected claim is not ready to send, was already submitted or has no treatments.</response>
+        [RequiresFeature(Feature.ClaimsSubmit)]
         [HttpPost("batches")]
         [ProducesResponseType(typeof(ClaimBatchResultDTO), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]

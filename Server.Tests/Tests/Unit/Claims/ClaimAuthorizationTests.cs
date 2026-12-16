@@ -34,7 +34,7 @@ namespace Server.Tests.Tests.Unit.Claims
 
             Assert.IsNull(Controller.GetCustomAttribute<AllowAnonymousAttribute>(), "ClaimsController is [AllowAnonymous].");
             Assert.IsEmpty(anonymousActions, $"Anonymous claim endpoints: {string.Join(", ", anonymousActions)}.");
-            Assert.IsNotNull(Controller.GetCustomAttribute<AuthorizeAttribute>(inherit: true), "ClaimsController has no [Authorize].");
+            Assert.IsTrue(Controller.GetCustomAttributes<AuthorizeAttribute>(inherit: true).Any(), "ClaimsController has no [Authorize].");
         }
 
         [TestMethod]

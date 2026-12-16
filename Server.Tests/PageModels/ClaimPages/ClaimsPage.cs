@@ -40,6 +40,25 @@ namespace Server.Tests.PageModels.ClaimPages
             return this;
         }
 
+        /// <summary>
+        /// Waits until the claim has no checkbox, which is the case for claims that are still to review,
+        /// submitted or processed, and returns true. Returns false when the checkbox is still there after the timeout.
+        /// </summary>
+        public bool WaitUntilNotSelectable(int claimId)
+        {
+            var checkbox = TestId($"claim-select-{claimId}");
+            try
+            {
+                new WebDriverWait(Driver, TestSettings.Timeout) { Message = $"Claim {claimId} still has a checkbox." }
+                    .Until(d => d.FindElements(checkbox).Count == 0);
+                return true;
+            }
+            catch (WebDriverTimeoutException)
+            {
+                return false;
+            }
+        }
+
         public bool IsSubmitEnabled => Driver.WaitForElement(SubmitButton).Enabled;
 
         /// <summary>Clicks "Batch indienen" and waits for the success or error message.</summary>

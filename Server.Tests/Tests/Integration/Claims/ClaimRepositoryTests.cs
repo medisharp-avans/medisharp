@@ -15,7 +15,7 @@ namespace Server.Tests.Tests.Integration.Claims
 {
     /// <summary>
     /// Covers the search, sort and paging of the claims overview (DEC-01) against the test database,
-    /// with the four claims of TestDECDataInitializer (identified by their policy number).
+    /// with the four claims of DecOverviewTestDataInitializer (identified by their policy number).
     /// </summary>
     [TestClass]
     [TestCategory("DEC-01")]

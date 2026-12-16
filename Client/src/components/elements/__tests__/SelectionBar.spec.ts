@@ -33,6 +33,21 @@ describe('SelectionBar', () => {
       slots: { default: '<button>Actie</button>' },
     })
 
-    expect(wrapper.find('button').text()).toBe('Actie')
+    expect(wrapper.findAll('button').map((button) => button.text())).toContain('Actie')
+  })
+
+  it('sticks to the top by default and the corner button turns that off and on', async () => {
+    const wrapper = mount(SelectionBar, { props: { ...props, count: 0 } })
+    const pin = wrapper.find('[data-testid="selection-pin"]')
+
+    expect(wrapper.classes()).toContain('sticky')
+    expect(pin.attributes('aria-pressed')).toBe('true')
+
+    await pin.trigger('click')
+    expect(wrapper.classes()).not.toContain('sticky')
+    expect(pin.attributes('aria-pressed')).toBe('false')
+
+    await pin.trigger('click')
+    expect(wrapper.classes()).toContain('sticky')
   })
 })

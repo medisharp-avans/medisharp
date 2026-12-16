@@ -25,6 +25,14 @@ namespace Server.Repositories
                     patientFullName = p.FirstName != null && p.LastName != null
                         ? p.FirstName + " " + (p.NamePrefix == null ? "" : p.NamePrefix + " ") + p.LastName
                         : (p.User == null ? null : p.User.FirstName + " " + p.User.LastName),
+                    Bsn = p.Bsn,
+                    // A linked account holds the current email; otherwise use the contact email from the referral.
+                    Email = p.User != null ? p.User.Email : p.Email,
+                    PhoneNumber = p.PhoneNumber,
+                    Address = p.Address,
+                    PostalCode = p.PostalCode,
+                    HouseNumber = p.HouseNumber,
+                    City = p.City,
                 })
                 .ToListAsync();
         }

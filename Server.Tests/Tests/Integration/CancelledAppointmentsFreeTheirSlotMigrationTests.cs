@@ -24,7 +24,7 @@ namespace Server.Tests.Tests.Integration
 
         private static readonly DateTime Start = new(2027, 1, 12, 10, 0, 0);
 
-        protected override Func<DbContext, Task>? GetTestDataInitializer() => TestAFS04DataInitializer.SeedAsync;
+        protected override Func<DbContext, Task>? GetTestDataInitializer() => Afs04TestDataInitializer.SeedAsync;
 
         /// <summary>Runs the Down commands of the migration in a transaction and always rolls it back.</summary>
         private async Task RunDownAndRollBackAsync()

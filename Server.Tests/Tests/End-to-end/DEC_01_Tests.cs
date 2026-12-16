@@ -84,17 +84,17 @@ namespace Server.Tests.Tests.EndToEnd
         }
 
         [TestMethod, TestCategory("TC-DEC-01_5_4")]
-        public async Task TC_DEC_01_5_4_OngecontroleerdeDeclaratieInSelectie_KnopUitgeschakeldMetReden()
+        public async Task TC_DEC_01_5_4_OngecontroleerdeDeclaratie_KanNietWordenGeselecteerd()
         {
             var ready = await DecClaimsQueries.ClaimIdAsync(DecTestDataInitializer.ReadyPolicy1);
             var toReview = await DecClaimsQueries.ClaimIdAsync(DecTestDataInitializer.ToReviewPolicy);
             var page = OpenClaimsAsStaff();
 
-            page.Select(ready).Select(toReview);
+            Assert.IsTrue(page.WaitUntilNotSelectable(toReview), "A claim that is still to review has a checkbox.");
 
-            Assert.IsFalse(page.IsSubmitEnabled, "Batch indienen is enabled while the selection has a claim to review.");
-            var expected = $"Declaratie {toReview} is nog niet klaar om te versturen.";
-            Assert.AreEqual(expected, page.BlockedReasonViaKeyboard());
+            // The claims that are ready can still be selected and submitted.
+            page.Select(ready);
+            Assert.IsTrue(page.IsSubmitEnabled, "Batch indienen is disabled for a claim that is ready to send.");
             Assert.AreEqual(0, await DecClaimsQueries.CountBatchesAsync());
         }
 
@@ -103,17 +103,15 @@ namespace Server.Tests.Tests.EndToEnd
         // =========================================================
 
         [TestMethod, TestCategory("TC-DEC-01_6_3")]
-        public async Task TC_DEC_01_6_3_IngediendeDeclaratie_KanNietNogmaalsWordenIngediend()
+        public async Task TC_DEC_01_6_3_IngediendeDeclaratie_KanNietMeerWordenGeselecteerd()
         {
             var claimId = await DecClaimsQueries.ClaimIdAsync(DecTestDataInitializer.ReadyPolicy1);
             var page = OpenClaimsAsStaff();
             page.Select(claimId).SubmitBatch();
             Assert.IsTrue(page.HasSuccessMessage, page.Message);
 
-            page.Select(claimId);
-
-            Assert.IsFalse(page.IsSubmitEnabled, "Batch indienen is enabled for a claim that was already submitted.");
-            Assert.AreEqual($"Declaratie {claimId} is al ingediend.", page.BlockedReasonViaKeyboard());
+            // After the list reloads the claim is submitted, so it has no checkbox and cannot go into a second batch.
+            Assert.IsTrue(page.WaitUntilNotSelectable(claimId), "A claim that was already submitted still has a checkbox.");
             Assert.AreEqual(1, await DecClaimsQueries.CountBatchesAsync());
         }
     }

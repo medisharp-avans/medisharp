@@ -183,10 +183,14 @@ namespace Server.Tests.Tests.EndToEnd
             ConnectCalendarAs(DeVriesEmail, url);
 
             // Act: probeer handmatig op het geblokkeerde tijdstip te plannen.
-            var plan = BookAsSpecialist(Jan, FirstSlot);
+            LoginAs(Driver, DeVriesEmail);
+            var plan = new PlanAppointmentPage(Driver).Open()
+                .FillUntilDetails(Jan, FirstSlot)
+                .NextStepExpectingError("startTime");
 
-            // Assert
-            Assert.IsTrue(plan.HasErrorMessage, plan.Message);
+            // Assert: de fout staat al op de detailstap, onder de starttijd.
+            Assert.AreEqual("details", plan.CurrentStepId);
+            StringAssert.Contains(plan.FieldError("startTime"), "niet beschikbaar");
             Assert.AreEqual(
                 0,
                 await AfsAppointmentsQueries.CountAppointmentsAsync(DeVries, FirstSlot),

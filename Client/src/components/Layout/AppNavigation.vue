@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { isFeatureEnabled } from '@/features'
 import AppNavigationItem from '@/components/Layout/AppNavigationItem.vue'
 import {
   Home01Icon,
@@ -43,6 +44,8 @@ const visibleNavigationItems = computed(() =>
     const route = router.getRoutes().find((route) => route.name === item.routeName)
 
     if (!route) return false
+
+    if (route.meta.feature && !isFeatureEnabled(route.meta.feature)) return false
 
     const allowedRoles = route.meta.roles
 

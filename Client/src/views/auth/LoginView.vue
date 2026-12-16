@@ -6,6 +6,7 @@ import AuthLayout from '@/components/Layout/AuthLayout.vue'
 import BaseInput from '@/components/elements/BaseInput.vue'
 import BaseButton from '@/components/elements/BaseButton.vue'
 import { isAccountLockedError, useAuthStore } from '@/stores/auth'
+import { Feature, isFeatureEnabled } from '@/features'
 import type { LoginChallenge } from '@/types/authentication'
 
 const auth = useAuthStore()
@@ -212,7 +213,7 @@ async function resendCode() {
         Nieuwe code aanvragen
       </button>
       <RouterLink
-        v-if="locked"
+        v-if="locked && isFeatureEnabled(Feature.PasswordReset)"
         :to="{ name: 'ForgotPassword' }"
         class="inline-flex items-center justify-center px-5 py-3 bg-white hover:bg-gray-100 text-gray-900 border border-gray-200 font-medium text-sm rounded-xl shadow-sm transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-gray-400"
         data-testid="login-reset-password"
@@ -222,7 +223,7 @@ async function resendCode() {
       </RouterLink>
     </template>
 
-    <template v-if="!challenge" #footer>
+    <template v-if="!challenge && isFeatureEnabled(Feature.PasswordReset)" #footer>
       <RouterLink
         :to="{ name: 'ForgotPassword' }"
         class="font-medium text-blue-600 hover:underline"

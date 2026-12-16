@@ -90,6 +90,29 @@ namespace Server.Tests.PageModels
             element.SendKeys(Keys.Escape);
         }
 
+        protected void TypeInDatePicker(By by, DateTime dateTime, string? description = null)
+        {
+            var value = dateTime.ToString("dd-MM-yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
+            TestLog.Step($"Type '{value}' in {description ?? by.ToString()}");
+
+            var element = Driver.WaitForElement(by);
+            element.Click();
+            element.SendKeys(Keys.Control + "a");
+            element.SendKeys(Keys.Delete);
+            element.SendKeys(value);
+            element.SendKeys(Keys.Enter);
+
+            new WebDriverWait(Driver, TimeSpan.FromSeconds(5))
+            {
+                Message = $"The date picker did not accept '{value}' in {description ?? by.ToString()}."
+            }.Until(_ => element.GetDomProperty("value") == value);
+
+            // Closes the calendar so it cannot cover the buttons below.
+            if (Driver.FindElements(By.CssSelector(".dp__menu")).Count > 0)
+                element.SendKeys(Keys.Escape);
+        }
+
         protected void TypeDateTimeLocal(By by, DateTime dateTime, string? description = null)
         {
             var value = dateTime.ToString("yyyy-MM-ddTHH:mm");

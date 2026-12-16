@@ -72,6 +72,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         var adminUser = CreateUser("systeembeheerder", UserRole.Systeembeheerder, "Bram", "Beheerder");
 
         db.Users.AddRange(gpUser, specialist1User, specialist2User, patient1User, patient2User, staffUser, administrationUser, adminUser);
+        await db.SaveChangesAsync(cancellationToken);
 
         await db.SaveChangesAsync(cancellationToken);
         // ----- General practitioner and specialists -----

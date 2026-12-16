@@ -3,6 +3,8 @@ import { mount, RouterLinkStub } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import AppHeader from '@/components/Layout/AppHeader.vue'
 import { useMobileNavigation } from '@/composables/general/useMobileNavigation'
+import { usePageShortcuts } from '@/composables/general/usePageShortcuts'
+import { defineComponent, h } from 'vue'
 
 const mountHeader = () => mount(AppHeader, { global: { stubs: { RouterLink: RouterLinkStub } } })
 
@@ -31,5 +33,55 @@ describe('AppHeader', () => {
 
     await button.trigger('click')
     expect(useMobileNavigation().isOpen.value).toBe(false)
+  })
+
+  it('shows the shortcuts help icon only on a page that has shortcuts', async () => {
+    const header = mountHeader()
+    expect(header.find('#shortcuts-button').exists()).toBe(false)
+
+    const page = mount(
+      defineComponent({
+        setup() {
+          usePageShortcuts([{ key: 'k', description: 'Zoeken', run: () => {} }])
+          return () => h('div')
+        },
+      }),
+    )
+    await header.vm.$nextTick()
+
+    expect(header.find('#shortcuts-button').exists()).toBe(true)
+    expect(header.find('#shortcuts-tooltip').text()).toContain('Zoeken')
+    expect(header.find('#shortcuts-tooltip').text()).toContain('Ctrl + K')
+
+    page.unmount()
+    await header.vm.$nextTick()
+    expect(header.find('#shortcuts-button').exists()).toBe(false)
+  })
+
+  it('opens and closes the shortcuts tooltip with a tap, so it also works on a touch screen', async () => {
+    const page = mount(
+      defineComponent({
+        setup() {
+          usePageShortcuts([{ key: 'k', description: 'Zoeken', run: () => {} }])
+          return () => h('div')
+        },
+      }),
+    )
+    const header = mountHeader()
+    const button = header.find('#shortcuts-button')
+    const tooltip = () => header.find('#shortcuts-tooltip')
+
+    expect(button.attributes('aria-expanded')).toBe('false')
+    expect(tooltip().classes()).not.toContain('opacity-100')
+
+    await button.trigger('click')
+    expect(button.attributes('aria-expanded')).toBe('true')
+    expect(tooltip().classes()).toContain('opacity-100')
+
+    await button.trigger('click')
+    expect(button.attributes('aria-expanded')).toBe('false')
+    expect(tooltip().classes()).not.toContain('opacity-100')
+
+    page.unmount()
   })
 })
