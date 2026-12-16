@@ -343,7 +343,25 @@ namespace Server.Tests.Tests.Unit
         }
 
         [TestMethod]
-        public async Task CreateManualAppointment_OverlappingAppointment_ThrowsAndCreatesNothing()
+        public async Task CreateManualAppointment_OverlappingAppointment_ThrowsWithReasonAndCreatesNothing()
+        {
+            _planningServiceMock
+                .Setup(p => p.IsSlotAvailableAsync(2, Start, End))
+                .ReturnsAsync(false);
+            _planningServiceMock
+                .Setup(p => p.GetSlotUnavailableReasonAsync(2, Start, End))
+                .ReturnsAsync("U bent op dit tijdstip niet beschikbaar.");
+
+            var exception = await Assert.ThrowsAsync<SlotUnavailableException>(
+                () => _sut.CreateManualAppointment(CreateValidManualDto()));
+
+            Assert.AreEqual("U bent op dit tijdstip niet beschikbaar.", exception.Message);
+
+            VerifyNothingCreated();
+        }
+
+        [TestMethod]
+        public async Task CreateManualAppointment_UnavailableWithoutReason_ThrowsGeneralMessage()
         {
             _planningServiceMock
                 .Setup(p => p.IsSlotAvailableAsync(2, Start, End))
@@ -352,10 +370,35 @@ namespace Server.Tests.Tests.Unit
             var exception = await Assert.ThrowsAsync<SlotUnavailableException>(
                 () => _sut.CreateManualAppointment(CreateValidManualDto()));
 
-            Assert.AreEqual(
-                "Er is geen beschikbaar tijdslot voor u gevonden op het gegeven tijdstip",
-                exception.Message);
+            StringAssert.Contains(exception.Message, "Kies een ander tijdstip");
+            VerifyNothingCreated();
+        }
 
+        [TestMethod]
+        public async Task CreateManualAppointment_PatientWithoutGeneralPractitioner_ThrowsClearErrorAndCreatesNothing()
+        {
+            _planningRepositoryMock
+                .Setup(r => r.GetByIdAsync(1))
+                .ReturnsAsync(new Patient { Id = 1, GeneralPractitionerId = null });
+
+            var exception = await Assert.ThrowsExactlyAsync<ArgumentException>(
+                () => _sut.CreateManualAppointment(CreateValidManualDto()));
+
+            StringAssert.Contains(exception.Message, "geen huisarts");
+            VerifyNothingCreated();
+        }
+
+        [TestMethod]
+        public async Task CreateAutomaticAppointment_PatientWithoutGeneralPractitioner_ThrowsClearErrorAndCreatesNothing()
+        {
+            _planningRepositoryMock
+                .Setup(r => r.GetByIdAsync(1))
+                .ReturnsAsync(new Patient { Id = 1, GeneralPractitionerId = null });
+
+            var exception = await Assert.ThrowsExactlyAsync<ArgumentException>(
+                () => _sut.CreateAutomaticAppointment(CreateValidDto()));
+
+            StringAssert.Contains(exception.Message, "geen huisarts");
             VerifyNothingCreated();
         }
 
@@ -415,6 +458,47 @@ namespace Server.Tests.Tests.Unit
 
             Assert.AreEqual("De specialist bestaat niet.", exception.Message);
             VerifyNothingCreated();
+        }
+
+        #endregion
+
+        #region Checking a manual appointment time before saving
+
+        [TestMethod]
+        public async Task CheckManualAppointmentTime_AvailableTime_ReturnsNull()
+        {
+            _planningRepositoryMock.Setup(r => r.GetSpecialistAsync(20))
+                .ReturnsAsync(new Specialist { Id = 5, UserId = 20 });
+
+            var result = await _sut.CheckManualAppointmentTimeAsync(20, Start, "KNO002");
+
+            Assert.IsNull(result);
+            _planningServiceMock.Verify(p => p.IsSlotAvailableAsync(5, Start, End), Times.Once);
+            VerifyNothingCreated();
+        }
+
+        [TestMethod]
+        public async Task CheckManualAppointmentTime_UnavailableTime_ReturnsReason()
+        {
+            _planningRepositoryMock.Setup(r => r.GetSpecialistAsync(20))
+                .ReturnsAsync(new Specialist { Id = 5, UserId = 20 });
+            _planningServiceMock.Setup(p => p.IsSlotAvailableAsync(5, Start, End)).ReturnsAsync(false);
+            _planningServiceMock.Setup(p => p.GetSlotUnavailableReasonAsync(5, Start, End))
+                .ReturnsAsync("Kies een starttijd tussen 09:00 en 17:00.");
+
+            var result = await _sut.CheckManualAppointmentTimeAsync(20, Start, "KNO002");
+
+            Assert.AreEqual("Kies een starttijd tussen 09:00 en 17:00.", result);
+            VerifyNothingCreated();
+        }
+
+        [TestMethod]
+        public async Task CheckManualAppointmentTime_UserWithoutSpecialist_Throws()
+        {
+            _planningRepositoryMock.Setup(r => r.GetSpecialistAsync(99)).ReturnsAsync((Specialist?)null);
+
+            await Assert.ThrowsExactlyAsync<KeyNotFoundException>(
+                () => _sut.CheckManualAppointmentTimeAsync(99, Start, "KNO002"));
         }
 
         #endregion

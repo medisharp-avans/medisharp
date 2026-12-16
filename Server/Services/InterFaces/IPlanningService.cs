@@ -70,5 +70,14 @@ namespace Server.Services.InterFaces
             int specialistId,
             DateTime startTime,
             DateTime endTime);
+
+        /// <summary>
+        /// Explains why a requested appointment time cannot be planned for a specialist, in Dutch for the user.
+        /// </summary>
+        /// <param name="specialistId">The ID of the specialist.</param>
+        /// <param name="startTime">The requested appointment start time in Dutch local time.</param>
+        /// <param name="endTime">The requested appointment end time in Dutch local time.</param>
+        /// <returns>The reason, or <see langword="null"/> when the time can be planned.</returns>
+        Task<string?> GetSlotUnavailableReasonAsync(int specialistId, DateTime startTime, DateTime endTime);
     }
 }

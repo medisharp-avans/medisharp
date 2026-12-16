@@ -2,29 +2,11 @@ using System.Net;
 using System.Net.Mail;
 using System.Text;
 using Microsoft.Extensions.Options;
+using Server.Options;
 using Server.Services.InterFaces;
 
 namespace Server.Services
 {
-    public class SMTPOptions 
-    {
-        public const string SectionName = "SMTP";
-
-        public string Host { get; set; } = "smtp.purelymail.com";
-
-        /// <summary>587 = STARTTLS. Port 465 (implicit TLS) is not supported by <see cref="SmtpClient"/>.</summary>
-        public int Port { get; set; } = 587;
-
-        /// <summary>The full Purelymail address, also used as sender.</summary>
-        public string Username { get; set; } = string.Empty;
-
-        public string Password { get; set; } = string.Empty;
-
-        public string FromName { get; set; } = "MediSharp";
-
-        public string PickupDirectory { get; set; } = string.Empty;
-    }
-
     public class EmailService(IOptions<SMTPOptions> options, IHostEnvironment env, ILogger<EmailService> logger) : IEmailService
     {
         private readonly SMTPOptions _smtp = options.Value;
@@ -69,7 +51,8 @@ namespace Server.Services
                 PickupDirectoryLocation = directory
             };
             await client.SendMailAsync(message);
-            logger.LogInformation("Email to {To} written to {Directory}", to, directory);
+            if (logger.IsEnabled(LogLevel.Information))
+                logger.LogInformation("Email to {To} written to {Directory}", to, directory);
         }
 
         // Quoted-printable keeps the text (and the login code) readable in the .eml file.

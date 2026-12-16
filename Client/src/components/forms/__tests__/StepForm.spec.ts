@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { describe, it, expect, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import StepForm from '@/components/forms/StepForm.vue'
 
@@ -116,5 +116,59 @@ describe('StepForm', () => {
     await firstStep.find('button').trigger('click')
 
     expect(wrapper.emitted('update:modelValue')).toEqual([[0]])
+  })
+
+  it('stays on the step and focuses the invalid field when validate fails', async () => {
+    const wrapper = mount(StepForm, {
+      props: { steps, modelValue: 0, validate: () => false },
+      slots: { 'step-personal': '<input id="name" aria-invalid="true" />' },
+      attachTo: document.body,
+    })
+
+    await wrapper.find('[data-testid="step-form"]').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    expect(document.activeElement?.id).toBe('name')
+    wrapper.unmount()
+  })
+
+  it('goes to the next step when validate passes, and validates the current step', async () => {
+    const validate = vi.fn<(stepId: string) => Promise<boolean>>().mockResolvedValue(true)
+    const wrapper = mount(StepForm, { props: { steps, modelValue: 1, validate } })
+
+    await wrapper.find('[data-testid="step-form"]').trigger('submit')
+    await flushPromises()
+
+    expect(validate).toHaveBeenCalledWith('appointment')
+    expect(wrapper.emitted('update:modelValue')).toEqual([[2]])
+  })
+
+  it('does not submit on the last step when validate fails', async () => {
+    const wrapper = mount(StepForm, { props: { steps, modelValue: 2, validate: () => false } })
+
+    await wrapper.find('[data-testid="step-form"]').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.emitted('submit')).toBeUndefined()
+  })
+
+  it('shows that it is checking while an async validation runs', async () => {
+    let resolve!: (valid: boolean) => void
+    const validate = () => new Promise<boolean>((r) => (resolve = r))
+    const wrapper = mount(StepForm, { props: { steps, modelValue: 0, validate } })
+
+    await wrapper.find('[data-testid="step-form"]').trigger('submit')
+
+    expect(wrapper.find('[data-testid="step-next"]').text()).toBe('Controleren...')
+    resolve(true)
+    await flushPromises()
+    expect(wrapper.emitted('update:modelValue')).toEqual([[1]])
+  })
+
+  it('turns off the browser validation bubbles when the view validates itself', () => {
+    const wrapper = mount(StepForm, { props: { steps, modelValue: 0, validate: () => true } })
+
+    expect(wrapper.find('form').attributes('novalidate')).toBeDefined()
   })
 })
