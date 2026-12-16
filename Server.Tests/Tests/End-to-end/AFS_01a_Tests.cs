@@ -20,7 +20,7 @@ public class AFS_01a_Tests : EndToEndTestBase
     public async Task GpCanCreateAnOpenReferral(ReferralUrgency urgency)
     {
         var page = OpenForm();
-        page.Fill(ReferralTestData.Valid() with { PatientPhoneNumber = null, Urgency = urgency });
+        page.Fill(Afs01ReferralTestData.Valid() with { PatientPhoneNumber = null, Urgency = urgency });
         page.Submit();
         page.WaitForConfirmation();
 
@@ -44,7 +44,7 @@ public class AFS_01a_Tests : EndToEndTestBase
     public async Task InvalidPostalCodeShowsAValidationMessage()
     {
         var page = OpenForm();
-        page.Fill(ReferralTestData.Valid() with { PatientPostalCode = "t" });
+        page.Fill(Afs01ReferralTestData.Valid() with { PatientPostalCode = "t" });
         page.Submit();
 
         StringAssert.Contains(page.WaitForError(), "Vul een postcode in met 4 cijfers en 2 letters");
@@ -76,7 +76,7 @@ public class AFS_01a_Tests : EndToEndTestBase
     public async Task OnlyTheSelectedMedicalInformationIsSaved()
     {
         var page = OpenForm();
-        var request = ReferralTestData.Valid();
+        var request = Afs01ReferralTestData.Valid();
         page.Fill(request);
         page.Submit();
         page.WaitForConfirmation();
@@ -97,9 +97,9 @@ public class AFS_01a_Tests : EndToEndTestBase
         var file = Path.Combine(Path.GetTempPath(), $"medisharp-afs01a-{Guid.NewGuid():N}.{format}");
         try
         {
-            await File.WriteAllBytesAsync(file, ReferralTestData.FileBytes(format));
+            await File.WriteAllBytesAsync(file, Afs01ReferralTestData.FileBytes(format));
             var page = OpenForm();
-            page.Fill(ReferralTestData.Valid());
+            page.Fill(Afs01ReferralTestData.Valid());
             page.Attach(file);
             page.Submit();
             page.WaitForConfirmation();
@@ -121,7 +121,7 @@ public class AFS_01a_Tests : EndToEndTestBase
     public async Task RequiredFieldPreventsSaving(string fieldId)
     {
         var page = OpenForm();
-        var request = ReferralTestData.Valid();
+        var request = Afs01ReferralTestData.Valid();
         request = fieldId switch
         {
             "referral-specialty" => request with { Specialism = null, TreatmentCode = null },
@@ -139,7 +139,7 @@ public class AFS_01a_Tests : EndToEndTestBase
     public async Task ConflictingDemographicsAreReportedInTheReferralForm()
     {
         var page = OpenForm();
-        page.Fill(ReferralTestData.Valid() with { Bsn = "111222333", PatientLastName = "AndereTestnaam" });
+        page.Fill(Afs01ReferralTestData.Valid() with { Bsn = "111222333", PatientLastName = "AndereTestnaam" });
         page.Submit();
 
         StringAssert.Contains(page.WaitForError(), "Dit BSN hoort al bij een patiënt met andere gegevens");
@@ -162,7 +162,7 @@ public class AFS_01a_Tests : EndToEndTestBase
 
     private Task<Referral> FindCreatedReferralAsync() =>
         DbContext.Referrals.AsNoTracking().Include(referral => referral.Patient)
-            .SingleAsync(referral => referral.Patient.Bsn == ReferralTestData.Bsn);
+            .SingleAsync(referral => referral.Patient.Bsn == Afs01ReferralTestData.Bsn);
 
     private async Task AssertNoNewReferralAsync() =>
         Assert.AreEqual(2, await DbContext.Referrals.CountAsync());

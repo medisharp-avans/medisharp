@@ -10,7 +10,7 @@ namespace Server.Tests.TestDb.DataInitializers
     /// Fills the empty test database with the fixed claims of the DEC test cases:
     /// four claims (POLIS-AAA to POLIS-DDD, letters only so a search on a claim number never matches them), two of them reviewed by Sanne Medewerker.
     /// </summary>
-    public static class TestDECDataInitializer
+    public static class DecOverviewTestDataInitializer
     {
         public static readonly DateTime Now = new(2026, 11, 26, 12, 0, 0, DateTimeKind.Utc);
 

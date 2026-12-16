@@ -13,7 +13,7 @@ namespace Server.Tests.Tests.Integration.Claims
 {
     /// <summary>
     /// Covers the search, sort and paging of the claims overview (DEC-01) against the test database,
-    /// with the four claims of TestDECDataInitializer (identified by their policy number).
+    /// with the four claims of DecOverviewTestDataInitializer (identified by their policy number).
     /// </summary>
     [TestClass]
     [TestCategory("DEC-01")]
@@ -23,7 +23,7 @@ namespace Server.Tests.Tests.Integration.Claims
 
         protected override Func<DbContext, Task>? GetTestDataInitializer()
         {
-            return TestDECDataInitializer.SeedAsync;
+            return DecOverviewTestDataInitializer.SeedAsync;
         }
 
         [TestInitialize]
@@ -75,8 +75,8 @@ namespace Server.Tests.Tests.Integration.Claims
             {
                 PatientId = patient.Id,
                 SpecialistId = specialistId,
-                StartTime = TestDECDataInitializer.Now.Date.AddDays(-6).AddHours(9),
-                EndTime = TestDECDataInitializer.Now.Date.AddDays(-6).AddHours(10),
+                StartTime = DecOverviewTestDataInitializer.Now.Date.AddDays(-6).AddHours(9),
+                EndTime = DecOverviewTestDataInitializer.Now.Date.AddDays(-6).AddHours(10),
                 Status = AppointmentStatus.Voltooid
             };
             DbContext.Set<Appointment>().Add(appointment);
@@ -87,8 +87,8 @@ namespace Server.Tests.Tests.Integration.Claims
                 PatientId = patient.Id,
                 PolicyNumber = "POLIS-EEE",
                 Status = ClaimStatus.ReadyToSend,
-                CreatedAt = TestDECDataInitializer.Now,
-                LastModifiedAt = TestDECDataInitializer.Now,
+                CreatedAt = DecOverviewTestDataInitializer.Now,
+                LastModifiedAt = DecOverviewTestDataInitializer.Now,
                 ClaimLines = [new ClaimLine { AppointmentId = appointment.Id, SubmittedAmount = 50m }]
             });
             await DbContext.SaveChangesAsync();
