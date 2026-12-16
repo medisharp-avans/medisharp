@@ -14,6 +14,7 @@ import {
 import { useAuthStore } from '@/stores/auth'
 import { getEnvironmentLabel } from '@/composables/useEnvironmentLabel'
 import { useMobileNavigation } from '@/composables/general/useMobileNavigation'
+import { Feature, isFeatureEnabled } from '@/features'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -131,6 +132,7 @@ onBeforeUnmount(() => {
           </span>
         </div>
         <RouterLink
+          v-if="isFeatureEnabled(Feature.Profile)"
           :to="{ name: 'Profile' }"
           role="menuitem"
           id="profile-menu-profile"

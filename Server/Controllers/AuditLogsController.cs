@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Server.Extensions;
 using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
 using Server.Models.Enums;
@@ -14,6 +15,7 @@ namespace Server.Controllers
     /// </summary>
     /// <param name="service">The audit service, which also logs every view of the audit trail.</param>
     [ApiController]
+    [RequiresFeature(Feature.AuditTrail)]
     [Route("api/auditlogs")]
     [Authorize(Roles = nameof(UserRole.Systeembeheerder))]
     public class AuditLogsController(IAuditService service) : ControllerBase

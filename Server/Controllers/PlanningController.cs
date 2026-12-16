@@ -12,6 +12,7 @@ namespace Server.Controllers
     /// Manages planning, schedules, and search endpoints for patients, specialists, and treatment codes.
     /// </summary>
     /// <param name="service">The planning service used for business logic operations.</param>
+    [RequiresFeature(Feature.Appointments)]
     [Route("api/[controller]")]
     [ApiController]
     public class PlanningController(IPlanningService service) : ControllerBase
