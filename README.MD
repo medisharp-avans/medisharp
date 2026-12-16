@@ -467,3 +467,38 @@ Apart from `ASPNETCORE_ENVIRONMENT`, you do not set these in `.env`. `docker-com
 Locally: `dotnet user-secrets set "SMTP:Username" "..."` and `dotnet user-secrets set "SMTP:Password" "..."` in `Server/`. Without them, Development logs the login code to the console instead of mailing it.
 
 In code you read the connection string with `builder.Configuration.GetConnectionString("DefaultConnection")` and the JWT settings through `JwtOptions` (section `Jwt`).
+
+### 3.5 Feature flags
+
+Feature flags decide per environment which parts of the application are live, so you can merge unfinished work without showing it in production. The backend decides what is on; the client asks for it once at startup (`GET /api/features`).
+
+| Flag             | Blocks (server)                                | Hides (client)                         | Development, Test, Staging | Production |
+| ---------------- | ---------------------------------------------- | -------------------------------------- | -------------------------- | ---------- |
+| `login`          | `login`, `login/refresh`, `logout`, `me`       | Login page                             | on                         | on         |
+| `twoFactor`      | `login/verify` (verification code)             | (code step of the login page)          | on                         | on         |
+| `passwordReset`  | `password/forgot`, `password/reset`            | Password pages and the links to them   | on                         | off        |
+| `profile`        |                                                | Profile page and the profile menu link | on                         | off        |
+| `appointments`   | `AppointmentsController`, `PlanningController` | Appointment pages                      | on                         | off        |
+| `calendarSync`   | `CalendarController`                           | Calendar card on the profile page      | on                         | off        |
+| `referrals`      | `ReferralsController` (incl. `api/treatments`) | Referral pages                         | on                         | off        |
+| `medicalFile`    |                                                | Medical file page                      | on                         | off        |
+| `patients`       |                                                | Patients page                          | on                         | off        |
+| `medicalResults` |                                                | Medical results page                   | on                         | off        |
+| `auditTrail`     | `AuditLogsController`                          | Audit trail page                       | on                         | off        |
+
+`login` and `twoFactor` belong together: login only works when both are on.
+
+ASP.NET reads `appsettings.json` first and then the file of the environment (`ASPNETCORE_ENVIRONMENT`), which overrides it:
+
+- `appsettings.json`: the production values. Every environment starts from these, so a flag stays off unless an environment turns it on.
+- `appsettings.Development.json`, `appsettings.Test.json` (test) and `appsettings.Staging.json` (acceptance): every feature on.
+
+A flag that is missing counts as off. `FeatureConfigurationTests` fails when a flag is missing from `appsettings.json` or is off in Development, Test or Staging. The client tests start with every flag on (`Client/src/__tests__/setup.ts`).
+
+To add a flag:
+
+1. Add the name to `Feature` in `Server/Extensions/FeatureFlags.cs` and `Client/src/features.ts`. Add it as `false` to `appsettings.json` and as `true` to `appsettings.Development.json`, `appsettings.Test.json` and `appsettings.Staging.json`.
+2. Block the endpoints with `[RequiresFeature(Feature.X)]` on the controller or action. They return `404 Not Found` while the flag is off. **This is the real block**, because client code can be changed in the browser.
+3. Hide the page with `meta: { feature: 'x' }` on the route in `Client/src/router/routes.ts` (plain text: `e2e/routes.ts` loads that file in Node, which does not know the `@/` alias; the type check still rejects unknown names). The router then sends the URL to 404 and the navigation hides the menu item. For links and parts of a page use `isFeatureEnabled(Feature.X)` from `@/features`.
+
+When a story is accepted, set its flag to `true` in `appsettings.json`, without changing any other code. To turn a feature off on test or acceptance only, set it to `false` in that environment's file. `GET /api/features` is public, so never put secret values in `Features`.

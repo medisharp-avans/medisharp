@@ -49,6 +49,10 @@ namespace Server.Services
         /// <summary>Message for an appointment that does not exist or that the user may not see.</summary>
         private const string AppointmentNotFound = "De afspraak bestaat niet.";
 
+        /// <summary>Message for a time that cannot be planned when no more specific reason is known.</summary>
+        private const string SlotUnavailableMessage =
+            "Op dit tijdstip kan geen afspraak worden ingepland. Kies een ander tijdstip.";
+
         /// <summary>The current time in Dutch local time, the same time zone as the appointment times.</summary>
         private DateTime DutchNow =>
             TimeZoneInfo.ConvertTimeFromUtc(_timeProvider.GetUtcNow().UtcDateTime, DutchTimeZone);
@@ -272,6 +276,7 @@ namespace Server.Services
             var newDto = await planningService.SetSpecialistForAppointment(dto);
             var patient = await planningRepository.GetByIdAsync(dto.PatientId) 
                 ?? throw new KeyNotFoundException("De patiënt bestaat niet.");
+            EnsureHasGeneralPractitioner(patient);
 
             var appointment = await repository.CreateWithReferralAsync(
                 new CreateAppointmentDTO
@@ -304,6 +309,7 @@ namespace Server.Services
         {
             var patient = await planningRepository.GetByIdAsync(dto.PatientId) 
                 ?? throw new KeyNotFoundException("De patiënt bestaat niet.");
+            EnsureHasGeneralPractitioner(patient);
 
             DateTime startTime = DateTime.SpecifyKind(
                 dto.StartTime,
@@ -318,7 +324,8 @@ namespace Server.Services
 
             if (!isAvailable)
                 throw new SlotUnavailableException(
-                    "Er is geen beschikbaar tijdslot voor u gevonden op het gegeven tijdstip");
+                    await planningService.GetSlotUnavailableReasonAsync(dto.SpecialistId!.Value, startTime, endtime)
+                    ?? SlotUnavailableMessage);
 
             var appointment = await repository.CreateWithReferralAsync(
                 new CreateAppointmentDTO
@@ -354,6 +361,35 @@ namespace Server.Services
             dto.Specialism = specialist.Specialism;
 
             return await CreateManualAppointment(dto);
+        }
+
+        /// <inheritdoc />
+        public async Task<string?> CheckManualAppointmentTimeAsync(int userId, DateTime startTime, string treatmentCode)
+        {
+            var specialist = await planningRepository.GetSpecialistAsync(userId)
+                ?? throw new KeyNotFoundException("De specialist bestaat niet.");
+
+            startTime = DateTime.SpecifyKind(startTime, DateTimeKind.Unspecified);
+            var endTime = await calculateService.CalculateAppointmentEndTime(startTime, treatmentCode);
+
+            if (await planningService.IsSlotAvailableAsync(specialist.Id, startTime, endTime))
+                return null;
+
+            return await planningService.GetSlotUnavailableReasonAsync(specialist.Id, startTime, endTime)
+                ?? SlotUnavailableMessage;
+        }
+
+        /// <summary>
+        /// An appointment comes with a referral, and a referral needs the patient's GP.
+        /// Without one, saving would fail with a server error, so say what is wrong instead.
+        /// </summary>
+        /// <param name="patient">The patient the appointment is for.</param>
+        /// <exception cref="ArgumentException">The patient has no GP.</exception>
+        private static void EnsureHasGeneralPractitioner(Patient patient)
+        {
+            if (patient.GeneralPractitionerId is null)
+                throw new ArgumentException(
+                    "Deze patiënt heeft geen huisarts in het systeem. Een afspraak heeft een verwijzing nodig; vraag de administratie de huisarts toe te voegen.");
         }
 
         /// <inheritdoc />
