@@ -438,5 +438,73 @@ namespace Server.Tests.Tests.Unit
         }
 
         #endregion
+
+        #region DescribeInvalidAppointmentTime
+
+        // Planning period: Monday 11 January 2027 up to (not including) Monday 1 February 2027.
+        private static readonly DateTime WindowStart = new(2027, 1, 11);
+        private static readonly DateTime WindowEnd = new(2027, 2, 1);
+
+        private static string? Describe(DateTime start, int minutes = 60) =>
+            PlanningService.DescribeInvalidAppointmentTime(start, start.AddMinutes(minutes), WindowStart, WindowEnd);
+
+        [TestMethod]
+        public void DescribeInvalidAppointmentTime_ValidTime_ReturnsNull()
+        {
+            Assert.IsNull(Describe(new DateTime(2027, 1, 12, 10, 0, 0)));
+        }
+
+        [TestMethod]
+        public void DescribeInvalidAppointmentTime_BeforePlanningPeriod_SaysFromTomorrow()
+        {
+            StringAssert.Contains(Describe(new DateTime(2027, 1, 10, 10, 0, 0)), "vanaf morgen");
+        }
+
+        [TestMethod]
+        public void DescribeInvalidAppointmentTime_AfterPlanningPeriod_NamesLastDay()
+        {
+            StringAssert.Contains(Describe(new DateTime(2027, 2, 2, 10, 0, 0)), "zondag 31 januari");
+        }
+
+        [TestMethod]
+        public void DescribeInvalidAppointmentTime_Weekend_SaysWorkingDays()
+        {
+            StringAssert.Contains(Describe(new DateTime(2027, 1, 16, 10, 0, 0)), "werkdagen");
+        }
+
+        [TestMethod]
+        [DataRow(8, 45)]
+        [DataRow(17, 0)]
+        public void DescribeInvalidAppointmentTime_OutsideWorkingHours_SaysBetween9And17(int hour, int minute)
+        {
+            Assert.AreEqual(
+                "Kies een starttijd tussen 09:00 en 17:00.",
+                Describe(new DateTime(2027, 1, 12, hour, minute, 0)));
+        }
+
+        [TestMethod]
+        public void DescribeInvalidAppointmentTime_EndsAfter17_SaysLatestStart()
+        {
+            var reason = Describe(new DateTime(2027, 1, 12, 16, 30, 0), minutes: 60);
+
+            StringAssert.Contains(reason, "60 minuten");
+            StringAssert.Contains(reason, "17:30");
+            StringAssert.Contains(reason, "uiterlijk om 16:00");
+        }
+
+        [TestMethod]
+        public void DescribeInvalidAppointmentTime_AgreesWithIsValidAppointmentTime()
+        {
+            for (var start = WindowStart.AddDays(-2); start < WindowEnd.AddDays(2); start = start.AddMinutes(45))
+            {
+                var end = start.AddMinutes(60);
+                Assert.AreEqual(
+                    PlanningService.IsValidAppointmentTime(start, end, WindowStart, WindowEnd),
+                    PlanningService.DescribeInvalidAppointmentTime(start, end, WindowStart, WindowEnd) == null,
+                    $"Start {start:yyyy-MM-dd HH:mm}");
+            }
+        }
+
+        #endregion
     }
 }

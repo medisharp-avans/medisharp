@@ -1,24 +1,27 @@
 import type { RouteRecordRaw } from 'vue-router'
 
+// Feature-namen als tekst: dit bestand wordt ook door e2e/routes.ts in Node geladen, zonder '@/'-alias.
+// De RouteMeta-type controleert ze tegen `Feature` in '@/features'.
+
 const routes: RouteRecordRaw[] = [
   //Auth routes
   {
     path: '/login',
     name: 'Login',
     component: () => import('@/views/auth/LoginView.vue'),
-    meta: { hideLayout: true },
+    meta: { feature: 'login', hideLayout: true },
   },
   {
     path: '/wachtwoord-vergeten',
     name: 'ForgotPassword',
     component: () => import('@/views/auth/ForgotPasswordView.vue'),
-    meta: { hideLayout: true },
+    meta: { feature: 'passwordReset', hideLayout: true },
   },
   {
     path: '/wachtwoord-herstellen',
     name: 'ResetPassword',
     component: () => import('@/views/auth/ResetPasswordView.vue'),
-    meta: { hideLayout: true },
+    meta: { feature: 'passwordReset', hideLayout: true },
   },
   {
     path: '/account-geblokkeerd',
@@ -30,7 +33,7 @@ const routes: RouteRecordRaw[] = [
     path: '/profiel',
     name: 'Profile',
     component: () => import('@/views/profile/ProfileView.vue'),
-    meta: { requiresAuth: true },
+    meta: { feature: 'profile', requiresAuth: true },
   },
 
   // Main routes
@@ -46,6 +49,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/appointments/AppointmentsView.vue'),
     // Een huisarts ziet de afspraak zelf niet (interview 2, 38:16–38:34).
     meta: {
+      feature: 'appointments',
       requiresAuth: true,
       roles: ['Patient', 'Specialist', 'Ziekenhuismedewerker'],
     },
@@ -54,18 +58,16 @@ const routes: RouteRecordRaw[] = [
     path: '/afspraken/nieuw-specialist',
     name: 'NewAppointmentSpecialist',
     component: () => import('@/views/appointments/AppointmentsFormSpecialist.vue'),
-    meta: {
-      requiresAuth: true,
-      roles: ['Specialist'],
-    },
+    meta: { feature: 'appointments', requiresAuth: true, roles: ['Specialist'] },
   },
   {
     path: '/medisch-dossier',
     name: 'MedicalFile',
     component: () => import('@/views/medicalFiles/MedicalFileView.vue'),
-    meta: {
-      requiresAuth: true,
-      roles: ['Patient'],
+    meta: { 
+      feature: 'medicalFile', 
+      requiresAuth: true, 
+      roles: ['Patient'] 
     },
     children: [
       {
@@ -73,6 +75,7 @@ const routes: RouteRecordRaw[] = [
         name: 'PatientMedicalResults',
         component: () => import('@/views/medicalFiles/medicalResults/MedicalResultsView.vue'),
         meta: {
+          feature: 'medicalResults',
           roles: ['Patient'],
         },
       },
@@ -82,7 +85,11 @@ const routes: RouteRecordRaw[] = [
     path: '/verwijsbrieven',
     name: 'Referrals',
     component: () => import('@/views/referrals/ReferralsView.vue'),
-    meta: { requiresAuth: true, roles: ['Huisarts', 'Ziekenhuismedewerker'] },
+    meta: {
+      feature: 'referrals',
+      requiresAuth: true,
+      roles: ['Huisarts', 'Ziekenhuismedewerker'],
+    },
     children: [
       {
         path: 'open',
@@ -103,6 +110,7 @@ const routes: RouteRecordRaw[] = [
     name: 'Patients',
     component: () => import('@/views/patients/PatientsView.vue'),
     meta: {
+      feature: 'patients',
       requiresAuth: true,
       roles: ['Huisarts', 'Ziekenhuismedewerker'],
     },
@@ -111,10 +119,7 @@ const routes: RouteRecordRaw[] = [
     path: '/audit-trail',
     name: 'AuditTrail',
     component: () => import('@/views/admin/AuditTrailView.vue'),
-    meta: {
-      requiresAuth: true,
-      roles: ['Systeembeheerder'],
-    },
+    meta: { feature: 'auditTrail', requiresAuth: true, roles: ['Systeembeheerder'] },
   },
 
   // Error routes
