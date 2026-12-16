@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Server.Data;
 using Server.Models;
 using Server.Models.DTO.Responses;
@@ -8,9 +9,21 @@ namespace Server.Repositories
     public class PrescriptionRepository(AppDbContext context) : Repository<Prescription>(context), IPrescriptionRepository
     {
         /// <inheritdoc />
-        public Task<IReadOnlyList<PrescriptionDTO>> GetForPatientUserAsync(int userId, CancellationToken cancellationToken)
+        public async Task<IReadOnlyList<PrescriptionDTO>> GetForPatientUserAsync(int userId, CancellationToken cancellationToken)
         {
-            return Task.FromResult<IReadOnlyList<PrescriptionDTO>>([]);
+            // No date filter on purpose: old prescriptions have to stay visible (AC-PAT-02a_2).
+            return await _dbSet
+                .AsNoTracking()
+                .Where(p => p.Patient.UserId == userId)
+                .OrderByDescending(p => p.PrescribedAt)
+                .Select(p => new PrescriptionDTO
+                {
+                    Id = p.Id,
+                    Medication = p.Medication,
+                    Dosage = p.Dosage,
+                    PrescribedAt = p.PrescribedAt
+                })
+                .ToListAsync(cancellationToken);
         }
     }
 }
