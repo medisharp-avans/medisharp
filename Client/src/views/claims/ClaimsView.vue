@@ -7,13 +7,13 @@ import { HugeiconsIcon } from '@hugeicons/vue'
 import { AlertCircleIcon, FilterRemoveIcon, SentIcon } from '@hugeicons/core-free-icons'
 import BaseButton from '@/components/elements/BaseButton.vue'
 import PaginationControls from '@/components/elements/PaginationControls.vue'
-import BaseSelect from '@/components/elements/BaseSelect.vue'
 import BaseTooltip from '@/components/elements/BaseTooltip.vue'
 import SearchField from '@/components/elements/SearchField.vue'
 import SelectionBar from '@/components/elements/SelectionBar.vue'
 import SortableColumnHeader from '@/components/elements/SortableColumnHeader.vue'
 import ClaimStatusBadge from '@/components/claims/ClaimStatusBadge.vue'
 import FormMessage from '@/components/forms/FormMessage.vue'
+import SelectField from '@/components/forms/SelectField.vue'
 import { messageOf } from '@/composables/api/types'
 import { useFormMessage } from '@/composables/forms/useFormMessage'
 import { usePageShortcuts } from '@/composables/general/usePageShortcuts'
@@ -36,8 +36,8 @@ const SEARCH_DELAY_MS = 300
 const REFRESH_INTERVAL_MS = 15_000
 
 const searchInput = ref('')
-/** Only claims with this status; null shows all claims. */
-const statusFilter = ref<ClaimStatus | null>(null)
+/** Only claims with this status; '' shows all claims. */
+const statusFilter = ref<ClaimStatus | ''>('')
 const search = ref('')
 const sortBy = ref<ClaimSortField | null>(null)
 const sortDescending = ref(false)
@@ -50,7 +50,7 @@ const error = ref<string | null>(null)
 
 const query = computed<ClaimOverviewQuery>(() => ({
   search: search.value || undefined,
-  status: statusFilter.value ?? undefined,
+  status: statusFilter.value === '' ? undefined : statusFilter.value,
   sortBy: sortBy.value ?? undefined,
   sortDescending: sortBy.value ? sortDescending.value : undefined,
   page: page.value,
@@ -153,13 +153,13 @@ function toggleSort(field: ClaimSortField) {
 
 // ----- Reset search, status filter and sort -----
 const hasFilters = computed(
-  () => searchInput.value.trim() !== '' || statusFilter.value !== null || sortBy.value !== null,
+  () => searchInput.value.trim() !== '' || statusFilter.value !== '' || sortBy.value !== null,
 )
 
 function resetFilters() {
   clearTimeout(searchTimer)
   searchInput.value = ''
-  statusFilter.value = null
+  statusFilter.value = ''
   search.value = ''
   sortBy.value = null
   sortDescending.value = false
@@ -353,15 +353,17 @@ const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToRevi
         class="min-w-0 basis-full sm:basis-auto sm:flex-1"
         data-testid="claims-search"
       />
-      <BaseSelect
-        id="claims-status-filter"
-        v-model="statusFilter"
-        label="Status"
-        :options="claimStatusOptions"
-        empty-label="Alle statussen"
-        class="min-w-0 flex-1 sm:w-56 sm:flex-none"
-        data-testid="claims-status-filter"
-      />
+      <div class="min-w-0 flex-1 sm:w-56 sm:flex-none">
+        <SelectField
+          id="claims-status-filter"
+          v-model="statusFilter"
+          label="Status"
+          :options="claimStatusOptions"
+          empty-label="Alle statussen"
+          class="h-10"
+          data-testid="claims-status-filter"
+        />
+      </div>
       <button
         type="button"
         :disabled="!hasFilters"
