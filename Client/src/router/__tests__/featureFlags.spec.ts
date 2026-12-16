@@ -35,6 +35,7 @@ it.each([
   ['/wachtwoord-vergeten', '404'],
   ['/profiel', '404'],
   ['/afspraken', '404'],
+  ['/afspraken/nieuw-specialist', '404'],
   ['/verwijsbrieven/open', '404'],
   ['/audit-trail', '404'],
   ['/declaraties', '404'],
