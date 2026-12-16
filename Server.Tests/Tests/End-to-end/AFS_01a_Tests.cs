@@ -3,6 +3,7 @@ using Server.Models;
 using Server.Models.DTO.Requests;
 using Server.Models.Enums;
 using Server.Tests.PageModels;
+using Server.Tests.PageModels.AuthPages;
 using Server.Tests.PageModels.GpPages;
 using Server.Tests.TestDb;
 using Server.Tests.TestDb.DataInitializers;

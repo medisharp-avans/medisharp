@@ -4,6 +4,7 @@ using Server.Models;
 using Server.Models.DTO.Common;
 using Server.Models.DTO.Responses;
 using Server.Repositories.InterFaces;
+using Server.Utils;
 
 namespace Server.Repositories
 {
@@ -54,7 +55,7 @@ namespace Server.Repositories
                     Type = r.Type,
                     Value = r.Value,
                     Note = r.Note,
-                    ReleasedAt = r.ReleasedAt,
+                    ReleasedAt = ConvertDateTimeTo.DutchTime(r.ReleasedAt),
                     EnteredByName = (r.EnteredBy.FirstName + " " + r.EnteredBy.LastName).Trim(),
                     Attachments = r.Attachments != null
                         ? r.Attachments
@@ -65,7 +66,7 @@ namespace Server.Repositories
                                 FileName = a.FileName,
                                 ContentType = a.ContentType,
                                 SizeInBytes = a.SizeInBytes,
-                                UploadedAt = a.UploadedAt
+                                UploadedAt = ConvertDateTimeTo.DutchTime(a.UploadedAt)
                             })
                             .ToList()
                         : new List<ResearchResultAttachmentResponseDTO>()

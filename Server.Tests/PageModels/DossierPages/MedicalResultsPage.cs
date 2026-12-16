@@ -76,6 +76,9 @@ namespace Server.Tests.PageModels.DossierPages
         /// <summary>Geeft true terug wanneer de lege staat zichtbaar is.</summary>
         public bool IsEmptyShown => Exists(EmptyState) && Driver.FindElement(EmptyState).Displayed;
 
+        /// <summary>Geeft de tekst van de lege melding terug.</summary>
+        public string EmptyStateText => Driver.WaitForElement(EmptyState).Text.Trim();
+
         /// <summary>Geeft de foutmelding terug wanneer laden mislukt is.</summary>
         public string ErrorText => Driver.WaitForElement(Error).Text.Trim();
 

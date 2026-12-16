@@ -4,6 +4,7 @@ using Server.Models.DTO.Common;
 using Server.Models.Enums;
 using Server.Repositories;
 using Server.Tests.TestDb;
+using Server.Utils;
 using Server.Tests.TestDb.DataInitializers;
 
 namespace Server.Tests.Tests.Integration.Dossier
@@ -203,7 +204,7 @@ namespace Server.Tests.Tests.Integration.Dossier
             Assert.AreEqual("ct-verslag.pdf", item.Attachments[0].FileName);
             Assert.AreEqual("application/pdf", item.Attachments[0].ContentType);
             Assert.AreEqual(102400, item.Attachments[0].SizeInBytes);
-            Assert.AreEqual(uploadedAt, item.Attachments[0].UploadedAt);
+            Assert.AreEqual(ConvertDateTimeTo.DutchTime(uploadedAt), item.Attachments[0].UploadedAt);
         }
     }
 }

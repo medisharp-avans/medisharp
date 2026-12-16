@@ -18,13 +18,5 @@ namespace Server.Tests.PageModels.DossierPages
             Driver.WaitForElement(ResearchResultsLink);
             return this;
         }
-
-        public MedicalResultsPage OpenResearchResultsPgae()
-        {
-            var element = Driver.WaitForElement(ResearchResultsLink);
-            element.Click();
-            Driver.WaitForUrl("medisch-dossier/onderzoeksresultaten");
-            return new MedicalResultsPage();
-        }
     }
 }
