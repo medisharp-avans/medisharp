@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { type UserRole } from '@/types/authentication'
 import BaseButton from '@/components/elements/BaseButton.vue'
+import { Feature, isFeatureEnabled } from '@/features'
 import type { AppointmentOverviewItem } from '@/types/appointmentOverview'
 import {
   appointmentDescription,
@@ -11,6 +12,10 @@ import {
   statusBadgeClass,
   statusLabel,
 } from '@/utils/appointmentFormat'
+
+// Cancelling (AFS-04a) and rescheduling (AFS-04b) each have their own flag.
+const cancelEnabled = isFeatureEnabled(Feature.AppointmentCancel)
+const rescheduleEnabled = isFeatureEnabled(Feature.AppointmentReschedule)
 
 const props = defineProps<{
   appointments: AppointmentOverviewItem[]
@@ -88,7 +93,7 @@ const cellClass =
           <td class="block pt-3 md:table-cell md:py-3">
             <div class="flex flex-wrap gap-2">
               <BaseButton
-                v-if="item.canCancel"
+                v-if="cancelEnabled && item.canCancel"
                 variant="danger"
                 :data-testid="`appointment-cancel-${item.id}`"
                 :aria-label="`Afspraak op ${appointmentDescription(item)} annuleren`"
@@ -97,7 +102,7 @@ const cellClass =
                 Annuleren
               </BaseButton>
               <BaseButton
-                v-if="item.canReschedule"
+                v-if="rescheduleEnabled && item.canReschedule"
                 variant="secondary"
                 :data-testid="`appointment-reschedule-${item.id}`"
                 :aria-label="`Afspraak op ${appointmentDescription(item)} verzetten`"
@@ -105,7 +110,12 @@ const cellClass =
               >
                 Verzetten
               </BaseButton>
-              <span v-if="!item.canCancel && !item.canReschedule" class="sr-only">
+              <span
+                v-if="
+                  !(cancelEnabled && item.canCancel) && !(rescheduleEnabled && item.canReschedule)
+                "
+                class="sr-only"
+              >
                 Geen acties mogelijk
               </span>
             </div>
