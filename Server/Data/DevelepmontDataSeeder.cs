@@ -117,6 +117,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         var patient1 = new Patient
         {
             UserId = patient1User.Id,
+            Email = patient1User.Email,
             Bsn = EmmaTestBsn,
             PhoneNumber = "0612345678",
             PostalCode = EmmaTestPostalCode,
@@ -130,6 +131,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         var patient2 = new Patient
         {
             UserId = patient2User.Id,
+            Email = patient2User.Email,
             Bsn = DaanTestBsn,
             PhoneNumber = "0687654321",
             PostalCode = DaanTestPostalCode,

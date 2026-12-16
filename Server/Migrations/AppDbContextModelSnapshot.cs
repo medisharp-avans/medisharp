@@ -347,7 +347,7 @@ namespace Server.Migrations
                         {
                             t.HasCheckConstraint("CK_Patients_Bsn", "LEN([Bsn]) = 9 AND [Bsn] NOT LIKE '%[^0-9]%'");
 
-                            t.HasCheckConstraint("CK_Patients_UserId_Temporary", "[IsTemporaryPatient] = 1 OR [UserId] IS NOT NULL");
+                            t.HasCheckConstraint("CK_Patients_UserId_Temporary", "[IsTemporaryPatient] = 1 OR ([UserId] IS NOT NULL AND NULLIF(LTRIM(RTRIM([Email])), N'') IS NOT NULL)");
                         });
                 });
 

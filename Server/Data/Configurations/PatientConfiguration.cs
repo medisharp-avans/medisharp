@@ -29,10 +29,9 @@ namespace Server.Data.Configurations
             builder.Property(p => p.HasInsurance).HasDefaultValue(true);
             builder.Property(p => p.IsTemporaryPatient).IsRequired().HasDefaultValue(false);
 
-            // A linked account already has a required email on Users. The contact email on Patients is optional.
             builder.ToTable(t => t.HasCheckConstraint(
                 "CK_Patients_UserId_Temporary",
-                "[IsTemporaryPatient] = 1 OR [UserId] IS NOT NULL"));
+                "[IsTemporaryPatient] = 1 OR ([UserId] IS NOT NULL AND NULLIF(LTRIM(RTRIM([Email])), N'') IS NOT NULL)"));
 
             builder.HasOne(p => p.User)
                 .WithOne(u => u.PatientDetails)

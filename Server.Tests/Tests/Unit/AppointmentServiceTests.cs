@@ -4,7 +4,6 @@ using Server.Exceptions;
 using Server.Models;
 using Server.Models.DTO;
 using Server.Models.DTO.Requests;
-using Server.Models.DTO.Responses;
 using Server.Models.Enums;
 using Server.Repositories.InterFaces;
 using Server.Services;
@@ -35,6 +34,14 @@ namespace Server.Tests.Tests.Unit
         {
             _repositoryMock = new Mock<IAppointmentRepository>();
             _planningServiceMock = new Mock<IPlanningService>();
+            _planningRepositoryMock = new Mock<IPlanningRepository>();
+            _calculateServiceMock = new Mock<ICalculateService>();
+
+            _sut = new AppointmentService(_repositoryMock.Object, _planningServiceMock.Object,
+                _planningRepositoryMock.Object, _calculateServiceMock.Object);
+
+            _planningServiceMock.Setup(p => p.FindSlotForReferralAsync(It.IsAny<Referral>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new SpecialistAppointmentDTO { SpecialistId = 2, StartTime = Start, EndTime = End });
             _planningRepositoryMock.Setup(r => r.GetSpecialistAsync(20))
                 .ReturnsAsync(new Specialist { Id = 5, UserId = 20 });
             _planningRepositoryMock.Setup(r => r.GetByIdAsync(1))

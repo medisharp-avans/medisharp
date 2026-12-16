@@ -27,7 +27,7 @@ namespace Server.Models
 
         public string? HouseNumber { get; set; }
 
-        /// <summary>Contact email before an account is linked. A linked account provides the current email.</summary>
+        /// <summary>Contact email, required for non-temporary patients. A linked account provides the current email.</summary>
         public string? Email { get; set; }
 
         public string Address { get; set; } = string.Empty;
