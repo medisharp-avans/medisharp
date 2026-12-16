@@ -14,7 +14,6 @@ namespace Server.Controllers
     /// Provides HTTP endpoints for creating and managing appointments.
     /// </summary>
     /// <param name="service">The appointment service used to handle appointment-related business logic.</param>
-    [RequiresFeature(Feature.Appointments)]
     [Route("api/[controller]")]
     [ApiController]
     [Authorize]
@@ -33,6 +32,7 @@ namespace Server.Controllers
         /// <response code="401">The authenticated user could not be identified.</response>
         /// <response code="404">The requested patient or specialist could not be found.</response>
         /// <response code="409">No suitable appointment time slot is available.</response>
+        [RequiresFeature(Feature.AppointmentPlanning)]
         [HttpPost("automatic")]
         [Authorize(Roles = nameof(UserRole.Huisarts))]
         public async Task<ActionResult<AppointmentResponseDTO>> PostAutomaticAppointment(AppointmentAutomaticRequestDTO dto)
@@ -58,6 +58,7 @@ namespace Server.Controllers
         /// <response code="400">The period is invalid.</response>
         /// <response code="401">The user is not logged in.</response>
         /// <response code="403">The role may not see appointments.</response>
+        [RequiresFeature(Feature.Appointments)]
         [HttpGet]
         [Authorize(Roles = AppointmentRoles)]
         public async Task<ActionResult<List<AppointmentOverviewItemDTO>>> GetAppointments(
@@ -93,6 +94,7 @@ namespace Server.Controllers
         /// <response code="403">The user may not cancel this appointment.</response>
         /// <response code="404">The appointment does not exist.</response>
         /// <response code="409">The appointment already started or was cancelled, or a late cancellation must be confirmed first.</response>
+        [RequiresFeature(Feature.AppointmentCancel)]
         [HttpPost("{id:int}/cancel")]
         [Authorize(Roles = AppointmentRoles)]
         public async Task<ActionResult<CancelAppointmentResultDTO>> CancelAppointment(int id, CancelAppointmentRequestDTO? dto)
@@ -132,6 +134,7 @@ namespace Server.Controllers
         /// <response code="403">The user may not reschedule this appointment.</response>
         /// <response code="404">The appointment does not exist.</response>
         /// <response code="409">The appointment already started or is not planned any more.</response>
+        [RequiresFeature(Feature.AppointmentReschedule)]
         [HttpGet("{id:int}/available-slots")]
         [Authorize(Roles = RescheduleRoles)]
         public async Task<ActionResult<List<AvailableSlotDTO>>> GetAvailableSlots(int id)
@@ -157,6 +160,7 @@ namespace Server.Controllers
         /// <response code="403">The user may not reschedule this appointment.</response>
         /// <response code="404">The appointment does not exist.</response>
         /// <response code="409">The new slot is taken, or the appointment can no longer be moved.</response>
+        [RequiresFeature(Feature.AppointmentReschedule)]
         [HttpPost("{id:int}/reschedule")]
         [Authorize(Roles = RescheduleRoles)]
         public async Task<ActionResult<RescheduleAppointmentResultDTO>> RescheduleAppointment(int id, RescheduleAppointmentRequestDTO dto)
@@ -223,6 +227,7 @@ namespace Server.Controllers
         /// <response code="200">The check was done; see <c>available</c> and <c>message</c>.</response>
         /// <response code="401">The authenticated user could not be identified.</response>
         /// <response code="404">The specialist or treatment code could not be found.</response>
+        [RequiresFeature(Feature.AppointmentPlanning)]
         [HttpGet("manual/check")]
         [Authorize(Roles = nameof(UserRole.Specialist))]
         public async Task<ActionResult<AppointmentTimeCheckDTO>> CheckManualAppointmentTime(
@@ -255,6 +260,7 @@ namespace Server.Controllers
         /// <response code="401">The authenticated user could not be identified.</response>
         /// <response code="404">The patient or specialist could not be found.</response>
         /// <response code="409">The requested time slot is unavailable.</response>
+        [RequiresFeature(Feature.AppointmentPlanning)]
         [HttpPost("manual")]
         [Authorize(Roles = nameof(UserRole.Specialist))]
         public async Task<ActionResult<AppointmentResponseDTO>> PostManualAppointment(CreateAppointmentWithReferralRequestDTO dto)
