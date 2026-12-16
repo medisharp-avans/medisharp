@@ -7,6 +7,9 @@ namespace Server.Extensions
         public const string PasswordReset = "passwordReset";
         public const string Profile = "profile";
         public const string Appointments = "appointments";
+        public const string AppointmentPlanning = "appointmentPlanning";
+        public const string AppointmentCancel = "appointmentCancel";
+        public const string AppointmentReschedule = "appointmentReschedule";
         public const string CalendarSync = "calendarSync";
         public const string Referrals = "referrals";
         public const string MedicalFile = "medicalFile";
