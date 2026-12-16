@@ -14,6 +14,7 @@ namespace Server.Controllers
     /// Provides HTTP endpoints for creating and managing appointments.
     /// </summary>
     /// <param name="service">The appointment service used to handle appointment-related business logic.</param>
+    [RequiresFeature(Feature.Appointments)]
     [Route("api/[controller]")]
     [ApiController]
     [Authorize]
@@ -210,6 +211,36 @@ namespace Server.Controllers
             role = default;
             return User.TryGetUserId(out userId)
                 && Enum.TryParse(User.FindFirstValue(ClaimTypes.Role), out role);
+        }
+
+        /// <summary>
+        /// Checks whether the logged-in specialist can plan an appointment at this time for this treatment,
+        /// without saving anything. The form calls this before the review step.
+        /// </summary>
+        /// <param name="startTime">The requested start time (Dutch local time).</param>
+        /// <param name="treatmentCode">The treatment code, which sets the duration.</param>
+        /// <returns>Whether the time is available and, if not, why.</returns>
+        /// <response code="200">The check was done; see <c>available</c> and <c>message</c>.</response>
+        /// <response code="401">The authenticated user could not be identified.</response>
+        /// <response code="404">The specialist or treatment code could not be found.</response>
+        [HttpGet("manual/check")]
+        [Authorize(Roles = nameof(UserRole.Specialist))]
+        public async Task<ActionResult<AppointmentTimeCheckDTO>> CheckManualAppointmentTime(
+            [FromQuery] DateTime startTime,
+            [FromQuery] string treatmentCode)
+        {
+            if (!User.TryGetUserId(out var userId))
+                return Unauthorized();
+
+            try
+            {
+                var reason = await service.CheckManualAppointmentTimeAsync(userId, startTime, treatmentCode);
+                return Ok(new AppointmentTimeCheckDTO(reason == null, reason));
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(ex.Message);
+            }
         }
 
         /// <summary>

@@ -12,6 +12,7 @@ namespace Server.Controllers
     /// </summary>
     /// <param name="service">The agenda service responsible for calendar synchronization and connection management.</param>
     [ApiController]
+    [RequiresFeature(Feature.CalendarSync)]
     [Route("api/calendar")]
     [Authorize]
     public class CalendarController(IAgendaService service) : BaseApiController
