@@ -42,5 +42,8 @@ namespace Server.Models
 
         public ICollection<Appointment> Appointments { get; set; }
             = new List<Appointment>();
+
+        public ICollection<ResearchResult> ResearchResults { get; set; }
+            = new List<ResearchResult>();
     }
 }

@@ -23,6 +23,7 @@ namespace Server.Data
         public DbSet<ReferralOption> ReferralOptions { get; set; }
         public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
         public DbSet<AuditLog> AuditLogs { get; set; }
+        public DbSet<ResearchResult> ResearchResults { get; set; }
 
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)

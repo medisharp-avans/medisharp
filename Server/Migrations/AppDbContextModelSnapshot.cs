@@ -104,7 +104,10 @@ namespace Server.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
 
-                    b.Property<int>("ReferralId")
+                    b.Property<int?>("ReferralId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ResearchResultId")
                         .HasColumnType("int");
 
                     b.Property<long>("SizeInBytes")
@@ -115,11 +118,19 @@ namespace Server.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<DateTime>("UploadedAt")
+                        .HasColumnType("datetime2");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ReferralId");
 
-                    b.ToTable("Attachments");
+                    b.HasIndex("ResearchResultId");
+
+                    b.ToTable("Attachments", t =>
+                        {
+                            t.HasCheckConstraint("CK_Attachments_SingleParent", "[ReferralId] IS NULL OR [ResearchResultId] IS NULL");
+                        });
                 });
 
             modelBuilder.Entity("Server.Models.AuditLog", b =>
@@ -524,6 +535,65 @@ namespace Server.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("RefreshTokens");
+                });
+
+            modelBuilder.Entity("Server.Models.ResearchResult", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("EnteredById")
+                        .HasColumnType("int")
+                        .HasColumnName("entered_by_id");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnName("note");
+
+                    b.Property<int>("PatientId")
+                        .HasColumnType("int")
+                        .HasColumnName("patient_id");
+
+                    b.Property<DateTime>("ReleasedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("released_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("type");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)")
+                        .HasColumnName("value");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EnteredById")
+                        .HasDatabaseName("IX_research_results_entered_by_id");
+
+                    b.HasIndex("PatientId")
+                        .HasDatabaseName("IX_research_results_patient_id");
+
+                    b.ToTable("research_results", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_research_results_status", "[status] IN ('Concept', 'Definitief')");
+                        });
                 });
 
             modelBuilder.Entity("Server.Models.Specialist", b =>
@@ -1586,11 +1656,16 @@ namespace Server.Migrations
                 {
                     b.HasOne("Server.Models.Referral", "Referral")
                         .WithMany("Attachments")
-                        .HasForeignKey("ReferralId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .HasForeignKey("ReferralId");
+
+                    b.HasOne("Server.Models.ResearchResult", "ResearchResult")
+                        .WithMany("Attachments")
+                        .HasForeignKey("ResearchResultId")
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("Referral");
+
+                    b.Navigation("ResearchResult");
                 });
 
             modelBuilder.Entity("Server.Models.ExternalCalendarEvent", b =>
@@ -1677,6 +1752,25 @@ namespace Server.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Server.Models.ResearchResult", b =>
+                {
+                    b.HasOne("Server.Models.User", "EnteredBy")
+                        .WithMany()
+                        .HasForeignKey("EnteredById")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Server.Models.Patient", "Patient")
+                        .WithMany("ResearchResults")
+                        .HasForeignKey("PatientId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("EnteredBy");
+
+                    b.Navigation("Patient");
+                });
+
             modelBuilder.Entity("Server.Models.Specialist", b =>
                 {
                     b.HasOne("Server.Models.User", "User")
@@ -1700,12 +1794,19 @@ namespace Server.Migrations
                     b.Navigation("Appointments");
 
                     b.Navigation("Referrals");
+
+                    b.Navigation("ResearchResults");
                 });
 
             modelBuilder.Entity("Server.Models.Referral", b =>
                 {
                     b.Navigation("Appointment");
 
+                    b.Navigation("Attachments");
+                });
+
+            modelBuilder.Entity("Server.Models.ResearchResult", b =>
+                {
                     b.Navigation("Attachments");
                 });
 
