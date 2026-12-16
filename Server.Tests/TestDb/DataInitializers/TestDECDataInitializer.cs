@@ -4,7 +4,7 @@ using Server.Models.Claims;
 using Server.Models.Enums;
 using Server.Models.Enums.Claims;
 
-namespace Server.Tests.TestDb
+namespace Server.Tests.TestDb.DataInitializers
 {
     /// <summary>
     /// Fills the empty test database with the fixed claims of the DEC test cases:

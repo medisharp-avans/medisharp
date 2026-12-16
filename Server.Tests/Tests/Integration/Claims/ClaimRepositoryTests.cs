@@ -7,6 +7,7 @@ using Server.Models.Enums.Claims;
 using Server.Repositories;
 using Server.Repositories.Claims;
 using Server.Tests.TestDb;
+using Server.Tests.TestDb.DataInitializers;
 
 namespace Server.Tests.Tests.Integration.Claims
 {
