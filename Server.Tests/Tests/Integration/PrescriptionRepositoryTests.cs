@@ -1,0 +1,83 @@
+using Microsoft.EntityFrameworkCore;
+using Server.Models;
+using Server.Repositories;
+using Server.Tests.TestDb;
+using Server.Tests.TestDb.DataInitializers;
+
+namespace Server.Tests.Tests.Integration
+{
+    /// <summary>
+    /// Integratietests voor PAT-02a: een patiënt ziet zijn eigen voorschrijvingen.
+    /// Gebruikt de seed: Jan Jansen en Piet Pietersen als patiënt.
+    /// </summary>
+    [TestClass]
+    public class PrescriptionRepositoryTests : DatabaseTestBase
+    {
+        private PrescriptionRepository _sut = null!;
+
+        protected override Func<DbContext, Task>? GetTestDataInitializer()
+        {
+            return new BaseTestDataInitializer().SeedAsync;
+        }
+
+        [TestInitialize]
+        public void CreateSut()
+        {
+            _sut = new PrescriptionRepository(DbContext);
+        }
+
+        private async Task<Patient> PatientAsync(string email) =>
+            await DbContext.Set<Patient>().Include(p => p.User).SingleAsync(p => p.User!.Email == email);
+
+        private async Task AddPrescriptionAsync(Patient patient, string medication, DateTime prescribedAt)
+        {
+            DbContext.Set<Prescription>().Add(new Prescription
+            {
+                PatientId = patient.Id,
+                Medication = medication,
+                Dosage = "1x per dag",
+                PrescribedAt = prescribedAt
+            });
+            await DbContext.SaveChangesAsync();
+        }
+
+        [TestMethod]
+        public async Task GetForPatientUser_PrescriptionsFromDifferentYears_AllShownNewestFirst()
+        {
+            var jan = await PatientAsync("jan.jansen@test.nl");
+            await AddPrescriptionAsync(jan, "Paracetamol", new DateTime(2019, 3, 1));
+            await AddPrescriptionAsync(jan, "Omeprazol", new DateTime(2025, 6, 10));
+            await AddPrescriptionAsync(jan, "Ibuprofen", new DateTime(2022, 11, 20));
+
+            var result = await _sut.GetForPatientUserAsync(jan.UserId!.Value, CancellationToken.None);
+
+            CollectionAssert.AreEqual(
+                new[] { "Omeprazol", "Ibuprofen", "Paracetamol" },
+                result.Select(p => p.Medication).ToArray());
+        }
+
+        [TestMethod]
+        public async Task GetForPatientUser_PrescriptionOlderThanTenYears_IsStillShown()
+        {
+            var jan = await PatientAsync("jan.jansen@test.nl");
+            await AddPrescriptionAsync(jan, "Amoxicilline", DateTime.Today.AddYears(-12));
+
+            var result = await _sut.GetForPatientUserAsync(jan.UserId!.Value, CancellationToken.None);
+
+            Assert.IsTrue(result.Any(p => p.Medication == "Amoxicilline"));
+        }
+
+        [TestMethod]
+        public async Task GetForPatientUser_OtherPatientsPrescriptions_AreNotShown()
+        {
+            var jan = await PatientAsync("jan.jansen@test.nl");
+            var piet = await PatientAsync("piet.pietersen@test.nl");
+            await AddPrescriptionAsync(jan, "Paracetamol", new DateTime(2024, 1, 1));
+            await AddPrescriptionAsync(piet, "Metformine", new DateTime(2024, 1, 1));
+
+            var result = await _sut.GetForPatientUserAsync(jan.UserId!.Value, CancellationToken.None);
+
+            Assert.IsFalse(result.Any(p => p.Medication == "Metformine"));
+        }
+    }
+}
