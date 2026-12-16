@@ -2,7 +2,7 @@ using OpenQA.Selenium;
 using OpenQA.Selenium.Support.UI;
 using Server.Tests.Utils;
 
-namespace Server.Tests.PageModels
+namespace Server.Tests.PageModels.AuthPages
 {
     /// <summary>"Wachtwoord vergeten": request an email with a reset link (BEH-03).</summary>
     public class ForgotPasswordPage(IWebDriver driver) : BasePage(driver)

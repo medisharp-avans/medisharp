@@ -2,7 +2,7 @@ using OpenQA.Selenium;
 using OpenQA.Selenium.Support.UI;
 using Server.Tests.Utils;
 
-namespace Server.Tests.PageModels
+namespace Server.Tests.PageModels.AuthPages
 {
     /// <summary>
     /// Page model van /audit-trail (PRI-02), alleen voor de systeembeheerder.

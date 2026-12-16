@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Server.Models.Enums;
 using Server.Tests.PageModels;
 using Server.Tests.PageModels.AppointmentPages;
+using Server.Tests.PageModels.AuthPages;
 using Server.Tests.TestDb;
 using Server.Tests.TestDb.DataInitializers;
 using Server.Tests.TestDb.QueryHelpers;
