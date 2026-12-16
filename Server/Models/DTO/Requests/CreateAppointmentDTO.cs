@@ -10,15 +10,12 @@ namespace Server.Models.DTO.Requests
         [Range(1, int.MaxValue)]
         public int SpecialistId { get; set; }
 
-        [Range(1, int.MaxValue)]
-        public int ReferralId { get; set; }
+        public required string TreatmentCode { get; init; }
 
         [Required]
         public DateTime StartTime { get; set; }
 
         [Required]
         public DateTime EndTime { get; set; }
-
-        internal bool IsAutoScheduled { get; set; }
     }
 }

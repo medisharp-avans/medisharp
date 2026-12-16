@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Server.Data;
 using Server.Models;
@@ -204,7 +204,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             Questionnaire = "Ontwikkeldata: klachten bestaan enkele weken.",
             Urgency = ReferralUrgency.Regulier,
             TreatmentCode = consult.Code,
-            Status = "Ingepland",
+            Status = ReferralStatus.Ingepland,
             CreatedAt = DateTime.UtcNow.AddDays(-2)
         };
 
@@ -218,7 +218,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             Questionnaire = "Ontwikkeldata: periodieke controle.",
             Urgency = ReferralUrgency.Regulier,
             TreatmentCode = check.Code,
-            Status = "Open",
+            Status = ReferralStatus.Open,
             CreatedAt = DateTime.UtcNow.AddDays(-1)
         };
 
@@ -231,7 +231,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             Questionnaire = "Ontwikkeldata: klachten sinds een week.",
             Urgency = ReferralUrgency.Regulier,
             TreatmentCode = check.Code,
-            Status = "Open",
+            Status = ReferralStatus.Open,
             CreatedAt = DateTime.UtcNow
         };
 
@@ -247,6 +247,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             ReferralId = referral1.Id,
             StartTime = appointmentDay.AddHours(9),
             EndTime = appointmentDay.AddHours(10),
+            TreatmentCode = consult.Code,
             Status = AppointmentStatus.Ingepland
         });
 
@@ -297,6 +298,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             .Where(a =>
                 seededPatientIds.Contains(a.PatientId) ||
                 seededSpecialistIds.Contains(a.SpecialistId) ||
+                (a.TreatmentCode != null && seededTreatmentCodes.Contains(a.TreatmentCode)) ||
                 (a.ReferralId.HasValue && seededReferralIds.Contains(a.ReferralId.Value)))
             .ToListAsync(cancellationToken);
 

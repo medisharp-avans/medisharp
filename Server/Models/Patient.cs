@@ -45,5 +45,14 @@ namespace Server.Models
 
         public ICollection<Appointment> Appointments { get; set; }
             = new List<Appointment>();
+
+        internal static string? FormatDisplayName(string? firstName, string? namePrefix, string? lastName,
+            string? accountFirstName, string? accountLastName)
+        {
+            if (firstName is not null && lastName is not null)
+                return namePrefix is null ? $"{firstName} {lastName}" : $"{firstName} {namePrefix} {lastName}";
+
+            return accountFirstName is null ? null : $"{accountFirstName} {accountLastName}";
+        }
     }
 }

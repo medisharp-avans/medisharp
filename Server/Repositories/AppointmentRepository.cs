@@ -23,9 +23,9 @@ namespace Server.Repositories
         /// <inheritdoc />
         public async Task RecordExternalCalendarUnavailableAsync(int referralId, CancellationToken cancellationToken)
         {
-            await _context.Referrals.Where(r => r.Id == referralId && r.Status == "Open")
+            await _context.Referrals.Where(r => r.Id == referralId && r.Status == ReferralStatus.Open)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(r => r.SchedulingIssue,
-                    ReferralSchedulingIssue.ExternalCalendarUnavailable), cancellationToken);
+                    Referral.ExternalCalendarUnavailableIssue), cancellationToken);
         }
 
         /// <inheritdoc />
@@ -42,19 +42,22 @@ namespace Server.Repositories
                     ReceivedAt = EF.Functions.AtTimeZone(EF.Functions.AtTimeZone(a.Referral!.CreatedAt, "UTC"),
                         "W. Europe Standard Time")
                 })
-                .Where(row => row.Appointment.StartTime.Date > row.ReceivedAt.Date.AddDays(Referral.SchedulingTargetDays) ||
-                    (row.Appointment.StartTime.Date == row.ReceivedAt.Date.AddDays(Referral.SchedulingTargetDays) &&
-                        row.Appointment.StartTime.TimeOfDay > row.ReceivedAt.TimeOfDay))
+                .Select(row => new
+                {
+                    row.Appointment,
+                    DeadlineDate = row.ReceivedAt.Date.AddDays(Referral.SchedulingTargetDays),
+                    DeadlineTime = row.ReceivedAt.TimeOfDay
+                })
+                .Where(row => row.Appointment.StartTime.Date > row.DeadlineDate ||
+                    (row.Appointment.StartTime.Date == row.DeadlineDate &&
+                        row.Appointment.StartTime.TimeOfDay > row.DeadlineTime))
                 .OrderBy(row => row.Appointment.StartTime).ThenBy(row => row.Appointment.Id)
                 .Skip((page - 1) * pageSize).Take(pageSize + 1)
                 .Select(row => new OverdueReferralAppointmentDTO(
                     row.Appointment.ReferralId!.Value,
-                    row.Appointment.Patient.FirstName != null && row.Appointment.Patient.LastName != null
-                        ? row.Appointment.Patient.FirstName + " " +
-                            (row.Appointment.Patient.NamePrefix == null ? "" : row.Appointment.Patient.NamePrefix + " ") +
-                            row.Appointment.Patient.LastName
-                        : (row.Appointment.Patient.User == null ? "" :
-                            row.Appointment.Patient.User.FirstName + " " + row.Appointment.Patient.User.LastName),
+                    Patient.FormatDisplayName(row.Appointment.Patient.FirstName, row.Appointment.Patient.NamePrefix,
+                        row.Appointment.Patient.LastName, row.Appointment.Patient.User!.FirstName,
+                        row.Appointment.Patient.User!.LastName) ?? "",
                     row.Appointment.Referral!.Specialism, row.Appointment.StartTime))
                 .ToListAsync(cancellationToken);
 
@@ -64,100 +67,61 @@ namespace Server.Repositories
         }
 
         /// <inheritdoc />
-        public async Task<Appointment> CreateAsync(CreateAppointmentDTO dto)
-        {
-            var appointment = new Appointment
-            {
-                PatientId = dto.PatientId,
-                StartTime = dto.StartTime,
-                EndTime = dto.EndTime,
-                SpecialistId = dto.SpecialistId,
-                Status = AppointmentStatus.Ingepland,
-                ReferralId = dto.ReferralId,
-                IsAutoScheduled = dto.IsAutoScheduled
-            };
-
-            _context.Add(appointment);
-            await _context.SaveChangesAsync();
-            return appointment;
-        }
+        public Task<Appointment> CreateAsync(CreateAppointmentDTO dto) =>
+            SaveNewAppointmentAsync(dto, null, CancellationToken.None);
 
         /// <inheritdoc />
-        public async Task<Appointment> CreateWithReferralAsync(
-            CreateAppointmentDTO appointmentDto,
-            CreateReferralRequestDTO referralDto)
-        {
-            var referral = new Referral
-            {
-                PatientId = referralDto.PatientId,
-                GeneralPractitionerId = referralDto.GeneralPractitionerId,
-                Specialism = referralDto.Specialism,
-                PreferredSpecialistId = referralDto.PreferredSpecialistId,
-                Reason = referralDto.Reason,
-                Questionnaire = referralDto.Questionnaire ?? string.Empty,
-                Urgency = referralDto.Urgency,
-                TreatmentCode = referralDto.TreatmentCode,
-                Status = "Ingepland",
-                CreatedAt = DateTime.UtcNow
-            };
-
-            var appointment = new Appointment
-            {
-                PatientId = appointmentDto.PatientId,
-                SpecialistId = appointmentDto.SpecialistId,
-                StartTime = appointmentDto.StartTime,
-                EndTime = appointmentDto.EndTime,
-                Status = AppointmentStatus.Ingepland,
-                Referral = referral,
-                IsAutoScheduled = appointmentDto.IsAutoScheduled
-            };
-
-            _context.Appointments.Add(appointment);
-
-            try
-            {
-                await _context.SaveChangesAsync();
-            }
-            catch (DbUpdateException ex) when (IsUniqueViolation(ex))
-            {
-                throw new SlotUnavailableException("Dit tijdslot is niet meer beschikbaar.", ex);
-            }
-
-            return appointment;
-        }
-
-        /// <inheritdoc />
-        public async Task<Appointment> CreateForReferralAsync(Referral referral, SpecialistAppointmentDTO slot,
-            CancellationToken cancellationToken = default)
-        {
-            var previousStatus = referral.Status;
-            var previousIssue = referral.SchedulingIssue;
-            var appointment = new Appointment
+        public Task<Appointment> CreateForReferralAsync(Referral referral, SpecialistAppointmentDTO slot,
+            CancellationToken cancellationToken = default) =>
+            SaveNewAppointmentAsync(new CreateAppointmentDTO
             {
                 PatientId = referral.PatientId,
                 SpecialistId = slot.SpecialistId,
                 StartTime = slot.StartTime,
                 EndTime = slot.EndTime,
-                Status = AppointmentStatus.Ingepland,
-                Referral = referral,
-                IsAutoScheduled = true
-            };
-            referral.Status = "Ingepland";
-            referral.SchedulingIssue = null;
-            _context.Entry(referral).Property(r => r.SchedulingIssue).IsModified = true;
-            _context.Appointments.Add(appointment);
+                TreatmentCode = referral.TreatmentCode
+            }, referral, cancellationToken);
 
+        private async Task<Appointment> SaveNewAppointmentAsync(CreateAppointmentDTO dto, Referral? referral,
+            CancellationToken cancellationToken)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(dto.TreatmentCode);
+
+            var previousStatus = referral?.Status;
+            var previousIssue = referral?.SchedulingIssue;
+            var appointment = new Appointment
+            {
+                PatientId = dto.PatientId,
+                SpecialistId = dto.SpecialistId,
+                StartTime = dto.StartTime,
+                EndTime = dto.EndTime,
+                Status = AppointmentStatus.Ingepland,
+                TreatmentCode = dto.TreatmentCode,
+                Referral = referral,
+                IsAutoScheduled = referral is not null
+            };
+
+            if (referral is not null)
+            {
+                referral.Status = ReferralStatus.Ingepland;
+                referral.SchedulingIssue = null;
+                _context.Entry(referral).Property(r => r.SchedulingIssue).IsModified = true;
+            }
+
+            _context.Appointments.Add(appointment);
             try
             {
                 await _context.SaveChangesAsync(cancellationToken);
             }
             catch (Exception ex) when (IsUniqueViolation(ex) || IsDeadlock(ex))
             {
-                // Undo the pending changes so the referral stays open and a retry starts clean.
                 _context.Entry(appointment).State = EntityState.Detached;
-                referral.Status = previousStatus;
-                referral.SchedulingIssue = previousIssue;
-                _context.Entry(referral).State = EntityState.Unchanged;
+                if (referral is not null)
+                {
+                    referral.Status = previousStatus!.Value;
+                    referral.SchedulingIssue = previousIssue;
+                    _context.Entry(referral).State = EntityState.Unchanged;
+                }
                 throw new SlotUnavailableException("Dit tijdslot is niet meer beschikbaar.", ex);
             }
 
@@ -167,8 +131,7 @@ namespace Server.Repositories
         /// <inheritdoc />
         public Task<Appointment?> GetForChangeAsync(int id) =>
             _context.Appointments
-                .Include(a => a.Referral)
-                    .ThenInclude(r => r!.TreatmentCodeDetails)
+                .Include(a => a.TreatmentCodeDetails)
                 .FirstOrDefaultAsync(a => a.Id == id);
 
         /// <inheritdoc />
@@ -199,11 +162,8 @@ namespace Server.Repositories
                     StartTime = a.StartTime,
                     EndTime = a.EndTime,
                     Status = a.Status.ToString(),
-                    // Patients referred without a portal account have their name on the patient record.
-                    PatientName = a.Patient.FirstName != null && a.Patient.LastName != null
-                        ? a.Patient.FirstName + " " +
-                            (a.Patient.NamePrefix == null ? "" : a.Patient.NamePrefix + " ") + a.Patient.LastName
-                        : (a.Patient.User == null ? "" : a.Patient.User.FirstName + " " + a.Patient.User.LastName),
+                    PatientName = Patient.FormatDisplayName(a.Patient.FirstName, a.Patient.NamePrefix,
+                        a.Patient.LastName, a.Patient.User!.FirstName, a.Patient.User!.LastName) ?? "",
                     SpecialistName = a.Specialist.User.FirstName + " " + a.Specialist.User.LastName,
                     Specialism = a.Specialist.Specialism.ToString()
                 })

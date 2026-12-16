@@ -16,27 +16,6 @@ namespace Server.Services.InterFaces
             CancellationToken cancellationToken);
 
         /// <summary>
-        /// Creates an appointment automatically by finding an available specialist and time slot.
-        /// </summary>
-        /// <param name="appointment">The request containing the patient, appointment and referral details.</param>
-        /// <returns>The newly created <see cref="Appointment"/> entity.</returns>
-        Task<Appointment> CreateAutomaticAppointment(AppointmentAutomaticRequestDTO appointment);
-
-        /// <summary>
-        /// Retrieves the specialist associated with the specified user.
-        /// </summary>
-        /// <param name="userId">The ID of the user whose specialist record should be retrieved.</param>
-        /// <returns>The associated <see cref="Specialist"/> entity, or <see langword="null"/> if no specialist exists.</returns>
-        Task<Specialist?> GetSpecialistByUserIdAsync(int userId);
-
-        /// <summary>
-        /// Creates an appointment manually for a specific specialist and creates its associated referral.
-        /// </summary>
-        /// <param name="dto">The request containing the patient, specialist, appointment time and referral details.</param>
-        /// <returns>The newly created <see cref="Appointment"/> entity.</returns>
-        Task<Appointment> CreateManualAppointment(CreateAppointmentWithReferralRequestDTO dto);
-
-        /// <summary>
         /// Plans an appointment for a saved referral and links it to that referral.
         /// Searches beyond three weeks when the target period is full.
         /// </summary>
@@ -46,15 +25,14 @@ namespace Server.Services.InterFaces
         Task<Appointment?> ScheduleReferralAsync(Referral referral, CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// Creates a manual appointment for the logged-in specialist (AFS-07): the specialist and specialism
-        /// are taken from their account, not from the request.
+        /// Creates a follow-up appointment for the logged-in specialist (AFS-03).
         /// </summary>
         /// <param name="userId">The id of the logged-in specialist user.</param>
-        /// <param name="dto">The patient, start time and referral details.</param>
+        /// <param name="dto">The patient, start time and treatment code.</param>
         /// <returns>The created appointment.</returns>
         /// <exception cref="KeyNotFoundException">There is no specialist linked to this account, or the patient does not exist.</exception>
         /// <exception cref="Exceptions.SlotUnavailableException">The requested time slot is unavailable.</exception>
-        Task<Appointment> CreateManualAppointmentAsSpecialistAsync(int userId, CreateAppointmentWithReferralRequestDTO dto);
+        Task<Appointment> CreateManualAppointmentAsSpecialistAsync(int userId, CreateManualAppointmentRequestDTO dto);
 
         /// <summary>
         /// Checks, before saving, whether the logged-in specialist can see a patient at this time for this treatment,

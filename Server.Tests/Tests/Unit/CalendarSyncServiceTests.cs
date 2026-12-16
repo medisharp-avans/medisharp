@@ -95,9 +95,9 @@ namespace Server.Tests.Tests.Unit
                 .Setup(e => e.SyncEventsAsync(
                     It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<DateTime>(),
                     It.IsAny<Dictionary<string, ExternalCalendarEvent>>(), It.IsAny<Specialist>(),
-                    It.IsAny<DateTime>()))
-                .Callback<int, DateTime, DateTime, Dictionary<string, ExternalCalendarEvent>, Specialist, DateTime>(
-                    (_, from, to, events, _, _) =>
+                    It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
+                .Callback<int, DateTime, DateTime, Dictionary<string, ExternalCalendarEvent>, Specialist, DateTime?, CancellationToken>(
+                    (_, from, to, events, _, _, _) =>
                     {
                         _syncedFrom = from;
                         _syncedTo = to;
@@ -146,7 +146,7 @@ namespace Server.Tests.Tests.Unit
             $"DTSTART:{Utc(start)}\r\nDTEND:{Utc(end)}\r\n{entries}END:VFREEBUSY\r\n";
 
         [TestMethod]
-        public async Task GetConfirmedBusyIntervalsAsync_UsesPublishedCoverageAndBusyPeriods()
+        public async Task SyncConfirmedRangeAsync_UsesPublishedCoverageAndBusyPeriods()
         {
             var from = DateTime.UtcNow.Date.AddMonths(7).AddHours(8);
             var busyUntil = from.AddHours(1);
@@ -154,14 +154,17 @@ namespace Server.Tests.Tests.Unit
                 $"FREEBUSY:{Utc(from)}/{Utc(busyUntil)}\r\nFREEBUSY;FBTYPE=FREE:{Utc(busyUntil)}/PT1H\r\n")));
             var connection = ConnectionTo(FeedUrl);
 
-            var busy = await _service.GetConfirmedBusyIntervalsAsync(connection, from, from.AddDays(1),
+            var busy = await _service.SyncConfirmedRangeAsync(connection, from, from.AddDays(1),
                 CancellationToken.None);
-            var next = await _service.GetConfirmedBusyIntervalsAsync(connection, from.AddDays(1), from.AddDays(2),
-                CancellationToken.None);
+            Assert.IsTrue(busy);
+            var stored = _syncedEvents!.Values.Single();
+            Assert.AreEqual((from, busyUntil), (stored.StartUtc, stored.EndUtc));
+            _events.Verify(e => e.SyncEventsAsync(SpecialistId, from, from.AddDays(1),
+                It.IsAny<Dictionary<string, ExternalCalendarEvent>>(), connection, null, CancellationToken.None), Times.Once);
 
-            Assert.AreEqual((from, busyUntil), busy!.Single());
-            Assert.IsEmpty(next!);
-            Assert.HasCount(1, _http.Requests);
+            Assert.IsTrue(await _service.SyncConfirmedRangeAsync(connection, from.AddDays(1), from.AddDays(2),
+                CancellationToken.None));
+            Assert.IsEmpty(_syncedEvents!);
         }
 
         [TestMethod]
@@ -182,7 +185,7 @@ namespace Server.Tests.Tests.Unit
         [DataRow("events-only")]
         [DataRow("partial-coverage")]
         [DataRow("provider-error")]
-        public async Task GetConfirmedBusyIntervalsAsync_UnverifiedPeriodReturnsNoAvailability(string scenario)
+        public async Task SyncConfirmedRangeAsync_UnverifiedPeriodReturnsNoAvailability(string scenario)
         {
             var from = DateTime.UtcNow.Date.AddMonths(7);
             switch (scenario)
@@ -198,10 +201,11 @@ namespace Server.Tests.Tests.Unit
                     break;
             }
 
-            var busy = await _service.GetConfirmedBusyIntervalsAsync(ConnectionTo(FeedUrl), from, from.AddDays(1),
+            var busy = await _service.SyncConfirmedRangeAsync(ConnectionTo(FeedUrl), from, from.AddDays(1),
                 CancellationToken.None);
 
-            Assert.IsNull(busy);
+            Assert.IsFalse(busy);
+            Assert.IsNull(_syncedEvents);
         }
 
         // =========================================================
@@ -221,7 +225,7 @@ namespace Server.Tests.Tests.Unit
             // Assert
             Assert.AreEqual(0, _http.Requests.Count, "Er mag niets opgehaald worden bij een ongeldige URL.");
             _connections.Verify(c => c.UpdateUserCalendarConnection(It.IsAny<Specialist>(), It.IsAny<string>()), Times.Never);
-            _events.Verify(e => e.SyncEventsAsync(It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<DateTime>(), It.IsAny<Dictionary<string, ExternalCalendarEvent>>(), It.IsAny<Specialist>(), It.IsAny<DateTime>()), Times.Never);
+            _events.Verify(e => e.SyncEventsAsync(It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<DateTime>(), It.IsAny<Dictionary<string, ExternalCalendarEvent>>(), It.IsAny<Specialist>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [TestMethod]
@@ -250,7 +254,7 @@ namespace Server.Tests.Tests.Unit
 
             // Assert
             _connections.Verify(c => c.UpdateUserCalendarConnection(It.IsAny<Specialist>(), It.IsAny<string>()), Times.Never);
-            _events.Verify(e => e.SyncEventsAsync(It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<DateTime>(), It.IsAny<Dictionary<string, ExternalCalendarEvent>>(), It.IsAny<Specialist>(), It.IsAny<DateTime>()), Times.Never);
+            _events.Verify(e => e.SyncEventsAsync(It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<DateTime>(), It.IsAny<Dictionary<string, ExternalCalendarEvent>>(), It.IsAny<Specialist>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         // =========================================================
@@ -534,7 +538,7 @@ namespace Server.Tests.Tests.Unit
                 () => _service.SyncUserEventsAsync(ConnectionTo(FeedUrl)));
 
             // Assert
-            _events.Verify(e => e.SyncEventsAsync(It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<DateTime>(), It.IsAny<Dictionary<string, ExternalCalendarEvent>>(), It.IsAny<Specialist>(), It.IsAny<DateTime>()), Times.Never);
+            _events.Verify(e => e.SyncEventsAsync(It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<DateTime>(), It.IsAny<Dictionary<string, ExternalCalendarEvent>>(), It.IsAny<Specialist>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()), Times.Never);
         }
     }
 }

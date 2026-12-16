@@ -11,6 +11,9 @@ namespace Server.Models
         public Specialist Specialist { get; set; } = null!;
         public int? ReferralId { get; set; }
         public Referral? Referral { get; set; }
+        // Historical appointments without a referral may have no known treatment code.
+        public string? TreatmentCode { get; set; }
+        public TreatmentCode? TreatmentCodeDetails { get; set; }
         public DateTime StartTime { get; set; }
         public DateTime EndTime { get; set; }
         public AppointmentStatus Status { get; set; }

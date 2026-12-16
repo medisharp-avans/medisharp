@@ -76,6 +76,11 @@ namespace Server.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<string>("TreatmentCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("care_code");
+
                     b.HasKey("Id");
 
                     b.HasIndex("PatientId");
@@ -83,6 +88,8 @@ namespace Server.Migrations
                     b.HasIndex("ReferralId")
                         .IsUnique()
                         .HasFilter("[ReferralId] IS NOT NULL");
+
+                    b.HasIndex("TreatmentCode");
 
                     b.HasIndex("SpecialistId", "StartTime")
                         .IsUnique()
@@ -1593,11 +1600,18 @@ namespace Server.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
+                    b.HasOne("Server.Models.TreatmentCode", "TreatmentCodeDetails")
+                        .WithMany()
+                        .HasForeignKey("TreatmentCode")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.Navigation("Patient");
 
                     b.Navigation("Referral");
 
                     b.Navigation("Specialist");
+
+                    b.Navigation("TreatmentCodeDetails");
                 });
 
             modelBuilder.Entity("Server.Models.Attachment", b =>

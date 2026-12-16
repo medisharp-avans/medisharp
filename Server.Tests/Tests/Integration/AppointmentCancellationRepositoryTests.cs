@@ -55,16 +55,7 @@ namespace Server.Tests.Tests.Integration
             PatientId = patientId,
             SpecialistId = specialistId,
             StartTime = Start,
-            EndTime = Start.AddHours(1)
-        };
-
-        private static CreateReferralRequestDTO ReferralDto(int patientId) => new()
-        {
-            PatientId = patientId,
-            GeneralPractitionerId = 1,
-            Specialism = Specialism.KNO,
-            Reason = "Vervolgonderzoek",
-            Urgency = ReferralUrgency.Regulier,
+            EndTime = Start.AddHours(1),
             TreatmentCode = "KNO002"
         };
 
@@ -90,7 +81,7 @@ namespace Server.Tests.Tests.Integration
             var piet = await AfsAppointmentsQueries.PatientIdAsync(Piet);
             var deVries = await AfsAppointmentsQueries.SpecialistIdAsync(DeVries);
 
-            var newAppointment = await _sut.CreateWithReferralAsync(AppointmentDto(piet, deVries), ReferralDto(piet));
+            var newAppointment = await _sut.CreateAsync(AppointmentDto(piet, deVries));
 
             Assert.IsGreaterThan(0, newAppointment.Id);
         }
@@ -119,7 +110,7 @@ namespace Server.Tests.Tests.Integration
             var deVries = await AfsAppointmentsQueries.SpecialistIdAsync(DeVries);
 
             await Assert.ThrowsExactlyAsync<SlotUnavailableException>(() =>
-                _sut.CreateWithReferralAsync(AppointmentDto(piet, deVries), ReferralDto(piet)));
+                _sut.CreateAsync(AppointmentDto(piet, deVries)));
         }
 
         [TestMethod]
@@ -153,14 +144,17 @@ namespace Server.Tests.Tests.Integration
         }
 
         [TestMethod]
-        public async Task GetForChange_LoadsReferralWithTreatmentCost()
+        public async Task GetForChange_LoadsAppointmentTreatmentCost()
         {
-            var id = await AfsAppointmentsQueries.CreateAppointmentAsync(Jan, DeVries, Start);
+            var patientId = await AfsAppointmentsQueries.PatientIdAsync(Jan);
+            var specialistId = await AfsAppointmentsQueries.SpecialistIdAsync(DeVries);
+            var created = await _sut.CreateAsync(AppointmentDto(patientId, specialistId));
 
-            var appointment = await _sut.GetForChangeAsync(id);
+            var appointment = await _sut.GetForChangeAsync(created.Id);
 
             Assert.IsNotNull(appointment);
-            Assert.AreEqual(180.00m, appointment.Referral!.TreatmentCodeDetails.Cost);
+            Assert.IsNull(appointment.ReferralId);
+            Assert.AreEqual(180.00m, appointment.TreatmentCodeDetails!.Cost);
         }
 
         [TestMethod]

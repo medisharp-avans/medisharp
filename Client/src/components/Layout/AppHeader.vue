@@ -2,6 +2,7 @@
 // Bovenbalk met logo/home-link, applicatienaam en profielmenu.
 import IconLogo from '@/components/icons/IconLogo.vue'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { storeToRefs } from 'pinia'
 import { RouterLink, useRouter } from 'vue-router'
 import { HugeiconsIcon } from '@hugeicons/vue'
 import {
@@ -13,13 +14,15 @@ import {
 } from '@hugeicons/core-free-icons'
 import { useAuthStore } from '@/stores/auth'
 import { getEnvironmentLabel } from '@/composables/useEnvironmentLabel'
-import { useMobileNavigation } from '@/composables/general/useMobileNavigation'
+import { useMobileNavigationStore } from '@/stores/mobileNavigation'
 import { Feature, isFeatureEnabled } from '@/features'
 
 const router = useRouter()
 const auth = useAuthStore()
 const environmentLabel = getEnvironmentLabel()
-const { isOpen: navigationOpen, toggle: toggleNavigation } = useMobileNavigation()
+const navigation = useMobileNavigationStore()
+const { isOpen: navigationOpen } = storeToRefs(navigation)
+const { toggle: toggleNavigation } = navigation
 
 const isMenuOpen = ref(false)
 const menuRoot = ref<HTMLElement | null>(null)

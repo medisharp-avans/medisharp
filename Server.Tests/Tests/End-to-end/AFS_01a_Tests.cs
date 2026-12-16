@@ -25,7 +25,7 @@ public class AFS_01a_Tests : EndToEndTestBase
         page.WaitForConfirmation();
 
         var referral = await FindCreatedReferralAsync();
-        Assert.AreEqual("Ingepland", referral.Status);
+        Assert.AreEqual(ReferralStatus.Ingepland, referral.Status);
         Assert.AreEqual(urgency, referral.Urgency);
         Assert.IsNull(referral.Patient.PhoneNumber);
         Assert.IsTrue(await DbContext.Appointments.AnyAsync(a =>

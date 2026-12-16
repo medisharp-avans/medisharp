@@ -7,7 +7,6 @@ using Microsoft.AspNetCore.DataProtection;
 using Server.Models;
 using Server.Repositories.InterFaces;
 using Server.Services.InterFaces;
-using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -33,10 +32,6 @@ namespace Server.Services
 
         private readonly bool _allowLocalTargets =
             environment.IsDevelopment() || environment.IsEnvironment("Testing");
-
-        // The service is scoped. A referral can check multiple periods of the same freshly downloaded feed.
-        private readonly Dictionary<int, Calendar> _planningCalendars = [];
-        private readonly Stopwatch _planningDownloads = new();
 
         public async Task SaveAndSyncUrlAsync(int userId, string rawUrl)
         {
@@ -108,81 +103,77 @@ namespace Server.Services
             var fromUtc = synchronizedAtUtc.AddMonths(-1);
             var toUtc = synchronizedAtUtc.AddMonths(StandardSyncMonths);
 
-            var occurrences = GetOccurrences(calendar, fromUtc, toUtc).Take(MaxCalendarOccurrences + 1).ToList();
-            if (occurrences.Count > MaxCalendarOccurrences)
-                throw new InvalidOperationException("De externe agenda bevat te veel afspraken om volledig te synchroniseren.");
+            var events = ReadEventsForRange(connection.Id, calendar, fromUtc, toUtc,
+                requirePublishedCoverage: false, coverageFromUtc: synchronizedAtUtc);
 
-            var fetchedEvents = GetCalendarEvents(connection.Id, occurrences);
-            if (IsAvailabilityPublication(calendar) && calendar.FreeBusy.Count != 0)
-            {
-                var publications = GetPublications(calendar);
-                var busy = ReadPublishedBusyPeriods(publications, fromUtc, toUtc);
-                if (!CoversPeriod(publications, synchronizedAtUtc, toUtc) || busy is null)
-                    throw new InvalidOperationException("De externe agenda dekt de synchronisatieperiode niet volledig.");
-
-                foreach (var (start, end) in busy)
-                {
-                    var uid = $"VFREEBUSY:{start.Ticks}:{end.Ticks}";
-                    fetchedEvents[uid] = new ExternalCalendarEvent
-                    {
-                        SpecialistId = connection.Id,
-                        ExternalUid = uid,
-                        Title = "Bezet",
-                        StartUtc = start,
-                        EndUtc = end
-                    };
-                }
-            }
-
-            await eventRepository.SyncEventsAsync(connection.Id, fromUtc, toUtc, fetchedEvents, connection,
-                synchronizedAtUtc);
+            await eventRepository.SyncEventsAsync(connection.Id, fromUtc, toUtc, events, connection,
+                synchronizedAtUtc, CancellationToken.None);
         }
 
         /// <inheritdoc />
-        public async Task<IReadOnlyList<(DateTime Start, DateTime End)>?> GetConfirmedBusyIntervalsAsync(
-            Specialist connection, DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken)
+        public async Task<bool> SyncConfirmedRangeAsync(Specialist connection, DateTime fromUtc, DateTime toUtc,
+            CancellationToken cancellationToken)
         {
-            if (string.IsNullOrWhiteSpace(connection.EncryptedIcalUrl)) return null;
+            if (string.IsNullOrWhiteSpace(connection.EncryptedIcalUrl)) return false;
 
+            Dictionary<string, ExternalCalendarEvent> events;
             try
             {
-                if (!_planningCalendars.TryGetValue(connection.Id, out var calendar))
-                {
-                    if (!_planningDownloads.IsRunning) _planningDownloads.Start();
-                    var remaining = PlanningDownloadBudget - _planningDownloads.Elapsed;
-                    if (remaining <= TimeSpan.Zero) return null;
-                    using var download = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                    download.CancelAfter(remaining);
+                using var download = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                download.CancelAfter(PlanningDownloadBudget);
+                var url = _protector.Unprotect(connection.EncryptedIcalUrl);
+                var calendar = LoadCalendar(await DownloadCalendarAsync(url, download.Token));
+                if (calendar is null) return false;
 
-                    var url = _protector.Unprotect(connection.EncryptedIcalUrl);
-                    var content = await DownloadCalendarAsync(url, download.Token);
-                    calendar = LoadCalendar(content);
-                    if (calendar is null) return null;
-                    _planningCalendars.Add(connection.Id, calendar);
-                }
-
-                if (!IsAvailabilityPublication(calendar)) return null;
-
-                // Only a published VFREEBUSY window establishes coverage. Event dates alone do not.
-                var publications = GetPublications(calendar);
-                if (!CoversPeriod(publications, fromUtc, toUtc)) return null;
-                var busy = ReadPublishedBusyPeriods(publications, fromUtc, toUtc);
-                if (busy is null) return null;
-
-                var occurrences = GetOccurrences(calendar, fromUtc, toUtc)
-                    .Take(MaxCalendarOccurrences + 1).ToArray();
-                if (occurrences.Length > MaxCalendarOccurrences) return null;
-
-                busy.AddRange(GetCalendarEvents(connection.Id, occurrences).Values
-                    .Select(item => (item.StartUtc, item.EndUtc)));
-                return busy;
+                events = ReadEventsForRange(connection.Id, calendar, fromUtc, toUtc,
+                    requirePublishedCoverage: true, coverageFromUtc: fromUtc);
             }
             catch (Exception ex) when (ex is HttpRequestException or SocketException or CryptographicException or
                 ArgumentException or FormatException or InvalidOperationException or EvaluationException ||
                 ex is OperationCanceledException && !cancellationToken.IsCancellationRequested)
             {
-                return null;
+                return false;
             }
+
+            // An extra interval does not establish a fresh six-month synchronization period.
+            await eventRepository.SyncEventsAsync(connection.Id, fromUtc, toUtc, events, connection,
+                null, cancellationToken);
+            return true;
+        }
+
+        private static Dictionary<string, ExternalCalendarEvent> ReadEventsForRange(int specialistId, Calendar calendar,
+            DateTime fromUtc, DateTime toUtc, bool requirePublishedCoverage, DateTime coverageFromUtc)
+        {
+            var occurrences = GetOccurrences(calendar, fromUtc, toUtc).Take(MaxCalendarOccurrences + 1).ToList();
+            if (occurrences.Count > MaxCalendarOccurrences)
+                throw new InvalidOperationException("De externe agenda bevat te veel afspraken om volledig te synchroniseren.");
+
+            var events = GetCalendarEvents(specialistId, occurrences);
+            if (!requirePublishedCoverage && (!IsAvailabilityPublication(calendar) || calendar.FreeBusy.Count == 0))
+                return events;
+
+            // The start and end of individual events cannot prove that the publication covers this period.
+            var publications = GetPublications(calendar);
+            if (!IsAvailabilityPublication(calendar) || !CoversPeriod(publications, coverageFromUtc, toUtc))
+                throw new InvalidOperationException("De externe agenda dekt de synchronisatieperiode niet volledig.");
+
+            var busy = ReadPublishedBusyPeriods(publications, fromUtc, toUtc)
+                ?? throw new InvalidOperationException("De bezette perioden in de externe agenda zijn ongeldig.");
+
+            foreach (var (start, end) in busy)
+            {
+                var uid = $"VFREEBUSY:{start.Ticks}:{end.Ticks}";
+                events[uid] = new ExternalCalendarEvent
+                {
+                    SpecialistId = specialistId,
+                    ExternalUid = uid,
+                    Title = "Bezet",
+                    StartUtc = start,
+                    EndUtc = end
+                };
+            }
+
+            return events;
         }
 
         private static Calendar? LoadCalendar(string content)

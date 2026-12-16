@@ -55,23 +55,17 @@ namespace Server.Repositories
             int page, int? ownerUserId, CancellationToken cancellationToken)
         {
             const int pageSize = 25;
-            var query = _context.Referrals.AsNoTracking().Where(referral => referral.Status == "Open");
+            var query = _context.Referrals.AsNoTracking().Where(referral => referral.Status == ReferralStatus.Open);
             if (ownerUserId.HasValue)
                 query = query.Where(referral => referral.GeneralPractitioner.UserId == ownerUserId);
 
             return await query.OrderBy(referral => referral.CreatedAt).ThenBy(referral => referral.Id)
                 .Skip((page - 1) * pageSize).Take(pageSize)
                 .Select(referral => new ReferralListItemDTO(referral.Id,
-                    referral.Patient.FirstName != null && referral.Patient.LastName != null
-                        ? referral.Patient.FirstName + " " +
-                            (referral.Patient.NamePrefix == null ? "" : referral.Patient.NamePrefix + " ") +
-                            referral.Patient.LastName
-                        : (referral.Patient.User == null ? "" : referral.Patient.User.FirstName + " " + referral.Patient.User.LastName),
-                    referral.Specialism, referral.Urgency.ToString(), referral.Status, referral.TreatmentCode,
-                    referral.Patient.Bsn, !ownerUserId.HasValue &&
-                        referral.SchedulingIssue == ReferralSchedulingIssue.ExternalCalendarUnavailable
-                            ? nameof(ReferralSchedulingIssue.ExternalCalendarUnavailable)
-                            : null))
+                    Patient.FormatDisplayName(referral.Patient.FirstName, referral.Patient.NamePrefix,
+                        referral.Patient.LastName, referral.Patient.User!.FirstName, referral.Patient.User!.LastName) ?? "",
+                    referral.Specialism, referral.Urgency.ToString(), referral.Status.ToString(), referral.TreatmentCode,
+                    referral.Patient.Bsn, ownerUserId.HasValue ? null : referral.SchedulingIssue))
                 .ToListAsync(cancellationToken);
         }
 

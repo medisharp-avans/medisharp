@@ -14,22 +14,8 @@ namespace Server.Repositories.InterFaces
         /// <summary>Records a calendar verification failure while the referral is still open.</summary>
         Task RecordExternalCalendarUnavailableAsync(int referralId, CancellationToken cancellationToken);
 
-        /// <summary>
-        /// Creates a new appointment for an existing referral specified by <paramref name="dto"/>.ReferralId.
-        /// </summary>
-        /// <param name="dto">The data transfer object containing appointment creation details.</param>
-        /// <returns>The newly created <see cref="Appointment"/> entity.</returns>
+        /// <summary>Creates a follow-up appointment for a specialist.</summary>
         Task<Appointment> CreateAsync(CreateAppointmentDTO dto);
-
-        /// <summary>
-        /// Creates both a referral (with the status "Ingepland") and the appointment in a single atomic database transaction, ensuring all-or-nothing execution.
-        /// Note that any provided ReferralId within the appointment DTO will be ignored.
-        /// </summary>
-        /// <param name="appointment">The appointment details to create.</param>
-        /// <param name="referral">The referral details to create alongside the appointment.</param>
-        /// <returns>The newly created <see cref="Appointment"/> entity.</returns>
-        /// <exception cref="Server.Exceptions.SlotUnavailableException">Thrown when the requested time slot was just taken by another appointment.</exception>
-        Task<Appointment> CreateWithReferralAsync(CreateAppointmentDTO appointment, CreateReferralRequestDTO referral);
 
         /// <summary>
         /// Creates the appointment for an already saved referral and sets the referral's status to "Ingepland"
@@ -44,7 +30,7 @@ namespace Server.Repositories.InterFaces
             CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// Retrieves an appointment that is about to be changed (cancelled or rescheduled), including its referral and treatment code.
+        /// Retrieves an appointment that is about to be changed (cancelled or rescheduled), including its treatment code.
         /// The entity is tracked, so changes are saved with <c>SaveChangesAsync</c>.
         /// </summary>
         /// <param name="id">The id of the appointment.</param>

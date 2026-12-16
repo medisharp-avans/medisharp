@@ -108,7 +108,7 @@ public class ReferralIntakeService(IReferralRepository repository, ITreatmentCod
             await appointments.ScheduleReferralAsync(referral, cancellationToken);
             return new CreateReferralResult
             {
-                Referral = new CreatedReferralDTO(referral.Id, referral.Status,
+                Referral = new CreatedReferralDTO(referral.Id, referral.Status.ToString(),
                     DateTime.SpecifyKind(referral.CreatedAt, DateTimeKind.Utc))
             };
         }

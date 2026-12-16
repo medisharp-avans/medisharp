@@ -1,10 +1,5 @@
 import api from '@/services/api'
-import type {
-  OverdueReferralAppointmentsPage,
-  Patient,
-  Specialist,
-  TreatmentCode,
-} from '@/types/appointment'
+import type { OverdueReferralAppointmentsPage, Patient, TreatmentCode } from '@/types/appointment'
 import type {
   AppointmentOverviewItem,
   AvailableSlot,
@@ -41,33 +36,10 @@ export const appointmentService = {
     return response.data
   },
 
-  async getSpecialists(specialism: string): Promise<Specialist[]> {
-    const response = await api.get('planning/search/specialists', {
-      params: { specialism },
-    })
-    return response.data
-  },
-
   async getTreatmentCodes(specialism?: string): Promise<TreatmentCode[]> {
     const response = await api.get('planning/treatmentcodes', {
       params: specialism ? { specialism } : {},
     })
-    return response.data
-  },
-
-  async createAppointment(data: {
-    patientId: number
-    specialism: number
-    preferredSpecialistId: number | null
-    reason: string
-    questionnaire: string | null
-    urgency: number
-    treatmentCode: string
-  }): Promise<CreatedAppointment> {
-    const response = await api.post<CreatedAppointment>('appointments/automatic', data, {
-      skipErrorRedirect: true,
-    })
-
     return response.data
   },
 
@@ -89,9 +61,6 @@ export const appointmentService = {
   async createManualAppointment(data: {
     patientId: number
     startTime: string
-    reason: string
-    questionnaire: string | null
-    urgency: number
     treatmentCode: string
   }): Promise<CreatedAppointment> {
     const response = await api.post<CreatedAppointment>('appointments/manual', data, {

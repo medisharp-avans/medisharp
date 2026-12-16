@@ -34,47 +34,6 @@ namespace Server.Controllers
             Ok(await service.GetOverdueReferralAppointmentsAsync(page, cancellationToken));
 
         /// <summary>
-        /// Creates an appointment automatically by finding an available specialist and time slot.
-        /// Specialists are automatically assigned as the preferred specialist, while other authorized
-        /// users must provide a specialism.
-        /// </summary>
-        /// <param name="dto">The request containing the patient, appointment preferences and specialism.</param>
-        /// <returns>The created appointment.</returns>
-        /// <response code="200">The appointment was successfully created.</response>
-        /// <response code="400">The request is invalid or a required specialism is missing.</response>
-        /// <response code="401">The authenticated user could not be identified.</response>
-        /// <response code="404">The requested patient or specialist could not be found.</response>
-        /// <response code="409">No suitable appointment time slot is available.</response>
-        [HttpPost("automatic")]
-        [Authorize(Roles = nameof(UserRole.Huisarts))]
-        public async Task<ActionResult<AppointmentResponseDTO>> PostAutomaticAppointment(AppointmentAutomaticRequestDTO dto)
-        {
-            if (!User.TryGetUserId(out var userId))
-                return Unauthorized();
-
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
-            try
-            {
-                var a = await service.CreateAutomaticAppointment(dto);
-                return Ok(new AppointmentResponseDTO(
-                    a.Id, a.PatientId, a.SpecialistId, a.ReferralId, a.StartTime, a.EndTime, a.Status));
-            }
-            catch (KeyNotFoundException ex)
-            {
-                return NotFound(ex.Message);
-            }
-            catch (SlotUnavailableException ex)
-            {
-                return Conflict(ex.Message);
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
-            }
-        }
-
-        /// <summary>
         /// Retrieves the appointments the logged-in user may see (AFS-04a): a patient and a specialist their own,
         /// a hospital employee all of them. Each row says whether the user may cancel or reschedule it now.
         /// </summary>
@@ -268,23 +227,25 @@ namespace Server.Controllers
             {
                 return NotFound(ex.Message);
             }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
         }
 
         /// <summary>
-        /// Creates a manual appointment for the authenticated specialist and automatically
-        /// creates the associated referral.
-        /// The specialist and specialism are retrieved from the authenticated user's account.
+        /// Creates a follow-up appointment for the authenticated specialist.
         /// </summary>
-        /// <param name="dto">The request containing the patient, start time and referral details.</param>
-        /// <returns>The created appointment, including its associated referral information.</returns>
-        /// <response code="200">The appointment and associated referral were successfully created.</response>
+        /// <param name="dto">The patient, start time and treatment code.</param>
+        /// <returns>The created appointment.</returns>
+        /// <response code="200">The appointment was successfully created.</response>
         /// <response code="400">The request is invalid or contains an invalid appointment time.</response>
         /// <response code="401">The authenticated user could not be identified.</response>
         /// <response code="404">The patient or specialist could not be found.</response>
         /// <response code="409">The requested time slot is unavailable.</response>
         [HttpPost("manual")]
         [Authorize(Roles = nameof(UserRole.Specialist))]
-        public async Task<ActionResult<AppointmentResponseDTO>> PostManualAppointment(CreateAppointmentWithReferralRequestDTO dto)
+        public async Task<ActionResult<AppointmentResponseDTO>> PostManualAppointment(CreateManualAppointmentRequestDTO dto)
         {
             if (!User.TryGetUserId(out var userId))
                 return Unauthorized();

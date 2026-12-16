@@ -204,7 +204,7 @@ namespace Server.Tests.TestDb.DataInitializers
                 Urgency = ReferralUrgency.Regulier,
                 TreatmentCode = cardiologyCode.Code,
                 TreatmentCodeDetails = cardiologyCode,
-                Status = "Open",
+                Status = ReferralStatus.Open,
                 CreatedAt = new DateTime(2026, 1, 1, 9, 0, 0)
             };
 
@@ -218,7 +218,7 @@ namespace Server.Tests.TestDb.DataInitializers
                 Urgency = ReferralUrgency.Regulier,
                 TreatmentCode = dermatologyCode.Code,
                 TreatmentCodeDetails = dermatologyCode,
-                Status = "Open",
+                Status = ReferralStatus.Open,
                 CreatedAt = new DateTime(2026, 1, 2, 9, 0, 0)
             };
 

@@ -5,12 +5,15 @@ import AppHeader from '@/components/Layout/AppHeader.vue'
 import AppMain from '@/components/Layout/AppMain.vue'
 import AppNavigation from '@/components/Layout/AppNavigation.vue'
 import { nextTick, onMounted, onUnmounted, watch } from 'vue'
+import { storeToRefs } from 'pinia'
 import { RouterView, useRoute } from 'vue-router'
 import { useKeyboardShortcuts } from '@/composables/general/useKeyboardShortcuts'
-import { useMobileNavigation } from '@/composables/general/useMobileNavigation'
+import { useMobileNavigationStore } from '@/stores/mobileNavigation'
 
 const route = useRoute()
-const { isOpen: navigationOpen, close: closeNavigation } = useMobileNavigation()
+const navigation = useMobileNavigationStore()
+const { isOpen: navigationOpen } = storeToRefs(navigation)
+const { close: closeNavigation } = navigation
 
 useKeyboardShortcuts()
 

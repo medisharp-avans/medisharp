@@ -18,7 +18,7 @@ public class ReferralMigrationTests : DatabaseTestBase
     protected override Func<DbContext, Task> GetTestDataInitializer() => new BaseTestDataInitializer().SeedAsync;
 
     [TestMethod]
-    public async Task ExistingPatientAndReferralSurviveTheSharedMigration()
+    public async Task ExistingPatientReferralAndAppointmentsSurviveMigrations()
     {
         var connection = new SqlConnectionStringBuilder(TestSettings.ConnectionString)
         {
@@ -39,22 +39,36 @@ public class ReferralMigrationTests : DatabaseTestBase
                 Code = "ABC123", Description = "Fictief consult", Specialism = Specialism.Cardiologie,
                 Cost = 1, DurationInQuarters = 2
             };
-            db.AddRange(user, gp, treatment);
+            var specialist = new Specialist
+            {
+                User = TestDbInitializer.CreateUser("Dr.", "Bakker", "specialist@example.test", UserRole.Specialist),
+                Specialism = Specialism.Cardiologie
+            };
+            db.AddRange(user, gp, specialist, treatment);
             await db.SaveChangesAsync();
 
             // Write a row in the previous schema before the referral intake columns exist.
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO Patients (UserId, Bsn, PhoneNumber, Address, City, GeneralPractitionerId)
                 VALUES ({user.Id}, {"111222333"}, {"0612345678"}, {"Teststraat 1"}, {"Utrecht"}, {gp.Id});
+                DECLARE @patientId int = CONVERT(int, SCOPE_IDENTITY());
                 INSERT INTO Referrals (PatientId, GeneralPractitionerId, Specialism, Reason, Questionnaire, TreatmentCode)
-                VALUES (CONVERT(int, SCOPE_IDENTITY()), {gp.Id}, {"Cardiologie"}, {"Fictieve reden"}, {""}, {treatment.Code});
+                VALUES (@patientId, {gp.Id}, {"Cardiologie"}, {"Fictieve reden"}, {""}, {treatment.Code});
+                DECLARE @referralId int = CONVERT(int, SCOPE_IDENTITY());
+                INSERT INTO Appointments (PatientId, SpecialistId, ReferralId, StartTime, EndTime, Status)
+                VALUES (@patientId, {specialist.Id}, @referralId, '2026-12-01T10:00:00', '2026-12-01T10:30:00', 'Ingepland'),
+                       (@patientId, {specialist.Id}, NULL, '2026-12-02T10:00:00', '2026-12-02T10:30:00', 'Ingepland');
                 """);
             await db.Database.MigrateAsync();
             var referral = await db.Referrals.Include(r => r.Patient).SingleAsync(r => r.Id == 1);
             Assert.AreEqual(1, referral.PatientId);
             Assert.AreEqual("111222333", referral.Patient.Bsn);
             Assert.AreEqual("ABC123", referral.TreatmentCode);
-            Assert.AreEqual("Open", referral.Status);
+            Assert.AreEqual(ReferralStatus.Open, referral.Status);
+            var appointments = await db.Appointments.AsNoTracking().ToListAsync();
+            Assert.HasCount(2, appointments);
+            Assert.AreEqual(treatment.Code, appointments.Single(a => a.ReferralId == referral.Id).TreatmentCode);
+            Assert.IsNull(appointments.Single(a => a.ReferralId is null).TreatmentCode);
             Assert.IsTrue(await db.TreatmentCodes.AnyAsync(code => code.Code == "Z0005"));
             Assert.IsTrue(await db.ReferralOptions.AnyAsync(option => option.Name == "Pinda"));
             Assert.IsFalse(db.Database.HasPendingModelChanges());

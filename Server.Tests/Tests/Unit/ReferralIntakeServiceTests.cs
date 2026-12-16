@@ -27,7 +27,7 @@ public class ReferralIntakeServiceTests
         _repository.Setup(repo => repo.AddIntakeAsync(
                 It.Is<Patient>(patient => patient.PostalCode == "1234 AB" &&
                     patient.FirstName == "Sam" && patient.NamePrefix == null && patient.PhoneNumber == null),
-                It.Is<Referral>(referral => referral.GeneralPractitionerId == 1 && referral.Status == "Open" &&
+                It.Is<Referral>(referral => referral.GeneralPractitionerId == 1 && referral.Status == ReferralStatus.Open &&
                     referral.Specialism == Specialism.KNO && referral.TreatmentCode == "Z0005"),
                 CancellationToken.None))
             .Returns(Task.CompletedTask);
@@ -87,7 +87,7 @@ public class ReferralIntakeServiceTests
         SetupValidSave();
         var start = new DateTime(2027, 1, 12, 9, 0, 0);
         _appointments.Setup(service => service.ScheduleReferralAsync(It.IsAny<Referral>(), CancellationToken.None))
-            .Callback<Referral, CancellationToken>((referral, _) => referral.Status = "Ingepland")
+            .Callback<Referral, CancellationToken>((referral, _) => referral.Status = ReferralStatus.Ingepland)
             .ReturnsAsync(new Appointment { StartTime = start, EndTime = start.AddHours(1) });
 
         var result = await Service.CreateAsync(ReferralTestData.Valid(), 2);
