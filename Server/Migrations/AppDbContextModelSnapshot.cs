@@ -590,7 +590,7 @@ namespace Server.Migrations
                     b.HasIndex("PatientId")
                         .HasDatabaseName("IX_research_results_patient_id");
 
-                    b.ToTable("research_results", null, t =>
+                    b.ToTable("ResearchResults", null, t =>
                         {
                             t.HasCheckConstraint("CK_research_results_status", "[status] IN ('Concept', 'Definitief')");
                         });

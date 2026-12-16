@@ -9,7 +9,7 @@ namespace Server.Data.Configurations
     {
         public void Configure(EntityTypeBuilder<ResearchResult> builder)
         {
-            builder.ToTable("research_results", table =>
+            builder.ToTable("ResearchResults", table =>
             {
                 table.HasCheckConstraint(
                     "CK_research_results_status",
