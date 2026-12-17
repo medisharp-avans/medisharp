@@ -410,6 +410,7 @@ onMounted(async () => {
                           }}</span>
 
                           <button
+                            v-if="claim.status !== ClaimStatus.Processed && claim.status !== ClaimStatus.ReadyToSend"
                             type="button"
                             class="rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                             :aria-label="`Bedrag aanpassen voor ${line.treatmentDescription}`"

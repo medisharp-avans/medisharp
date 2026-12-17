@@ -413,15 +413,21 @@ namespace Server.Services
         }
 
         /// <inheritdoc />
-        public async Task UpdateAppointmentStatus(AppointmentUpdateStatusRequestDTO dto)
+        public async Task UpdateAppointmentStatus(int userId, AppointmentUpdateStatusRequestDTO dto)
         {
             var exiAppointment = await repository.GetByIdWithReferralAsync(dto.AppointmentId);
 
             if (exiAppointment == null)
                 throw new KeyNotFoundException("De afspraak die u probeert aan te passen, bestaat niet");
 
+            bool isValid = await repository.CanUpdateAppointment(userId, exiAppointment);
+
+            if (!isValid)
+                throw new UnauthorizedAccessException(message: "U mag deze afspraak niet aanpassen.");
+
             if (exiAppointment.Status == AppointmentStatus.Voltooid ||
-                exiAppointment.Status == AppointmentStatus.Geannuleerd)
+                exiAppointment.Status == AppointmentStatus.Geannuleerd ||
+                exiAppointment.Status == AppointmentStatus.TeLaatGeannuleerd)
                 throw new InvalidOperationException(message: "Het is niet toegestaan een Voltooide of geannuleerde status aan te passen.");
 
             await repository.ExecuteInTransactionAsync(async () =>

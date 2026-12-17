@@ -46,10 +46,11 @@ namespace Server.Services.InterFaces
         /// Updates the status of an existing appointment.
         /// </summary>
         /// <param name="dto">The request containing the appointment ID and the new status.</param>
+        /// /// <param name="userId">The logged in user attempting to update the status</param>
         /// <exception cref="KeyNotFoundException">Thrown when the specified appointment does not exist.</exception>
         /// <exception cref="InvalidOperationException">Thrown when the requested status change is not allowed.</exception>
         /// <exception cref="AppointmentAlreadyClaimedException">Thrown when the appointment has already been claimed.</exception>
-        Task UpdateAppointmentStatus(AppointmentUpdateStatusRequestDTO dto);
+        Task UpdateAppointmentStatus(int userId, AppointmentUpdateStatusRequestDTO dto);
 
         /// <summary>
         /// Creates a manual appointment for the logged-in specialist (AFS-07): the specialist and specialism

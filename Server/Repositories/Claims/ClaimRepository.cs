@@ -1,15 +1,16 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using Server.Models;
 using Server.Data;
 using Server.Exceptions;
+using Server.Models;
+using Server.Models.Claims;
 using Server.Models.DTO;
 using Server.Models.DTO.Common;
 using Server.Models.DTO.Responses.Claims;
-using Server.Services.InterFaces;
-using System.Linq.Expressions;
-using Server.Models.Claims;
 using Server.Models.Enums.Claims;
 using Server.Repositories.InterFaces.Claims;
+using Server.Services.InterFaces;
+using System.Linq.Expressions;
+using System.Net.NetworkInformation;
 
 namespace Server.Repositories.Claims
 {
@@ -334,6 +335,12 @@ namespace Server.Repositories.Claims
 
             if (claimLine is null)
                 throw new KeyNotFoundException(message: "De gezochte claimline bestaat niet.");
+
+            if (claimLine.Claim.Status == ClaimStatus.ReadyToSend &&
+                claimLine.Claim.Status == ClaimStatus.Processed)
+            {
+                throw new InvalidOperationException(message: "Je mag deze claimline amount niet aanpassen met de huidige status");
+            }
 
             var claim = await GetClaim(claimLineId);
 

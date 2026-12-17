@@ -342,6 +342,7 @@ namespace Server.Controllers
         /// <response code="200">The appointment status was successfully updated and any required claim line was created.</response>
         /// <response code="400">The request is invalid or the requested status change is not allowed.</response>
         /// <response code="401">The authenticated user could not be identified.</response>
+        /// <response code="403">The authenticated user could not be identified with the specified appointment to be updated</response>
         /// <response code="404">The specified appointment could not be found.</response>
         /// <response code="409">The appointment has already been claimed.</response>
         [HttpPut("status")]
@@ -355,7 +356,7 @@ namespace Server.Controllers
 
             try
             {
-                await service.UpdateAppointmentStatus(dto);
+                await service.UpdateAppointmentStatus(userId, dto);
                 return Ok("De afspraak is succesvol opgeslagen en er is een claim voor gemaakt.");
             }
             catch (KeyNotFoundException ex)
@@ -373,6 +374,10 @@ namespace Server.Controllers
             catch (InvalidOperationException ex)
             {
                 return BadRequest(ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Forbid(ex.Message);
             }
         }
     }
