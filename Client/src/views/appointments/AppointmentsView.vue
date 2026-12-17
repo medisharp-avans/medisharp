@@ -123,7 +123,6 @@ onMounted(loadAppointments)
       <FormMessage :message="message" testid="appointments-message" />
 
       <!-- Filter op volledige periode-tabel of dagtabel -->
-      <!-- Filter op volledige periode-tabel of dagtabel -->
       <div class="inline-flex rounded-lg border border-gray-200 p-1">
         <button
           type="button"

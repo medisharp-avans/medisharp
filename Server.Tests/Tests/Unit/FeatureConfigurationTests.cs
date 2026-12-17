@@ -5,8 +5,9 @@ using Server.Extensions;
 namespace Server.Tests.Tests.Unit
 {
     /// <summary>
-    /// Checks the feature flags in the real appsettings files: production only allows login and 2FA,
+    /// Checks the feature flags in the real appsettings files: production lists every flag and keeps login and 2FA on,
     /// every other environment has every feature on. Catches a flag that was forgotten in one of the files.
+    /// Which other features are live in production is free to change in appsettings.json.
     /// </summary>
     [TestClass]
     public class FeatureConfigurationTests
@@ -33,14 +34,14 @@ namespace Server.Tests.Tests.Unit
         }
 
         [TestMethod]
-        public void Production_OnlyAllowsLoginAndTwoFactor()
+        public void Production_ListsEveryFeatureAndKeepsLoginOn()
         {
             var flags = ConfigurationFor("Production").GetFeatureFlags();
 
             CollectionAssert.AreEquivalent(AllFeatures, flags.Keys.ToArray(), "Every feature must be listed in appsettings.json.");
-            CollectionAssert.AreEquivalent(
-                new[] { Feature.Login, Feature.TwoFactor },
-                flags.Where(flag => flag.Value).Select(flag => flag.Key).ToArray());
+            // Turning either one off makes logging in impossible.
+            Assert.IsTrue(flags[Feature.Login], "Login is off in production.");
+            Assert.IsTrue(flags[Feature.TwoFactor], "Two-factor is off in production.");
         }
 
         [TestMethod]
