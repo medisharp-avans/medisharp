@@ -6,6 +6,7 @@ using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
 using Server.Repositories.InterFaces;
 using Server.Services.InterFaces;
+using Server.Utils;
 
 namespace Server.Services
 {
@@ -21,9 +22,6 @@ namespace Server.Services
         ICalculateService calculateService,
         IAuditService auditService) : IPlanningService
     {
-        private static readonly TimeZoneInfo DutchTimeZone =
-            TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam");
-
         /// <summary>Dates in messages for the user are written in Dutch, whatever the server's culture.</summary>
         private static readonly CultureInfo Dutch = CultureInfo.GetCultureInfo("nl-NL");
 
@@ -94,7 +92,7 @@ namespace Server.Services
 
             // Step 3: Define the 3-week (21-day) search window starting tomorrow at 00:00 Dutch local time.
             var (windowStart, windowEnd) = GetPlanningWindow(
-                TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, DutchTimeZone));
+                ConvertDateTimeTo.DutchTime(DateTime.UtcNow));
 
             // Step 4: Iterate through candidate specialists in priority order and return the earliest valid slot found.
             foreach (var specialistId in candidateSpecialistIds)
@@ -197,7 +195,7 @@ namespace Server.Services
             DateTime endTime)
         {
             var (windowStart, windowEnd) = GetPlanningWindow(
-                TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, DutchTimeZone));
+                ConvertDateTimeTo.DutchTime(DateTime.UtcNow));
 
             if (!IsValidAppointmentTime(startTime, endTime, windowStart, windowEnd))
                 return false;
@@ -215,7 +213,7 @@ namespace Server.Services
             DateTime endTime)
         {
             var (windowStart, windowEnd) = GetPlanningWindow(
-                TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, DutchTimeZone));
+                ConvertDateTimeTo.DutchTime(DateTime.UtcNow));
 
             var reason = DescribeInvalidAppointmentTime(startTime, endTime, windowStart, windowEnd);
             if (reason != null)

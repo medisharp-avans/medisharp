@@ -1,4 +1,4 @@
-﻿
+using Microsoft.EntityFrameworkCore;
 using Server.Exceptions;
 using Server.Models;
 using Server.Models.DTO.Requests;
@@ -6,6 +6,8 @@ using Server.Models.DTO.Responses;
 using Server.Models.Enums;
 using Server.Repositories.InterFaces;
 using Server.Services.InterFaces;
+using Server.Services.InterFaces.Claims;
+using Server.Utils;
 
 namespace Server.Services
 {
@@ -17,12 +19,14 @@ namespace Server.Services
     /// <param name="planningService">The service responsible for finding an available specialist and time slot.</param>
     /// <param name="planningRepository">The repository used to retrieve patients and check specialist availability.</param>
     /// <param name="calculateService">The service used to calculate appointment end times.</param>
+    /// <param name="claimService">The service used to administrate the claims flow</param>
     /// <param name="timeProvider">The clock; <see cref="TimeProvider.System"/> when omitted. Tests pass a fixed clock.</param>
     public class AppointmentService(
         IAppointmentRepository repository,
         IPlanningService planningService,
         IPlanningRepository planningRepository,
         ICalculateService calculateService,
+        IClaimService claimService,
         TimeProvider? timeProvider = null) : IAppointmentService
     {
         private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
@@ -56,6 +60,18 @@ namespace Server.Services
             TimeZoneInfo.ConvertTimeFromUtc(_timeProvider.GetUtcNow().UtcDateTime, DutchTimeZone);
 
         /// <inheritdoc />
+        /// <exception cref="KeyNotFoundException">Thrown when the authenticated user is not associated with a specialist.</exception>
+        public async Task<List<Appointment>> GetAppointmentsForSpecialistAsync(int userId, DateOnly date)
+        {
+            var specialist = await GetSpecialistByUserIdAsync(userId);
+
+            if (specialist == null)
+                throw new KeyNotFoundException("De specialist bestaat niet.");
+
+            return await repository.GetAppointmentsForSpecialistAsync(specialist.Id, date);
+        }
+
+        /// <inheritdoc />
         public async Task<List<AppointmentOverviewItemDTO>> GetAppointmentsAsync(int userId, UserRole role, DateTime? from, DateTime? to)
         {
             var now = DutchNow;
@@ -68,9 +84,16 @@ namespace Server.Services
                 throw new ArgumentException("Kies een periode van maximaal een jaar.");
 
             var (patientId, specialistId) = await GetOwnerFilterAsync(userId, role);
-            var items = await repository.GetOverviewAsync(patientId, specialistId, periodStart, periodEnd);
+            // Appointment times are stored in UTC; the period comes from the user in Dutch time and so do the times that go back.
+            var items = await repository.GetOverviewAsync(
+                patientId, specialistId, ConvertDateTimeTo.UtcTime(periodStart), ConvertDateTimeTo.UtcTime(periodEnd));
 
             return items
+                .Select(stored => stored with
+                {
+                    StartTime = ConvertDateTimeTo.DutchTime(stored.StartTime),
+                    EndTime = ConvertDateTimeTo.DutchTime(stored.EndTime)
+                })
                 .Select(item =>
                 {
                     var canChange = item.Status == nameof(AppointmentStatus.Ingepland) && item.StartTime > now;
@@ -98,7 +121,7 @@ namespace Server.Services
             var now = DutchNow;
             EnsureAppointmentCanBeChanged(appointment, now, "geannuleerd");
 
-            var isLate = IsLateCancellation(role, appointment.StartTime, now);
+            var isLate = IsLateCancellation(role, ConvertDateTimeTo.DutchTime(appointment.StartTime), now);
             if (isLate && !confirmLateCancellation)
                 throw new LateCancellationConfirmationRequiredException(
                     "Deze afspraak begint binnen 24 uur. Als u nu annuleert, komen de kosten van de afspraak voor uw eigen rekening. " +
@@ -122,7 +145,7 @@ namespace Server.Services
             var busy = await GetBusyIntervalsExceptAsync(appointment, windowStart, windowEnd);
 
             return PlanningService.GetPossibleStartTimes(windowStart, windowEnd, duration)
-                .Where(start => start != appointment.StartTime && !Overlaps(busy, start, start + duration))
+                .Where(start => start != ConvertDateTimeTo.DutchTime(appointment.StartTime) && !Overlaps(busy, start, start + duration))
                 .Select(start => new AvailableSlotDTO(start, start + duration))
                 .ToList();
         }
@@ -138,7 +161,7 @@ namespace Server.Services
 
             if (newStart <= now)
                 throw new ArgumentException("Kies een tijdstip in de toekomst.");
-            if (newStart == appointment.StartTime)
+            if (newStart == ConvertDateTimeTo.DutchTime(appointment.StartTime))
                 throw new ArgumentException("De afspraak staat al op dit tijdstip.");
             var (windowStart, windowEnd) = PlanningService.GetPlanningWindow(now);
             if (newStart.Minute % 15 != 0 || newStart.Second != 0
@@ -153,11 +176,12 @@ namespace Server.Services
                 if (Overlaps(busy, newStart, newEnd))
                     throw new SlotUnavailableException("Dit tijdslot is niet meer beschikbaar.");
 
-                appointment.StartTime = newStart;
-                appointment.EndTime = newEnd;
+                // Stored in UTC, like every other appointment time; the answer goes back in Dutch time.
+                appointment.StartTime = ConvertDateTimeTo.UtcTime(newStart);
+                appointment.EndTime = ConvertDateTimeTo.UtcTime(newEnd);
                 await repository.SaveChangesAsync();
 
-                return new RescheduleAppointmentResultDTO(appointment.Id, appointment.StartTime, appointment.EndTime);
+                return new RescheduleAppointmentResultDTO(appointment.Id, newStart, newEnd);
             });
         }
 
@@ -259,7 +283,7 @@ namespace Server.Services
             if (appointment.Status != AppointmentStatus.Ingepland)
                 throw new AppointmentNotChangeableException($"Deze afspraak kan niet meer worden {action}.");
 
-            if (appointment.StartTime <= now)
+            if (ConvertDateTimeTo.DutchTime(appointment.StartTime) <= now)
                 throw new AppointmentNotChangeableException($"Een afspraak die al begonnen of geweest is, kan niet worden {action}.");
         }
 
@@ -269,7 +293,8 @@ namespace Server.Services
         public async Task<Appointment> CreateAutomaticAppointment(AppointmentAutomaticRequestDTO dto)
         {
             var newDto = await planningService.SetSpecialistForAppointment(dto);
-            var patient = await planningRepository.GetByIdAsync(dto.PatientId) 
+
+            var patient = await planningRepository.GetByIdAsync(dto.PatientId)
                 ?? throw new KeyNotFoundException("De patiënt bestaat niet.");
             EnsureHasGeneralPractitioner(patient);
 
@@ -278,8 +303,8 @@ namespace Server.Services
                 {
                     PatientId = dto.PatientId,
                     SpecialistId = newDto.SpecialistId,
-                    StartTime = newDto.StartTime,
-                    EndTime = newDto.EndTime
+                    StartTime = ConvertDateTimeTo.UtcTime(newDto.StartTime),
+                    EndTime = ConvertDateTimeTo.UtcTime(newDto.EndTime)
                 },
                 new CreateReferralRequestDTO
                 {
@@ -324,8 +349,8 @@ namespace Server.Services
                 {
                     PatientId = dto.PatientId,
                     SpecialistId = dto.SpecialistId!.Value,
-                    StartTime = startTime,
-                    EndTime = endtime
+                    StartTime = ConvertDateTimeTo.UtcTime(startTime),
+                    EndTime = ConvertDateTimeTo.UtcTime(endtime)
                 },
                 new CreateReferralRequestDTO
                 {
@@ -385,6 +410,35 @@ namespace Server.Services
         public async Task<Specialist?> GetSpecialistByUserIdAsync(int userId)
         {
             return await planningRepository.GetSpecialistAsync(userId);
+        }
+
+        /// <inheritdoc />
+        public async Task UpdateAppointmentStatus(int userId, AppointmentUpdateStatusRequestDTO dto)
+        {
+            var exiAppointment = await repository.GetByIdWithReferralAsync(dto.AppointmentId);
+
+            var specialist = await GetSpecialistByUserIdAsync(userId);
+
+            if (exiAppointment == null || specialist == null)
+                throw new KeyNotFoundException(message: "De afspraak die u probeert aan te passen, of de specialist die het probeert, bestaat niet");
+
+            if (specialist.Id != exiAppointment.SpecialistId)
+                throw new UnauthorizedAccessException(message: "U mag deze afspraak niet aanpassen.");
+
+            if (exiAppointment.Status == AppointmentStatus.Voltooid ||
+                exiAppointment.Status == AppointmentStatus.Geannuleerd ||
+                exiAppointment.Status == AppointmentStatus.TeLaatGeannuleerd)
+                throw new InvalidOperationException(message: "Het is niet toegestaan een voltooide, te laat geannuleerde of geannuleerde status aan te passen.");
+
+            await repository.ExecuteInTransactionAsync(async () =>
+            {
+                var appointment = await repository.UpdateStatus(exiAppointment, dto.Status);
+
+                if (appointment.Status == AppointmentStatus.Voltooid)
+                {
+                    await claimService.AddClaimLineAsync(appointment.Id);
+                }
+            });
         }
     }
 }

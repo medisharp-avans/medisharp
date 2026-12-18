@@ -4,6 +4,7 @@ using Server.Models;
 using Server.Models.Enums;
 using Server.Repositories.InterFaces;
 using Server.Services;
+using Server.Tests.TestDb.QueryHelpers;
 using Server.Tests.TestDb;
 using Server.Tests.TestDb.DataInitializers;
 
@@ -29,7 +30,7 @@ public class ReferralIntakeServiceTests
                     referral.Specialism == Specialism.KNO && referral.TreatmentCode == "Z0005"),
                 CancellationToken.None))
             .Returns(Task.CompletedTask);
-        var request = Afs01ReferralTestData.Valid() with
+        var request = AfsHelper.Valid() with
         {
             PatientPostalCode = "1234ab", PatientPhoneNumber = " ", PatientNamePrefix = ""
         };
@@ -48,7 +49,7 @@ public class ReferralIntakeServiceTests
     [DataRow("urgency")]
     public async Task InvalidInputDoesNotReachTheRepositories(string field)
     {
-        var request = Afs01ReferralTestData.Valid();
+        var request = AfsHelper.Valid();
         request = field switch
         {
             "bsn" => request with { Bsn = null },
@@ -72,7 +73,7 @@ public class ReferralIntakeServiceTests
         _repository.Setup(repo => repo.FindGeneralPractitionerIdAsync(2, CancellationToken.None))
             .ReturnsAsync((int?)null);
 
-        var result = await Service.CreateAsync(Afs01ReferralTestData.Valid(), 2);
+        var result = await Service.CreateAsync(AfsHelper.Valid(), 2);
 
         Assert.IsTrue(result.MissingGeneralPractitioner);
         Assert.IsNull(result.Referral);

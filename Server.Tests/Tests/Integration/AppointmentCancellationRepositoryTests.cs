@@ -1,3 +1,4 @@
+using Server.Utils;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Server.Exceptions;
@@ -54,8 +55,9 @@ namespace Server.Tests.Tests.Integration
         {
             PatientId = patientId,
             SpecialistId = specialistId,
-            StartTime = Start,
-            EndTime = Start.AddHours(1)
+            // The repository stores UTC; the service converts the Dutch time before it gets here.
+            StartTime = ConvertDateTimeTo.UtcTime(Start),
+            EndTime = ConvertDateTimeTo.UtcTime(Start.AddHours(1))
         };
 
         private static CreateReferralRequestDTO ReferralDto(int patientId) => new()

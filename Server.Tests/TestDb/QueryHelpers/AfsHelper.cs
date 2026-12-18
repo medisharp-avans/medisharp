@@ -4,10 +4,10 @@ using System.Text;
 using Server.Models.DTO.Requests;
 using Server.Models.Enums;
 
-namespace Server.Tests.TestDb.DataInitializers;
+namespace Server.Tests.TestDb.QueryHelpers;
 
 /// <summary>Synthetic patient and attachment data shared by the referral tests.</summary>
-public static class Afs01ReferralTestData
+public static class AfsHelper
 {
     public const string Bsn = "000000000";
     public const string FirstName = "Sam";

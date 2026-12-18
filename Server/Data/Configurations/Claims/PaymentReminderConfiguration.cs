@@ -1,8 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Server.Models;
 using Server.Models.Claims;
-using Server.Models.Enums;
 using Server.Models.Enums.Claims;
 
 namespace Server.Data.Configurations.Claims

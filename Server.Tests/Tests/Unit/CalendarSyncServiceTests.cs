@@ -54,7 +54,12 @@ namespace Server.Tests.Tests.Unit
             Mock.Of<IHostEnvironment>(e => e.EnvironmentName == name);
 
         private CalendarSyncService CreateService(string environment = "Production") =>
-            new(_httpFactory.Object, _provider, _connections.Object, _events.Object, Env(environment));
+            new(
+                _httpFactory.Object,
+                new EncryptionService(_provider),
+                _connections.Object,
+                _events.Object,
+                Env(environment));
 
         [TestInitialize]
         public void Setup()

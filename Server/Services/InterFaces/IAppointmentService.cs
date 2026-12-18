@@ -1,4 +1,5 @@
 ﻿
+using Server.Exceptions;
 using Server.Models;
 using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
@@ -11,6 +12,15 @@ namespace Server.Services.InterFaces
     /// </summary>
     public interface IAppointmentService
     {
+        /// <summary>
+        /// Retrieves all appointments belonging to the specialist associated with the specified user on a given date.
+        /// </summary>
+        /// <param name="userId">The ID of the authenticated user.</param>
+        /// <param name="date">The date on which the appointments must start.</param>
+        /// <returns>A list of the specialist's appointments on the specified date.</returns>
+        /// <exception cref="KeyNotFoundException">Thrown when the user is not associated with a specialist.</exception>
+        Task<List<Appointment>> GetAppointmentsForSpecialistAsync(int userId, DateOnly date);
+
         /// <summary>
         /// Creates an appointment automatically by finding an available specialist and time slot.
         /// </summary>
@@ -31,6 +41,16 @@ namespace Server.Services.InterFaces
         /// <param name="dto">The request containing the patient, specialist, appointment time and referral details.</param>
         /// <returns>The newly created <see cref="Appointment"/> entity.</returns>
         Task<Appointment> CreateManualAppointment(CreateAppointmentWithReferralRequestDTO dto);
+
+        /// <summary>
+        /// Updates the status of an existing appointment.
+        /// </summary>
+        /// <param name="dto">The request containing the appointment ID and the new status.</param>
+        /// /// <param name="userId">The logged in user attempting to update the status</param>
+        /// <exception cref="KeyNotFoundException">Thrown when the specified appointment does not exist.</exception>
+        /// <exception cref="InvalidOperationException">Thrown when the requested status change is not allowed.</exception>
+        /// <exception cref="AppointmentAlreadyClaimedException">Thrown when the appointment has already been claimed.</exception>
+        Task UpdateAppointmentStatus(int userId, AppointmentUpdateStatusRequestDTO dto);
 
         /// <summary>
         /// Creates a manual appointment for the logged-in specialist (AFS-07): the specialist and specialism

@@ -8,6 +8,7 @@ using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
 using Server.Models.Enums;
 using Server.Repositories.InterFaces;
+using Server.Utils;
 
 namespace Server.Repositories
 {
@@ -18,6 +19,35 @@ namespace Server.Repositories
         private const int UniqueConstraintViolation = 2627;
         // 1205 = deadlock: two serializable transactions wanted the same time slot; one of them is stopped.
         private const int Deadlock = 1205;
+
+        /// <inheritdoc />
+        public async Task<List<Appointment>> GetAppointmentsForSpecialistAsync(int specialistId, DateOnly date)
+        {
+            var startOfDay = ConvertDateTimeTo.UtcTime(
+                date.ToDateTime(TimeOnly.MinValue));
+
+            var startOfNextDay = ConvertDateTimeTo.UtcTime(
+                date.AddDays(1).ToDateTime(TimeOnly.MinValue));
+
+            var appointments = await _dbSet
+                .AsNoTracking()
+                .Include(a => a.Patient)
+                    .ThenInclude(p => p.User)
+                .Where(a =>
+                    a.SpecialistId == specialistId &&
+                    a.StartTime >= startOfDay &&
+                    a.StartTime < startOfNextDay)
+                .OrderBy(a => a.StartTime)
+                .ToListAsync();
+
+            foreach (var appointment in appointments)
+            {
+                appointment.StartTime = ConvertDateTimeTo.DutchTime(appointment.StartTime);
+                appointment.EndTime = ConvertDateTimeTo.DutchTime(appointment.EndTime);
+            }
+
+            return appointments;
+        }
 
         /// <inheritdoc />
         public async Task<Appointment> CreateAsync(CreateAppointmentDTO dto)
@@ -63,7 +93,7 @@ namespace Server.Repositories
                 StartTime = appointmentDto.StartTime,
                 EndTime = appointmentDto.EndTime,
                 Status = AppointmentStatus.Ingepland,
-                Referral = referral
+                Referral = referral,
             };
 
             _context.Appointments.Add(appointment);
@@ -81,6 +111,31 @@ namespace Server.Repositories
         }
 
         /// <inheritdoc />
+        public async Task<Appointment?> GetByIdWithReferralAsync(int id)
+        {
+            return await _dbSet
+                .Include(a => a.Referral)
+                .FirstOrDefaultAsync(a => a.Id == id);
+        }
+
+        /// <inheritdoc />
+        public async Task<Appointment> UpdateStatus(Appointment appointment, AppointmentStatus status)
+        {
+
+            appointment.Status = status;
+
+            if(appointment.ReferralId != null)
+            {
+                appointment.Referral!.Status = "Gesloten";
+            }
+
+            await _context.SaveChangesAsync();
+
+            return appointment;
+        }
+
+        private static bool IsUniqueViolation(DbUpdateException ex) =>
+            ex.InnerException is SqlException { Number: UniqueIndexViolation or UniqueConstraintViolation };
         public Task<Appointment?> GetForChangeAsync(int id) =>
             _context.Appointments
                 .Include(a => a.Referral)

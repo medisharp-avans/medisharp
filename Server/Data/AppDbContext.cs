@@ -24,9 +24,6 @@ namespace Server.Data
         public DbSet<ExternalCalendarEvent> ExternalCalendarEvents { get; set; }
         public DbSet<Attachment> Attachments { get; set; }
         public DbSet<ReferralOption> ReferralOptions { get; set; }
-        // Keys that encrypt the calendar links; required by IDataProtectionKeyContext
-        public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
-        public DbSet<AuditLog> AuditLogs { get; set; }
 
         // DEC: claims and invoices
         public DbSet<Claim> Claims { get; set; }
@@ -42,6 +39,10 @@ namespace Server.Data
 
         // PRI: login sessions
         public DbSet<RefreshToken> RefreshTokens { get; set; }
+
+        // Store for Data keys, used mainly now for encryption
+        public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
+        public DbSet<AuditLog> AuditLogs { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

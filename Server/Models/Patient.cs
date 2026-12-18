@@ -37,6 +37,9 @@ namespace Server.Models
 
         public bool HasInsurance { get; set; } = true;
 
+        /// <summary>Policy number at the insurer. Only filled when <see cref="HasInsurance"/> is true.</summary>
+        public string? EncryptedPolicyNumber { get; set; }
+
         public ICollection<Referral> Referrals { get; set; }
             = new List<Referral>();
 

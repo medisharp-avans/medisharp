@@ -1,5 +1,4 @@
 using Server.Models.DTO.Claims;
-using Server.Models.DTO.Responses;
 using Server.Models.DTO.Responses.Claims;
 
 namespace Server.Tests.Tests.Unit.Claims

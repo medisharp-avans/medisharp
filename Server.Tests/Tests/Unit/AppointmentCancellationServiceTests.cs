@@ -6,7 +6,9 @@ using Server.Models.Enums;
 using Server.Repositories.InterFaces;
 using Server.Services;
 using Server.Services.InterFaces;
+using Server.Services.InterFaces.Claims;
 using Server.Tests.Utils;
+using Server.Utils;
 
 namespace Server.Tests.Tests.Unit
 {
@@ -32,6 +34,7 @@ namespace Server.Tests.Tests.Unit
 
         private Mock<IAppointmentRepository> _repositoryMock = null!;
         private Mock<IPlanningRepository> _planningRepositoryMock = null!;
+        private Mock<IClaimService> _claimServiceMock = null!;
         private AppointmentService _sut = null!;
 
         private Appointment _savedAppointment = null!;
@@ -43,12 +46,14 @@ namespace Server.Tests.Tests.Unit
         {
             _repositoryMock = new Mock<IAppointmentRepository>();
             _planningRepositoryMock = new Mock<IPlanningRepository>();
+            _claimServiceMock = new Mock<IClaimService>();
 
             _sut = new AppointmentService(
                 _repositoryMock.Object,
                 new Mock<IPlanningService>().Object,
                 _planningRepositoryMock.Object,
                 new Mock<ICalculateService>().Object,
+                _claimServiceMock.Object,
                 FixedTimeProvider.AtDutchTime(Now));
 
             _repositoryMock.Setup(r => r.GetPatientIdByUserIdAsync(PatientUserId)).ReturnsAsync(PatientId);
@@ -77,8 +82,9 @@ namespace Server.Tests.Tests.Unit
                 Id = 7,
                 PatientId = PatientId,
                 SpecialistId = SpecialistId,
-                StartTime = start,
-                EndTime = start.AddHours(1),
+                // Stored in UTC; the test times are Dutch times.
+                StartTime = ConvertDateTimeTo.UtcTime(start),
+                EndTime = ConvertDateTimeTo.UtcTime(start.AddHours(1)),
                 Status = status
             };
 
@@ -374,8 +380,8 @@ namespace Server.Tests.Tests.Unit
         private static AppointmentOverviewItemDTO Item(DateTime start, string status = nameof(AppointmentStatus.Ingepland)) => new()
         {
             Id = 1,
-            StartTime = start,
-            EndTime = start.AddHours(1),
+            StartTime = ConvertDateTimeTo.UtcTime(start),
+            EndTime = ConvertDateTimeTo.UtcTime(start.AddHours(1)),
             Status = status,
             PatientName = "Patiënt",
             SpecialistName = "Specialist",

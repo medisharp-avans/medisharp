@@ -1,9 +1,10 @@
-﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Server.Models;
 using Server.Models.Claims;
 using Server.Models.Enums;
 using Server.Models.Enums.Claims;
+using Server.Services.InterFaces;
 
 namespace Server.Data;
 
@@ -41,11 +42,13 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
+
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var encryptionService = scope.ServiceProvider.GetRequiredService<IEncryptionService>();
 
         // Also removes leftovers from a previous run that did not shut down cleanly.
         await RemoveSeedDataAsync(db, cancellationToken);
-        await SeedAsync(db, cancellationToken);
+        await SeedAsync(db, encryptionService, cancellationToken);
     }
 
     public async Task StopAsync(CancellationToken cancellationToken)
@@ -56,7 +59,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         await RemoveSeedDataAsync(db, cancellationToken);
     }
 
-    private static async Task SeedAsync(AppDbContext db, CancellationToken cancellationToken)
+    private static async Task SeedAsync(AppDbContext db, IEncryptionService encryptionService, CancellationToken cancellationToken)
     {
         // ----- Users -----
         var gpUser = CreateUser("huisarts", UserRole.Huisarts, "Dr.", "Visser");
@@ -71,6 +74,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         db.Users.AddRange(gpUser, specialist1User, specialist2User, patient1User, patient2User, staffUser, administrationUser, adminUser);
         await db.SaveChangesAsync(cancellationToken);
 
+        await db.SaveChangesAsync(cancellationToken);
         // ----- General practitioner and specialists -----
         var gp = CreateGeneralPractitioner(gpUser);
         var specialist1 = CreateSpecialist(specialist1User, Specialism.Cardiologie);
@@ -79,37 +83,28 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         db.GeneralPractitioners.Add(gp);
         db.Specialists.AddRange(specialist1, specialist2);
 
-        // ----- Administration employee who reviews claims -----
-        var staff = new AdministrationEmployee { UserId = administrationUser.Id };
-        db.AdministrationEmployee.Add(staff);
+        var admin = new AdministrationEmployee
+        {
+            UserId = administrationUser.Id,
+        };
+
+        db.AdministrationEmployee.AddRange(admin);
         await db.SaveChangesAsync(cancellationToken);
 
-        // ----- Patients -----
-        var patient1 = new Patient
-        {
-            UserId = patient1User.Id,
-            Bsn = EmmaTestBsn,
-            PhoneNumber = "0612345678",
-            PostalCode = EmmaTestPostalCode,
-            HouseNumber = "1",
-            Address = "Teststraat 1",
-            City = "Utrecht",
-            GeneralPractitionerId = gp.Id,
-            HasInsurance = true
-        };
+        // ----- Patients (only patient #1 is insured) -----
+        var patient1 = CreatePatient(
+            encryptionService,
+            patient1User, gp, "000000001", "0612345678",
+            "Teststraat 1", "Utrecht",
+            hasInsurance: true,
+            policyNumber: "DEV-PATIENT-0001");
 
-        var patient2 = new Patient
-        {
-            UserId = patient2User.Id,
-            Bsn = DaanTestBsn,
-            PhoneNumber = "0687654321",
-            PostalCode = DaanTestPostalCode,
-            HouseNumber = "2",
-            Address = "Voorbeeldlaan 2",
-            City = "Nieuwegein",
-            GeneralPractitionerId = gp.Id,
-            HasInsurance = false
-        };
+        var patient2 = CreatePatient(
+            encryptionService,
+            patient2User, gp, "000000002", "0687654321",
+            "Voorbeeldlaan 2", "Nieuwegein",
+            hasInsurance: true,
+            policyNumber: "DEV-PATIENT-0001");
 
         db.Patients.AddRange(patient1, patient2);
 
@@ -136,6 +131,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
 
         await db.SaveChangesAsync(cancellationToken);
 
+        
         // ----- Completed appointments in the past for patient #1 -----
         // Each claim line needs its own appointment, because an appointment is claimed at most once.
         // Each appointment also gets its own referral: the treatment code (and so the price sent to the insurer)
@@ -151,18 +147,28 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         await db.SaveChangesAsync(cancellationToken);
 
         // ----- Claims for the claims overview (DEC-01): 1x Processed, 1x ReadyToSend, 2x ToReview -----
-        var processedClaim = CreateClaim(patient1, ClaimStatus.Processed, createdDaysAgo: 9, lastModifiedDaysAgo: 8,
+        var processedClaim = CreateClaim(encryptionService, patient1, ClaimStatus.Processed, createdDaysAgo: 9, lastModifiedDaysAgo: 8,
             [CreateReimbursedClaimLine(pastConsult1, consult, reimbursedAmount: 50.00m, submittedDaysAgo: 8)],
-            submittedDaysAgo: 8, reviewedBy: staff);
+            submittedDaysAgo: 8, reviewedBy: admin);
 
-        var readyToSendClaim = CreateClaim(patient1, ClaimStatus.ReadyToSend, createdDaysAgo: 6, lastModifiedDaysAgo: 5,
-            [CreateClaimLine(pastCheck, check)], reviewedBy: staff);
+        var readyToSendClaim = CreateClaim(encryptionService, patient1, ClaimStatus.ReadyToSend, createdDaysAgo: 6, lastModifiedDaysAgo: 5,
+            [CreateClaimLine(pastCheck, check)], reviewedBy: admin);
 
         // Two treatment codes on one claim (AC-DEC-01_1): 45 + 75 = 120.
-        var toReviewClaimTwoLines = CreateClaim(patient1, ClaimStatus.ToReview, createdDaysAgo: 2, lastModifiedDaysAgo: 2,
+        var toReviewClaimTwoLines = CreateClaim(
+            encryptionService,
+            patient1,
+            ClaimStatus.ToReview,
+            createdDaysAgo: 2,
+            lastModifiedDaysAgo: 2,
             [CreateClaimLine(pastFollowUp2, followUp), CreateClaimLine(pastConsult2, consult)]);
 
-        var toReviewClaimOneLine = CreateClaim(patient1, ClaimStatus.ToReview, createdDaysAgo: 9, lastModifiedDaysAgo: 9,
+        var toReviewClaimOneLine = CreateClaim(
+            encryptionService,
+            patient1,
+            ClaimStatus.ReadyToSend,
+            createdDaysAgo: 9,
+            lastModifiedDaysAgo: 9,
             [CreateClaimLine(pastFollowUp1, followUp)]);
 
         db.Claims.AddRange(processedClaim, readyToSendClaim, toReviewClaimTwoLines, toReviewClaimOneLine);
@@ -180,8 +186,8 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             db.Appointments.Add(appointment);
             await db.SaveChangesAsync(cancellationToken);
 
-            db.Claims.Add(CreateClaim(patient1, ClaimStatus.ReadyToSend, createdDaysAgo: daysAgo - 1, lastModifiedDaysAgo: daysAgo - 2,
-                [CreateClaimLine(appointment, treatment)], reviewedBy: staff));
+            db.Claims.Add(CreateClaim(encryptionService, patient1, ClaimStatus.ReadyToSend, createdDaysAgo: daysAgo - 1, lastModifiedDaysAgo: daysAgo - 2,
+                [CreateClaimLine(appointment, treatment)], reviewedBy: admin));
         }
         await db.SaveChangesAsync(cancellationToken);
     }
@@ -339,13 +345,15 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
     };
 
     private static Patient CreatePatient(
+        IEncryptionService encryptionService,
         User user,
         GeneralPractitioner gp,
         string bsn,
         string phoneNumber,
         string address,
         string city,
-        bool hasInsurance) => new()
+        bool hasInsurance,
+        string? policyNumber = null) => new()
     {
         UserId = user.Id,
         Bsn = bsn,
@@ -353,7 +361,10 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         Address = address,
         City = city,
         GeneralPractitionerId = gp.Id,
-        HasInsurance = hasInsurance
+        HasInsurance = hasInsurance,
+        EncryptedPolicyNumber = string.IsNullOrWhiteSpace(policyNumber)
+        ? null
+        : encryptionService.Encrypt(policyNumber, "PatientPolicyNumbers")
     };
 
     /// <summary>The code gets the DEV- prefix, so it is removed again with the rest of the seed data.</summary>
@@ -435,6 +446,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
     };
 
     private static Claim CreateClaim(
+        IEncryptionService encryptionService,
         Patient patient,
         ClaimStatus status,
         int createdDaysAgo,
@@ -445,11 +457,15 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
     {
         PatientId = patient.Id,
         ReviewedById = reviewedBy?.Id,
-        PolicyNumber = "DEV-POLIS-0001",
+        EncryptedPolicyNumber = encryptionService.Encrypt(
+        "DEV-POLIS-0001",
+        "ClaimPolicyNumbers"),
         Status = status,
         CreatedAt = DateTime.UtcNow.AddDays(-createdDaysAgo),
         LastModifiedAt = DateTime.UtcNow.AddDays(-lastModifiedDaysAgo),
-        SubmittedAt = submittedDaysAgo.HasValue ? DateTime.UtcNow.AddDays(-submittedDaysAgo.Value) : null,
+        SubmittedAt = submittedDaysAgo.HasValue
+        ? DateTime.UtcNow.AddDays(-submittedDaysAgo.Value)
+        : null,
         ClaimLines = claimLines
     };
 

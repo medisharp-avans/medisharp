@@ -15,16 +15,15 @@ namespace Server.Services
 {
     public class CalendarSyncService(
         IHttpClientFactory httpClientFactory,
-        IDataProtectionProvider protector,
+        IEncryptionService encryptionService,
         ICalendarConnectionRepository connectionRepository,
         ICalendarEventRepository eventRepository,
         IHostEnvironment environment) : IAgendaService
     {
-        private readonly IDataProtector _protector =
-            protector.CreateProtector("UserIcalUrls");
 
         private readonly bool _allowLocalTargets =
             environment.IsDevelopment() || environment.IsEnvironment("Testing");
+        private readonly string _purpose = "UserIcalUrls";
 
 
         public async Task SaveAndSyncUrlAsync(int userId, string rawUrl)
@@ -55,7 +54,7 @@ namespace Server.Services
                 throw new ArgumentException("De iCal/ICS-link kon niet worden gevonden.", ex);
             }
 
-            var encryptedUrl = _protector.Protect(cleanUrl);
+            var encryptedUrl = encryptionService.Encrypt(cleanUrl, _purpose);
             var connection = await connectionRepository.GetConnectionUser(userId);
 
             if (connection == null)
@@ -75,7 +74,7 @@ namespace Server.Services
 
             try
             {
-                url = _protector.Unprotect(connection.EncryptedIcalUrl);
+                url = encryptionService.Decrypt(connection.EncryptedIcalUrl, _purpose);
             }
             catch (CryptographicException ex)
             {
@@ -115,8 +114,9 @@ namespace Server.Services
             {
                 if (occ.Source is not CalendarEvent ev) continue;
 
-                var startUtc = occ.Period.StartTime.AsUtc;
-                var endUtc = ResolveEndUtc(ev, startUtc, occ.Period.EndTime?.AsUtc);
+                var startUtc = EnsureUtc(occ.Period.StartTime.AsUtc);
+                var endUtc = EnsureUtc(
+                    ResolveEndUtc(ev, startUtc, occ.Period.EndTime?.AsUtc));
 
                 var uid = $"{ev.Uid}_{startUtc:yyyyMMddTHHmmssZ}";
                 fetchedEvents[uid] = new ExternalCalendarEvent
@@ -153,19 +153,28 @@ namespace Server.Services
 
         private static DateTime ResolveEndUtc(CalendarEvent ev, DateTime startUtc, DateTime? periodEndUtc)
         {
-            // 1. Het einde dat Ical.Net voor dit voorkomen heeft uitgerekend (nu leeg)
-            if (periodEndUtc is { } fromPeriod && fromPeriod > startUtc)
-                return fromPeriod;
+            startUtc = EnsureUtc(startUtc);
+
+            // 1. Het einde dat Ical.Net voor dit voorkomen heeft uitgerekend.
+            if (periodEndUtc is { } fromPeriod)
+            {
+                fromPeriod = EnsureUtc(fromPeriod);
+
+                if (fromPeriod > startUtc)
+                    return fromPeriod;
+            }
 
             // 2. De lengte van het evenement zelf (DTEND - DTSTART) toegepast op dit voorkomen.
             //    Dit werkt ook voor herhalende afspraken.
             if (ev.DtEnd is { } dtEnd && ev.DtStart is { } dtStart)
             {
-                var length = dtEnd.AsUtc - dtStart.AsUtc;
-                if (length > TimeSpan.Zero) return startUtc + length;
+                var length = EnsureUtc(dtEnd.AsUtc) - EnsureUtc(dtStart.AsUtc);
+
+                if (length > TimeSpan.Zero)
+                    return startUtc.Add(length);
             }
 
-            // 3. Geen einde opgegeven: een hele dag duurt één dag, anders geen duur
+            // 3. Geen einde opgegeven: een hele dag duurt één dag, anders geen duur.
             return ev.IsAllDay ? startUtc.AddDays(1) : startUtc;
         }
 
@@ -255,6 +264,11 @@ namespace Server.Services
             }
 
             return true;
+        }
+
+        private static DateTime EnsureUtc(DateTime dateTime)
+        {
+            return DateTime.SpecifyKind(dateTime, DateTimeKind.Utc);
         }
     }
 }

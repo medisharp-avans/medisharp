@@ -4,6 +4,7 @@ using Server.Models;
 using Server.Models.DTO.Responses;
 using Server.Models.Enums;
 using Server.Repositories.InterFaces;
+using Server.Utils;
 
 namespace Server.Repositories
 {
@@ -14,9 +15,6 @@ namespace Server.Repositories
     /// <param name="context">The database context used to access planning-related data.</param>
     public class PlanningRepository(AppDbContext context) : Repository<Patient>(context), IPlanningRepository
     {
-        private static readonly TimeZoneInfo DutchTimeZone =
-            TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam");
-
         /// <inheritdoc />
         public async Task<List<PlanningResponseDTO>> GetAllPatientsAsync()
         {
@@ -132,13 +130,17 @@ namespace Server.Repositories
             DateTime windowEnd,
             int? excludedAppointmentId = null)
         {
+            // Convert Dutch local time to UTC.
+            var windowStartUtc = ConvertDateTimeTo.UtcTime(windowStart);
+            var windowEndUtc = ConvertDateTimeTo.UtcTime(windowEnd);
+
             var appointments = await _context.Appointments
                 .Where(a => a.SpecialistId == specialistId
                     && a.Id != excludedAppointmentId
                     && a.Status != AppointmentStatus.Geannuleerd
                     && a.Status != AppointmentStatus.TeLaatGeannuleerd
-                    && a.StartTime < windowEnd
-                    && a.EndTime > windowStart)
+                    && a.StartTime < windowEndUtc
+                    && a.EndTime > windowStartUtc)
                 .Select(a => new
                 {
                     a.StartTime,
@@ -146,7 +148,12 @@ namespace Server.Repositories
                 })
                 .ToListAsync();
 
-            return [.. appointments.Select(a => (a.StartTime, a.EndTime))];
+            // Convert UTC appointments back to Dutch local time.
+            return appointments
+                .Select(a => (
+                    ConvertDateTimeTo.DutchTime(a.StartTime),
+                    ConvertDateTimeTo.DutchTime(a.EndTime)))
+                .ToList();
         }
 
         /// <summary>
@@ -163,11 +170,9 @@ namespace Server.Repositories
             DateTime windowEnd)
         {
             // Convert Dutch local time to UTC.
-            var windowStartUtc = TimeZoneInfo.ConvertTimeToUtc(
-                DateTime.SpecifyKind(windowStart, DateTimeKind.Unspecified), DutchTimeZone);
+            var windowStartUtc = ConvertDateTimeTo.UtcTime(windowStart);
 
-            var windowEndUtc = TimeZoneInfo.ConvertTimeToUtc(
-                DateTime.SpecifyKind(windowEnd, DateTimeKind.Unspecified), DutchTimeZone);
+            var windowEndUtc = ConvertDateTimeTo.UtcTime(windowEnd);
 
             var externalEvents = await _context.ExternalCalendarEvents
                 .Where(e => e.SpecialistId == specialistId
@@ -179,11 +184,9 @@ namespace Server.Repositories
             // Convert UTC events back to Dutch local time.
             return [.. externalEvents.Select(e =>
             {
-                var startLocal = TimeZoneInfo.ConvertTimeFromUtc(
-                    DateTime.SpecifyKind(e.StartUtc, DateTimeKind.Utc), DutchTimeZone);
+                var startLocal = ConvertDateTimeTo.DutchTime(e.StartUtc);
 
-                var endLocal = TimeZoneInfo.ConvertTimeFromUtc(
-                    DateTime.SpecifyKind(e.EndUtc, DateTimeKind.Utc), DutchTimeZone);
+                var endLocal = ConvertDateTimeTo.DutchTime(e.EndUtc);
 
                 return (startLocal, endLocal);
             })];

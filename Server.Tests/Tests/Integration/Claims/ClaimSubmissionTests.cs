@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Server.Models;
 using Server.Models.Claims;
@@ -13,6 +12,8 @@ using Server.Services;
 using Server.Services.Claims;
 using Server.Tests.TestDb;
 using Server.Tests.TestDb.DataInitializers;
+using Server.Tests.Utils;
+using System.Text.Json;
 
 namespace Server.Tests.Tests.Integration.Claims
 {
@@ -43,7 +44,7 @@ namespace Server.Tests.Tests.Integration.Claims
         [TestInitialize]
         public async Task CreateSut()
         {
-            _sut = new ClaimService(new ClaimRepository(DbContext));
+            _sut = new ClaimService(new ClaimRepository(DbContext, TestEncryptionService.Instance), TestEncryptionService.Instance);
 
             // Base data: Jan Jansen, the cardiologist and the codes ABC123 (€ 100) and DER001 (€ 60).
             _patient = await DbContext.Patients.SingleAsync(p => p.Bsn == "111222333", TestContext.CancellationToken);
@@ -103,7 +104,7 @@ namespace Server.Tests.Tests.Integration.Claims
             var claim = new Claim
             {
                 Patient = _patient,
-                PolicyNumber = policyNumber,
+                EncryptedPolicyNumber = TestEncryptionService.Instance.Encrypt(policyNumber, "ClaimPolicyNumbers"),
                 Status = status,
                 ReviewedBy = status == ClaimStatus.ToReview ? null : _staff,
                 CreatedAt = new DateTime(2026, 11, 16, 9, 0, 0),
@@ -165,9 +166,9 @@ namespace Server.Tests.Tests.Integration.Claims
             foreach (var id in claimIds)
             {
                 var claim = await StoredClaimAsync(id);
-                Assert.IsNull(claim.BatchId, $"Claim {claim.PolicyNumber} may not be in a batch.");
-                Assert.IsNull(claim.SubmittedAt, $"Claim {claim.PolicyNumber} may not be submitted.");
-                Assert.IsTrue(claim.ClaimLines.All(l => l.SubmissionCount == 0), $"No line of {claim.PolicyNumber} may be sent.");
+                Assert.IsNull(claim.BatchId, $"Claim {claim.EncryptedPolicyNumber} may not be in a batch.");
+                Assert.IsNull(claim.SubmittedAt, $"Claim {claim.EncryptedPolicyNumber} may not be submitted.");
+                Assert.IsTrue(claim.ClaimLines.All(l => l.SubmissionCount == 0), $"No line of {claim.EncryptedPolicyNumber} may be sent.");
             }
         }
 
@@ -410,9 +411,9 @@ namespace Server.Tests.Tests.Integration.Claims
             foreach (var id in selected)
             {
                 var claim = await StoredClaimAsync(id);
-                Assert.AreEqual(result.BatchId, claim.BatchId, $"{claim.PolicyNumber} is not in the batch.");
-                Assert.AreEqual(ClaimStatus.Submitted, claim.Status, $"{claim.PolicyNumber} is not marked as submitted.");
-                Assert.IsNotNull(claim.SubmittedAt, $"{claim.PolicyNumber} has no submit date.");
+                Assert.AreEqual(result.BatchId, claim.BatchId, $"{claim.EncryptedPolicyNumber} is not in the batch.");
+                Assert.AreEqual(ClaimStatus.Submitted, claim.Status, $"{claim.EncryptedPolicyNumber} is not marked as submitted.");
+                Assert.IsNotNull(claim.SubmittedAt, $"{claim.EncryptedPolicyNumber} has no submit date.");
                 foreach (var line in claim.ClaimLines)
                 {
                     Assert.AreEqual(ClaimLineStatus.Pending, line.Status);
@@ -436,9 +437,9 @@ namespace Server.Tests.Tests.Integration.Claims
             foreach (var id in all.Skip(10))
             {
                 var claim = await StoredClaimAsync(id);
-                Assert.AreEqual(ClaimStatus.ReadyToSend, claim.Status, $"{claim.PolicyNumber} changed status.");
-                Assert.IsNull(claim.BatchId, $"{claim.PolicyNumber} is in a batch.");
-                Assert.IsNull(claim.SubmittedAt, $"{claim.PolicyNumber} has a submit date.");
+                Assert.AreEqual(ClaimStatus.ReadyToSend, claim.Status, $"{claim.EncryptedPolicyNumber} changed status.");
+                Assert.IsNull(claim.BatchId, $"{claim.EncryptedPolicyNumber} is in a batch.");
+                Assert.IsNull(claim.SubmittedAt, $"{claim.EncryptedPolicyNumber} has a submit date.");
             }
         }
 

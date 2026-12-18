@@ -41,6 +41,28 @@ namespace Server.Migrations
                     b.ToTable("DataProtectionKeys");
                 });
 
+            modelBuilder.Entity("Server.Models.AdministrationEmployee", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_administration_employees_user_id");
+
+                    b.ToTable("administration_employees", (string)null);
+                });
+
             modelBuilder.Entity("Server.Models.Appointment", b =>
                 {
                     b.Property<int>("Id")
@@ -122,26 +144,65 @@ namespace Server.Migrations
                     b.ToTable("Attachments");
                 });
 
-            modelBuilder.Entity("Server.Models.Claims.AdministrationEmployee", b =>
+            modelBuilder.Entity("Server.Models.AuditLog", b =>
                 {
-                    b.Property<int>("Id")
+                    b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasColumnName("id");
+                        .HasColumnType("bigint");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Details")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("EntityId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("PatientId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("Timestamp")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserEmail")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<int>("UserId")
-                        .HasColumnType("int")
-                        .HasColumnName("user_id");
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserRole")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("UserId")
-                        .IsUnique()
-                        .HasDatabaseName("UX_administration_employees_user_id");
+                    b.HasIndex("Timestamp");
 
-                    b.ToTable("administration_employees", (string)null);
+                    b.HasIndex("PatientId", "Timestamp");
+
+                    b.HasIndex("UserId", "Timestamp");
+
+                    b.ToTable("AuditLogs", t =>
+                        {
+                            t.HasTrigger("TR_AuditLogs_PreventChanges");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("Server.Models.Claims.Claim", b =>
@@ -161,6 +222,11 @@ namespace Server.Migrations
                         .HasColumnType("datetime2")
                         .HasColumnName("created_at");
 
+                    b.Property<string>("EncryptedPolicyNumber")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<DateTime>("LastModifiedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("last_modified_at");
@@ -169,15 +235,16 @@ namespace Server.Migrations
                         .HasColumnType("int")
                         .HasColumnName("patient_id");
 
-                    b.Property<string>("PolicyNumber")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)")
-                        .HasColumnName("policy_number");
-
                     b.Property<int?>("ReviewedById")
                         .HasColumnType("int")
                         .HasColumnName("reviewed_by_id");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("row_version");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -293,7 +360,7 @@ namespace Server.Migrations
 
                             t.HasCheckConstraint("CK_claim_lines_submission_count", "[submission_count] >= 0");
 
-                            t.HasCheckConstraint("CK_claim_lines_submitted_amount", "[submitted_amount] >= 0");
+                            t.HasCheckConstraint("CK_claim_lines_submitted_amount", "[submitted_amount] > 0");
                         });
                 });
 
@@ -473,67 +540,6 @@ namespace Server.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Server.Models.AuditLog", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
-
-                    b.Property<string>("Action")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
-
-                    b.Property<string>("Details")
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
-
-                    b.Property<string>("EntityId")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<string>("EntityType")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<int?>("PatientId")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime>("Timestamp")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("UserEmail")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<int>("UserId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("UserRole")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Timestamp");
-
-                    b.HasIndex("PatientId", "Timestamp");
-
-                    b.HasIndex("UserId", "Timestamp");
-
-                    b.ToTable("AuditLogs", t =>
-                        {
-                            t.HasTrigger("TR_AuditLogs_PreventChanges");
-                        });
-
-                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
-                });
-
             modelBuilder.Entity("Server.Models.ExternalCalendarEvent", b =>
                 {
                     b.Property<int>("Id")
@@ -622,6 +628,10 @@ namespace Server.Migrations
                         .HasMaxLength(254)
                         .HasColumnType("nvarchar(254)");
 
+                    b.Property<string>("EncryptedPolicyNumber")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("FirstName")
                         .IsConcurrencyToken()
                         .HasMaxLength(200)
@@ -679,6 +689,8 @@ namespace Server.Migrations
                     b.ToTable("Patients", t =>
                         {
                             t.HasCheckConstraint("CK_Patients_Bsn", "LEN([Bsn]) = 9 AND [Bsn] NOT LIKE '%[^0-9]%'");
+
+                            t.HasCheckConstraint("CK_Patients_PolicyNumber", "[HasInsurance] = 0 OR ([PolicyNumber] IS NOT NULL AND LEN([PolicyNumber]) > 0)");
                         });
                 });
 
@@ -1907,6 +1919,17 @@ namespace Server.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("Server.Models.AdministrationEmployee", b =>
+                {
+                    b.HasOne("Server.Models.User", "User")
+                        .WithOne("AdministrationEmployeeDetails")
+                        .HasForeignKey("Server.Models.AdministrationEmployee", "UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Server.Models.Appointment", b =>
                 {
                     b.HasOne("Server.Models.Patient", "Patient")
@@ -1944,17 +1967,6 @@ namespace Server.Migrations
                     b.Navigation("Referral");
                 });
 
-            modelBuilder.Entity("Server.Models.Claims.AdministrationEmployee", b =>
-                {
-                    b.HasOne("Server.Models.User", "User")
-                        .WithOne("AdministrationEmployeeDetails")
-                        .HasForeignKey("Server.Models.Claims.AdministrationEmployee", "UserId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
-
-                    b.Navigation("User");
-                });
-
             modelBuilder.Entity("Server.Models.Claims.Claim", b =>
                 {
                     b.HasOne("Server.Models.Claims.ClaimBatch", "Batch")
@@ -1968,7 +1980,7 @@ namespace Server.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
-                    b.HasOne("Server.Models.Claims.AdministrationEmployee", "ReviewedBy")
+                    b.HasOne("Server.Models.AdministrationEmployee", "ReviewedBy")
                         .WithMany("ReviewedClaims")
                         .HasForeignKey("ReviewedById")
                         .OnDelete(DeleteBehavior.NoAction);
@@ -1982,7 +1994,7 @@ namespace Server.Migrations
 
             modelBuilder.Entity("Server.Models.Claims.ClaimBatch", b =>
                 {
-                    b.HasOne("Server.Models.Claims.AdministrationEmployee", "SentBy")
+                    b.HasOne("Server.Models.AdministrationEmployee", "SentBy")
                         .WithMany("SentClaimBatches")
                         .HasForeignKey("SentById")
                         .OnDelete(DeleteBehavior.NoAction)
@@ -2146,7 +2158,7 @@ namespace Server.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("Server.Models.Claims.AdministrationEmployee", b =>
+            modelBuilder.Entity("Server.Models.AdministrationEmployee", b =>
                 {
                     b.Navigation("ReviewedClaims");
 
@@ -2200,9 +2212,9 @@ namespace Server.Migrations
 
             modelBuilder.Entity("Server.Models.User", b =>
                 {
-                    b.Navigation("GeneralPractitionerDetails");
-
                     b.Navigation("AdministrationEmployeeDetails");
+
+                    b.Navigation("GeneralPractitionerDetails");
 
                     b.Navigation("PatientDetails");
 
