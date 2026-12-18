@@ -7,6 +7,7 @@ namespace Server.Services
 {
     public class DossierService(IPatientRepository repository) : IDossierService
     {
+        /// <inheritdoc />
         public async Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResultPatient(
             PagedQuery query,
             int userId)

@@ -3,17 +3,35 @@ using Microsoft.AspNetCore.Mvc;
 using Server.Extensions;
 using Server.Models.DTO.Common;
 using Server.Models.DTO.Responses;
+using Server.Models.Enums;
 using Server.Services.InterFaces;
 
 namespace Server.Controllers
 {
+    /// <summary>
+    /// API endpoints for accessing a patient's medical dossier.
+    /// </summary>
     [Route("api/[controller]")]
     [Authorize]
+    [RequiresFeature(Feature.MedicalFile)]
     [ApiController]
     public class DossierController(IDossierService service) : ControllerBase
     {
+        /// <summary>
+        /// Retrieves a paged overview of research results for the authenticated patient.
+        /// </summary>
+        /// <param name="query">Pagination, search term, and sorting parameters for the research results.</param>
+        /// <returns>
+        /// A <see cref="PagedResult{T}"/> containing <see cref="ResearchResultOverviewResponseDTO"/> items when authorized.
+        /// </returns>
+        /// <response code="200">Returns the paged list of research results for the patient.</response>
+        /// <response code="401">The user is not authenticated or the user ID claim could not be resolved.</response>
+        /// <response code="403">The user is not authorized as a patient or the required feature is disabled.</response>
+        /// <response code="404">No patient profile was found for the authenticated user.</response>
         // GET: api/dossier/researchresults
         [HttpGet("researchresults")]
+        [Authorize(Roles = nameof(UserRole.Patient))]
+        [RequiresFeature(Feature.MedicalResults)]
         public async Task<ActionResult<PagedResult<ResearchResultOverviewResponseDTO>>> GetResearchResultsForPatient(
             [FromQuery] PagedQuery query)
         {

@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { File02Icon } from '@hugeicons/core-free-icons'
 import AppNavigationItem from '@/components/Layout/AppNavigationItem.vue'
 import ContentCard from '@/components/Layout/ContentCard.vue'
+import { Feature, isFeatureEnabled } from '@/features'
 
 const route = useRoute()
 const isChildActive = computed(() => route.name !== 'MedicalFile')
@@ -24,6 +25,7 @@ const isChildActive = computed(() => route.name !== 'MedicalFile')
       >
         <ul class="flex flex-col gap-2.5">
           <AppNavigationItem
+            v-if="isFeatureEnabled(Feature.MedicalResults)"
             route-name="PatientMedicalResults"
             :icon="File02Icon"
             class="rounded-lg border border-gray-200 bg-gray-50 hover:border-gray-300"

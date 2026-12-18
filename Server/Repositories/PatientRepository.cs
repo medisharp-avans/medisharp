@@ -8,10 +8,14 @@ using Server.Utils;
 
 namespace Server.Repositories
 {
+    /// <summary>
+    /// Entity Framework Core repository implementation for <see cref="Patient"/> data and patient research results.
+    /// </summary>
     public class PatientRepository(AppDbContext context) : Repository<Patient>(context), IPatientRepository
     {
         private const int MaxPageSize = 10;
 
+        /// <inheritdoc />
         public async Task<Patient?> GetPatientByUserIdAsync(int userId)
         {
             return await context.Set<Patient>()
@@ -19,6 +23,12 @@ namespace Server.Repositories
                 .FirstOrDefaultAsync(p => p.UserId == userId);
         }
 
+        /// <inheritdoc />
+        /// <remarks>
+        /// Normalizes <c>Page</c> to at least <c>1</c> and clamps <c>PageSize</c> between <c>1</c> and <see cref="MaxPageSize"/>.
+        /// Searches across result type, value, note, and the entering user's first or last name when <see cref="PagedQuery.Search"/> is provided.
+        /// Converts <c>ReleasedAt</c> and attachment <c>UploadedAt</c> timestamps to Dutch local time.
+        /// </remarks>
         public async Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResultsPagedAsync(
             int patientId,
             PagedQuery query)
@@ -82,6 +92,13 @@ namespace Server.Repositories
             };
         }
 
+        /// <summary>
+        /// Applies sorting to a <see cref="ResearchResult"/> query based on <paramref name="sortBy"/> and <paramref name="sortDescending"/>.
+        /// </summary>
+        /// <param name="source">The filtered research result query to sort.</param>
+        /// <param name="sortBy">Optional sort column name (<c>type</c>, <c>status</c>, or <c>releasedat</c>, case-insensitive).</param>
+        /// <param name="sortDescending">When <see langword="true"/>, reverses the primary sort direction; defaults to descending by <c>ReleasedAt</c> when <paramref name="sortBy"/> is unrecognized or omitted.</param>
+        /// <returns>An ordered queryable sequence of <see cref="ResearchResult"/> items.</returns>
         private static IOrderedQueryable<ResearchResult> ApplyOrdering(
             IQueryable<ResearchResult> source,
             string? sortBy,
@@ -95,7 +112,7 @@ namespace Server.Repositories
                 "status" => sortDescending
                     ? source.OrderByDescending(r => r.Status).ThenByDescending(r => r.ReleasedAt)
                     : source.OrderBy(r => r.Status).ThenByDescending(r => r.ReleasedAt),
-                "releasedat" => sortDescending
+                "released_at" => sortDescending
                     ? source.OrderByDescending(r => r.ReleasedAt).ThenByDescending(r => r.Id)
                     : source.OrderBy(r => r.ReleasedAt).ThenBy(r => r.Id),
                 _ => sortDescending

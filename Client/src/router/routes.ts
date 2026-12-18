@@ -73,7 +73,7 @@ const routes: RouteRecordRaw[] = [
     meta: {
       feature: 'medicalFile',
       requiresAuth: true,
-      roles: ['Patient'],
+      roles: ['Patient', 'Huisarts'],
     },
     children: [
       {
