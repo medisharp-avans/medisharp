@@ -50,8 +50,9 @@ public class ReferralPage(IWebDriver driver) : BasePage(driver)
 
     public string[] FindOpenReferral(string bsn)
     {
-        var row = Driver.WaitForElement(By.XPath($"//tbody/tr[td[last()][normalize-space(.)='{bsn}']]"));
-        return row.FindElements(By.TagName("td")).Select(cell => cell.Text).ToArray();
+        var row = Driver.WaitForElement(By.XPath($"//tbody/tr[td[4][normalize-space(.)='{bsn}']]"));
+        // The first four columns. Administration also gets a fifth column with the planning status.
+        return row.FindElements(By.TagName("td")).Take(4).Select(cell => cell.Text).ToArray();
     }
 
     public bool CanPlanAppointment() =>

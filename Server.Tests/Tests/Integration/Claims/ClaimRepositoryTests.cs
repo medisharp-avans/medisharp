@@ -62,6 +62,7 @@ namespace Server.Tests.Tests.Integration.Claims
                 FirstName = "Klaas",
                 NamePrefix = "van der",
                 LastName = "Berg",
+                IsTemporaryPatient = true,
                 Bsn = "100000004",
                 Address = "Teststraat 2",
                 City = "Breda",

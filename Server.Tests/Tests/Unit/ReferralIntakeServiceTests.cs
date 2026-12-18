@@ -91,7 +91,7 @@ public class ReferralIntakeServiceTests
             .Callback<Referral, CancellationToken>((referral, _) => referral.Status = "Ingepland")
             .ReturnsAsync(new Appointment { StartTime = start, EndTime = start.AddHours(1) });
 
-        var result = await Service.CreateAsync(ReferralTestData.Valid(), 2);
+        var result = await Service.CreateAsync(Afs01ReferralTestData.Valid(), 2);
 
         Assert.AreEqual("Ingepland", result.Referral!.Status);
         _appointments.Verify(service => service.ScheduleReferralAsync(
@@ -105,7 +105,7 @@ public class ReferralIntakeServiceTests
         _appointments.Setup(service => service.ScheduleReferralAsync(It.IsAny<Referral>(), CancellationToken.None))
             .ReturnsAsync((Appointment?)null);
 
-        var result = await Service.CreateAsync(ReferralTestData.Valid(), 2);
+        var result = await Service.CreateAsync(Afs01ReferralTestData.Valid(), 2);
 
         Assert.AreEqual("Open", result.Referral!.Status);
     }
@@ -113,7 +113,7 @@ public class ReferralIntakeServiceTests
     [TestMethod]
     public async Task InvalidInputIsNotPlanned()
     {
-        var result = await Service.CreateAsync(ReferralTestData.Valid() with { Bsn = null }, 2);
+        var result = await Service.CreateAsync(Afs01ReferralTestData.Valid() with { Bsn = null }, 2);
 
         Assert.IsNull(result.Referral);
         _appointments.VerifyNoOtherCalls();

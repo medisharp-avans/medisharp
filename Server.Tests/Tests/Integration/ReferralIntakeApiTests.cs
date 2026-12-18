@@ -81,7 +81,7 @@ public class ReferralIntakeApiTests : DatabaseTestBase
 
         // The test data has no Oogheelkunde specialist, so the planner cannot find a slot.
         using var result = await gp.PostAsJsonAsync(CreateUrl,
-            ReferralTestData.Valid() with { Specialism = "Oogheelkunde", TreatmentCode = "Z0004" });
+            Afs01ReferralTestData.Valid() with { Specialism = "Oogheelkunde", TreatmentCode = "Z0004" });
 
         Assert.AreEqual(HttpStatusCode.Created, result.StatusCode);
         var reply = await result.Content.ReadFromJsonAsync<CreatedReferralDTO>();
@@ -235,7 +235,9 @@ public class ReferralIntakeApiTests : DatabaseTestBase
         using var staff = api.CreateClient(UserRole.Ziekenhuismedewerker);
         using var patient = api.CreateClient(UserRole.Patient);
         using var anonymous = api.CreateClient();
-        using var created = await gp.PostAsJsonAsync(CreateUrl, Afs01ReferralTestData.Valid());
+        // No Oogheelkunde specialist exists, so this referral cannot be planned and stays in the open queue.
+        using var created = await gp.PostAsJsonAsync(CreateUrl,
+            Afs01ReferralTestData.Valid() with { Specialism = "Oogheelkunde", TreatmentCode = "Z0004" });
         Assert.AreEqual(HttpStatusCode.Created, created.StatusCode);
 
         using var gpReply = await gp.GetAsync(OpenUrl);
