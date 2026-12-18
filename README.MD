@@ -392,6 +392,23 @@ Run it again to change the password. The password follows the rules in section 3
 
 The `db` service publishes no port, so SQL Server cannot be reached from outside Docker. Give access to it only on staging, and only after the team agreed how: over an SSH tunnel, or on a published port limited to the reviewer's IP address (ports published by Docker can bypass ufw).
 
+### 2.10 Production accounts (one time)
+
+Production has no seeded accounts. Create one login per role once, after the first deploy, with the `create-accounts` command in the server image (`Server/Data/CreateAccountsCommand.cs`):
+
+1. In Dokploy, open the `production` environment, go to the **Containers** tab, open the `server` container and click **Terminal**. Alternatively, run `docker exec -it <server container> sh` on the server; `docker ps` shows the container's name.
+2. Run, with a mailbox the team can read (the 2-step login code goes to it):
+
+   ```sh
+   dotnet Server.dll create-accounts "mailbox+{role}@example.com"
+   ```
+
+   `{role}` becomes the same names as in section 2.8 (`huisarts`, `specialist`, `patient`, `ziekenhuismedewerker`, `administratiebeheer`, `systeembeheerder`).
+
+3. Copy the printed passwords into the team's password manager right away. Each account gets its own random password of 20 characters, and it is shown **only once**. It is not logged and not stored anywhere else.
+
+The command uses the container's own database settings and stops when it is done; the running site is not affected. An email address that already exists is skipped and never changed, so running it a second time does no harm. It also means a lost password cannot be recovered this way: a new template creates new accounts, or someone with database access sets a new password. The patient account gets the fictitious BSN `000000009` and the new GP; the specialist gets the specialism `Algemeen`.
+
 ---
 
 ## 3. Environment variables (`.env`)
@@ -466,3 +483,56 @@ Locally: `dotnet user-secrets set "SMTP:Username" "..."` and `dotnet user-secret
 Set `Attachments:StoragePath` in server configuration or use `Attachments__StoragePath` as an environment variable to override the attachment directory. The local default is `MediSharp/attachments` under the server user's local application data directory. Use a private directory writable by the server user.
 
 In code you read the connection string with `builder.Configuration.GetConnectionString("DefaultConnection")` and the JWT settings through `JwtOptions` (section `Jwt`).
+
+### 3.5 Insurer API (claims, DEC-01)
+
+Submitted claims are sent to the insurer by a background worker (`InsurerBackgroundWorker`). The settings are in the `Insurer` section of `appsettings.json` and are read through `InsurerOptions`. They are checked at startup: the server does not start when a value is invalid. Override them with environment variables, for example in the `environment` of the server in `docker-compose.prod.yml`, or locally with `dotnet user-secrets set "Insurer:UseFake" "false"`.
+
+| Variable                       | Default                                 | Description                                                                                                                         |
+| ------------------------------ | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `Insurer__UseFake`             | `true`                                  | `true` uses `FakeInsurerClient`, which answers with fixed rules instead of calling the API. The real insurer API does not exist for this project, so leave it on. |
+| `Insurer__BaseUrl`             | `https://api.zorgverzekeraar.nl/v1/`    | Base URL of the insurer API (`POST declaraties`). Must be a valid URL, also when `UseFake` is `true`.                               |
+| `Insurer__PollIntervalSeconds` | `30` (`10` in Development)              | How often the worker sends the submitted claim lines that have no answer yet. Between 5 and 86400.                                  |
+| `Insurer__TimeoutSeconds`      | `10`                                    | Timeout of one request to the insurer. Between 1 and 300.                                                                           |
+
+Rules of the fake insurer, so you can predict its answers in a demo: a policy number containing `ONGELDIG` is rejected as an invalid policy number, an amount above € 1000 is rejected because the maximum is reached, and all other lines are reimbursed in full, partly (80%) or not at all, always the same for the same policy number and treatment code.
+
+### 3.6 Feature flags
+
+Feature flags decide per environment which parts of the application are live, so you can merge unfinished work without showing it in production. The backend decides what is on; the client asks for it once at startup (`GET /api/features`).
+
+| Flag                    | Blocks (server)                                                       | Hides (client)                         | Development, Test, Staging | Production | User story                   |
+| ----------------------- | --------------------------------------------------------------------- | -------------------------------------- | -------------------------- | ---------- | ---------------------------- |
+| `login`                 | `login`, `login/refresh`, `logout`, `me`                              | Login page                             | on                         | on         | PRI-03                       |
+| `twoFactor`             | `login/verify` (verification code)                                    | (code step of the login page)          | on                         | on         | PRI-04                       |
+| `passwordReset`         | `password/forgot`, `password/reset`                                   | Password pages and the links to them   | on                         | off        | BEH-03 (reset)               |
+| `profile`               |                                                                       | Profile page and the profile menu link | on                         | on         | -                            |
+| `appointments`          | `GET appointments`                                                    | Appointment overview                   | on                         | off        | Overview for AFS-04a/04b     |
+| `appointmentPlanning`   | `appointments/automatic`, `appointments/manual`, `PlanningController` | New appointment page                   | on                         | off        | AFS-03                       |
+| `appointmentCancel`     | `appointments/{id}/cancel`                                            | Cancel button                          | on                         | off        | AFS-04a                      |
+| `appointmentReschedule` | `appointments/{id}/available-slots` and `reschedule`                  | Reschedule button                      | on                         | off        | AFS-04b                      |
+| `calendarSync`          | `CalendarController`                                                  | Calendar card on the profile page      | on                         | on         | AFS-07                       |
+| `referrals`             | `ReferralsController` (incl. `api/treatments`)                        | Referral pages                         | on                         | off        | AFS-01a                      |
+| `medicalFile`           |                                                                       | Medical file page                      | on                         | off        | PAT-01 (not built yet)       |
+| `patients`              |                                                                       | Patients page                          | on                         | off        | -                            |
+| `medicalResults`        |                                                                       | Medical results page                   | on                         | off        | HUI-02 (not built yet)       |
+| `auditTrail`            | `AuditLogsController`                                                 | Audit trail page                       | on                         | off        | PRI-02                       |
+| `claims`                | `ClaimsController`                                                    | Claims page (Declaraties)              | on                         | off        | DEC-03 (and the claims page) |
+| `claimsSubmit`          | `ClaimsController`: `claims/batches`                                  | Selection and submit button (DEC-01)   | on                         | off        | DEC-01                       |
+
+`login` and `twoFactor` belong together: login only works when both are on.
+
+ASP.NET reads `appsettings.json` first and then the file of the environment (`ASPNETCORE_ENVIRONMENT`), which overrides it:
+
+- `appsettings.json`: the production values. Every environment starts from these, so a flag stays off unless an environment turns it on.
+- `appsettings.Development.json`, `appsettings.Test.json` (test) and `appsettings.Staging.json` (acceptance): every feature on.
+
+A flag that is missing counts as off. `FeatureConfigurationTests` fails when a flag is missing from `appsettings.json` or is off in Development, Test or Staging. The client tests start with every flag on (`Client/src/__tests__/setup.ts`).
+
+To add a flag:
+
+1. Add the name to `Feature` in `Server/Extensions/FeatureFlags.cs` and `Client/src/features.ts`. Add it as `false` to `appsettings.json` and as `true` to `appsettings.Development.json`, `appsettings.Test.json` and `appsettings.Staging.json`.
+2. Block the endpoints with `[RequiresFeature(Feature.X)]` on the controller or action. They return `404 Not Found` while the flag is off. **This is the real block**, because client code can be changed in the browser.
+3. Hide the page with `meta: { feature: 'x' }` on the route in `Client/src/router/routes.ts` (plain text: `e2e/routes.ts` loads that file in Node, which does not know the `@/` alias; the type check still rejects unknown names). The router then sends the URL to 404 and the navigation hides the menu item. For links and parts of a page use `isFeatureEnabled(Feature.X)` from `@/features`.
+
+When a story is accepted, set its flag to `true` in `appsettings.json`, without changing any other code. To turn a feature off on test or acceptance only, set it to `false` in that environment's file. `GET /api/features` is public, so never put secret values in `Features`.

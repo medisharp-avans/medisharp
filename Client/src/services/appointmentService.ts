@@ -12,6 +12,17 @@ import type {
   RescheduleAppointmentResult,
 } from '@/types/appointmentOverview'
 
+/** Antwoord van de API na het aanmaken van een afspraak (AppointmentResponseDTO). */
+export interface CreatedAppointment {
+  id: number
+  patientId: number
+  specialistId: number
+  referralId: number | null
+  startTime: string
+  endTime: string
+  status: string | number
+}
+
 export const appointmentService = {
   async getOverdueReferralAppointments(page: number): Promise<OverdueReferralAppointmentsPage> {
     const response = await api.get<OverdueReferralAppointmentsPage>(
@@ -52,12 +63,27 @@ export const appointmentService = {
     questionnaire: string | null
     urgency: number
     treatmentCode: string
-  }) {
-    const response = await api.post('appointments/automatic', data, {
+  }): Promise<CreatedAppointment> {
+    const response = await api.post<CreatedAppointment>('appointments/automatic', data, {
       skipErrorRedirect: true,
     })
 
     return response.data
+  },
+
+  /**
+   * Controleert vóór het opslaan of de ingelogde specialist op dit tijdstip een afspraak kan hebben
+   * voor deze behandeling (werkdag, 09:00–17:00, binnen de termijn en niet bezet).
+   */
+  async checkManualAppointmentTime(
+    startTime: string,
+    treatmentCode: string,
+  ): Promise<{ available: boolean; message: string | null }> {
+    const { data } = await api.get<{ available: boolean; message: string | null }>(
+      'appointments/manual/check',
+      { params: { startTime, treatmentCode }, skipErrorRedirect: true },
+    )
+    return data
   },
 
   async createManualAppointment(data: {
@@ -67,8 +93,8 @@ export const appointmentService = {
     questionnaire: string | null
     urgency: number
     treatmentCode: string
-  }) {
-    const response = await api.post('appointments/manual', data, {
+  }): Promise<CreatedAppointment> {
+    const response = await api.post<CreatedAppointment>('appointments/manual', data, {
       skipErrorRedirect: true,
     })
 

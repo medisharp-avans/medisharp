@@ -1,4 +1,5 @@
-﻿using Server.Exceptions;
+﻿using System.Globalization;
+using Server.Exceptions;
 using Server.Models;
 using Server.Models.DTO;
 using Server.Models.DTO.Requests;
@@ -25,6 +26,9 @@ namespace Server.Services
     {
         private static readonly TimeZoneInfo DutchTimeZone =
             TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam");
+
+        /// <summary>Dates in messages for the user are written in Dutch, whatever the server's culture.</summary>
+        private static readonly CultureInfo Dutch = CultureInfo.GetCultureInfo("nl-NL");
 
         /// <summary>Appointments are planned from tomorrow until this many days later: about three weeks (interview 2).</summary>
         public const int PlanningWindowDays = 21;
@@ -301,6 +305,58 @@ namespace Server.Services
                 specialistId,
                 startTime,
                 endTime);
+        }
+
+        /// <inheritdoc />
+        public async Task<string?> GetSlotUnavailableReasonAsync(
+            int specialistId,
+            DateTime startTime,
+            DateTime endTime)
+        {
+            var (windowStart, windowEnd) = GetPlanningWindow(
+                TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, DutchTimeZone));
+
+            var reason = DescribeInvalidAppointmentTime(startTime, endTime, windowStart, windowEnd);
+            if (reason != null)
+                return reason;
+
+            return await repository.HasOverlapAsync(specialistId, startTime, endTime)
+                ? string.Format(Dutch, "U bent op {0:dddd d MMMM} tussen {0:HH:mm} en {1:HH:mm} niet beschikbaar: ", startTime, endTime)
+                    + "er staat al een afspraak of u bent afwezig. Kies een ander tijdstip."
+                : null;
+        }
+
+        /// <summary>
+        /// Explains which planning rule an appointment time breaks; the counterpart of <see cref="IsValidAppointmentTime"/>.
+        /// </summary>
+        /// <param name="startTime">The requested appointment start time.</param>
+        /// <param name="endTime">The requested appointment end time.</param>
+        /// <param name="windowStart">The beginning of the planning period.</param>
+        /// <param name="windowEnd">The end of the planning period.</param>
+        /// <returns>The reason in Dutch, or <see langword="null"/> when the time follows all rules.</returns>
+        public static string? DescribeInvalidAppointmentTime(
+            DateTime startTime,
+            DateTime endTime,
+            DateTime windowStart,
+            DateTime windowEnd)
+        {
+            if (startTime < windowStart)
+                return "Een afspraak kan pas vanaf morgen worden ingepland. Kies een latere datum.";
+
+            if (startTime >= windowEnd)
+                return string.Format(Dutch, "Een afspraak kan maximaal drie weken vooruit worden ingepland, tot en met {0:dddd d MMMM}. Kies een eerdere datum.", windowEnd.AddDays(-1));
+
+            if (startTime.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+                return "Afspraken kunnen alleen op werkdagen (maandag tot en met vrijdag). Kies een andere dag.";
+
+            if (startTime.TimeOfDay < TimeSpan.FromHours(9) || startTime.TimeOfDay >= TimeSpan.FromHours(17))
+                return "Kies een starttijd tussen 09:00 en 17:00.";
+
+            if (endTime <= startTime || endTime.Date != startTime.Date || endTime.TimeOfDay > TimeSpan.FromHours(17))
+                return $"Deze behandeling duurt {(int)(endTime - startTime).TotalMinutes} minuten en zou tot {endTime:HH:mm} lopen. "
+                    + $"De afspraak moet om 17:00 klaar zijn, dus begin uiterlijk om {startTime.Date.AddHours(17) - (endTime - startTime):HH:mm}.";
+
+            return null;
         }
 
         /// <summary>

@@ -2,6 +2,7 @@
 import { useAuthStore } from '@/stores/auth'
 import ContentCard from '@/components/Layout/ContentCard.vue'
 import CalendarSyncView from './CalendarSyncView.vue'
+import { Feature, isFeatureEnabled } from '@/features'
 
 const authStore = useAuthStore()
 </script>
@@ -15,7 +16,10 @@ const authStore = useAuthStore()
       >
     </ContentCard>
 
-    <div v-if="authStore.user?.role === 'Specialist'" class="mt-6">
+    <div
+      v-if="authStore.user?.role === 'Specialist' && isFeatureEnabled(Feature.CalendarSync)"
+      class="mt-6"
+    >
       <ContentCard max-width="4xl">
         <template #title>Agenda koppeling</template>
         <template #description> Koppel je persoonlijke agenda aan het systeem </template>

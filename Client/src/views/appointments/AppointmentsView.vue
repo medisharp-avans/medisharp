@@ -9,6 +9,7 @@ import { useFormMessage } from '@/composables/forms/useFormMessage'
 import SelectField from '@/components/forms/SelectField.vue'
 import { useCancelAppointment } from '@/composables/appointments/useCancelAppointment'
 import { useRescheduleAppointment } from '@/composables/appointments/useRescheduleAppointment'
+import { Feature, isFeatureEnabled } from '@/features'
 import { appointmentService } from '@/services/appointmentService'
 import { messageOf } from '@/composables/api/types'
 import {
@@ -29,6 +30,10 @@ import type {
 
 // Afsprakenoverzicht (AFS-04a): patiënt en specialist zien hun eigen afspraken, een
 // ziekenhuismedewerker ziet alle afspraken. Geplande afspraken in de toekomst kunnen hier worden geannuleerd.
+
+// Cancelling (AFS-04a) and rescheduling (AFS-04b) each have their own flag.
+const cancelEnabled = isFeatureEnabled(Feature.AppointmentCancel)
+const rescheduleEnabled = isFeatureEnabled(Feature.AppointmentReschedule)
 
 const authStore = useAuthStore()
 const role = computed(() => authStore.user?.role)
@@ -196,7 +201,7 @@ onMounted(reloadAppointmentData)
               <td class="block pt-3 md:table-cell md:py-3">
                 <div class="flex flex-wrap gap-2">
                   <BaseButton
-                    v-if="item.canCancel"
+                    v-if="cancelEnabled && item.canCancel"
                     variant="danger"
                     :data-testid="`appointment-cancel-${item.id}`"
                     :aria-label="`Afspraak op ${appointmentDescription(item)} annuleren`"
@@ -205,7 +210,7 @@ onMounted(reloadAppointmentData)
                     Annuleren
                   </BaseButton>
                   <BaseButton
-                    v-if="item.canReschedule"
+                    v-if="rescheduleEnabled && item.canReschedule"
                     variant="secondary"
                     :data-testid="`appointment-reschedule-${item.id}`"
                     :aria-label="`Afspraak op ${appointmentDescription(item)} verzetten`"
@@ -213,7 +218,13 @@ onMounted(reloadAppointmentData)
                   >
                     Verzetten
                   </BaseButton>
-                  <span v-if="!item.canCancel && !item.canReschedule" class="sr-only">
+                  <span
+                    v-if="
+                      !(cancelEnabled && item.canCancel) &&
+                      !(rescheduleEnabled && item.canReschedule)
+                    "
+                    class="sr-only"
+                  >
                     Geen acties mogelijk
                   </span>
                 </div>

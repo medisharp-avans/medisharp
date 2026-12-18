@@ -32,8 +32,8 @@ public class ReferralUploadTests : DatabaseTestBase
     {
         await using var api = await ReferralTestApi.StartAsync(attachmentPath: _directory);
         using var gp = api.CreateClient(UserRole.Huisarts);
-        var bytes = ReferralTestData.FileBytes(format);
-        using var form = ReferralTestData.Upload($"test.{format}", bytes);
+        var bytes = Afs01ReferralTestData.FileBytes(format);
+        using var form = Afs01ReferralTestData.Upload($"test.{format}", bytes);
         using var response = await gp.PostAsync(UploadUrl, form);
         Assert.AreEqual(HttpStatusCode.Created, response.StatusCode);
 
@@ -52,8 +52,8 @@ public class ReferralUploadTests : DatabaseTestBase
     {
         await using var api = await ReferralTestApi.StartAsync(attachmentPath: _directory);
         using var gp = api.CreateClient(UserRole.Huisarts);
-        using var form = ReferralTestData.Upload(fileName, ReferralTestData.FileBytes(format));
-        form.Add(new ByteArrayContent(ReferralTestData.FileBytes("pdf")), "attachments", "valid.pdf");
+        using var form = Afs01ReferralTestData.Upload(fileName, Afs01ReferralTestData.FileBytes(format));
+        form.Add(new ByteArrayContent(Afs01ReferralTestData.FileBytes("pdf")), "attachments", "valid.pdf");
         using var response = await gp.PostAsync(UploadUrl, form);
         Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
         await VerifyNothingSavedAsync(expectedReferrals: 2);
@@ -64,10 +64,10 @@ public class ReferralUploadTests : DatabaseTestBase
     {
         await using var api = await ReferralTestApi.StartAsync(attachmentPath: _directory);
         using var gp = api.CreateClient(UserRole.Huisarts);
-        var patient = ReferralTestData.Valid();
+        var patient = Afs01ReferralTestData.Valid();
         using var first = await gp.PostAsJsonAsync("/api/referrals", patient);
         Assert.AreEqual(HttpStatusCode.Created, first.StatusCode);
-        using var form = ReferralTestData.Upload("test.png", ReferralTestData.FileBytes("png"),
+        using var form = Afs01ReferralTestData.Upload("test.png", Afs01ReferralTestData.FileBytes("png"),
             patient with { PatientLastName = "FictieveAndereNaam" });
         using var response = await gp.PostAsync(UploadUrl, form);
         Assert.AreEqual(HttpStatusCode.Conflict, response.StatusCode);
@@ -83,7 +83,7 @@ public class ReferralUploadTests : DatabaseTestBase
         await using var api = await ReferralTestApi.StartAsync(attachmentPath: _directory);
         using var gp = api.CreateClient(UserRole.Huisarts);
         using var form = new MultipartFormDataContent();
-        form.Add(JsonContent.Create(ReferralTestData.Valid()), "referral");
+        form.Add(JsonContent.Create(Afs01ReferralTestData.Valid()), "referral");
         var data = new byte[megabytes * 1024 * 1024];
         "%PDF-"u8.CopyTo(data);
         "%%EOF"u8.CopyTo(data.AsSpan(data.Length - 5));
