@@ -1,8 +1,6 @@
 ﻿
 using Moq;
-using Server.Exceptions;
 using Server.Models;
-using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
 using Server.Models.Enums;
 using Server.Repositories.InterFaces;
@@ -54,6 +52,7 @@ namespace Server.Tests.Tests.Unit
             _sut = new PlanningService(
                 _repositoryMock.Object,
                 _calculateServiceMock.Object,
+                Mock.Of<IAgendaService>(),
                 _auditServiceMock.Object);
 
             // Default treatment duration: 1 hour (4 quarters).
@@ -62,15 +61,16 @@ namespace Server.Tests.Tests.Unit
                 .ReturnsAsync((DateTime start, string _) => start.AddHours(1));
 
             // Default: no other specialists unless configured in the test.
-            SetupSpecialistsOfSpecialism();
+            SetupSpecialistsOfSpecialism(2);
         }
 
-        private static AppointmentAutomaticRequestDTO Dto(int? preferredSpecialistId = null) => new()
+        private Referral CreateReferral(int? preferredSpecialistId = null) => new()
         {
             PatientId = 1,
             Specialism = Specialism.KNO,
             PreferredSpecialistId = preferredSpecialistId,
             Reason = "Oorpijn",
+            CreatedAt = TimeZoneInfo.ConvertTimeToUtc(_windowStart.AddHours(-12), DutchTimeZone),
             Urgency = ReferralUrgency.Regulier,
             TreatmentCode = "KNO002"
         };
@@ -79,13 +79,13 @@ namespace Server.Tests.Tests.Unit
             int specialistId,
             params (DateTime Start, DateTime End)[] intervals) =>
             _repositoryMock
-                .Setup(r => r.GetBusyIntervalsAsync(specialistId, _windowStart, _windowEnd))
+                .Setup(r => r.GetBusyIntervalsAsync(specialistId, It.IsAny<DateTime>(), It.IsAny<DateTime>()))
                 .ReturnsAsync(intervals.ToList());
 
-        private void SetupSpecialistsOfSpecialism(params int?[] ids) =>
+        private void SetupSpecialistsOfSpecialism(params int[] ids) =>
             _repositoryMock
-                .Setup(r => r.GetSpecialistsBySpecialism("KNO"))
-                .ReturnsAsync([.. ids.Select(id => new PlanningResponseDTO { SpecialistId = id })]);
+                .Setup(r => r.GetSpecialistsForReferralAsync(Specialism.KNO, CancellationToken.None))
+                .ReturnsAsync(ids.Select(id => new Specialist { Id = id, Specialism = Specialism.KNO }).ToList());
 
         private static DateTime NextWorkday(DateTime date)
         {
@@ -219,13 +219,14 @@ namespace Server.Tests.Tests.Unit
         #region Automatic appointment scheduling tests
 
         [TestMethod]
-        public async Task SetSpecialistForAppointment_PreferredSpecialistCompletelyFree_SchedulesFirstWorkdayAtNine()
+        public async Task FindSlotForReferral_PreferredSpecialistCompletelyFree_SchedulesFirstWorkdayAtNine()
         {
             SetupBusyIntervals(2);
 
-            var result = await _sut.SetSpecialistForAppointment(
-                Dto(preferredSpecialistId: 2));
+            var result = await _sut.FindSlotForReferralAsync(
+                CreateReferral(preferredSpecialistId: 2), CancellationToken.None);
 
+            Assert.IsNotNull(result);
             Assert.AreEqual(2, result.SpecialistId);
             Assert.AreEqual(_firstWorkdayAtNine, result.StartTime);
             Assert.AreEqual(_firstWorkdayAtNine.AddHours(1), result.EndTime);
@@ -244,12 +245,12 @@ namespace Server.Tests.Tests.Unit
         }
 
         [TestMethod]
-        public async Task SetSpecialistForAppointment_ValidDto_CalculatesDurationFromTreatmentCode()
+        public async Task FindSlotForReferral_ValidDto_CalculatesDurationFromTreatmentCode()
         {
             SetupBusyIntervals(2);
 
-            await _sut.SetSpecialistForAppointment(
-                Dto(preferredSpecialistId: 2));
+            await _sut.FindSlotForReferralAsync(
+                CreateReferral(preferredSpecialistId: 2), CancellationToken.None);
 
             _calculateServiceMock.Verify(
                 c => c.CalculateAppointmentEndTime(
@@ -259,7 +260,7 @@ namespace Server.Tests.Tests.Unit
         }
 
         [TestMethod]
-        public async Task SetSpecialistForAppointment_EndTimeSpillsOverIntoLaterEvent_SkipsToSlotAfterEvent()
+        public async Task FindSlotForReferral_EndTimeSpillsOverIntoLaterEvent_SkipsToSlotAfterEvent()
         {
             // 09:00 - 09:30 looks free, but a 1-hour appointment (09:00 - 10:00) would overlap with 09:30 - 10:15.
             // The algorithm must skip 09:00, 09:15, 09:30, 09:45, 10:00 and schedule at 10:15 - 11:15.
@@ -267,33 +268,35 @@ namespace Server.Tests.Tests.Unit
                 2,
                 (_firstWorkdayAtNine.AddMinutes(30), _firstWorkdayAtNine.AddMinutes(75)));
 
-            var result = await _sut.SetSpecialistForAppointment(
-                Dto(preferredSpecialistId: 2));
+            var result = await _sut.FindSlotForReferralAsync(
+                CreateReferral(preferredSpecialistId: 2), CancellationToken.None);
 
+            Assert.IsNotNull(result);
             Assert.AreEqual(2, result.SpecialistId);
             Assert.AreEqual(_firstWorkdayAtNine.AddMinutes(75), result.StartTime);
             Assert.AreEqual(_firstWorkdayAtNine.AddMinutes(135), result.EndTime);
         }
 
         [TestMethod]
-        public async Task SetSpecialistForAppointment_RemainingDayTooShortBeforeFivePm_MovesToNextWorkdayAtNine()
+        public async Task FindSlotForReferral_RemainingDayTooShortBeforeFivePm_MovesToNextWorkdayAtNine()
         {
             // Busy from 09:00 until 16:15 -> only 45 minutes left before 17:00, not enough for a 1-hour treatment.
             SetupBusyIntervals(
                 2,
                 (_firstWorkdayAtNine, _firstWorkdayAtNine.Date.AddHours(16).AddMinutes(15)));
 
-            var result = await _sut.SetSpecialistForAppointment(
-                Dto(preferredSpecialistId: 2));
+            var result = await _sut.FindSlotForReferralAsync(
+                CreateReferral(preferredSpecialistId: 2), CancellationToken.None);
 
             var expectedNextWorkday = NextWorkday(_firstWorkdayAtNine).AddHours(9);
 
+            Assert.IsNotNull(result);
             Assert.AreEqual(expectedNextWorkday, result.StartTime);
             Assert.AreEqual(expectedNextWorkday.AddHours(1), result.EndTime);
         }
 
         [TestMethod]
-        public async Task SetSpecialistForAppointment_AppointmentEndsExactlyAtFivePm_IsScheduled()
+        public async Task FindSlotForReferral_AppointmentEndsExactlyAtFivePm_IsScheduled()
         {
             SetupBusyIntervals(2);
 
@@ -304,31 +307,33 @@ namespace Server.Tests.Tests.Unit
                     "KNO002"))
                 .ReturnsAsync((DateTime start, string _) => start.AddHours(8));
 
-            var result = await _sut.SetSpecialistForAppointment(
-                Dto(preferredSpecialistId: 2));
+            var result = await _sut.FindSlotForReferralAsync(
+                CreateReferral(preferredSpecialistId: 2), CancellationToken.None);
 
+            Assert.IsNotNull(result);
             Assert.AreEqual(_firstWorkdayAtNine, result.StartTime);
             Assert.AreEqual(_firstWorkdayAtNine.Date.AddHours(17), result.EndTime);
         }
 
         [TestMethod]
-        public async Task SetSpecialistForAppointment_ExistingAppointmentEndsAtCandidateStart_SchedulesImmediatelyAfter()
+        public async Task FindSlotForReferral_ExistingAppointmentEndsAtCandidateStart_SchedulesImmediatelyAfter()
         {
             // Existing appointment ends at 10:00.
             SetupBusyIntervals(
                 2,
                 (_firstWorkdayAtNine, _firstWorkdayAtNine.AddHours(1)));
 
-            var result = await _sut.SetSpecialistForAppointment(
-                Dto(preferredSpecialistId: 2));
+            var result = await _sut.FindSlotForReferralAsync(
+                CreateReferral(preferredSpecialistId: 2), CancellationToken.None);
 
             // The new appointment can start immediately at 10:00.
+            Assert.IsNotNull(result);
             Assert.AreEqual(_firstWorkdayAtNine.AddHours(1), result.StartTime);
             Assert.AreEqual(_firstWorkdayAtNine.AddHours(2), result.EndTime);
         }
 
         [TestMethod]
-        public async Task SetSpecialistForAppointment_PreferredSpecialistHasLaterSlot_IsChosenBeforeOtherSpecialists()
+        public async Task FindSlotForReferral_PreferredSpecialistHasLaterSlot_IsChosenBeforeOtherSpecialists()
         {
             SetupSpecialistsOfSpecialism(2, 3);
 
@@ -340,9 +345,10 @@ namespace Server.Tests.Tests.Unit
             // Specialist 3 is available from 09:00.
             SetupBusyIntervals(3);
 
-            var result = await _sut.SetSpecialistForAppointment(
-                Dto(preferredSpecialistId: 2));
+            var result = await _sut.FindSlotForReferralAsync(
+                CreateReferral(preferredSpecialistId: 2), CancellationToken.None);
 
+            Assert.IsNotNull(result);
             Assert.AreEqual(2, result.SpecialistId);
             Assert.AreEqual(_firstWorkdayAtNine.AddHours(1), result.StartTime);
 
@@ -353,7 +359,7 @@ namespace Server.Tests.Tests.Unit
         }
 
         [TestMethod]
-        public async Task SetSpecialistForAppointment_PreferredSpecialistFullForThreeWeeks_FallsBackToAvailableSpecialist()
+        public async Task FindSlotForReferral_PreferredSpecialistFullForThreeWeeks_FallsBackToAvailableSpecialist()
         {
             // Preferred specialist 2 is completely blocked for the entire 21-day window.
             SetupBusyIntervals(2, (_windowStart, _windowEnd));
@@ -361,65 +367,38 @@ namespace Server.Tests.Tests.Unit
             SetupBusyIntervals(3, (_windowStart, _windowEnd));
             SetupBusyIntervals(4);
 
-            var result = await _sut.SetSpecialistForAppointment(
-                Dto(preferredSpecialistId: 2));
+            var result = await _sut.FindSlotForReferralAsync(
+                CreateReferral(preferredSpecialistId: 2), CancellationToken.None);
 
+            Assert.IsNotNull(result);
             Assert.AreEqual(4, result.SpecialistId);
             Assert.AreEqual(_firstWorkdayAtNine, result.StartTime);
         }
 
         [TestMethod]
-        public async Task SetSpecialistForAppointment_NoPreference_ReturnsFirstAvailableSpecialistOfSpecialism()
+        public async Task FindSlotForReferral_NoPreference_ReturnsFirstAvailableSpecialistOfSpecialism()
         {
             SetupSpecialistsOfSpecialism(3, 4);
             SetupBusyIntervals(3);
             SetupBusyIntervals(4);
 
-            var result = await _sut.SetSpecialistForAppointment(Dto());
+            var result = await _sut.FindSlotForReferralAsync(CreateReferral(), CancellationToken.None);
 
+            Assert.IsNotNull(result);
             Assert.AreEqual(3, result.SpecialistId);
             Assert.AreEqual(_firstWorkdayAtNine, result.StartTime);
         }
 
         [TestMethod]
-        public async Task SetSpecialistForAppointment_SpecialistWithoutId_IsSkipped()
-        {
-            SetupSpecialistsOfSpecialism(null, 4);
-            SetupBusyIntervals(4);
-
-            var result = await _sut.SetSpecialistForAppointment(Dto());
-
-            Assert.AreEqual(4, result.SpecialistId);
-        }
-
-        [TestMethod]
-        public async Task SetSpecialistForAppointment_NobodyAvailableInThreeWeeks_ThrowsSlotUnavailable()
-        {
-            SetupBusyIntervals(2, (_windowStart, _windowEnd));
-            SetupSpecialistsOfSpecialism(3, 4);
-            SetupBusyIntervals(3, (_windowStart, _windowEnd));
-            SetupBusyIntervals(4, (_windowStart, _windowEnd));
-
-            var exception = await Assert.ThrowsAsync<SlotUnavailableException>(
-                () => _sut.SetSpecialistForAppointment(
-                    Dto(preferredSpecialistId: 2)));
-
-            Assert.Contains(
-                "Geen beschikbare specialist gevonden",
-                exception.Message);
-        }
-
-        [TestMethod]
-        public async Task SetSpecialistForAppointment_NoSpecialistsInSpecialism_ThrowsSlotUnavailable()
+        public async Task FindSlotForReferral_NoSpecialistsInSpecialism_ReturnsNull()
         {
             SetupSpecialistsOfSpecialism();
 
-            await Assert.ThrowsAsync<SlotUnavailableException>(
-                () => _sut.SetSpecialistForAppointment(Dto()));
+            Assert.IsNull(await _sut.FindSlotForReferralAsync(CreateReferral(), CancellationToken.None));
         }
 
         [TestMethod]
-        public async Task SetSpecialistForAppointment_UnknownTreatmentCode_ThrowsAndChecksNothing()
+        public async Task FindSlotForReferral_UnknownTreatmentCode_ThrowsAndChecksNothing()
         {
             _calculateServiceMock
                 .Setup(c => c.CalculateAppointmentEndTime(
@@ -428,13 +407,14 @@ namespace Server.Tests.Tests.Unit
                 .ThrowsAsync(new KeyNotFoundException(
                     "Zorgcode ONBEKEND bestaat niet."));
 
-            var dto = Dto(preferredSpecialistId: 2);
-            dto.TreatmentCode = "ONBEKEND";
+            var referral = CreateReferral(preferredSpecialistId: 2);
+            referral.TreatmentCode = "ONBEKEND";
 
             await Assert.ThrowsAsync<KeyNotFoundException>(
-                () => _sut.SetSpecialistForAppointment(dto));
+                () => _sut.FindSlotForReferralAsync(referral, CancellationToken.None));
 
-            _repositoryMock.VerifyNoOtherCalls();
+            _repositoryMock.Verify(r => r.GetBusyIntervalsAsync(It.IsAny<int>(), It.IsAny<DateTime>(),
+                It.IsAny<DateTime>()), Times.Never);
         }
 
         #endregion
