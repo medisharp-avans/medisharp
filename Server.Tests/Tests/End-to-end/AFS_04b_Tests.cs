@@ -42,7 +42,7 @@ namespace Server.Tests.Tests.EndToEnd
         private static DateTime OldStart => Workday(2).AddHours(10);
         private static DateTime NewStart => Workday(6).AddHours(11);
 
-        protected override Func<DbContext, Task>? GetTestDataInitializer() => TestAFS04DataInitializer.SeedAsync;
+        protected override Func<DbContext, Task>? GetTestDataInitializer() => Afs04TestDataInitializer.SeedAsync;
 
         private AppointmentsOverviewPage OpenOverviewAs(string email)
         {
@@ -65,7 +65,7 @@ namespace Server.Tests.Tests.EndToEnd
         public async Task TC_AFS_04b_1_1_Medewerker_VerzetAfspraakNaarVrijTijdslot_NieuweTijdEnOudTijdslotVrij()
         {
             var id = await AfsAppointmentsQueries.CreateAppointmentAsync(Jan, DeVries, OldStart);
-            var overview = OpenOverviewAs(TestAFS04DataInitializer.EmployeeEmail);
+            var overview = OpenOverviewAs(Afs04TestDataInitializer.EmployeeEmail);
 
             overview.StartReschedule(id).ChooseSlot(NewStart).ConfirmReschedule();
 
@@ -98,7 +98,7 @@ namespace Server.Tests.Tests.EndToEnd
             var bakkerBusy = Workday(3).AddHours(14);
             await AfsAppointmentsQueries.CreateAppointmentAsync(Piet, Bakker, bakkerBusy);
 
-            var slots = OpenOverviewAs(TestAFS04DataInitializer.EmployeeEmail).StartReschedule(id).OfferedSlotStarts();
+            var slots = OpenOverviewAs(Afs04TestDataInitializer.EmployeeEmail).StartReschedule(id).OfferedSlotStarts();
 
             Assert.IsNotEmpty(slots);
             Assert.DoesNotContain(NewStart, slots, "Een bezet tijdstip van dezelfde specialist wordt aangeboden.");
@@ -144,7 +144,7 @@ namespace Server.Tests.Tests.EndToEnd
         public async Task TC_AFS_04b_2_1_TijdslotNetDoorIemandAndersGeboekt_AfspraakBlijftOngewijzigdMetMelding()
         {
             var id = await AfsAppointmentsQueries.CreateAppointmentAsync(Jan, DeVries, OldStart);
-            var overview = OpenOverviewAs(TestAFS04DataInitializer.EmployeeEmail);
+            var overview = OpenOverviewAs(Afs04TestDataInitializer.EmployeeEmail);
             overview.StartReschedule(id).ChooseSlot(NewStart);
 
             // Iemand anders boekt het gekozen tijdslot net eerder.

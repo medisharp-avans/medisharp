@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using Server.Exceptions;
+using Server.Extensions;
 using Server.Models;
 using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
@@ -105,7 +106,8 @@ public class ReferralIntakeService(IReferralRepository repository, ITreatmentCod
 
             // AFS-06: the system plans the appointment itself. If planning is impossible, the referral stays open.
             // The GP only gets the status back, not when the hospital appointment is (data minimisation).
-            await appointments.ScheduleReferralAsync(referral, cancellationToken);
+            if (configuration.IsFeatureEnabled(Feature.AppointmentAutoScheduling))
+                await appointments.ScheduleReferralAsync(referral, cancellationToken);
             return new CreateReferralResult
             {
                 Referral = new CreatedReferralDTO(referral.Id, referral.Status.ToString(),
@@ -128,9 +130,14 @@ public class ReferralIntakeService(IReferralRepository repository, ITreatmentCod
             string.Join(' ', query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)), userId, cancellationToken);
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<ReferralListItemDTO>> GetOpenReferralsAsync(
-        int page, int? ownerUserId, CancellationToken cancellationToken) =>
-        repository.GetOpenPageAsync(page, ownerUserId, cancellationToken);
+    public async Task<IReadOnlyList<ReferralListItemDTO>> GetOpenReferralsAsync(
+        int page, int? ownerUserId, CancellationToken cancellationToken)
+    {
+        var referrals = await repository.GetOpenPageAsync(page, ownerUserId, cancellationToken);
+        return configuration.IsFeatureEnabled(Feature.AppointmentAutoScheduling)
+            ? referrals
+            : referrals.Select(referral => referral with { SchedulingIssue = null }).ToList();
+    }
 
     /// <inheritdoc />
     public Task<ReferralOptionsDTO> GetOptionsAsync(CancellationToken cancellationToken) =>

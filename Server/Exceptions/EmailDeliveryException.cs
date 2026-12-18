@@ -1,6 +1,6 @@
 ﻿namespace Server.Exceptions
 {
-    /// <summary>An email (for example the login code) could not be sent. The controller turns this into a 503.</summary>
+    /// <summary>An email (for example the login code) could not be sent. ApiExceptionHandler turns this into a 503.</summary>
     public class EmailDeliveryException : Exception
     {
         public EmailDeliveryException()
