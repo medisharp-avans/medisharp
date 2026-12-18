@@ -4,9 +4,6 @@ using Server.Tests.PageModels.AuthPages;
 using Server.Tests.PageModels.DossierPages;
 using Server.Tests.TestDb.DataInitializers;
 using Server.Tests.TestDb.QueryHelpers;
-using Server.Tests.Utils;
-using System.Net;
-using System.Net.Http.Headers;
 
 namespace Server.Tests.Tests.EndToEnd
 {

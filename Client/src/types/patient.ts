@@ -19,7 +19,7 @@ export interface ResearchResultItem {
   attachments: ResearchResultAttachment[]
 }
 
-export type ResearchResultSortField = 'releasedat' | 'type' | 'status'
+export type ResearchResultSortField = 'released_at' | 'type' | 'status'
 
 export interface ResearchResultQuery {
   search?: string

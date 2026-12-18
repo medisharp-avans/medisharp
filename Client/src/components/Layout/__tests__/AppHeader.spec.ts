@@ -1,12 +1,30 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { mount, RouterLinkStub } from '@vue/test-utils'
+import { createRouter, createMemoryHistory } from 'vue-router'
 import { createPinia, setActivePinia } from 'pinia'
 import AppHeader from '@/components/Layout/AppHeader.vue'
 import { useMobileNavigation } from '@/composables/general/useMobileNavigation'
 import { usePageShortcuts } from '@/composables/general/usePageShortcuts'
 import { defineComponent, h } from 'vue'
 
-const mountHeader = () => mount(AppHeader, { global: { stubs: { RouterLink: RouterLinkStub } } })
+const createTestRouter = () =>
+  createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', name: 'Home', component: { template: '<div />' } },
+      { path: '/profile', name: 'Profile', component: { template: '<div />' } },
+      { path: '/login', name: 'Login', component: { template: '<div />' } },
+      { path: '/:pathMatch(.*)*', component: { template: '<div />' } },
+    ],
+  })
+
+const mountHeader = (router = createTestRouter()) =>
+  mount(AppHeader, {
+    global: {
+      plugins: [router],
+      stubs: { RouterLink: RouterLinkStub },
+    },
+  })
 
 describe('AppHeader', () => {
   beforeEach(() => {

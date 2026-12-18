@@ -20,7 +20,7 @@ const SEARCH_DELAY_MS = 300
 
 const searchInput = ref('')
 const search = ref('')
-const sortBy = ref<ResearchResultSortField>('releasedat')
+const sortBy = ref<ResearchResultSortField>('released_at')
 const sortDescending = ref(false)
 const page = ref(1)
 
@@ -86,7 +86,7 @@ function resetFilters() {
   clearTimeout(searchTimer)
   searchInput.value = ''
   search.value = ''
-  sortBy.value = 'releasedat'
+  sortBy.value = 'released_at'
   sortDescending.value = false
 }
 
@@ -169,7 +169,7 @@ function formatSize(bytes: number) {
             toggleSort(($event.target as HTMLSelectElement).value as ResearchResultSortField)
           "
         >
-          <option value="releasedat">Vrijgegeven op</option>
+          <option value="released_at">Vrijgegeven op</option>
           <option value="type">Onderzoekstype</option>
           <option value="status">Status</option>
         </select>
@@ -186,7 +186,7 @@ function formatSize(bytes: number) {
       </button>
 
       <button
-        v-if="searchInput || search || sortBy !== 'releasedat' || sortDescending"
+        v-if="searchInput || search || sortBy !== 'released_at' || sortDescending"
         type="button"
         data-testid="research-results-reset"
         class="inline-flex min-h-11 items-center rounded-xl border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-gray-700 shadow-xs hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
