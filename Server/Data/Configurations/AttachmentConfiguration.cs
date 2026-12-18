@@ -10,12 +10,28 @@ namespace Server.Data.Configurations
         /// <inheritdoc />
         public void Configure(EntityTypeBuilder<Attachment> builder)
         {
+            builder.ToTable(table =>
+            {
+                // One Attachment can only have either of: researchResultId or referralId
+                table.HasCheckConstraint(
+                    "CK_Attachments_SingleParent",
+                    "[ReferralId] IS NULL OR [ResearchResultId] IS NULL");
+            });
+
             builder.HasKey(attachment => attachment.Id);
 
+            builder.Property(attachment => attachment.ReferralId);
+            builder.Property(attachment => attachment.ResearchResultId);
             builder.Property(attachment => attachment.FileName).HasMaxLength(255).IsRequired();
             builder.Property(attachment => attachment.ContentType).HasMaxLength(127).IsRequired();
             builder.Property(attachment => attachment.StorageKey).HasMaxLength(500).IsRequired();
             builder.Property(attachment => attachment.SizeInBytes).IsRequired();
+            builder.Property(attachment => attachment.UploadedAt).IsRequired();
+
+            builder.HasIndex(attachment => attachment.ReferralId);
+            builder.HasIndex(attachment => attachment.ResearchResultId);
+
+            builder.HasOne(attachment => attachment.ResearchResult).WithMany(result => result.Attachments).HasForeignKey(attachment => attachment.ResearchResultId).IsRequired(false).OnDelete(DeleteBehavior.NoAction);
         }
     }
 }

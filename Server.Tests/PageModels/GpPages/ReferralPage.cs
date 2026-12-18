@@ -3,7 +3,7 @@ using OpenQA.Selenium.Support.UI;
 using Server.Models.DTO.Requests;
 using Server.Tests.Utils;
 
-namespace Server.Tests.PageModels;
+namespace Server.Tests.PageModels.GpPages;
 
 /// <summary>Controls the referral form and opens the queue through normal portal navigation.</summary>
 public class ReferralPage(IWebDriver driver) : BasePage(driver)

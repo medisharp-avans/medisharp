@@ -16,6 +16,7 @@ namespace Server.Data;
 ///  - 3 treatment codes (DEV-CONSULT, DEV-FOLLOWUP, DEV-CHECK)
 ///  - 2 referrals: #1 already planned (Ingepland, with an appointment), #2 still Open (to plan)
 ///  - 1 appointment for referral #1 on the next workday at 09:00
+///  - 18 research results across the seeded patients for pagination and overview testing
 ///  - 5 completed appointments in the past for patient #1, claimed in 4 claims
 ///    (2x ToReview, 1x ReadyToSend, 1x Processed) for the claims overview (DEC-01)
 ///  - 24 more completed appointments for patient #1, each in its own ReadyToSend claim (25 ReadyToSend in total),
@@ -134,6 +135,14 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         db.Appointments.Add(CreateAppointment(patient1, specialist1, consult, NextWorkday(1).AddHours(9),
             AppointmentStatus.Ingepland, referral1));
 
+        await SeedResearchResultsAsync(
+            db,
+            patient1.Id,
+            patient2.Id,
+            specialist1User.Id,
+            specialist2User.Id,
+            cancellationToken);
+
         await db.SaveChangesAsync(cancellationToken);
 
         // ----- Completed appointments in the past for patient #1 -----
@@ -184,6 +193,79 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
                 [CreateClaimLine(appointment, treatment)], reviewedBy: staff));
         }
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static async Task SeedResearchResultsAsync(
+        AppDbContext db,
+        int patient1Id,
+        int patient2Id,
+        int specialist1UserId,
+        int specialist2UserId,
+        CancellationToken cancellationToken)
+    {
+        var baseReleasedAt = DateTime.UtcNow.AddDays(-20);
+
+        var templates = new[]
+        {
+            ("Bloedonderzoek", "HbA1c: 41 mmol/mol", "Binnen referentiewaarde voor reguliere controle.", ResearchResultStatus.Definitief),
+            ("ECG (hartfilmpje)", "Sinusritme, 68 bpm", "Geen tekenen van acute ischemie.", ResearchResultStatus.Definitief),
+            ("Bloedonderzoek", "LDL-cholesterol: 2,4 mmol/L", "Licht verhoogd, leefstijladvies besproken.", ResearchResultStatus.Definitief),
+            ("Echocardiografie", "Normale linkerventrikelfunctie", "Geen klepafwijkingen zichtbaar.", ResearchResultStatus.Definitief),
+            ("Bloedonderzoek", "Hemoglobine: 8,7 mmol/L", "Normale waarde.", ResearchResultStatus.Definitief),
+            ("24-uurs bloeddrukmeting", "Gemiddeld 124/78 mmHg", "Goed ingesteld tijdens dag- en nachtmeting.", ResearchResultStatus.Definitief),
+            ("Bloedonderzoek", "TSH: 1,9 mIU/L", "Schildklierfunctie normaal.", ResearchResultStatus.Definitief),
+            ("Inspanningstest (ergometrie)", "160 Watt bereikt zonder klachten", "Geen inspanningsgebonden ritmestoornissen.", ResearchResultStatus.Definitief),
+            ("Bloedonderzoek", "Creatinine: 76 µmol/L", "Nierfunctie stabiel.", ResearchResultStatus.Definitief),
+            ("Röntgenfoto thorax", "Geen infiltraten of stuwing", "Normaal hart- en longbeeld.", ResearchResultStatus.Definitief),
+            ("Bloedonderzoek", "Kalium: 4,2 mmol/L", "Binnen normale grenzen.", ResearchResultStatus.Definitief),
+            ("Holter-ECG", "Geen relevante pauzes", "Af en toe een extrasystole zonder klachten.", ResearchResultStatus.Definitief),
+            ("Bloedonderzoek", "Vitamine D: 68 nmol/L", "Voldoende waarde.", ResearchResultStatus.Definitief),
+            ("Bloedonderzoek", "Ferritine: 14 µg/L", "Voorlopige uitslag, overleg gepland.", ResearchResultStatus.Concept)
+        };
+
+        var results = new List<ResearchResult>();
+
+        // 14 uitslagen voor patiënt 1 (Emma) -> meer dan 1 pagina bij PageSize = 10
+        for (var i = 0; i < templates.Length; i++)
+        {
+            var (type, value, note, status) = templates[i];
+            results.Add(new ResearchResult
+            {
+                PatientId = patient1Id,
+                EnteredById = i % 2 == 0 ? specialist1UserId : specialist2UserId,
+                Type = type,
+                Value = value,
+                Note = note,
+                Status = status,
+                ReleasedAt = baseReleasedAt.AddHours(i * 6)
+            });
+        }
+
+        // 4 uitslagen voor patiënt 2 (Daan) -> totaal 18 uitslagen (> 15)
+        var patient2Results = new[]
+        {
+            ("Dermatoscopie", "Rustige pigmentlaesie", "Geen atypische kenmerken bij controle.", ResearchResultStatus.Definitief),
+            ("Huidbiopt", "Benigne naevus", "Definitieve pathologie-uitslag ontvangen.", ResearchResultStatus.Definitief),
+            ("Allergietest", "Geen reactie op standaardreeks", "Negatieve aflezing na 72 uur.", ResearchResultStatus.Definitief),
+            ("Controlefoto huid", "Herstel na behandeling", "Conceptverslag voor vervolgafspraak.", ResearchResultStatus.Concept)
+        };
+
+        for (var i = 0; i < patient2Results.Length; i++)
+        {
+            var (type, value, note, status) = patient2Results[i];
+            results.Add(new ResearchResult
+            {
+                PatientId = patient2Id,
+                EnteredById = specialist2UserId,
+                Type = type,
+                Value = value,
+                Note = note,
+                Status = status,
+                ReleasedAt = baseReleasedAt.AddHours((templates.Length + i) * 6)
+            });
+        }
+
+        await db.Set<ResearchResult>().AddRangeAsync(results, cancellationToken);
     }
 
     private static async Task RemoveSeedDataAsync(
@@ -237,6 +319,18 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
                 (a.ReferralId.HasValue && seededReferralIds.Contains(a.ReferralId.Value)))
             .ToListAsync(cancellationToken);
 
+        var researchResults = await db.Set<ResearchResult>()
+            .Where(r => seededPatientIds.Contains(r.PatientId) || seededUserIds.Contains(r.EnteredById))
+            .ToListAsync(cancellationToken);
+
+        var researchResultIds = researchResults
+            .Select(r => (int?)r.Id)
+            .ToList();
+
+        var attachments = await db.Set<Attachment>()
+            .Where(a => a.ResearchResultId.HasValue && researchResultIds.Contains(a.ResearchResultId))
+            .ToListAsync(cancellationToken);
+
         var referrals = await db.Referrals
             .Where(r => seededReferralIds.Contains(r.Id))
             .ToListAsync(cancellationToken);
@@ -272,6 +366,8 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             .ToListAsync(cancellationToken);
 
         // Delete dependents first because the relationships use NoAction.
+        db.Set<Attachment>().RemoveRange(attachments);
+        db.Set<ResearchResult>().RemoveRange(researchResults);
         db.ClaimLines.RemoveRange(claims.SelectMany(c => c.ClaimLines));
         db.Claims.RemoveRange(claims);
         db.ClaimBatches.RemoveRange(claimBatches);
@@ -289,7 +385,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         // Reset identity counters only for tables that are now completely empty,
         // so the seed gets the same ids every run and non-seed records are never affected.
         foreach (var table in new[]
-                 { "claim_lines", "claims", "claim_batches", "administration_employees", "Users", "Patients", "Specialists", "GeneralPractitioners", "Referrals", "Appointments" })
+            { "claim_lines", "claims", "claim_batches", "administration_employees", "Users", "Patients", "Specialists", "GeneralPractitioners", "Referrals", "Appointments", "ResearchResults" })
         {
             await ResetIdentityIfUnusedAsync(db, table, cancellationToken);
         }

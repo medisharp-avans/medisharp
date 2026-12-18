@@ -5,6 +5,7 @@ using OpenQA.Selenium.Support.UI;
 using Server.Models.Enums;
 using Server.Tests.PageModels;
 using Server.Tests.PageModels.AppointmentPages;
+using Server.Tests.PageModels.AuthPages;
 using Server.Tests.TestDb.DataInitializers;
 using Server.Tests.TestDb.QueryHelpers;
 using Server.Tests.Utils;

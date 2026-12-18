@@ -27,6 +27,7 @@ namespace Server.Data
         // Keys that encrypt the calendar links; required by IDataProtectionKeyContext
         public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
         public DbSet<AuditLog> AuditLogs { get; set; }
+        public DbSet<ResearchResult> ResearchResults { get; set; }
 
         // DEC: claims and invoices
         public DbSet<Claim> Claims { get; set; }

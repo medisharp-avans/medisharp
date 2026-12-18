@@ -3,7 +3,7 @@ using OpenQA.Selenium.Support.UI;
 using Server.Tests.TestDb;
 using Server.Tests.Utils;
 
-namespace Server.Tests.PageModels
+namespace Server.Tests.PageModels.AuthPages
 {
     /// <summary>The login page: email and password, then the code from the email (PRI-03 and PRI-04).</summary>
     public class LoginPage(IWebDriver driver) : BasePage(driver)

@@ -1,0 +1,124 @@
+﻿using Microsoft.EntityFrameworkCore;
+using Server.Data;
+using Server.Models;
+using Server.Models.DTO.Common;
+using Server.Models.DTO.Responses;
+using Server.Repositories.InterFaces;
+using Server.Utils;
+
+namespace Server.Repositories
+{
+    /// <summary>
+    /// Entity Framework Core repository implementation for <see cref="Patient"/> data and patient research results.
+    /// </summary>
+    public class PatientRepository(AppDbContext context) : Repository<Patient>(context), IPatientRepository
+    {
+        private const int MaxPageSize = 10;
+
+        /// <inheritdoc />
+        public async Task<Patient?> GetPatientByUserIdAsync(int userId)
+        {
+            return await context.Set<Patient>()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(p => p.UserId == userId);
+        }
+
+        /// <inheritdoc />
+        /// <remarks>
+        /// Normalizes <c>Page</c> to at least <c>1</c> and clamps <c>PageSize</c> between <c>1</c> and <see cref="MaxPageSize"/>.
+        /// Searches across result type, value, note, and the entering user's first or last name when <see cref="PagedQuery.Search"/> is provided.
+        /// Converts <c>ReleasedAt</c> and attachment <c>UploadedAt</c> timestamps to Dutch local time.
+        /// </remarks>
+        public async Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResultsPagedAsync(
+            int patientId,
+            PagedQuery query)
+        {
+            var page = query.Page < 1 ? 1 : query.Page;
+            var pageSize = Math.Clamp(query.PageSize, 1, MaxPageSize);
+
+            var baseQuery = context.Set<ResearchResult>()
+                .AsNoTracking()
+                .Where(r => r.PatientId == patientId);
+
+            if (!string.IsNullOrWhiteSpace(query.Search))
+            {
+                var term = query.Search.Trim();
+                baseQuery = baseQuery.Where(r =>
+                    EF.Functions.Like(r.Type, $"%{term}%") ||
+                    EF.Functions.Like(r.Value, $"%{term}%") ||
+                    EF.Functions.Like(r.Note, $"%{term}%") ||
+                    EF.Functions.Like(r.EnteredBy.FirstName, $"%{term}%") ||
+                    EF.Functions.Like(r.EnteredBy.LastName, $"%{term}%"));
+            }
+
+            var orderedQuery = ApplyOrdering(baseQuery, query.SortBy, query.SortDescending);
+
+            var totalCount = await orderedQuery.CountAsync();
+
+            var items = await orderedQuery
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .Select(r => new ResearchResultOverviewResponseDTO
+                {
+                    Id = r.Id,
+                    Status = r.Status,
+                    Type = r.Type,
+                    Value = r.Value,
+                    Note = r.Note,
+                    ReleasedAt = ConvertDateTimeTo.DutchTime(r.ReleasedAt),
+                    EnteredByName = (r.EnteredBy.FirstName + " " + r.EnteredBy.LastName).Trim(),
+                    Attachments = r.Attachments != null
+                        ? r.Attachments
+                            .OrderByDescending(a => a.UploadedAt)
+                            .Select(a => new ResearchResultAttachmentResponseDTO
+                            {
+                                Id = a.Id,
+                                FileName = a.FileName,
+                                ContentType = a.ContentType,
+                                SizeInBytes = a.SizeInBytes,
+                                UploadedAt = ConvertDateTimeTo.DutchTime(a.UploadedAt)
+                            })
+                            .ToList()
+                        : new List<ResearchResultAttachmentResponseDTO>()
+                })
+                .ToListAsync();
+
+            return new PagedResult<ResearchResultOverviewResponseDTO>
+            {
+                Items = items,
+                Page = page,
+                PageSize = pageSize,
+                TotalCount = totalCount
+            };
+        }
+
+        /// <summary>
+        /// Applies sorting to a <see cref="ResearchResult"/> query based on <paramref name="sortBy"/> and <paramref name="sortDescending"/>.
+        /// </summary>
+        /// <param name="source">The filtered research result query to sort.</param>
+        /// <param name="sortBy">Optional sort column name (<c>type</c>, <c>status</c>, or <c>releasedat</c>, case-insensitive).</param>
+        /// <param name="sortDescending">When <see langword="true"/>, reverses the primary sort direction; defaults to descending by <c>ReleasedAt</c> when <paramref name="sortBy"/> is unrecognized or omitted.</param>
+        /// <returns>An ordered queryable sequence of <see cref="ResearchResult"/> items.</returns>
+        private static IOrderedQueryable<ResearchResult> ApplyOrdering(
+            IQueryable<ResearchResult> source,
+            string? sortBy,
+            bool sortDescending)
+        {
+            return sortBy?.ToLowerInvariant() switch
+            {
+                "type" => sortDescending
+                    ? source.OrderByDescending(r => r.Type).ThenByDescending(r => r.Id)
+                    : source.OrderBy(r => r.Type).ThenByDescending(r => r.Id),
+                "status" => sortDescending
+                    ? source.OrderByDescending(r => r.Status).ThenByDescending(r => r.ReleasedAt)
+                    : source.OrderBy(r => r.Status).ThenByDescending(r => r.ReleasedAt),
+                "released_at" => sortDescending
+                    ? source.OrderByDescending(r => r.ReleasedAt).ThenByDescending(r => r.Id)
+                    : source.OrderBy(r => r.ReleasedAt).ThenBy(r => r.Id),
+                _ => sortDescending
+                    ? source.OrderBy(r => r.ReleasedAt).ThenBy(r => r.Id)
+                    : source.OrderByDescending(r => r.ReleasedAt).ThenByDescending(r => r.Id)
+            };
+        }
+    }
+}

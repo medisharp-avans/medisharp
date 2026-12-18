@@ -1,7 +1,7 @@
 ﻿using OpenQA.Selenium;
 using Server.Tests.Utils;
 
-namespace Server.Tests.PageModels
+namespace Server.Tests.PageModels.AuthPages
 {
     /// <summary>
     /// Page model van /profiel, onderdeel "Agenda koppeling".

@@ -66,23 +66,15 @@ namespace Server.Services
             services.AddHostedService<InsurerBackgroundWorker>();
 
             // HUI: general practitioner (GP) portal
-            services.AddHostedService<CalendarBackgroundWorker>();
-
-            services.AddScoped<ICalculateService, CalculateService>();
-            services.AddScoped<IAgendaService, CalendarSyncService>();
-            services.AddScoped<IAppointmentService, AppointmentService>();
-            services.AddScoped<IPlanningService, PlanningService>();
-
-            services.AddMemoryCache();
-            services.AddScoped<IEmailService, EmailService>();
-            services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
-            services.AddScoped<IAuthService, AuthService>();
+            services.AddScoped<IReferralIntakeService, ReferralIntakeService>();
 
             services.AddHttpContextAccessor();
             services.AddScoped<ICurrentUserService, CurrentUserService>();
             services.AddScoped<AuditSaveChangesInterceptor>();
             services.AddScoped<IAuditService, AuditService>();
             services.AddScoped<IReferralIntakeService, ReferralIntakeService>();
+
+            services.AddScoped<IDossierService, DossierService>();
 
             // PRI: login with email code and password
             services.AddScoped<IAuthService, AuthService>();
