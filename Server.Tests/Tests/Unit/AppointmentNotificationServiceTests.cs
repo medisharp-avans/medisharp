@@ -19,7 +19,7 @@ namespace Server.Tests.Unit
             _emailService = new Mock<IEmailService>();
             _service = new AppointmentNotificationService(
                 _emailService.Object,
-                Options.Create(new AppointmentNotificationOptions
+                Microsoft.Extensions.Options.Options.Create(new AppointmentNotificationOptions
                 {
                     Location = Location
                 }));
