@@ -231,22 +231,6 @@ namespace Server.Repositories
             }
         }
 
-        /// <inheritdoc />
-        public async Task<bool> CanUpdateAppointment(int userId, Appointment appointment)
-        {
-            var specialist = await GetSpecialistByUserId(userId);
-
-            if (appointment.SpecialistId == specialist!.Id)
-                return true;
-
-            return false;
-        }
-
-        private async Task<Specialist?> GetSpecialistByUserId(int userId)
-        {
-            return await _context.Specialists.FirstOrDefaultAsync(sp => sp.UserId == userId);
-        }
-
         private static bool IsUniqueViolation(Exception ex) =>
             ex is DbUpdateException { InnerException: SqlException { Number: UniqueIndexViolation or UniqueConstraintViolation } };
 

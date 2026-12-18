@@ -48,6 +48,10 @@ const nextStatus = computed<ClaimStatus | null>(() => {
     return ClaimStatus.ToReview
   }
 
+  if (claim.value?.status === ClaimStatus.HandledManually) {
+    return ClaimStatus.ToReview
+  }
+
   return null
 })
 
@@ -56,7 +60,10 @@ const nextStatusLabel = computed(() => {
     return 'Markeer als versturen'
   }
 
-  if (nextStatus.value === ClaimStatus.ToReview) {
+  if (
+    nextStatus.value === ClaimStatus.ToReview ||
+    nextStatus.value === ClaimStatus.HandledManually
+  ) {
     return 'Markeer als controleren'
   }
 
@@ -410,7 +417,10 @@ onMounted(async () => {
                           }}</span>
 
                           <button
-                            v-if="claim.status !== ClaimStatus.Processed && claim.status !== ClaimStatus.ReadyToSend"
+                            v-if="
+                              claim.status !== ClaimStatus.Processed &&
+                              claim.status !== ClaimStatus.ReadyToSend
+                            "
                             type="button"
                             class="rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                             :aria-label="`Bedrag aanpassen voor ${line.treatmentDescription}`"

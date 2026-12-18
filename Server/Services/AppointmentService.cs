@@ -417,18 +417,18 @@ namespace Server.Services
         {
             var exiAppointment = await repository.GetByIdWithReferralAsync(dto.AppointmentId);
 
-            if (exiAppointment == null)
-                throw new KeyNotFoundException("De afspraak die u probeert aan te passen, bestaat niet");
+            var specialist = await GetSpecialistByUserIdAsync(userId);
 
-            bool isValid = await repository.CanUpdateAppointment(userId, exiAppointment);
+            if (exiAppointment == null || specialist == null)
+                throw new KeyNotFoundException(message: "De afspraak die u probeert aan te passen, of de specialist die het probeert, bestaat niet");
 
-            if (!isValid)
+            if (specialist.Id != exiAppointment.SpecialistId)
                 throw new UnauthorizedAccessException(message: "U mag deze afspraak niet aanpassen.");
 
             if (exiAppointment.Status == AppointmentStatus.Voltooid ||
                 exiAppointment.Status == AppointmentStatus.Geannuleerd ||
                 exiAppointment.Status == AppointmentStatus.TeLaatGeannuleerd)
-                throw new InvalidOperationException(message: "Het is niet toegestaan een Voltooide of geannuleerde status aan te passen.");
+                throw new InvalidOperationException(message: "Het is niet toegestaan een voltooide, te laat geannuleerde of geannuleerde status aan te passen.");
 
             await repository.ExecuteInTransactionAsync(async () =>
             {

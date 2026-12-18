@@ -172,7 +172,7 @@ namespace Server.Services.Claims
             var administrationUser = await _repository.GetAdministrationEmployeeByUserIdAsync(userId);
 
             if (administrationUser is null)
-                throw new UnauthorizedAccessException("De ingelogde gebruiker is geen ziekenhuismedewerker.");
+                throw new UnauthorizedAccessException("De ingelogde gebruiker is geen administratieve medewerker.");
 
             if (amount <= 0)
                 throw new ArgumentException(message: "Het getal moet groter zijn dan 0");

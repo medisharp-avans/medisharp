@@ -82,13 +82,5 @@ namespace Server.Repositories.InterFaces
         /// <returns>The result of <paramref name="work"/>, after the transaction is committed.</returns>
         /// <exception cref="Server.Exceptions.SlotUnavailableException">Another request booked an overlapping time at the same moment.</exception>
         Task<T> InSerializableTransactionAsync<T>(Func<Task<T>> work);
-
-        /// <summary>
-        /// Checks whether the authenticated user is allowed to update the appointment
-        /// </summary>
-        /// <param name="userId">The authenticated user</param>
-        /// <param name="appointment">The given appointment to be updated</param>
-        /// <returns></returns>
-        Task<bool> CanUpdateAppointment(int userId, Appointment appointment);
     }
 }

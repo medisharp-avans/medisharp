@@ -207,12 +207,14 @@ namespace Server.Repositories.Claims
             _context.ClaimLines.AnyAsync(l => l.AppointmentId == appointmentId);
 
         /// <summary>
-        /// Gets the coherent ClaimLine object based on the claimLineId
+        /// Gets the coherent ClaimLine object based on the claimLineId, with the coherent claim it belongs to
         /// </summary>
         /// <param name="claimLineId"></param>
         /// <returns>The claimline object</returns>
         private Task<ClaimLine?> GetClaimLine(int claimLineId) =>
-            _context.ClaimLines.FirstOrDefaultAsync(cl => cl.Id == claimLineId);
+            _context.ClaimLines
+                .Include(cl => cl.Claim)
+                .FirstOrDefaultAsync(cl => cl.Id == claimLineId);
 
         private Task<Claim?> GetClaim(int claimLineId) =>
             _context.ClaimLines
@@ -333,22 +335,20 @@ namespace Server.Repositories.Claims
         {
             var claimLine = await GetClaimLine(claimLineId);
 
-            if (claimLine is null)
+            if (claimLine == null)
                 throw new KeyNotFoundException(message: "De gezochte claimline bestaat niet.");
 
-            if (claimLine.Claim.Status == ClaimStatus.ReadyToSend &&
-                claimLine.Claim.Status == ClaimStatus.Processed)
+            if (claimLine.Claim == null)
+                throw new KeyNotFoundException(message: "De bijbehorende claim kon niet worden gevonden");
+
+            if (claimLine.Claim.Status != ClaimStatus.HandledManually &&
+                claimLine.Claim.Status != ClaimStatus.ToReview)
             {
                 throw new InvalidOperationException(message: "Je mag deze claimline amount niet aanpassen met de huidige status");
             }
 
-            var claim = await GetClaim(claimLineId);
-
-            if (claim is null)
-                throw new KeyNotFoundException(message: "De bijbehorende claim kon niet worden gevonden");
-
             claimLine.SubmittedAmount = amount;
-            claim.LastModifiedAt = DateTime.UtcNow;
+            claimLine.Claim.LastModifiedAt = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();
         }

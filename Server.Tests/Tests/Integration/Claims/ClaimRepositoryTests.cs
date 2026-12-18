@@ -359,5 +359,85 @@ namespace Server.Tests.Tests.Integration.Claims
             await Assert.ThrowsExactlyAsync<InvalidOperationException>(
                 () => _sut.UpdateStatus(claimId, employeeId, ClaimStatus.ToReview));
         }
+
+        [TestMethod]
+        public async Task UpdateStatus_SubmittedClaim_ThrowsInvalidOperationException()
+        {
+            var claim = await DbContext.Claims
+                .SingleAsync(c => c.Patient.User.Email == "emma.devries@test.nl", TestContext.CancellationToken);
+            claim.Status = ClaimStatus.Submitted;
+            await DbContext.SaveChangesAsync(TestContext.CancellationToken);
+
+            var employeeId = await GetHospitalEmployeeIdAsync();
+
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(
+                () => _sut.UpdateStatus(claim.Id, employeeId, ClaimStatus.ReadyToSend));
+        }
+
+        [TestMethod]
+        public async Task UpdateAmount_ToReviewClaimLine_UpdatesSubmittedAmountAndLastModifiedAt()
+        {
+            var claimId = await GetClaimIdAsync("emma.devries@test.nl", ClaimStatus.ToReview);
+            var claimLineId = await DbContext.ClaimLines
+                .Where(l => l.ClaimId == claimId)
+                .Select(l => l.Id)
+                .FirstAsync(TestContext.CancellationToken);
+            var employeeId = await GetHospitalEmployeeIdAsync();
+
+            var originalLastModifiedAt = await DbContext.Claims
+                .Where(c => c.Id == claimId)
+                .Select(c => c.LastModifiedAt)
+                .SingleAsync(TestContext.CancellationToken);
+
+            await _sut.UpdateAmount(claimLineId, employeeId, 195.50m);
+
+            var updatedLine = await DbContext.ClaimLines
+                .AsNoTracking()
+                .SingleAsync(l => l.Id == claimLineId, TestContext.CancellationToken);
+
+            var updatedClaim = await DbContext.Claims
+                .AsNoTracking()
+                .SingleAsync(c => c.Id == claimId, TestContext.CancellationToken);
+
+            Assert.AreEqual(195.50m, updatedLine.SubmittedAmount);
+            Assert.IsTrue(updatedClaim.LastModifiedAt >= originalLastModifiedAt);
+        }
+
+        [TestMethod]
+        public async Task UpdateAmount_NonExistingClaimLine_ThrowsKeyNotFoundException()
+        {
+            var employeeId = await GetHospitalEmployeeIdAsync();
+
+            await Assert.ThrowsExactlyAsync<KeyNotFoundException>(
+                () => _sut.UpdateAmount(int.MaxValue, employeeId, 100m));
+        }
+
+        [TestMethod]
+        public async Task UpdateAmount_ProcessedClaim_ThrowsInvalidOperationException()
+        {
+            var claimId = await GetClaimIdAsync("jan.jansen@test.nl", ClaimStatus.Processed);
+            var claimLineId = await DbContext.ClaimLines
+                .Where(l => l.ClaimId == claimId)
+                .Select(l => l.Id)
+                .FirstAsync(TestContext.CancellationToken);
+            var employeeId = await GetHospitalEmployeeIdAsync();
+
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(
+                () => _sut.UpdateAmount(claimLineId, employeeId, 100m));
+        }
+
+        [TestMethod]
+        public async Task UpdateAmount_ReadyToSendClaim_ThrowsInvalidOperationException()
+        {
+            var claimId = await GetClaimIdAsync("piet.bakker@test.nl", ClaimStatus.ReadyToSend);
+            var claimLineId = await DbContext.ClaimLines
+                .Where(l => l.ClaimId == claimId)
+                .Select(l => l.Id)
+                .FirstAsync(TestContext.CancellationToken);
+            var employeeId = await GetHospitalEmployeeIdAsync();
+
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(
+                () => _sut.UpdateAmount(claimLineId, employeeId, 100m));
+        }
     }
 }
