@@ -22,10 +22,22 @@ namespace Server
     public class Program
     {
         /// <summary>Applies pending migrations when enabled and starts the HTTP server.</summary>
-        public static async Task Main(string[] args)
+        public static async Task<int> Main(string[] args)
         {
+            // One-time account creation for production (README 2.10): runs the command and exits without serving.
+            if (args is [CreateAccountsCommand.Name, .. var commandArgs])
+            {
+                var commandBuilder = WebApplication.CreateBuilder();
+                // Keep the terminal readable: no SQL or startup logging between the output.
+                commandBuilder.Configuration.AddInMemoryCollection(
+                    new Dictionary<string, string?> { ["Logging:LogLevel:Default"] = "Warning" });
+                await using var commandApp = await BuildApplicationAsync(commandBuilder);
+                return await CreateAccountsCommand.RunAsync(commandApp.Services, commandArgs);
+            }
+
             var app = await BuildApplicationAsync(WebApplication.CreateBuilder(args));
             await app.RunAsync();
+            return 0;
         }
 
         /// <summary>Builds the configured application for the server and its integration tests.</summary>
