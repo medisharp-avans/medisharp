@@ -77,7 +77,12 @@ namespace Server.Repositories
                 throw new SlotUnavailableException("Dit tijdslot is niet meer beschikbaar.", ex);
             }
 
-            return appointment;
+            return await _context.Appointments
+                .Include(a => a.Patient)
+                    .ThenInclude(p => p.User)
+                .Include(a => a.Specialist)
+                    .ThenInclude(s => s.User)
+                .SingleAsync(a => a.Id == appointment.Id);
         }
 
         /// <inheritdoc />
@@ -85,6 +90,10 @@ namespace Server.Repositories
             _context.Appointments
                 .Include(a => a.Referral)
                     .ThenInclude(r => r!.TreatmentCodeDetails)
+                .Include(a => a.Patient)
+                    .ThenInclude(p => p!.User)
+                .Include(a => a.Specialist)
+                    .ThenInclude(s => s!.User)
                 .FirstOrDefaultAsync(a => a.Id == id);
 
         /// <inheritdoc />

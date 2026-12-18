@@ -17,12 +17,14 @@ namespace Server.Services
     /// <param name="planningService">The service responsible for finding an available specialist and time slot.</param>
     /// <param name="planningRepository">The repository used to retrieve patients and check specialist availability.</param>
     /// <param name="calculateService">The service used to calculate appointment end times.</param>
+    /// <param name="notificationService">The service used to email patients when appointments are created.</param>
     /// <param name="timeProvider">The clock; <see cref="TimeProvider.System"/> when omitted. Tests pass a fixed clock.</param>
     public class AppointmentService(
         IAppointmentRepository repository,
         IPlanningService planningService,
         IPlanningRepository planningRepository,
         ICalculateService calculateService,
+        IAppointmentNotificationService notificationService,
         TimeProvider? timeProvider = null) : IAppointmentService
     {
         private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
@@ -108,6 +110,7 @@ namespace Server.Services
             appointment.Status = isLate ? AppointmentStatus.TeLaatGeannuleerd : AppointmentStatus.Geannuleerd;
 
             await repository.SaveChangesAsync();
+            await notificationService.SendCancelledAsync(appointment);
 
             return new CancelAppointmentResultDTO(appointment.Id, appointment.Status.ToString(), isLate);
         }
@@ -131,6 +134,7 @@ namespace Server.Services
         public async Task<RescheduleAppointmentResultDTO> RescheduleAppointmentAsync(int appointmentId, int userId, UserRole role, DateTime newStart)
         {
             var (appointment, now) = await GetAppointmentToRescheduleAsync(appointmentId, userId, role);
+            var oldStartTime = appointment.StartTime;
 
             newStart = ToDutchTime(newStart);
             var duration = appointment.EndTime - appointment.StartTime;
@@ -156,6 +160,7 @@ namespace Server.Services
                 appointment.StartTime = newStart;
                 appointment.EndTime = newEnd;
                 await repository.SaveChangesAsync();
+                await notificationService.SendRescheduledAsync(appointment, oldStartTime);
 
                 return new RescheduleAppointmentResultDTO(appointment.Id, appointment.StartTime, appointment.EndTime);
             });
@@ -273,7 +278,7 @@ namespace Server.Services
                 ?? throw new KeyNotFoundException("De patiënt bestaat niet.");
             EnsureHasGeneralPractitioner(patient);
 
-            return await repository.CreateWithReferralAsync(
+            var appointment = await repository.CreateWithReferralAsync(
                 new CreateAppointmentDTO
                 {
                     PatientId = dto.PatientId,
@@ -292,6 +297,9 @@ namespace Server.Services
                     Urgency = dto.Urgency,
                     TreatmentCode = dto.TreatmentCode
                 });
+
+            await notificationService.SendCreatedAsync(appointment);
+            return appointment;
         }
 
         /// <inheritdoc />
@@ -319,7 +327,7 @@ namespace Server.Services
                     await planningService.GetSlotUnavailableReasonAsync(dto.SpecialistId!.Value, startTime, endtime)
                     ?? SlotUnavailableMessage);
 
-            return await repository.CreateWithReferralAsync(
+            var appointment = await repository.CreateWithReferralAsync(
                 new CreateAppointmentDTO
                 {
                     PatientId = dto.PatientId,
@@ -338,6 +346,9 @@ namespace Server.Services
                     Urgency = dto.Urgency,
                     TreatmentCode = dto.TreatmentCode
                 });
+
+            await notificationService.SendCreatedAsync(appointment);
+            return appointment;
         }
 
         /// <inheritdoc />

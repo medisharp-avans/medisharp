@@ -1,0 +1,64 @@
+using System.Globalization;
+using Server.Models;
+using Server.Services.InterFaces;
+using Microsoft.Extensions.Options;
+
+namespace Server.Services
+{
+    /// <summary>Builds and sends patient emails for appointment events.</summary>
+    public class AppointmentNotificationService : IAppointmentNotificationService
+    {
+        private readonly IEmailService _emailService;
+        private readonly AppointmentNotificationOptions _options;
+
+        /// <summary>Creates the notification service with its email sender and configuration.</summary>
+        public AppointmentNotificationService(IEmailService emailService, IOptions<AppointmentNotificationOptions> options)
+        {
+            _emailService = emailService;
+            _options = options.Value;
+        }
+
+        /// <summary>Sends the patient a confirmation with the appointment details.</summary>
+        public Task SendCreatedAsync(Appointment appointment) =>
+        SendAppointmentEmailAsync(
+            appointment,
+            "Bevestiging van uw afspraak van Heelmeesters.",
+            "Uw afspraak is ingepland.");
+
+        public Task SendRescheduledAsync(Appointment appointment, DateTime oldStartTime)
+        {
+            var dutch = CultureInfo.GetCultureInfo("nl-NL");
+            return SendAppointmentEmailAsync(
+                appointment,
+                "Uw afspraak bij Heelmeesters is verplaatst.",
+                $"Uw afspraak van {oldStartTime.ToString("dddd d MMMM yyyy 'om' HH:mm", dutch)} " +
+                "is verplaatst. Dit zijn de nieuwe gegevens:");
+        }
+
+        public Task SendCancelledAsync(Appointment appointment) =>
+        SendAppointmentEmailAsync(
+            appointment,
+            "Uw afspraak van Heelmeesters is geannuleerd.",
+            "De onderstaande afspraak is geannuleerd.");
+
+        private Task SendAppointmentEmailAsync(Appointment appointment, string subject, string message)
+        {
+            var patient = appointment.Patient?.User
+                ?? throw new InvalidOperationException("De patiëntgegevens voor de afspraak ontbreken.");
+            var specialist = appointment.Specialist?.User
+                ?? throw new InvalidOperationException("De specialistgegevens voor de afspraak ontbreken.");
+
+            var culture = CultureInfo.GetCultureInfo("nl-NL");
+            var date = appointment.StartTime.ToString("dddd d MMMM yyyy", culture);
+            var body = $"Beste {patient.FullName},\n\n" +
+                $"{message}\n" +
+                $"Datum: {date}\n" +
+                $"Tijd: {appointment.StartTime:HH:mm} - {appointment.EndTime:HH:mm}\n" +
+                $"Specialist: {specialist.FullName}\n" +
+                $"Locatie: {_options.Location}\n\n" +
+                "MediSharp";
+
+            return _emailService.SendAsync(patient.Email, subject, body);
+        }
+    }
+}

@@ -24,6 +24,7 @@ namespace Server.Tests.Tests.Unit
         private Mock<IPlanningService> _planningServiceMock = null!;
         private Mock<IPlanningRepository> _planningRepositoryMock = null!;
         private Mock<ICalculateService> _calculateServiceMock = null!;
+        private Mock<IAppointmentNotificationService> _notificationServiceMock = null!;
 
         private AppointmentService _sut = null!;
 
@@ -37,12 +38,14 @@ namespace Server.Tests.Tests.Unit
             _planningServiceMock = new Mock<IPlanningService>();
             _planningRepositoryMock = new Mock<IPlanningRepository>();
             _calculateServiceMock = new Mock<ICalculateService>();
+            _notificationServiceMock = new Mock<IAppointmentNotificationService>();
 
             _sut = new AppointmentService(
                 _repositoryMock.Object,
                 _planningServiceMock.Object,
                 _planningRepositoryMock.Object,
-                _calculateServiceMock.Object);
+                _calculateServiceMock.Object,
+                _notificationServiceMock.Object);
 
             // Standaard succespad voor automatische afspraken.
             _planningServiceMock
@@ -126,6 +129,19 @@ namespace Server.Tests.Tests.Unit
             var result = await _sut.CreateAutomaticAppointment(CreateValidDto());
 
             Assert.AreEqual(7, result.Id);
+        }
+
+        [TestMethod]
+        public async Task CreateAppointment_ValidDto_SendsAppointmentNotification()
+        {
+            var appointment = new Appointment { Id = 7 };
+            _repositoryMock
+                .Setup(r => r.CreateWithReferralAsync(It.IsAny<CreateAppointmentDTO>(), It.IsAny<CreateReferralRequestDTO>()))
+                .ReturnsAsync(appointment);
+
+            await _sut.CreateAutomaticAppointment(CreateValidDto());
+
+            _notificationServiceMock.Verify(n => n.SendCreatedAsync(appointment), Times.Once);
         }
 
         [TestMethod]
@@ -263,6 +279,19 @@ namespace Server.Tests.Tests.Unit
             var result = await _sut.CreateManualAppointment(CreateValidManualDto());
 
             Assert.AreEqual(7, result.Id);
+        }
+
+        [TestMethod]
+        public async Task CreateManualAppointment_ValidDto_SendsAppointmentNotification()
+        {
+            var appointment = new Appointment { Id = 7 };
+            _repositoryMock
+                .Setup(r => r.CreateWithReferralAsync(It.IsAny<CreateAppointmentDTO>(), It.IsAny<CreateReferralRequestDTO>()))
+                .ReturnsAsync(appointment);
+
+            await _sut.CreateManualAppointment(CreateValidManualDto());
+
+            _notificationServiceMock.Verify(n => n.SendCreatedAsync(appointment), Times.Once);
         }
 
         [TestMethod]
