@@ -659,11 +659,40 @@ namespace Server.Tests.Tests.Unit
         }
 
         [TestMethod]
-        public async Task IsLockedOutAsync_AsksRepository()
+        [TestCategory("AC-BEH-03_3")]
+        public async Task GetSessionState_BlockedAccount_IsLocked()
         {
-            _usersMock.Setup(u => u.IsLockedOutAsync(5)).ReturnsAsync(true);
+            _usersMock.Setup(u => u.GetAccessStateAsync(5)).ReturnsAsync(new UserAccessState(true, true, UserRole.Patient));
 
-            Assert.IsTrue(await _sut.IsLockedOutAsync(5));
+            Assert.AreEqual(SessionState.Locked, await _sut.GetSessionStateAsync(5, nameof(UserRole.Patient)));
+        }
+
+        [TestMethod]
+        [TestCategory("AC-BEH-04_1")]
+        public async Task GetSessionState_DeactivatedAccount_EndsTheSession()
+        {
+            // Also blocked: a deactivated account must not be told to set a new password.
+            _usersMock.Setup(u => u.GetAccessStateAsync(5)).ReturnsAsync(new UserAccessState(false, true, UserRole.Patient));
+
+            Assert.AreEqual(SessionState.Ended, await _sut.GetSessionStateAsync(5, nameof(UserRole.Patient)));
+        }
+
+        [TestMethod]
+        public async Task GetSessionState_UnknownUser_EndsTheSession()
+        {
+            _usersMock.Setup(u => u.GetAccessStateAsync(5)).ReturnsAsync((UserAccessState?)null);
+
+            Assert.AreEqual(SessionState.Ended, await _sut.GetSessionStateAsync(5, nameof(UserRole.Patient)));
+        }
+
+        [TestMethod]
+        [TestCategory("AC-BEH-02_1")]
+        public async Task GetSessionState_RoleChangedSinceTheJwt_EndsTheSession()
+        {
+            _usersMock.Setup(u => u.GetAccessStateAsync(5)).ReturnsAsync(new UserAccessState(true, false, UserRole.Systeembeheerder));
+
+            Assert.AreEqual(SessionState.Ended, await _sut.GetSessionStateAsync(5, nameof(UserRole.Specialist)));
+            Assert.AreEqual(SessionState.Valid, await _sut.GetSessionStateAsync(5, nameof(UserRole.Systeembeheerder)));
         }
 
         private string SentResetToken() => Regex.Match(_sentBody!, @"wachtwoord-herstellen\?token=([A-Za-z0-9_-]+)").Groups[1].Value;

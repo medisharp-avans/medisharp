@@ -38,6 +38,13 @@ namespace Server.Models.DTO.Responses
             Code = "account_locked",
             Message = "Uw account is geblokkeerd na te veel mislukte inlogpogingen. Stel een nieuw wachtwoord in om de blokkade op te heffen."
         };
+
+
+        public static readonly ErrorResponseDTO SessionEnded = new()
+        {
+            Code = "session_ended",
+            Message = "Uw sessie is beëindigd. Log opnieuw in."
+        };
     }
 
     /// <summary>Result of a successful login.</summary>

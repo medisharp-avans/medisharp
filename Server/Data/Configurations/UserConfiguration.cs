@@ -6,8 +6,14 @@ namespace Server.Data.Configurations
 {
     public class UserConfiguration : IEntityTypeConfiguration<User>
     {
+
+        public const string PreventDeleteTrigger = "TR_Users_PreventDelete";
+
         public void Configure(EntityTypeBuilder<User> builder)
         {
+            // EF Core must know about the trigger, otherwise it uses an OUTPUT clause that SQL Server refuses on a table with a trigger.
+            builder.ToTable(t => t.HasTrigger(PreventDeleteTrigger));
+
             builder.HasKey(u => u.Id);
 
             builder.Property(u => u.FirstName).IsRequired().HasMaxLength(100);

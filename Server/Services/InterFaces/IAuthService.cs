@@ -1,5 +1,6 @@
 using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
+using Server.Models.Enums;
 
 namespace Server.Services.InterFaces
 {
@@ -31,8 +32,14 @@ namespace Server.Services.InterFaces
         /// Returns <c>false</c> when the token is unknown, expired or already used, or the account is inactive.
         Task<bool> ResetPasswordAsync(ResetPasswordRequestDTO request);
 
-        /// <summary>True when the account of this user is blocked; used to refuse requests with a JWT that is still valid.</summary>
-        Task<bool> IsLockedOutAsync(int userId);
+        /// <summary>
+        /// Whether a request with a still valid JWT of this user may continue: <see cref="SessionState.Locked"/> for a blocked
+        /// account (BEH-03), <see cref="SessionState.Ended"/> for a deactivated or unknown account (BEH-04) or when the role in
+        /// the JWT is no longer the role of the user; otherwise <see cref="SessionState.Valid"/>.
+        /// </summary>
+        /// <param name="userId">The user id from the JWT.</param>
+        /// <param name="roleClaim">The role from the JWT.</param>
+        Task<SessionState> GetSessionStateAsync(int userId, string? roleClaim);
 
         /// Revokes the refresh token, so the session cannot be extended any more. Unknown tokens are ignored.
         Task LogoutAsync(RefreshTokenRequestDTO request);

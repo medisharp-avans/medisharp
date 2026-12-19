@@ -136,6 +136,40 @@ const routes: RouteRecordRaw[] = [
     },
   },
   {
+    path: '/gebruikers',
+    name: 'Users',
+    component: () => import('@/views/admin/UsersView.vue'),
+    meta: {
+      feature: 'userManagement',
+      title: 'Gebruikers',
+      requiresAuth: true,
+      roles: ['Systeembeheerder'],
+    },
+  },
+  {
+    path: '/gebruikers/nieuw',
+    name: 'UserCreate',
+    component: () => import('@/views/admin/UserFormView.vue'),
+    meta: {
+      feature: 'userManagement',
+      title: 'Nieuwe gebruiker',
+      requiresAuth: true,
+      roles: ['Systeembeheerder'],
+    },
+  },
+  {
+    // Only the id in the URL, never a name or email address (DoD 18).
+    path: '/gebruikers/:id(\\d+)',
+    name: 'UserEdit',
+    component: () => import('@/views/admin/UserFormView.vue'),
+    meta: {
+      feature: 'userManagement',
+      title: 'Gebruiker wijzigen',
+      requiresAuth: true,
+      roles: ['Systeembeheerder'],
+    },
+  },
+  {
     path: '/audit-trail',
     name: 'AuditTrail',
     component: () => import('@/views/admin/AuditTrailView.vue'),

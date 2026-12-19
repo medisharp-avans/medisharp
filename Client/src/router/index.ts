@@ -41,6 +41,9 @@ router.beforeEach(async (to) => {
     if (!(await authStore.checkAccountAccess())) {
       return { name: 'AccountLocked' }
     }
+    if (!authStore.isAuthenticated) {
+      return { name: 'Login', query: { redirect: to.fullPath } }
+    }
   }
 
   // Controleer of de gebruiker de juiste rol heeft voor de pagina.
