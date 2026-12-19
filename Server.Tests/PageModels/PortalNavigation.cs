@@ -11,6 +11,7 @@ namespace Server.Tests.PageModels
         public void GoToNewAppointment() => Click(By.Id("NewAppointmentRoute-link"), "menu Afspraak aanmaken");
         public void GoToNewAppointmentSpecialist() => Click(By.Id("NewAppointmentSpecialistRoute-link"), "menu Afspraak aanmaken Specialist");
         public void GoToMedicalFile() => Click(By.Id("MedicalFileRoute-link"), "menu Medisch Dossier");
+        public void GoToPrescriptions() => Click(By.Id("PrescriptionsRoute-link"), "menu Voorschrijvingen");
         public void GoToReferrals() => Click(By.Id("ReferralsRoute-link"), "menu Verwijsbrieven");
         public void GoToPatients() => Click(By.Id("PatientsRoute-link"), "menu Patiënten");
         public void GoToResults() => Click(By.Id("MedicalResultsRoute-link"), "menu Onderzoeksuitslagen");
