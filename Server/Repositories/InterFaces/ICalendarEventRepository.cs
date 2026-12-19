@@ -26,13 +26,15 @@ namespace Server.Repositories.InterFaces
         /// <param name="fromUtc">The start of the synchronized UTC window.</param>
         /// <param name="toUtc">The end of the synchronized UTC window.</param>
         /// <param name="fetchedEvents">A dictionary of parsed events keyed by their unique external occurrence identifier.</param>
-        /// <param name="connection">The specialist's <see cref="Specialist"/> whose <c>LastSyncedUtc</c> timestamp will be updated.</param>
+        /// <param name="connection">The specialist whose regular sync time can be updated.</param>
+        /// <param name="synchronizedAtUtc">The reference time used to select the standard sync, or null when syncing an extra range.</param>
+        /// <param name="cancellationToken">Cancels the synchronization.</param>
         /// <returns>A <see cref="Task"/> representing the asynchronous synchronization operation.</returns>
         Task SyncEventsAsync(
             int specialistId,
             DateTime fromUtc,
             DateTime toUtc,
             Dictionary<string, ExternalCalendarEvent> fetchedEvents,
-            Specialist connection);
+            Specialist connection, DateTime? synchronizedAtUtc, CancellationToken cancellationToken);
     }
 }

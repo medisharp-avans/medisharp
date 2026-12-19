@@ -13,12 +13,6 @@ export enum Specialism {
   Algemeen = 11,
 }
 
-export enum ReferralUrgency {
-  Regulier = 0,
-  Urgent = 1,
-  Spoed = 2,
-}
-
 export interface Patient {
   patientId: number | null
   patientFullName: string | null
@@ -31,15 +25,17 @@ export interface Patient {
   city?: string | null
 }
 
-export interface Specialist {
-  specialistId: number | null
-  specialistFullName: string | null
-}
-
 export interface TreatmentCode {
   code: string
   description: string
   durationInQuarters?: number
+}
+
+export interface OverdueReferralAppointment {
+  referralId: number
+  patientName: string
+  specialism: string
+  startTime: string
 }
 
 /** GET /api/timeslots?specialism=KNO&treatmentCode=KNO002&from=2027-01-11&days=14 */

@@ -26,7 +26,14 @@ namespace Server.Data.Configurations
                 .OnDelete(DeleteBehavior.NoAction);
 
             builder.Property(a => a.StartTime).IsRequired();
+            builder.Property(a => a.TreatmentCode).HasColumnName("care_code").HasMaxLength(20);
+            builder.HasOne(a => a.TreatmentCodeDetails)
+                .WithMany()
+                .HasForeignKey(a => a.TreatmentCode)
+                .OnDelete(DeleteBehavior.NoAction);
+
             builder.Property(a => a.EndTime).IsRequired();
+            builder.Property(a => a.IsAutoScheduled).HasColumnName("is_auto_scheduled").HasDefaultValue(false);
 
             builder.ToTable(t => t.HasCheckConstraint(
                 "CK_Appointments_EndTime", "[EndTime] > [StartTime]"));
