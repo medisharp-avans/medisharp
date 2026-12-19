@@ -2,10 +2,12 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Server.Exceptions;
 using Server.Extensions;
+using Server.Models.DTO.Common;
 using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
 using Server.Models.Enums;
 using Server.Services.InterFaces;
+using Server.Utils;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 
@@ -59,33 +61,20 @@ namespace Server.Controllers
             }
         }
 
-        /// <summary>
-        /// Creates an appointment automatically by finding an available specialist and time slot.
-        /// Specialists are automatically assigned as the preferred specialist, while other authorized
-        /// users must provide a specialism.
-        /// </summary>
-        /// <param name="dto">The request containing the patient, appointment preferences and specialism.</param>
-        /// <returns>The created appointment.</returns>
-        /// <response code="200">The appointment was successfully created.</response>
-        /// <response code="400">The request is invalid or a required specialism is missing.</response>
-        /// <response code="401">The authenticated user could not be identified.</response>
-        /// <response code="404">The requested patient or specialist could not be found.</response>
-        /// <response code="409">No suitable appointment time slot is available.</response>
-        [RequiresFeature(Feature.AppointmentPlanning)]
-        [HttpPost("automatic")]
-        [Authorize(Roles = nameof(UserRole.Huisarts))]
-        public async Task<ActionResult<AppointmentResponseDTO>> PostAutomaticAppointment(AppointmentAutomaticRequestDTO dto)
-        {
-            if (!User.TryGetUserId(out _))
-                return Unauthorized();
-            
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
-            // KeyNotFoundException (404) and SlotUnavailableException (409) are handled by ApiExceptionHandler.
-            var a = await service.CreateAutomaticAppointment(dto);
-            return Ok(new AppointmentResponseDTO(
-                a.Id, a.PatientId, null, a.SpecialistId, a.ReferralId, a.StartTime, a.EndTime, a.Status));
-        }
+        /// <summary>Lists automatically scheduled referrals that exceeded the three-week target.</summary>
+        [RequiresFeature(Feature.Appointments)]
+        [RequiresFeature(Feature.AppointmentAutoScheduling)]
+        [HttpGet("overdue-referrals")]
+        [Authorize(Roles = nameof(UserRole.Ziekenhuismedewerker))]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        [ProducesResponseType<PagedResult<OverdueReferralAppointmentDTO>>(StatusCodes.Status200OK)]
+        [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<PagedResult<OverdueReferralAppointmentDTO>>> GetOverdueReferrals(
+            [FromQuery] PagedQuery query, CancellationToken cancellationToken) =>
+            Ok(await service.GetOverdueReferralAppointmentsAsync(query, cancellationToken));
 
         /// <summary>
         /// Retrieves the appointments the logged-in user may see (AFS-04a): a patient and a specialist their own,
@@ -286,16 +275,18 @@ namespace Server.Controllers
             {
                 return NotFound(ex.Message);
             }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
         }
 
         /// <summary>
-        /// Creates a manual appointment for the authenticated specialist and automatically
-        /// creates the associated referral.
-        /// The specialist and specialism are retrieved from the authenticated user's account.
+        /// Creates a follow-up appointment for the authenticated specialist.
         /// </summary>
-        /// <param name="dto">The request containing the patient, start time and referral details.</param>
-        /// <returns>The created appointment, including its associated referral information.</returns>
-        /// <response code="200">The appointment and associated referral were successfully created.</response>
+        /// <param name="dto">The patient, start time and treatment code.</param>
+        /// <returns>The created appointment.</returns>
+        /// <response code="200">The appointment was successfully created.</response>
         /// <response code="400">The request is invalid or contains an invalid appointment time.</response>
         /// <response code="401">The authenticated user could not be identified.</response>
         /// <response code="404">The patient or specialist could not be found.</response>
@@ -303,39 +294,18 @@ namespace Server.Controllers
         [RequiresFeature(Feature.AppointmentPlanning)]
         [HttpPost("manual")]
         [Authorize(Roles = nameof(UserRole.Specialist))]
-        public async Task<ActionResult<AppointmentResponseDTO>> PostManualAppointment(CreateAppointmentWithReferralRequestDTO dto)
+        public async Task<ActionResult<AppointmentResponseDTO>> PostManualAppointment(CreateManualAppointmentRequestDTO dto)
         {
             if (!User.TryGetUserId(out var userId))
                 return Unauthorized();
 
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
-            try
-            {
-                var specialist = await service.GetSpecialistByUserIdAsync(userId);
-
-                if (specialist == null)
-                    return NotFound("De specialist bestaat niet.");
-
-                dto.SpecialistId = specialist.Id;
-                dto.Specialism = specialist.Specialism;
-
-                var a = await service.CreateManualAppointment(dto);
-                return Ok(new AppointmentResponseDTO(
-                    a.Id, a.PatientId, null, a.SpecialistId, a.ReferralId, a.StartTime, a.EndTime, a.Status));
-            }
-            catch (KeyNotFoundException ex)
-            {
-                return NotFound(ex.Message);
-            }
-            catch (SlotUnavailableException ex)
-            {
-                return Conflict(ex.Message);
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
-            }
+            // KeyNotFoundException (404), SlotUnavailableException (409) and ArgumentException (400) are handled by ApiExceptionHandler.
+            var a = await service.CreateManualAppointmentAsSpecialistAsync(userId, dto);
+            return Ok(new AppointmentResponseDTO(
+                a.Id, a.PatientId, null, a.SpecialistId, a.ReferralId,
+                ConvertDateTimeTo.DutchTime(a.StartTime), ConvertDateTimeTo.DutchTime(a.EndTime), a.Status));
         }
 
         /// <summary>

@@ -39,21 +39,13 @@ namespace Server.Tests.Tests.Integration
         /// Creates an appointment for specialist 1 from 10:00 to 11:00.
         /// </summary>
         private async Task<Appointment> ArrangeAppointmentAsync() =>
-            await _appointments.CreateWithReferralAsync(
+            await _appointments.CreateAsync(
                 new CreateAppointmentDTO
                 {
                     PatientId = 2,
                     SpecialistId = 1,
                     StartTime = ConvertDateTimeTo.UtcTime(Start),
-                    EndTime = ConvertDateTimeTo.UtcTime(End)
-                },
-                new CreateReferralRequestDTO
-                {
-                    PatientId = 2,
-                    GeneralPractitionerId = 1,
-                    Specialism = Specialism.KNO,
-                    Reason = "Oorpijn",
-                    Urgency = ReferralUrgency.Regulier,
+                    EndTime = ConvertDateTimeTo.UtcTime(End),
                     TreatmentCode = "KNO002"
                 });
 

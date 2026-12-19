@@ -22,9 +22,8 @@ namespace Server.Repositories
                 .Select(p => new PlanningResponseDTO
                 {
                     patientId = p.Id,
-                    patientFullName = p.FirstName != null && p.LastName != null
-                        ? p.FirstName + " " + (p.NamePrefix == null ? "" : p.NamePrefix + " ") + p.LastName
-                        : (p.User == null ? null : p.User.FirstName + " " + p.User.LastName),
+                    patientFullName = Patient.FormatDisplayName(p.FirstName, p.NamePrefix, p.LastName,
+                        p.User!.FirstName, p.User!.LastName),
                     Bsn = p.Bsn,
                     // A linked account holds the current email; otherwise use the contact email from the referral.
                     Email = p.User != null ? p.User.Email : p.Email,
@@ -54,8 +53,7 @@ namespace Server.Repositories
             if (!Enum.TryParse<Specialism>(spec, true, out var parsed))
                 return [];
 
-            return await _context.Specialists
-                .Where(s => s.Specialism == parsed)
+            return await SpecialistsIn(parsed)
                 .Select(s => new PlanningResponseDTO
                 {
                     SpecialistId = s.Id,
@@ -64,6 +62,14 @@ namespace Server.Repositories
                 })
                 .ToListAsync();
         }
+
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<Specialist>> GetSpecialistsForReferralAsync(
+            Specialism specialism, CancellationToken cancellationToken) =>
+            await SpecialistsIn(specialism).ToListAsync(cancellationToken);
+
+        private IQueryable<Specialist> SpecialistsIn(Specialism specialism) =>
+            _context.Specialists.AsNoTracking().Where(s => s.Specialism == specialism).OrderBy(s => s.Id);
 
         /// <inheritdoc />
         public async Task<bool> HasOverlapAsync(

@@ -6,6 +6,8 @@ import type {
   Specialist,
   TreatmentCode,
 } from '@/types/appointment'
+import type { OverdueReferralAppointment, Patient, TreatmentCode } from '@/types/appointment'
+import type { PagedResult } from '@/types/pagination'
 import type {
   AppointmentOverviewItem,
   AvailableSlot,
@@ -25,15 +27,22 @@ export interface CreatedAppointment {
 }
 
 export const appointmentService = {
-  async getPatients(): Promise<Patient[]> {
-    const response = await api.get('planning/search/patients')
+  async getOverdueReferralAppointments(
+    page: number,
+  ): Promise<PagedResult<OverdueReferralAppointment>> {
+    const response = await api.get<PagedResult<OverdueReferralAppointment>>(
+      'appointments/overdue-referrals',
+      {
+        params: { page },
+        requiresAuth: true,
+        skipErrorRedirect: true,
+      },
+    )
     return response.data
   },
 
-  async getSpecialists(specialism: string): Promise<Specialist[]> {
-    const response = await api.get('planning/search/specialists', {
-      params: { specialism },
-    })
+  async getPatients(): Promise<Patient[]> {
+    const response = await api.get('planning/search/patients')
     return response.data
   },
 
@@ -85,9 +94,6 @@ export const appointmentService = {
   async createManualAppointment(data: {
     patientId: number
     startTime: string
-    reason: string
-    questionnaire: string | null
-    urgency: number
     treatmentCode: string
   }): Promise<CreatedAppointment> {
     const response = await api.post<CreatedAppointment>('appointments/manual', data, {
