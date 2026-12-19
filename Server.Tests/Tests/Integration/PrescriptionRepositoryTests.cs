@@ -41,6 +41,7 @@ namespace Server.Tests.Tests.Integration
             await DbContext.SaveChangesAsync();
         }
 
+        // AC-PAT-02a_1 – Nieuwste bovenaan
         [TestMethod]
         public async Task GetForPatientUser_PrescriptionsFromDifferentYears_AllShownNewestFirst()
         {
@@ -56,6 +57,7 @@ namespace Server.Tests.Tests.Integration
                 result.Select(p => p.Medication).ToArray());
         }
 
+        // AC-PAT-02a_2 – Oude voorschrijvingen blijven zichtbaar
         [TestMethod]
         public async Task GetForPatientUser_PrescriptionOlderThanTenYears_IsStillShown()
         {
