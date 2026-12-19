@@ -75,6 +75,35 @@ namespace Server.Tests.Tests.Integration
         }
 
         [TestMethod]
+        public async Task GetForPatientUser_ShowsTheDetailsAndWhoPrescribedIt()
+        {
+            var jan = await PatientAsync("jan.jansen@test.nl");
+            var specialist = await DbContext.Set<Specialist>().Include(s => s.User).FirstAsync();
+            DbContext.Set<Prescription>().Add(new Prescription
+            {
+                PatientId = jan.Id,
+                SpecialistId = specialist.Id,
+                Medication = "Amoxicilline",
+                Dosage = "500 mg",
+                Frequency = "3x per dag",
+                NumberOfDoses = 21,
+                StartDate = new DateOnly(2024, 2, 1),
+                EndDate = new DateOnly(2024, 2, 7),
+                Instructions = "Innemen met eten",
+                CreatedAt = new DateTime(2024, 2, 1, 10, 0, 0)
+            });
+            await DbContext.SaveChangesAsync();
+
+            var prescription = (await _sut.GetForPatientUserAsync(jan.UserId!.Value, CancellationToken.None)).Single();
+
+            Assert.AreEqual("3x per dag", prescription.Frequency);
+            Assert.AreEqual(21, prescription.NumberOfDoses);
+            Assert.AreEqual(new DateOnly(2024, 2, 7), prescription.EndDate);
+            Assert.AreEqual("Innemen met eten", prescription.Instructions);
+            Assert.AreEqual(specialist.User.FullName, prescription.SpecialistName);
+        }
+
+        [TestMethod]
         public async Task GetForPatientUser_OtherPatientsPrescriptions_AreNotShown()
         {
             var jan = await PatientAsync("jan.jansen@test.nl");
