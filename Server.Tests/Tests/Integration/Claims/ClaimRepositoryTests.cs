@@ -184,10 +184,10 @@ namespace Server.Tests.Tests.Integration.Claims
         [TestMethod]
         public async Task GetOverviewPageAsync_TellsPerClaimWhetherItMayBeSubmitted()
         {
-            // The shared test data gives every appointment a referral, so take it away from the line of POLIS-CCC.
+            // The shared test data gives every appointment a treatment code, so take it away from the line of POLIS-CCC.
             var claims = await DbContext.Set<Claim>().Include(c => c.ClaimLines).ThenInclude(l => l.Appointment).ToListAsync();
             foreach (var line in claims.Single(c => DecryptPolicyNumber(c.EncryptedPolicyNumber) == "POLIS-CCC").ClaimLines)
-                line.Appointment.ReferralId = null;
+                line.Appointment.TreatmentCode = null;
             await DbContext.SaveChangesAsync();
 
             var (items, _) = await _sut.GetOverviewPageAsync(new PagedQuery());
@@ -195,7 +195,7 @@ namespace Server.Tests.Tests.Integration.Claims
 
             Assert.AreEqual(ClaimSubmitBlock.AlreadySubmitted, blocks["POLIS-AAA"]);
             Assert.AreEqual(ClaimSubmitBlock.AlreadySubmitted, blocks["POLIS-BBB"]);
-            // Ready to send, but the test appointments have no referral and so no treatment code.
+            // Ready to send, but the test appointments have no treatment code.
             Assert.AreEqual(ClaimSubmitBlock.TreatmentWithoutCode, blocks["POLIS-CCC"]);
             Assert.AreEqual(ClaimSubmitBlock.NotReadyToSend, blocks["POLIS-DDD"]);
         }
