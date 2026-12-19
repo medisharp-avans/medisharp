@@ -20,6 +20,7 @@ namespace Server.Data;
 ///    (2x ToReview, 1x ReadyToSend, 1x Processed) for the claims overview (DEC-01)
 ///  - 24 more completed appointments for patient #1, each in its own ReadyToSend claim (25 ReadyToSend in total),
 ///    so batches of 10 or more (TC-DEC-01_5, "10 of 25") can be submitted to the (fake) insurer several times
+///  - 3 prescriptions for patient #1 (PAT-02a), one of them from 12 years ago
 /// </summary>
 public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : IHostedService
 {
@@ -184,6 +185,17 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
                 [CreateClaimLine(appointment, treatment)], reviewedBy: staff));
         }
         await db.SaveChangesAsync(cancellationToken);
+
+        // ----- Prescriptions for patient #1 (PAT-02a), one older than 10 years -----
+        var todayDate = DateOnly.FromDateTime(today);
+        db.Prescriptions.AddRange(
+            CreatePrescription(patient1, specialist1, "Metoprolol", "50 mg", "1x per dag", 90, todayDate.AddMonths(-1), null,
+                "Innemen bij het ontbijt."),
+            CreatePrescription(patient1, specialist2, "Hydrocortisoncrème 1%", null, "2x per dag", 28, todayDate.AddMonths(-8),
+                todayDate.AddMonths(-7), "Dun aanbrengen op de plekken."),
+            CreatePrescription(patient1, specialist1, "Amoxicilline", "500 mg", "3x per dag", 21, todayDate.AddYears(-12),
+                todayDate.AddYears(-12).AddDays(7), null));
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     private static async Task RemoveSeedDataAsync(
@@ -271,7 +283,12 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             .Where(t => seededTreatmentCodes.Contains(t.Code))
             .ToListAsync(cancellationToken);
 
+        var prescriptions = await db.Prescriptions
+            .Where(p => seededPatientIds.Contains(p.PatientId) || seededSpecialistIds.Contains(p.SpecialistId))
+            .ToListAsync(cancellationToken);
+
         // Delete dependents first because the relationships use NoAction.
+        db.Prescriptions.RemoveRange(prescriptions);
         db.ClaimLines.RemoveRange(claims.SelectMany(c => c.ClaimLines));
         db.Claims.RemoveRange(claims);
         db.ClaimBatches.RemoveRange(claimBatches);
@@ -289,7 +306,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         // Reset identity counters only for tables that are now completely empty,
         // so the seed gets the same ids every run and non-seed records are never affected.
         foreach (var table in new[]
-                 { "claim_lines", "claims", "claim_batches", "administration_employees", "Users", "Patients", "Specialists", "GeneralPractitioners", "Referrals", "Appointments" })
+                 { "claim_lines", "claims", "claim_batches", "administration_employees", "Users", "Patients", "Specialists", "GeneralPractitioners", "Referrals", "Appointments", "Prescriptions" })
         {
             await ResetIdentityIfUnusedAsync(db, table, cancellationToken);
         }
@@ -357,6 +374,21 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
     };
 
     /// <summary>The code gets the DEV- prefix, so it is removed again with the rest of the seed data.</summary>
+    private static Prescription CreatePrescription(Patient patient, Specialist specialist, string medication, string? dosage,
+        string frequency, int numberOfDoses, DateOnly startDate, DateOnly? endDate, string? instructions) => new()
+    {
+        PatientId = patient.Id,
+        SpecialistId = specialist.Id,
+        Medication = medication,
+        Dosage = dosage,
+        Frequency = frequency,
+        NumberOfDoses = numberOfDoses,
+        StartDate = startDate,
+        EndDate = endDate,
+        Instructions = instructions,
+        CreatedAt = startDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)
+    };
+
     private static TreatmentCode CreateTreatmentCode(
         string name,
         string description,
