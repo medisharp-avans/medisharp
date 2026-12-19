@@ -83,6 +83,7 @@ namespace Server.Services
             services.AddScoped<AuditSaveChangesInterceptor>();
             services.AddScoped<IAuditService, AuditService>();
             services.AddScoped<IReferralIntakeService, ReferralIntakeService>();
+            services.AddScoped<IPrescriptionService, PrescriptionService>();
 
             // PRI: login with email code and password
             services.AddScoped<IAuthService, AuthService>();
