@@ -43,14 +43,21 @@ namespace Server.Services
 
         private Task SendAppointmentEmailAsync(Appointment appointment, string subject, string message)
         {
-            var patient = appointment.Patient?.User
+            var patient = appointment.Patient
                 ?? throw new InvalidOperationException("De patiëntgegevens voor de afspraak ontbreken.");
             var specialist = appointment.Specialist?.User
                 ?? throw new InvalidOperationException("De specialistgegevens voor de afspraak ontbreken.");
 
+            // A temporary patient (registered through a referral) has no account, only the data on the patient.
+            var email = patient.User?.Email ?? patient.Email;
+            if (string.IsNullOrWhiteSpace(email))
+                return Task.CompletedTask;
+            var name = Patient.FormatDisplayName(patient.FirstName, patient.NamePrefix, patient.LastName,
+                patient.User?.FirstName, patient.User?.LastName);
+
             var culture = CultureInfo.GetCultureInfo("nl-NL");
             var date = appointment.StartTime.ToString("dddd d MMMM yyyy", culture);
-            var body = $"Beste {patient.FullName},\n\n" +
+            var body = $"Beste {name},\n\n" +
                 $"{message}\n" +
                 $"Datum: {date}\n" +
                 $"Tijd: {appointment.StartTime:HH:mm} - {appointment.EndTime:HH:mm}\n" +
@@ -58,7 +65,7 @@ namespace Server.Services
                 $"Locatie: {_options.Location}\n\n" +
                 "MediSharp";
 
-            return _emailService.SendAsync(patient.Email, subject, body);
+            return _emailService.SendAsync(email, subject, body);
         }
     }
 }

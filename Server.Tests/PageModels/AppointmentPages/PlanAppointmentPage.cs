@@ -1,5 +1,4 @@
 ﻿using OpenQA.Selenium;
-using Server.Models.Enums;
 using Server.Tests.Utils;
 
 namespace Server.Tests.PageModels.AppointmentPages
@@ -61,60 +60,23 @@ namespace Server.Tests.PageModels.AppointmentPages
             return this;
         }
 
-        /// <summary>Stap "details": starttijd, reden, urgentie en optioneel een vragenlijst.</summary>
-        public PlanAppointmentPage FillDetailsStep(
-            DateTime startTime,
-            string reason = "Testafspraak",
-            ReferralUrgency urgency = ReferralUrgency.Regulier,
-            string? questionnaire = null)
+        /// <summary>Stap "details": starttijd invullen.</summary>
+        public PlanAppointmentPage FillDetailsStep(DateTime startTime)
         {
-            TypeInDatePicker(
-                TestId("start-time"),
-                startTime,
-                "starttijd");
-
-            Type(TestId("reason"), reason, "reden");
-            Select(TestId("urgency"), ((int)urgency).ToString(), "urgentie");
-
-            if (!string.IsNullOrWhiteSpace(questionnaire))
-            {
-                Type(TestId("questionnaire"), questionnaire, "vragenlijst");
-            }
-
+            TypeInDatePicker(TestId("start-time"), startTime, "starttijd");
             return this;
         }
 
-        /// <summary>Vult alle stappen in en stopt op de controle-stap. Daarna kun je Submit() aanroepen.</summary>
-        public PlanAppointmentPage FillForm(
-            string patient,
-            DateTime startTime,
-            string treatmentCode = "KNO002",
-            string reason = "Testafspraak",
-            ReferralUrgency urgency = ReferralUrgency.Regulier,
-            string? questionnaire = null)
+        /// <summary>Vult alle stappen in en stopt op de controlestap.</summary>
+        public PlanAppointmentPage FillForm(string patient, DateTime startTime, string treatmentCode = "KNO002") =>
+            FillUntilDetails(patient, startTime, treatmentCode).NextStep("review");
+
+        /// <summary>Vult patiënt, behandeling en starttijd in en blijft op de detailstap.</summary>
+        public PlanAppointmentPage FillUntilDetails(string patient, DateTime startTime, string treatmentCode = "KNO002")
         {
             FillPatientStep(patient).NextStep("care");
             FillCareStep(treatmentCode).NextStep("details");
-            FillDetailsStep(startTime, reason, urgency, questionnaire).NextStep("review");
-
-            return this;
-        }
-
-        /// <summary>
-        /// Vult patiënt, behandeling en details in en blijft op de detailstap.
-        /// Daarna kun je NextStep("review") of NextStepExpectingError(...) aanroepen.
-        /// </summary>
-        public PlanAppointmentPage FillUntilDetails(
-            string patient,
-            DateTime startTime,
-            string treatmentCode = "KNO002",
-            string reason = "Testafspraak")
-        {
-            FillPatientStep(patient).NextStep("care");
-            FillCareStep(treatmentCode).NextStep("details");
-            FillDetailsStep(startTime, reason);
-
-            return this;
+            return FillDetailsStep(startTime);
         }
 
         /// <summary>

@@ -53,7 +53,7 @@ namespace Server.Tests.Tests.Unit.Claims
                     Status = ClaimLineStatus.Pending,
                     SubmittedAt = new DateTime(2026, 12, 8, 10, 0, 0),
                     SubmissionCount = 1,
-                    Appointment = new Appointment { Referral = new Referral { TreatmentCode = $"CODE{number}" } }
+                    Appointment = new Appointment { TreatmentCode = $"CODE{number}" }
                 });
             }
             return claim;

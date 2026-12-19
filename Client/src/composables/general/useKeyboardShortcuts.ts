@@ -4,7 +4,16 @@ import { onMounted, onUnmounted } from 'vue'
  * A lookup record mapping shortcut keys to functions that resolve the target HTMLElement.
  */
 const shortcutTargets: Record<string, () => HTMLElement | null | undefined> = {
-  n: () => document.getElementById('main-navigation')?.querySelector<HTMLElement>('a, button'),
+  n: () => {
+    const menuButton = document.getElementById('menu-button')
+    if (
+      menuButton?.getClientRects().length &&
+      menuButton.getAttribute('aria-expanded') === 'false'
+    ) {
+      return menuButton
+    }
+    return document.getElementById('main-navigation')?.querySelector<HTMLElement>('a, button')
+  },
   p: () => document.getElementById('profile-button'),
   m: () => document.getElementById('main-content'),
 }

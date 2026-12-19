@@ -27,6 +27,11 @@ namespace Server.Data.Configurations
             builder.Property(p => p.Address).IsRequired().HasMaxLength(100);
             builder.Property(p => p.City).IsRequired().HasMaxLength(50);
             builder.Property(p => p.HasInsurance).HasDefaultValue(true);
+            builder.Property(p => p.IsTemporaryPatient).IsRequired().HasDefaultValue(false);
+
+            builder.ToTable(t => t.HasCheckConstraint(
+                "CK_Patients_UserId_Temporary",
+                "[IsTemporaryPatient] = 1 OR ([UserId] IS NOT NULL AND NULLIF(LTRIM(RTRIM([Email])), N'') IS NOT NULL)"));
 
             builder.HasOne(p => p.User)
                 .WithOne(u => u.PatientDetails)

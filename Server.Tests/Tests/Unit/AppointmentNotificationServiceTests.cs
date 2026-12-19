@@ -132,5 +132,34 @@ namespace Server.Tests.Unit
                     && body.Contains(Location))),
                 Times.Once);
         }
+
+        [TestMethod]
+        public async Task SendCreatedAsync_TemporaryPatientWithoutAccount_EmailsThePatientAddress()
+        {
+            var appointment = new Appointment
+            {
+                StartTime = new DateTime(2026, 12, 14, 10, 0, 0),
+                EndTime = new DateTime(2026, 12, 14, 10, 30, 0),
+                Patient = new Patient
+                {
+                    IsTemporaryPatient = true,
+                    FirstName = "Noor",
+                    LastName = "Testpersoon",
+                    Email = "noor@example.test"
+                },
+                Specialist = new Specialist
+                {
+                    User = new User { FirstName = "Test", LastName = "Specialist" }
+                }
+            };
+
+            await _service.SendCreatedAsync(appointment);
+
+            _emailService.Verify(email => email.SendAsync(
+                "noor@example.test",
+                It.IsAny<string>(),
+                It.Is<string>(body => body.Contains("Beste Noor Testpersoon"))),
+                Times.Once);
+        }
     }
 }

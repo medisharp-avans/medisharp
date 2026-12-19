@@ -17,8 +17,9 @@ export type ReferralDraft = Record<
   string
 >
 
+/** `planned` is true when the server planned an appointment right away (status Ingepland). */
 export type ReferralSaveResult =
-  { saved: true } | { saved: false; message: string; fields: string[] }
+  { saved: true; planned: boolean } | { saved: false; message: string; fields: string[] }
 
 export interface OpenReferral {
   id: number
@@ -26,6 +27,7 @@ export interface OpenReferral {
   treatmentCode: string
   patientName: string
   bsn: string
+  schedulingIssue?: 'ExternalCalendarUnavailable'
 }
 
 export interface ReferralPatient {

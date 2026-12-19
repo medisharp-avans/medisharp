@@ -36,7 +36,7 @@ namespace Server.Tests.TestDb.DataInitializers
         }
 
         /// <summary>
-        /// A claim with one line: a completed consult with its own referral, because an appointment is claimed at most once.
+        /// A claim with one line: a completed consult with a treatment code, because an appointment is claimed at most once.
         /// </summary>
         private static Claim CreateClaim(TestSeedData data, string policyNumber, ClaimStatus status,
             AdministrationEmployee? reviewedBy, int number)
@@ -51,18 +51,7 @@ namespace Server.Tests.TestDb.DataInitializers
                 StartTime = start,
                 EndTime = start.AddMinutes(code.DurationInQuarters * 15),
                 Status = AppointmentStatus.Voltooid,
-                Referral = new Referral
-                {
-                    Patient = data.Patient1,
-                    GeneralPractitioner = data.GeneralPractitioner,
-                    Specialism = code.Specialism,
-                    Reason = "Pijn op de borst",
-                    Questionnaire = string.Empty,
-                    Urgency = ReferralUrgency.Regulier,
-                    TreatmentCode = code.Code,
-                    Status = "Gepland",
-                    CreatedAt = start.AddDays(-14)
-                }
+                TreatmentCode = code.Code
             };
 
             return new Claim
