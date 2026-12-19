@@ -1,8 +1,8 @@
-using System.Security.Cryptography;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Server.Models;
 using Server.Models.Enums;
+using Server.Services;
 
 namespace Server.Data;
 
@@ -15,12 +15,6 @@ namespace Server.Data;
 public static class CreateAccountsCommand
 {
     public const string Name = "create-accounts";
-
-    private const int PasswordLength = 20;
-
-    // No look-alikes (0/O, 1/l/I) and no '$' or ';', so a password can be typed over without mistakes.
-    private const string PasswordCharacters =
-        "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!#%*+-=?@_";
 
     public static async Task<int> RunAsync(IServiceProvider services, string[] args)
     {
@@ -54,7 +48,7 @@ public static class CreateAccountsCommand
                 continue;
             }
 
-            var password = RandomNumberGenerator.GetString(PasswordCharacters, PasswordLength);
+            var password = TemporaryPassword.Generate();
             var user = new User { Email = email, FirstName = "Medisharp", LastName = lastName, Role = role };
             user.PasswordHash = hasher.HashPassword(user, password);
             db.Users.Add(user);

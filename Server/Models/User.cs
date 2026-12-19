@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-﻿
+
 using Server.Models.Claims;
 using Server.Models.Enums;
 
@@ -22,6 +22,8 @@ namespace Server.Models
         public UserRole Role { get; set; }
 
         public bool IsActive { get; set; } = true;
+
+        public DateTime? DeactivatedAt { get; set; }
 
         public bool IsLockedOut { get; set; } = false;
 

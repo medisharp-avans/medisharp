@@ -19,6 +19,7 @@ namespace Server.Extensions
         public const string AuditTrail = "auditTrail";
         public const string Claims = "claims";
         public const string ClaimsSubmit = "claimsSubmit";
+        public const string UserManagement = "userManagement";
     }
 
     public static class FeatureFlags

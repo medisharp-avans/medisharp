@@ -21,6 +21,10 @@ namespace Server.Tests.Utils
             return new FixedTimeProvider(new DateTimeOffset(utc, TimeSpan.Zero));
         }
 
+        /// <summary>A clock that is fixed on this UTC moment.</summary>
+        public static FixedTimeProvider AtUtc(DateTime utc) =>
+            new(new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc), TimeSpan.Zero));
+
         /// <inheritdoc />
         public override DateTimeOffset GetUtcNow() => _utcNow;
     }

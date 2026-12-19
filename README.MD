@@ -94,6 +94,7 @@ The API runs at <https://localhost:7004> (and <http://localhost:5174>). The clie
 What happens on startup:
 
 - **Migrations:** pending EF Core migrations are applied to the database, so a fresh database gets all tables automatically.
+- **Accounts are never deleted (BEH-04):** the trigger `TR_Users_PreventDelete` refuses every `DELETE` on `Users`, also with SQL outside the application. Deactivate an account instead (Gebruikers page, `POST /api/users/{id}/deactivate`). The development seeder is the only exception: it switches the trigger off inside its own transaction to remove its fictitious seed accounts.
 - **Test data (Development only):** `DevelopmentDataSeeder` (`Server/Data/DevelepmontDataSeeder.cs`) creates fictitious users, patients, referrals and an appointment. Demo accounts and data are kept when a submitted referral depends on them. You can log in as `dev-huisarts@example.test` with the `DevPassword` from that file.
 - For referral demos, search for Emma Testpersoon (`999994396`) or Daan Testpersoon (`999994931)). Both use [official RvIG test numbers](https://www.rvig.nl/aansluiting-testen-toetsen-bsn). The development seeder updates retained demo patients that still have their original demo BSNs on startup.
 
@@ -520,6 +521,7 @@ Feature flags decide per environment which parts of the application are live, so
 | `auditTrail`            | `AuditLogsController`                                                 | Audit trail page                       | on                         | off        | PRI-02                       |
 | `claims`                | `ClaimsController`                                                    | Claims page (Declaraties)              | on                         | off        | DEC-03 (and the claims page) |
 | `claimsSubmit`          | `ClaimsController`: `claims/batches`                                  | Selection and submit button (DEC-01)   | on                         | off        | DEC-01                       |
+| `userManagement`        | `UsersController`                                                     | User management pages (Gebruikers)     | on                         | off        | BEH-02, BEH-04               |
 
 `login` and `twoFactor` belong together: login only works when both are on.
 

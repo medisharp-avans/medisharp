@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Server.Data.Configurations;
 using Server.Models;
 using Server.Models.Claims;
 using Server.Models.Enums;
@@ -39,6 +40,12 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
     public const string DevPassword = "DevWachtwoord123!";
 
     private static readonly PasswordHasher<User> PasswordHasher = new();
+
+    private const string DisableUserDeleteTrigger =
+        "DISABLE TRIGGER [dbo].[" + UserConfiguration.PreventDeleteTrigger + "] ON [dbo].[Users];";
+
+    private const string EnableUserDeleteTrigger =
+        "ENABLE TRIGGER [dbo].[" + UserConfiguration.PreventDeleteTrigger + "] ON [dbo].[Users];";
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
@@ -307,7 +314,13 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         db.Users.RemoveRange(users);
         db.TreatmentCodes.RemoveRange(treatmentCodes);
 
-        await db.SaveChangesAsync(cancellationToken);
+        await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken))
+        {
+            await db.Database.ExecuteSqlRawAsync(DisableUserDeleteTrigger, cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
+            await db.Database.ExecuteSqlRawAsync(EnableUserDeleteTrigger, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
 
         // Reset identity counters only for tables that are now completely empty,
         // so the seed gets the same ids every run and non-seed records are never affected.
@@ -369,15 +382,15 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         string address,
         string city,
         bool hasInsurance) => new()
-    {
-        UserId = user.Id,
-        Bsn = bsn,
-        PhoneNumber = phoneNumber,
-        Address = address,
-        City = city,
-        GeneralPractitionerId = gp.Id,
-        HasInsurance = hasInsurance
-    };
+        {
+            UserId = user.Id,
+            Bsn = bsn,
+            PhoneNumber = phoneNumber,
+            Address = address,
+            City = city,
+            GeneralPractitionerId = gp.Id,
+            HasInsurance = hasInsurance
+        };
 
     /// <summary>The code gets the DEV- prefix, so it is removed again with the rest of the seed data.</summary>
     private static TreatmentCode CreateTreatmentCode(
@@ -386,14 +399,14 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         Specialism specialism,
         int durationInQuarters,
         decimal cost) => new()
-    {
-        Code = $"{TreatmentCodePrefix}{name}",
-        Description = description,
-        Specialism = specialism,
-        DurationInQuarters = durationInQuarters,
-        Cost = cost,
-        IsActive = true
-    };
+        {
+            Code = $"{TreatmentCodePrefix}{name}",
+            Description = description,
+            Specialism = specialism,
+            DurationInQuarters = durationInQuarters,
+            Cost = cost,
+            IsActive = true
+        };
 
     /// <summary>A regular referral with an optional preferred specialist.</summary>
     private static Referral CreateReferral(
@@ -405,18 +418,18 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         int daysAgo,
         string reason,
         string questionnaire) => new()
-    {
-        PatientId = patient.Id,
-        GeneralPractitionerId = gp.Id,
-        Specialism = preferredSpecialist?.Specialism ?? treatmentCode.Specialism,
-        PreferredSpecialistId = preferredSpecialist?.Id,
-        Reason = reason,
-        Questionnaire = questionnaire,
-        Urgency = ReferralUrgency.Regulier,
-        TreatmentCode = treatmentCode.Code,
-        Status = status,
-        CreatedAt = DateTime.UtcNow.AddDays(-daysAgo)
-    };
+        {
+            PatientId = patient.Id,
+            GeneralPractitionerId = gp.Id,
+            Specialism = preferredSpecialist?.Specialism ?? treatmentCode.Specialism,
+            PreferredSpecialistId = preferredSpecialist?.Id,
+            Reason = reason,
+            Questionnaire = questionnaire,
+            Urgency = ReferralUrgency.Regulier,
+            TreatmentCode = treatmentCode.Code,
+            Status = status,
+            CreatedAt = DateTime.UtcNow.AddDays(-daysAgo)
+        };
 
     /// <summary>The end time follows from the duration of the treatment code (in quarters of an hour).</summary>
     private static Appointment CreateAppointment(
@@ -426,15 +439,15 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         DateTime startTime,
         AppointmentStatus status,
         Referral? referral = null) => new()
-    {
-        PatientId = patient.Id,
-        SpecialistId = specialist.Id,
-        ReferralId = referral?.Id,
-        TreatmentCode = treatmentCode.Code,
-        StartTime = startTime,
-        EndTime = startTime.AddMinutes(treatmentCode.DurationInQuarters * 15),
-        Status = status
-    };
+        {
+            PatientId = patient.Id,
+            SpecialistId = specialist.Id,
+            ReferralId = referral?.Id,
+            TreatmentCode = treatmentCode.Code,
+            StartTime = startTime,
+            EndTime = startTime.AddMinutes(treatmentCode.DurationInQuarters * 15),
+            Status = status
+        };
 
     private static Claim CreateClaim(
         Patient patient,
@@ -444,16 +457,16 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         List<ClaimLine> claimLines,
         int? submittedDaysAgo = null,
         AdministrationEmployee? reviewedBy = null) => new()
-    {
-        PatientId = patient.Id,
-        ReviewedById = reviewedBy?.Id,
-        PolicyNumber = "DEV-POLIS-0001",
-        Status = status,
-        CreatedAt = DateTime.UtcNow.AddDays(-createdDaysAgo),
-        LastModifiedAt = DateTime.UtcNow.AddDays(-lastModifiedDaysAgo),
-        SubmittedAt = submittedDaysAgo.HasValue ? DateTime.UtcNow.AddDays(-submittedDaysAgo.Value) : null,
-        ClaimLines = claimLines
-    };
+        {
+            PatientId = patient.Id,
+            ReviewedById = reviewedBy?.Id,
+            PolicyNumber = "DEV-POLIS-0001",
+            Status = status,
+            CreatedAt = DateTime.UtcNow.AddDays(-createdDaysAgo),
+            LastModifiedAt = DateTime.UtcNow.AddDays(-lastModifiedDaysAgo),
+            SubmittedAt = submittedDaysAgo.HasValue ? DateTime.UtcNow.AddDays(-submittedDaysAgo.Value) : null,
+            ClaimLines = claimLines
+        };
 
     /// <summary>A claim line that has not been submitted yet, for the full cost of the treatment code.</summary>
     private static ClaimLine CreateClaimLine(Appointment appointment, TreatmentCode treatmentCode) => new()
@@ -468,14 +481,14 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         TreatmentCode treatmentCode,
         decimal reimbursedAmount,
         int submittedDaysAgo) => new()
-    {
-        AppointmentId = appointment.Id,
-        SubmittedAmount = treatmentCode.Cost,
-        ReimbursedAmount = reimbursedAmount,
-        Status = ClaimLineStatus.PartiallyReimbursed,
-        SubmittedAt = DateTime.UtcNow.AddDays(-submittedDaysAgo),
-        SubmissionCount = 1
-    };
+        {
+            AppointmentId = appointment.Id,
+            SubmittedAmount = treatmentCode.Cost,
+            ReimbursedAmount = reimbursedAmount,
+            Status = ClaimLineStatus.PartiallyReimbursed,
+            SubmittedAt = DateTime.UtcNow.AddDays(-submittedDaysAgo),
+            SubmissionCount = 1
+        };
 
     /// <summary>The date (00:00) of the n-th workday from today, skipping Saturdays and Sundays.</summary>
     private static DateTime NextWorkday(int workdaysAhead)

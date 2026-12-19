@@ -84,6 +84,9 @@ namespace Server.Services
             services.AddScoped<IAuditService, AuditService>();
             services.AddScoped<IReferralIntakeService, ReferralIntakeService>();
 
+            // BEH: user management by the system administrator
+            services.AddScoped<IUserManagementService, UserManagementService>();
+
             // PRI: login with email code and password
             services.AddScoped<IAuthService, AuthService>();
             services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
