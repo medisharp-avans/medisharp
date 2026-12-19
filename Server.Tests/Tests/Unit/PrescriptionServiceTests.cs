@@ -29,8 +29,8 @@ namespace Server.Tests.Tests.Unit
         {
             IReadOnlyList<PrescriptionDTO> prescriptions =
             [
-                new() { Id = 2, Medication = "Omeprazol", PrescribedAt = new DateTime(2025, 6, 10) },
-                new() { Id = 1, Medication = "Paracetamol", PrescribedAt = new DateTime(2012, 3, 1) }
+                new() { Id = 2, Medication = "Omeprazol", StartDate = new DateOnly(2025, 6, 10) },
+                new() { Id = 1, Medication = "Paracetamol", StartDate = new DateOnly(2012, 3, 1) }
             ];
             _repositoryMock.Setup(r => r.GetForPatientUserAsync(7, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(prescriptions);

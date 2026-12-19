@@ -29,14 +29,19 @@ namespace Server.Tests.Tests.Integration
         private async Task<Patient> PatientAsync(string email) =>
             await DbContext.Set<Patient>().Include(p => p.User).SingleAsync(p => p.User!.Email == email);
 
-        private async Task AddPrescriptionAsync(Patient patient, string medication, DateTime prescribedAt)
+        private async Task AddPrescriptionAsync(Patient patient, string medication, DateTime startDate)
         {
+            var specialist = await DbContext.Set<Specialist>().FirstAsync();
             DbContext.Set<Prescription>().Add(new Prescription
             {
                 PatientId = patient.Id,
+                SpecialistId = specialist.Id,
                 Medication = medication,
-                Dosage = "1x per dag",
-                PrescribedAt = prescribedAt
+                Dosage = "500 mg",
+                Frequency = "3x per dag",
+                NumberOfDoses = 21,
+                StartDate = DateOnly.FromDateTime(startDate),
+                CreatedAt = startDate
             });
             await DbContext.SaveChangesAsync();
         }

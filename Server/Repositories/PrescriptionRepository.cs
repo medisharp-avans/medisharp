@@ -15,13 +15,14 @@ namespace Server.Repositories
             return await _dbSet
                 .AsNoTracking()
                 .Where(p => p.Patient.UserId == userId)
-                .OrderByDescending(p => p.PrescribedAt)
+                .OrderByDescending(p => p.StartDate)
+                .ThenByDescending(p => p.CreatedAt)
                 .Select(p => new PrescriptionDTO
                 {
                     Id = p.Id,
                     Medication = p.Medication,
                     Dosage = p.Dosage,
-                    PrescribedAt = p.PrescribedAt
+                    StartDate = p.StartDate
                 })
                 .ToListAsync(cancellationToken);
         }

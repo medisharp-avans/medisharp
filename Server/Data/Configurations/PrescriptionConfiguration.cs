@@ -15,11 +15,23 @@ namespace Server.Data.Configurations
                 .HasForeignKey(p => p.PatientId)
                 .OnDelete(DeleteBehavior.NoAction);
 
-            builder.Property(p => p.Medication).HasMaxLength(200).IsRequired();
-            builder.Property(p => p.Dosage).HasMaxLength(200).IsRequired();
-            builder.Property(p => p.PrescribedAt).IsRequired();
+            builder.HasOne(p => p.Specialist)
+                .WithMany()
+                .HasForeignKey(p => p.SpecialistId)
+                .OnDelete(DeleteBehavior.NoAction);
 
-            builder.HasIndex(p => new { p.PatientId, p.PrescribedAt });
+            builder.Property(p => p.Medication).HasMaxLength(200).IsRequired();
+            builder.Property(p => p.Dosage).HasMaxLength(100);
+            builder.Property(p => p.Frequency).HasMaxLength(100).IsRequired();
+            builder.Property(p => p.Instructions).HasMaxLength(1000);
+
+            builder.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_Prescriptions_NumberOfDoses", "[NumberOfDoses] > 0");
+                t.HasCheckConstraint("CK_Prescriptions_EndDate", "[EndDate] IS NULL OR [EndDate] >= [StartDate]");
+            });
+
+            builder.HasIndex(p => new { p.PatientId, p.StartDate });
         }
     }
 }
