@@ -28,6 +28,7 @@ export async function createReferral(
 
   try {
     let status: number
+    let referralStatus: string | undefined
     if (attachments.length) {
       const form = new FormData()
       form.append('referral', JSON.stringify(draft))
@@ -37,12 +38,15 @@ export async function createReferral(
         headers: { 'Content-Type': false },
       })
       status = response.status
+      referralStatus = response.data?.status
     } else {
       const response = await api.post('/referrals', draft, requestOptions)
       status = response.status
+      referralStatus = response.data?.status
     }
+    // The server plans the appointment itself; without a free slot the referral stays open.
     return status === 201
-      ? { saved: true }
+      ? { saved: true, planned: referralStatus === 'Ingepland' }
       : fail('Opslaan is niet gelukt. Je invoer blijft in het formulier staan.')
   } catch (error) {
     switch (statusOf(error)) {

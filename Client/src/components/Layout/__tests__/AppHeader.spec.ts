@@ -3,7 +3,7 @@ import { mount, RouterLinkStub } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { createPinia, setActivePinia } from 'pinia'
 import AppHeader from '@/components/Layout/AppHeader.vue'
-import { useMobileNavigation } from '@/composables/general/useMobileNavigation'
+import { useMobileNavigationStore } from '@/stores/mobileNavigation'
 import { usePageShortcuts } from '@/composables/general/usePageShortcuts'
 import { defineComponent, h } from 'vue'
 
@@ -30,7 +30,6 @@ describe('AppHeader', () => {
   beforeEach(() => {
     // The profile menu in the header reads the logged-in user from the auth store.
     setActivePinia(createPinia())
-    useMobileNavigation().close()
   })
 
   it('has no h1, so each page can use its own main heading', () => {
@@ -45,12 +44,12 @@ describe('AppHeader', () => {
     expect(button.attributes('aria-label')).toBe('Menu openen')
 
     await button.trigger('click')
-    expect(useMobileNavigation().isOpen.value).toBe(true)
+    expect(useMobileNavigationStore().isOpen).toBe(true)
     expect(button.attributes('aria-expanded')).toBe('true')
     expect(button.attributes('aria-label')).toBe('Menu sluiten')
 
     await button.trigger('click')
-    expect(useMobileNavigation().isOpen.value).toBe(false)
+    expect(useMobileNavigationStore().isOpen).toBe(false)
   })
 
   it('shows the shortcuts help icon only on a page that has shortcuts', async () => {
