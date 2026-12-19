@@ -9,6 +9,8 @@ using Server.Models.DTO.Responses;
 using Server.Models.Enums;
 using Server.Repositories;
 using Server.Services;
+using Server.Utils;
+using Server.Services.InterFaces.Claims;
 using Server.Services.InterFaces;
 using Server.Tests.TestDb;
 using Server.Tests.TestDb.DataInitializers;
@@ -31,7 +33,7 @@ public class ReferralSchedulingTests : DatabaseTestBase
         var planningService = new PlanningService(planningRepository, calculateService,
             agendaService ?? Mock.Of<IAgendaService>(), Mock.Of<IAuditService>());
         return new AppointmentService(new AppointmentRepository(DbContext), planningService,
-            planningRepository, calculateService);
+            planningRepository, calculateService, Mock.Of<IClaimService>());
     }
 
     [TestMethod]
@@ -60,8 +62,8 @@ public class ReferralSchedulingTests : DatabaseTestBase
         {
             PatientId = 1,
             SpecialistId = preferredSpecialistId,
-            StartTime = earlierSlot,
-            EndTime = preferredSlot,
+            StartTime = ConvertDateTimeTo.UtcTime(earlierSlot),
+            EndTime = ConvertDateTimeTo.UtcTime(preferredSlot),
             Status = AppointmentStatus.Ingepland
         });
         await DbContext.SaveChangesAsync();
@@ -74,8 +76,8 @@ public class ReferralSchedulingTests : DatabaseTestBase
         var stored = await DbContext.Appointments.AsNoTracking().Include(appointment => appointment.Referral)
             .SingleAsync(appointment => appointment.ReferralId == referral.Id);
         Assert.AreEqual(preferredSpecialistId, stored.SpecialistId);
-        Assert.AreEqual(preferredSlot, stored.StartTime);
-        Assert.AreEqual(preferredSlot.AddHours(1), stored.EndTime);
+        Assert.AreEqual(preferredSlot, ConvertDateTimeTo.DutchTime(stored.StartTime));
+        Assert.AreEqual(preferredSlot.AddHours(1), ConvertDateTimeTo.DutchTime(stored.EndTime));
         Assert.AreEqual(referral.PatientId, stored.PatientId);
         Assert.AreEqual(AppointmentStatus.Ingepland, stored.Status);
         Assert.IsTrue(stored.IsAutoScheduled);
@@ -103,7 +105,7 @@ public class ReferralSchedulingTests : DatabaseTestBase
         var appointment = await DbContext.Appointments.AsNoTracking().Include(a => a.Referral)
             .SingleAsync(a => a.ReferralId == referral.Id);
         Assert.AreEqual(2, appointment.SpecialistId);
-        Assert.AreEqual(colleagueStart, appointment.StartTime);
+        Assert.AreEqual(colleagueStart, ConvertDateTimeTo.DutchTime(appointment.StartTime));
         Assert.AreEqual(AppointmentStatus.Ingepland, appointment.Status);
         Assert.AreEqual(ReferralStatus.Ingepland, appointment.Referral!.Status);
 
@@ -154,7 +156,7 @@ public class ReferralSchedulingTests : DatabaseTestBase
                     return slot;
                 });
             var service = new AppointmentService(new AppointmentRepository(context), synchronizedPlanner.Object,
-                planningRepository, calculator);
+                planningRepository, calculator, Mock.Of<IClaimService>());
             var referral = await context.Referrals.SingleAsync(r => r.Id == referralId);
             Assert.IsNotNull(await service.ScheduleReferralAsync(referral));
         }
@@ -165,7 +167,7 @@ public class ReferralSchedulingTests : DatabaseTestBase
             .Where(a => a.ReferralId == firstReferral.Id || a.ReferralId == secondReferral.Id)
             .OrderBy(a => a.StartTime).ToListAsync();
         Assert.HasCount(2, appointments);
-        CollectionAssert.AreEqual(new[] { firstSlot, secondSlot }, appointments.Select(a => a.StartTime).ToArray());
+        CollectionAssert.AreEqual(new[] { firstSlot, secondSlot }, appointments.Select(a => ConvertDateTimeTo.DutchTime(a.StartTime)).ToArray());
         CollectionAssert.AreEquivalent(new[] { firstReferral.Id, secondReferral.Id },
             appointments.Select(a => a.ReferralId!.Value).ToArray());
         Assert.IsTrue(appointments.All(a => a.SpecialistId == 1 && a.PatientId == a.Referral!.PatientId &&
@@ -203,8 +205,8 @@ public class ReferralSchedulingTests : DatabaseTestBase
 
         var appointment = await DbContext.Appointments.AsNoTracking().SingleAsync(a => a.ReferralId == referral.Id);
         Assert.AreEqual(preferredSpecialistId, appointment.SpecialistId);
-        Assert.AreEqual(expectedStart, appointment.StartTime);
-        Assert.AreEqual(expectedStart.AddMinutes(45), appointment.EndTime);
+        Assert.AreEqual(expectedStart, ConvertDateTimeTo.DutchTime(appointment.StartTime));
+        Assert.AreEqual(expectedStart.AddMinutes(45), ConvertDateTimeTo.DutchTime(appointment.EndTime));
         Assert.AreEqual(AppointmentStatus.Ingepland, appointment.Status);
     }
 
@@ -234,7 +236,7 @@ public class ReferralSchedulingTests : DatabaseTestBase
         await CreateService().ScheduleReferralAsync(referral);
 
         var appointment = await DbContext.Appointments.AsNoTracking().SingleAsync(a => a.ReferralId == referral.Id);
-        Assert.AreEqual(firstFreeSlot, appointment.StartTime);
+        Assert.AreEqual(firstFreeSlot, ConvertDateTimeTo.DutchTime(appointment.StartTime));
         Assert.AreEqual(AppointmentStatus.Ingepland, appointment.Status);
         Assert.AreEqual(ReferralStatus.Ingepland, referral.Status);
         await using var api = await ReferralTestApi.StartAsync();
@@ -321,8 +323,8 @@ public class ReferralSchedulingTests : DatabaseTestBase
             .SingleOrDefaultAsync(appointment => appointment.ReferralId == referral.Id);
         Assert.IsNotNull(stored, "De verwijzing moet ook na drie weken ingepland worden.");
         Assert.AreEqual(colleagueId, stored.SpecialistId);
-        Assert.AreEqual(earliestSlot, stored.StartTime);
-        Assert.AreEqual(earliestSlot.AddHours(1), stored.EndTime);
+        Assert.AreEqual(earliestSlot, ConvertDateTimeTo.DutchTime(stored.StartTime));
+        Assert.AreEqual(earliestSlot.AddHours(1), ConvertDateTimeTo.DutchTime(stored.EndTime));
         Assert.AreEqual(AppointmentStatus.Ingepland, stored.Status);
         Assert.IsTrue(stored.IsAutoScheduled);
         Assert.AreEqual(ReferralStatus.Ingepland, stored.Referral!.Status);
@@ -342,8 +344,8 @@ public class ReferralSchedulingTests : DatabaseTestBase
         {
             PatientId = patientId,
             SpecialistId = 1,
-            StartTime = start,
-            EndTime = start.AddHours(1),
+            StartTime = ConvertDateTimeTo.UtcTime(start),
+            EndTime = ConvertDateTimeTo.UtcTime(start.AddHours(1)),
             IsAutoScheduled = automatic,
             Status = status,
             Referral = new Referral
@@ -380,7 +382,7 @@ public class ReferralSchedulingTests : DatabaseTestBase
             "/api/appointments/overdue-referrals");
         Assert.HasCount(2, page!.Items);
         Assert.AreEqual(late.ReferralId, page.Items[0].ReferralId);
-        Assert.AreEqual(late.StartTime, page.Items[0].StartTime);
+        Assert.AreEqual(ConvertDateTimeTo.DutchTime(late.StartTime), page.Items[0].StartTime);
         Assert.AreEqual(Specialism.KNO, page.Items[0].Specialism);
         Assert.AreEqual("Piet Pietersen", page.Items[0].PatientName);
         Assert.AreEqual(later.ReferralId, page.Items[1].ReferralId);
@@ -471,7 +473,7 @@ public class ReferralSchedulingTests : DatabaseTestBase
         {
             Assert.IsNotNull(result);
             Assert.AreEqual(ReferralStatus.Ingepland, stored.Status);
-            Assert.AreEqual(earliestLocalSlot.AddHours(1), stored.Appointment!.StartTime);
+            Assert.AreEqual(earliestLocalSlot.AddHours(1), ConvertDateTimeTo.DutchTime(stored.Appointment!.StartTime));
             Assert.IsNull(stored.SchedulingIssue);
             return;
         }

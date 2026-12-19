@@ -60,11 +60,11 @@ namespace Server.Repositories.Claims
                         .Select(l => new ClaimLineDetailsDTO
                         {
                             id = l.Id,
-                            TreatmentDescription = l.Appointment.Referral != null
-                                ? l.Appointment.Referral.TreatmentCodeDetails.Description
+                            TreatmentDescription = l.Appointment.TreatmentCodeDetails != null
+                                ? l.Appointment.TreatmentCodeDetails.Description
                                 : string.Empty,
-                            TreatmentCode = l.Appointment.Referral != null
-                                ? l.Appointment.Referral.TreatmentCodeDetails.Code
+                            TreatmentCode = l.Appointment.TreatmentCodeDetails != null
+                                ? l.Appointment.TreatmentCodeDetails.Code
                                 : string.Empty,
                             AppointmentStartTime = l.Appointment.StartTime,
                             AppointmentEndTime = l.Appointment.EndTime,
@@ -229,7 +229,7 @@ namespace Server.Repositories.Claims
                     HasInsurance: a.Patient.HasInsurance,
                     EncryptedPolicyNumber: a.Patient.EncryptedPolicyNumber,
                     Status: a.Status,
-                    Amount: a.Referral != null ? a.Referral.TreatmentCodeDetails.Cost : (decimal?)null))
+                    Amount: a.TreatmentCodeDetails != null ? a.TreatmentCodeDetails.Cost : (decimal?)null))
                 .FirstOrDefaultAsync();
 
         /// <inheritdoc />

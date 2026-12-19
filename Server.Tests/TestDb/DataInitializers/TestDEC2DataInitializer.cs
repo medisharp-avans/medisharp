@@ -43,7 +43,7 @@ namespace Server.Tests.TestDb
                 Questionnaire = "Testvragenlijst",
                 Urgency = ReferralUrgency.Regulier,
                 TreatmentCode = treatmentCode.Code,
-                Status = "Ingepland",
+                Status = ReferralStatus.Ingepland,
                 CreatedAt = DateTime.UtcNow
             };
             context.Set<Referral>().Add(referral);

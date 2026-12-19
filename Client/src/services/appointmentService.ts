@@ -2,11 +2,10 @@ import api from '@/services/api'
 import type {
   Appointment,
   AppointmentStatus,
+  OverdueReferralAppointment,
   Patient,
-  Specialist,
   TreatmentCode,
 } from '@/types/appointment'
-import type { OverdueReferralAppointment, Patient, TreatmentCode } from '@/types/appointment'
 import type { PagedResult } from '@/types/pagination'
 import type {
   AppointmentOverviewItem,
@@ -57,22 +56,6 @@ export const appointmentService = {
     const response = await api.get('appointments/today', {
       params: { date },
     })
-    return response.data
-  },
-
-  async createAppointment(data: {
-    patientId: number
-    specialism: number
-    preferredSpecialistId: number | null
-    reason: string
-    questionnaire: string | null
-    urgency: number
-    treatmentCode: string
-  }): Promise<CreatedAppointment> {
-    const response = await api.post<CreatedAppointment>('appointments/automatic', data, {
-      skipErrorRedirect: true,
-    })
-
     return response.data
   },
 

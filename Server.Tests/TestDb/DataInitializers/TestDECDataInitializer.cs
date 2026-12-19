@@ -123,6 +123,7 @@ namespace Server.Tests.TestDb.DataInitializers
         private static Patient CreatePatient(AppDbContext db, User user, GeneralPractitioner gp, string bsn, string policyNumber) => new()
         {
             UserId = user.Id,
+            Email = user.Email,
             Bsn = bsn,
             PhoneNumber = "0612345678",
             Address = "Teststraat 1",
