@@ -22,7 +22,12 @@ namespace Server.Repositories
                     Id = p.Id,
                     Medication = p.Medication,
                     Dosage = p.Dosage,
-                    StartDate = p.StartDate
+                    Frequency = p.Frequency,
+                    NumberOfDoses = p.NumberOfDoses,
+                    StartDate = p.StartDate,
+                    EndDate = p.EndDate,
+                    Instructions = p.Instructions,
+                    SpecialistName = p.Specialist.User.FirstName + " " + p.Specialist.User.LastName
                 })
                 .ToListAsync(cancellationToken);
         }
