@@ -37,7 +37,7 @@ const draft = {
 it('verstuurt invoer in de body en accepteert uitsluitend 201 als bevestiging', async () => {
   const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 201 }))
   useApiTransport(fetchMock)
-  expect(await createReferral(draft)).toEqual({ saved: true })
+  expect(await createReferral(draft)).toEqual({ saved: true, planned: false })
   expect(fetchMock).toHaveBeenCalledWith(
     '/api/referrals',
     expect.objectContaining({
@@ -45,6 +45,14 @@ it('verstuurt invoer in de body en accepteert uitsluitend 201 als bevestiging', 
       body: JSON.stringify(draft),
     }),
   )
+})
+
+it('geeft door dat de server de afspraak heeft ingepland', async () => {
+  const body = { id: 3, status: 'Ingepland', createdAtUtc: '2026-12-09T19:47:07Z' }
+  useApiTransport(
+    vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status: 201 })),
+  )
+  expect(await createReferral(draft)).toEqual({ saved: true, planned: true })
 })
 
 it('verstuurt geen gegevens wanneer de sessie verlopen is', async () => {

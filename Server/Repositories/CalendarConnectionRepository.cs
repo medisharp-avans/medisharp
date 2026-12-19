@@ -18,6 +18,7 @@ namespace Server.Repositories
         public async Task<Specialist> UpdateUserCalendarConnection(Specialist specialist, string encryptedUrl)
         {
             specialist.EncryptedIcalUrl = encryptedUrl;
+            specialist.LastSyncedUtc = null;
             await _context.SaveChangesAsync();
 
             return specialist;

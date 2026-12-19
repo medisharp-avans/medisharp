@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using Server.Exceptions;
+using Server.Extensions;
 using Server.Models;
 using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
@@ -10,9 +11,9 @@ using Server.Services.InterFaces;
 
 namespace Server.Services;
 
-/// <summary>Validates referrals, stages attachments and loads data for the referral form.</summary>
+/// <summary>Validates referrals, stages attachments, plans the first appointment and loads data for the referral form.</summary>
 public class ReferralIntakeService(IReferralRepository repository, ITreatmentCodeRepository treatments,
-    IConfiguration configuration) : IReferralIntakeService
+    IAppointmentService appointments, IConfiguration configuration) : IReferralIntakeService
 {
     private const long PerFileLimit = 10 * 1024 * 1024;
     private const long TotalLimit = 25 * 1024 * 1024;
@@ -66,7 +67,8 @@ public class ReferralIntakeService(IReferralRepository repository, ITreatmentCod
             HouseNumber = request.PatientHouseNumber!.Trim(),
             PhoneNumber = Optional(request.PatientPhoneNumber),
             Email = request.PatientEmailAddress!.Trim(),
-            GeneralPractitionerId = gpId
+            GeneralPractitionerId = gpId,
+            IsTemporaryPatient = true
         };
         var referral = new Referral
         {
@@ -101,9 +103,14 @@ public class ReferralIntakeService(IReferralRepository repository, ITreatmentCod
 
             await repository.AddIntakeAsync(patient, referral, cancellationToken);
             committed = true;
+
+            // AFS-06: the system plans the appointment itself. If planning is impossible, the referral stays open.
+            // The GP only gets the status back, not when the hospital appointment is (data minimisation).
+            if (configuration.IsFeatureEnabled(Feature.AppointmentAutoScheduling))
+                await appointments.ScheduleReferralAsync(referral, cancellationToken);
             return new CreateReferralResult
             {
-                Referral = new CreatedReferralDTO(referral.Id, referral.Status,
+                Referral = new CreatedReferralDTO(referral.Id, referral.Status.ToString(),
                     DateTime.SpecifyKind(referral.CreatedAt, DateTimeKind.Utc))
             };
         }
@@ -123,9 +130,14 @@ public class ReferralIntakeService(IReferralRepository repository, ITreatmentCod
             string.Join(' ', query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)), userId, cancellationToken);
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<ReferralListItemDTO>> GetOpenReferralsAsync(
-        int page, int? ownerUserId, CancellationToken cancellationToken) =>
-        repository.GetOpenPageAsync(page, ownerUserId, cancellationToken);
+    public async Task<IReadOnlyList<ReferralListItemDTO>> GetOpenReferralsAsync(
+        int page, int? ownerUserId, CancellationToken cancellationToken)
+    {
+        var referrals = await repository.GetOpenPageAsync(page, ownerUserId, cancellationToken);
+        return configuration.IsFeatureEnabled(Feature.AppointmentAutoScheduling)
+            ? referrals
+            : referrals.Select(referral => referral with { SchedulingIssue = null }).ToList();
+    }
 
     /// <inheritdoc />
     public Task<ReferralOptionsDTO> GetOptionsAsync(CancellationToken cancellationToken) =>

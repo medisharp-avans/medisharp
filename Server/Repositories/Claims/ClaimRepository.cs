@@ -41,8 +41,7 @@ namespace Server.Repositories.Claims
             _context.Claims
                 .Include(c => c.ClaimLines)
                     .ThenInclude(l => l.Appointment)
-                        .ThenInclude(a => a.Referral!)
-                            .ThenInclude(r => r.TreatmentCodeDetails)
+                        .ThenInclude(a => a.TreatmentCodeDetails)
                 .Where(c => claimIds.Contains(c.Id))
                 .AsSplitQuery()
                 .ToListAsync();
@@ -55,7 +54,6 @@ namespace Server.Repositories.Claims
         public Task<List<ClaimLine>> GetLinesAwaitingInsurerAsync() =>
             _context.ClaimLines
                 .Include(l => l.Appointment)
-                    .ThenInclude(a => a.Referral)
                 .Include(l => l.Claim)
                     .ThenInclude(c => c.ClaimLines)
                 .Where(l => l.Status == ClaimLineStatus.Pending && l.SubmittedAt != null)
@@ -93,8 +91,7 @@ namespace Server.Repositories.Claims
                 SubmittedAt = c.SubmittedAt,
                 LastModifiedAt = c.LastModifiedAt,
                 IsSubmitted = c.BatchId != null || c.SubmittedAt != null,
-                // A referral always has a treatment code, so a line without a referral is a line without a code.
-                HasTreatmentWithoutCode = c.ClaimLines.Any(l => l.Appointment.Referral == null)
+                HasTreatmentWithoutCode = c.ClaimLines.Any(l => l.Appointment.TreatmentCode == null)
             });
 
         /// <summary>Keeps the rows whose claim number, patient, policy number or reviewer matches the search term.</summary>

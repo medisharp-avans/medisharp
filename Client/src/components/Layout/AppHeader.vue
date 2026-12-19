@@ -2,6 +2,7 @@
 // Bovenbalk met menuknop (alleen op kleine schermen), logo/home-link, applicatienaam en profielmenu.
 import IconLogo from '@/components/icons/IconLogo.vue'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { storeToRefs } from 'pinia'
 import { RouterLink, useRouter } from 'vue-router'
 import { HugeiconsIcon } from '@hugeicons/vue'
 import {
@@ -14,14 +15,16 @@ import {
 } from '@hugeicons/core-free-icons'
 import { useAuthStore } from '@/stores/auth'
 import { getEnvironmentLabel } from '@/composables/useEnvironmentLabel'
-import { useMobileNavigation } from '@/composables/general/useMobileNavigation'
+import { useMobileNavigationStore } from '@/stores/mobileNavigation'
 import { registeredShortcuts, shortcutLabel } from '@/composables/general/usePageShortcuts'
 import { Feature, isFeatureEnabled } from '@/features'
 
 const router = useRouter()
 const auth = useAuthStore()
 const environmentLabel = getEnvironmentLabel()
-const { isOpen, toggle } = useMobileNavigation()
+const navigation = useMobileNavigationStore()
+const { isOpen: navigationOpen } = storeToRefs(navigation)
+const { toggle: toggleNavigation } = navigation
 
 const isMenuOpen = ref(false)
 const menuRoot = ref<HTMLElement | null>(null)
@@ -68,21 +71,21 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <header
-    class="flex justify-between items-center gap-2 px-3 py-3 sm:px-6 sm:py-4 bg-gray-100 border-b border-gray-200 text-gray-900"
+    class="flex justify-between items-center gap-2 px-3 py-3 bg-gray-100 border-b border-gray-200 text-gray-900 sm:px-6 sm:py-4"
   >
     <div class="flex min-w-0 items-center gap-1 sm:gap-3">
       <button
-        type="button"
-        class="flex lg:hidden items-center justify-center w-12 h-12 shrink-0 rounded-full hover:bg-gray-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
-        :aria-expanded="isOpen"
-        aria-controls="main-navigation-panel"
-        :aria-label="isOpen ? 'Menu sluiten' : 'Menu openen'"
         id="menu-button"
-        @click="toggle"
+        type="button"
+        class="flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-gray-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 lg:hidden"
+        :aria-expanded="navigationOpen"
+        aria-controls="main-navigation-panel"
+        :aria-label="navigationOpen ? 'Menu sluiten' : 'Menu openen'"
+        @click="toggleNavigation"
       >
         <HugeiconsIcon
-          :icon="isOpen ? Cancel01Icon : Menu01Icon"
-          class="w-7 h-7 text-gray-900"
+          :icon="navigationOpen ? Cancel01Icon : Menu01Icon"
+          class="h-7 w-7"
           aria-hidden="true"
         />
       </button>

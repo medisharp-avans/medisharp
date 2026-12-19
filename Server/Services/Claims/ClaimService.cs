@@ -90,13 +90,13 @@ namespace Server.Services.Claims
                 isSubmitted: claim.BatchId != null || claim.SubmittedAt != null,
                 claim.Status,
                 claim.ClaimLines.Count,
-                hasTreatmentWithoutCode: claim.ClaimLines.Any(l => l.Appointment.Referral?.TreatmentCodeDetails == null));
+                hasTreatmentWithoutCode: claim.ClaimLines.Any(l => l.Appointment.TreatmentCodeDetails == null));
 
             if (block is { } reason)
                 throw new InvalidOperationException(ClaimSubmissionRules.MessageFor(claim.Id, reason));
         }
 
-        private static TreatmentCode TreatmentCodeOf(ClaimLine line) => line.Appointment.Referral!.TreatmentCodeDetails;
+        private static TreatmentCode TreatmentCodeOf(ClaimLine line) => line.Appointment.TreatmentCodeDetails!;
 
         /// <summary>
         /// What the insurer receives for one claim: only the policy number and per line the code, price and date
