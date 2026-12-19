@@ -86,6 +86,7 @@ namespace Server.Tests.TestDb.DataInitializers
                     PatientId = jan.Id,
                     SpecialistId = specialist.Id,
                     ReferralId = referrals[day - 1].Id,
+                    TreatmentCode = seedTreatment.Code,
                     StartTime = Now.Date.AddDays(-day).AddHours(9),
                     EndTime = Now.Date.AddDays(-day).AddHours(10),
                     Status = AppointmentStatus.Voltooid
