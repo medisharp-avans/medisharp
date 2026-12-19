@@ -21,6 +21,7 @@ namespace Server.Data
 
         // AFS: appointments, planning and calendar sync
         public DbSet<Appointment> Appointments { get; set; }
+        public DbSet<Prescription> Prescriptions { get; set; }
         public DbSet<ExternalCalendarEvent> ExternalCalendarEvents { get; set; }
         public DbSet<Attachment> Attachments { get; set; }
         public DbSet<ReferralOption> ReferralOptions { get; set; }

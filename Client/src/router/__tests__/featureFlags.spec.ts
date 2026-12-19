@@ -39,6 +39,7 @@ it.each([
   ['/verwijsbrieven/open', '404'],
   ['/audit-trail', '404'],
   ['/declaraties', '404'],
+  ['/voorschrijvingen', '404'],
 ])('laat met de productieflags %s uitkomen op %s', async (path, expected) => {
   Object.assign(features, {
     [Feature.Login]: true,
