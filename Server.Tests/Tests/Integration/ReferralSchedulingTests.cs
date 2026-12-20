@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Moq;
 using Server.Models;
 using Server.Models.DTO.Requests;
+using Server.Models.DTO.Common;
 using Server.Models.DTO.Responses;
 using Server.Models.Enums;
 using Server.Repositories;
@@ -107,7 +108,7 @@ public class ReferralSchedulingTests : DatabaseTestBase
         Assert.AreEqual(ReferralStatus.Ingepland, appointment.Referral!.Status);
 
         var notices = await new AppointmentRepository(DbContext)
-            .GetOverdueReferralAppointmentsAsync(1, CancellationToken.None);
+            .GetOverdueReferralAppointmentsAsync(new PagedQuery(), CancellationToken.None);
         Assert.IsEmpty(notices.Items);
     }
 
@@ -238,7 +239,7 @@ public class ReferralSchedulingTests : DatabaseTestBase
         Assert.AreEqual(ReferralStatus.Ingepland, referral.Status);
         await using var api = await ReferralTestApi.StartAsync();
         using var administration = api.CreateClient(UserRole.Ziekenhuismedewerker);
-        var notices = await administration.GetFromJsonAsync<OverdueReferralAppointmentsPageDTO>(
+        var notices = await administration.GetFromJsonAsync<PagedResult<OverdueReferralAppointmentDTO>>(
             "/api/appointments/overdue-referrals");
         Assert.AreEqual(expectedNotice, notices!.Items.Any(item => item.ReferralId == referral.Id));
     }
@@ -327,7 +328,7 @@ public class ReferralSchedulingTests : DatabaseTestBase
         Assert.AreEqual(ReferralStatus.Ingepland, stored.Referral!.Status);
 
         var overdue = await new AppointmentRepository(DbContext)
-            .GetOverdueReferralAppointmentsAsync(1, CancellationToken.None);
+            .GetOverdueReferralAppointmentsAsync(new PagedQuery(), CancellationToken.None);
         Assert.AreEqual(referral.Id, overdue.Items.Single().ReferralId);
     }
 
@@ -375,7 +376,7 @@ public class ReferralSchedulingTests : DatabaseTestBase
 
         await using var api = await ReferralTestApi.StartAsync();
         using var administration = api.CreateClient(UserRole.Ziekenhuismedewerker);
-        var page = await administration.GetFromJsonAsync<OverdueReferralAppointmentsPageDTO>(
+        var page = await administration.GetFromJsonAsync<PagedResult<OverdueReferralAppointmentDTO>>(
             "/api/appointments/overdue-referrals");
         Assert.HasCount(2, page!.Items);
         Assert.AreEqual(late.ReferralId, page.Items[0].ReferralId);
@@ -384,7 +385,19 @@ public class ReferralSchedulingTests : DatabaseTestBase
         Assert.AreEqual("Piet Pietersen", page.Items[0].PatientName);
         Assert.AreEqual(later.ReferralId, page.Items[1].ReferralId);
         Assert.AreEqual("Anna de Boer", page.Items[1].PatientName);
-        Assert.IsFalse(page.HasNextPage);
+        Assert.AreEqual(page.Items.Count, page.TotalCount);
+        Assert.AreEqual(1, page.TotalPages);
+
+        var secondPage = await administration.GetFromJsonAsync<PagedResult<OverdueReferralAppointmentDTO>>(
+            "/api/appointments/overdue-referrals?page=2&pageSize=1");
+        Assert.AreEqual(2, secondPage!.Page);
+        Assert.AreEqual(2, secondPage.TotalPages);
+        Assert.AreEqual(later.ReferralId, secondPage.Items.Single().ReferralId);
+
+        await using var apiWithoutPlanning = await ReferralTestApi.StartAsync(autoSchedulingEnabled: false);
+        using var staffWithoutPlanning = apiWithoutPlanning.CreateClient(UserRole.Ziekenhuismedewerker);
+        using var disabledResponse = await staffWithoutPlanning.GetAsync("/api/appointments/overdue-referrals");
+        Assert.AreEqual(HttpStatusCode.NotFound, disabledResponse.StatusCode);
 
         var overview = await new AppointmentRepository(DbContext)
             .GetOverviewAsync(null, null, deadline.Date, deadline.Date.AddDays(3));

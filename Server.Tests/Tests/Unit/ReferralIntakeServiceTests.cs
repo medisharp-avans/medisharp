@@ -1,11 +1,13 @@
 using Microsoft.Extensions.Configuration;
 using Moq;
+using Server.Extensions;
 using Server.Models;
 using Server.Models.Enums;
 using Server.Repositories.InterFaces;
 using Server.Services;
 using Server.Services.InterFaces;
 using Server.Tests.TestDb;
+using Server.Tests.TestDb.DataInitializers;
 
 namespace Server.Tests.Tests.Unit;
 
@@ -16,8 +18,12 @@ public class ReferralIntakeServiceTests
     private readonly Mock<IReferralRepository> _repository = new(MockBehavior.Strict);
     private readonly Mock<ITreatmentCodeRepository> _treatments = new(MockBehavior.Strict);
     private readonly Mock<IAppointmentService> _appointments = new();
-    private ReferralIntakeService Service =>
-        new(_repository.Object, _treatments.Object, _appointments.Object, new ConfigurationBuilder().Build());
+    private ReferralIntakeService CreateService(bool autoSchedulingEnabled = true) =>
+        new(_repository.Object, _treatments.Object, _appointments.Object, new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                [$"{FeatureFlags.SectionName}:{Feature.AppointmentAutoScheduling}"] = autoSchedulingEnabled.ToString()
+            }).Build());
 
     [TestMethod]
     public async Task ValidReferralUsesAuthenticatedOwnerAndNormalizedPatientDetails()
@@ -31,12 +37,12 @@ public class ReferralIntakeServiceTests
                     referral.Specialism == Specialism.KNO && referral.TreatmentCode == "Z0005"),
                 CancellationToken.None))
             .Returns(Task.CompletedTask);
-        var request = ReferralTestData.Valid() with
+        var request = Afs01ReferralTestData.Valid() with
         {
             PatientPostalCode = "1234ab", PatientPhoneNumber = " ", PatientNamePrefix = ""
         };
 
-        var result = await Service.CreateAsync(request, 2);
+        var result = await CreateService().CreateAsync(request, 2);
 
         Assert.IsNotNull(result.Referral);
         Assert.AreEqual(0, result.Errors.Count);
@@ -50,7 +56,7 @@ public class ReferralIntakeServiceTests
     [DataRow("urgency")]
     public async Task InvalidInputDoesNotReachTheRepositories(string field)
     {
-        var request = ReferralTestData.Valid();
+        var request = Afs01ReferralTestData.Valid();
         request = field switch
         {
             "bsn" => request with { Bsn = null },
@@ -59,7 +65,7 @@ public class ReferralIntakeServiceTests
             _ => request with { Urgency = (ReferralUrgency)999 },
         };
 
-        var result = await Service.CreateAsync(request, 2);
+        var result = await CreateService().CreateAsync(request, 2);
 
         Assert.IsNull(result.Referral);
         Assert.IsTrue(result.Errors.ContainsKey(field));
@@ -74,7 +80,7 @@ public class ReferralIntakeServiceTests
         _repository.Setup(repo => repo.FindGeneralPractitionerIdAsync(2, CancellationToken.None))
             .ReturnsAsync((int?)null);
 
-        var result = await Service.CreateAsync(ReferralTestData.Valid(), 2);
+        var result = await CreateService().CreateAsync(Afs01ReferralTestData.Valid(), 2);
 
         Assert.IsTrue(result.MissingGeneralPractitioner);
         Assert.IsNull(result.Referral);
@@ -90,7 +96,7 @@ public class ReferralIntakeServiceTests
             .Callback<Referral, CancellationToken>((referral, _) => referral.Status = ReferralStatus.Ingepland)
             .ReturnsAsync(new Appointment { StartTime = start, EndTime = start.AddHours(1) });
 
-        var result = await Service.CreateAsync(ReferralTestData.Valid(), 2);
+        var result = await CreateService().CreateAsync(Afs01ReferralTestData.Valid(), 2);
 
         Assert.AreEqual("Ingepland", result.Referral!.Status);
         _appointments.Verify(service => service.ScheduleReferralAsync(
@@ -104,15 +110,27 @@ public class ReferralIntakeServiceTests
         _appointments.Setup(service => service.ScheduleReferralAsync(It.IsAny<Referral>(), CancellationToken.None))
             .ReturnsAsync((Appointment?)null);
 
-        var result = await Service.CreateAsync(ReferralTestData.Valid(), 2);
+        var result = await CreateService().CreateAsync(Afs01ReferralTestData.Valid(), 2);
 
         Assert.AreEqual("Open", result.Referral!.Status);
     }
 
     [TestMethod]
+    public async Task ReferralIsSavedWithoutPlanningWhenAutoSchedulingIsDisabled()
+    {
+        SetupValidSave();
+
+        var result = await CreateService(autoSchedulingEnabled: false).CreateAsync(Afs01ReferralTestData.Valid(), 2);
+
+        Assert.AreEqual("Open", result.Referral!.Status);
+        _repository.VerifyAll();
+        _appointments.VerifyNoOtherCalls();
+    }
+
+    [TestMethod]
     public async Task InvalidInputIsNotPlanned()
     {
-        var result = await Service.CreateAsync(ReferralTestData.Valid() with { Bsn = null }, 2);
+        var result = await CreateService().CreateAsync(Afs01ReferralTestData.Valid() with { Bsn = null }, 2);
 
         Assert.IsNull(result.Referral);
         _appointments.VerifyNoOtherCalls();

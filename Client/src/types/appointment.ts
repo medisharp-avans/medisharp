@@ -31,9 +31,11 @@ export interface TreatmentCode {
   durationInQuarters?: number
 }
 
-export interface OverdueReferralAppointmentsPage {
-  items: { referralId: number; patientName: string; specialism: string; startTime: string }[]
-  hasNextPage: boolean
+export interface OverdueReferralAppointment {
+  referralId: number
+  patientName: string
+  specialism: string
+  startTime: string
 }
 
 /** GET /api/timeslots?specialism=KNO&treatmentCode=KNO002&from=2027-01-11&days=14 */

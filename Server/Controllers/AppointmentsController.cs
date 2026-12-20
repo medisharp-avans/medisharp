@@ -1,8 +1,8 @@
-using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Server.Exceptions;
 using Server.Extensions;
+using Server.Models.DTO.Common;
 using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
 using Server.Models.Enums;
@@ -15,23 +15,25 @@ namespace Server.Controllers
     /// Provides HTTP endpoints for creating and managing appointments.
     /// </summary>
     /// <param name="service">The appointment service used to handle appointment-related business logic.</param>
-    [RequiresFeature(Feature.Appointments)]
     [Route("api/[controller]")]
     [ApiController]
     [Authorize]
-    public class AppointmentsController(IAppointmentService service) : ControllerBase
+    public class AppointmentsController(IAppointmentService service) : BaseApiController
     {
         /// <summary>Lists automatically scheduled referrals that exceeded the three-week target.</summary>
+        [RequiresFeature(Feature.Appointments)]
+        [RequiresFeature(Feature.AppointmentAutoScheduling)]
         [HttpGet("overdue-referrals")]
         [Authorize(Roles = nameof(UserRole.Ziekenhuismedewerker))]
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-        [ProducesResponseType<OverdueReferralAppointmentsPageDTO>(StatusCodes.Status200OK)]
+        [ProducesResponseType<PagedResult<OverdueReferralAppointmentDTO>>(StatusCodes.Status200OK)]
         [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
-        public async Task<ActionResult<OverdueReferralAppointmentsPageDTO>> GetOverdueReferrals(
-            CancellationToken cancellationToken, [FromQuery, Range(1, int.MaxValue / 25)] int page = 1) =>
-            Ok(await service.GetOverdueReferralAppointmentsAsync(page, cancellationToken));
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<PagedResult<OverdueReferralAppointmentDTO>>> GetOverdueReferrals(
+            [FromQuery] PagedQuery query, CancellationToken cancellationToken) =>
+            Ok(await service.GetOverdueReferralAppointmentsAsync(query, cancellationToken));
 
         /// <summary>
         /// Retrieves the appointments the logged-in user may see (AFS-04a): a patient and a specialist their own,
@@ -44,6 +46,7 @@ namespace Server.Controllers
         /// <response code="400">The period is invalid.</response>
         /// <response code="401">The user is not logged in.</response>
         /// <response code="403">The role may not see appointments.</response>
+        [RequiresFeature(Feature.Appointments)]
         [HttpGet]
         [Authorize(Roles = AppointmentRoles)]
         public async Task<ActionResult<List<AppointmentOverviewItemDTO>>> GetAppointments(
@@ -79,6 +82,7 @@ namespace Server.Controllers
         /// <response code="403">The user may not cancel this appointment.</response>
         /// <response code="404">The appointment does not exist.</response>
         /// <response code="409">The appointment already started or was cancelled, or a late cancellation must be confirmed first.</response>
+        [RequiresFeature(Feature.AppointmentCancel)]
         [HttpPost("{id:int}/cancel")]
         [Authorize(Roles = AppointmentRoles)]
         public async Task<ActionResult<CancelAppointmentResultDTO>> CancelAppointment(int id, CancelAppointmentRequestDTO? dto)
@@ -118,6 +122,7 @@ namespace Server.Controllers
         /// <response code="403">The user may not reschedule this appointment.</response>
         /// <response code="404">The appointment does not exist.</response>
         /// <response code="409">The appointment already started or is not planned any more.</response>
+        [RequiresFeature(Feature.AppointmentReschedule)]
         [HttpGet("{id:int}/available-slots")]
         [Authorize(Roles = RescheduleRoles)]
         public async Task<ActionResult<List<AvailableSlotDTO>>> GetAvailableSlots(int id)
@@ -143,6 +148,7 @@ namespace Server.Controllers
         /// <response code="403">The user may not reschedule this appointment.</response>
         /// <response code="404">The appointment does not exist.</response>
         /// <response code="409">The new slot is taken, or the appointment can no longer be moved.</response>
+        [RequiresFeature(Feature.AppointmentReschedule)]
         [HttpPost("{id:int}/reschedule")]
         [Authorize(Roles = RescheduleRoles)]
         public async Task<ActionResult<RescheduleAppointmentResultDTO>> RescheduleAppointment(int id, RescheduleAppointmentRequestDTO dto)
@@ -209,6 +215,7 @@ namespace Server.Controllers
         /// <response code="200">The check was done; see <c>available</c> and <c>message</c>.</response>
         /// <response code="401">The authenticated user could not be identified.</response>
         /// <response code="404">The specialist or treatment code could not be found.</response>
+        [RequiresFeature(Feature.AppointmentPlanning)]
         [HttpGet("manual/check")]
         [Authorize(Roles = nameof(UserRole.Specialist))]
         public async Task<ActionResult<AppointmentTimeCheckDTO>> CheckManualAppointmentTime(
@@ -243,6 +250,7 @@ namespace Server.Controllers
         /// <response code="401">The authenticated user could not be identified.</response>
         /// <response code="404">The patient or specialist could not be found.</response>
         /// <response code="409">The requested time slot is unavailable.</response>
+        [RequiresFeature(Feature.AppointmentPlanning)]
         [HttpPost("manual")]
         [Authorize(Roles = nameof(UserRole.Specialist))]
         public async Task<ActionResult<AppointmentResponseDTO>> PostManualAppointment(CreateManualAppointmentRequestDTO dto)
@@ -252,24 +260,10 @@ namespace Server.Controllers
 
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
-            try
-            {
-                var a = await service.CreateManualAppointmentAsSpecialistAsync(userId, dto);
-                return Ok(new AppointmentResponseDTO(
-                    a.Id, a.PatientId, a.SpecialistId, a.ReferralId, a.StartTime, a.EndTime, a.Status));
-            }
-            catch (KeyNotFoundException ex)
-            {
-                return NotFound(ex.Message);
-            }
-            catch (SlotUnavailableException ex)
-            {
-                return Conflict(ex.Message);
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
-            }
+            // KeyNotFoundException (404), SlotUnavailableException (409) and ArgumentException (400) are handled by ApiExceptionHandler.
+            var a = await service.CreateManualAppointmentAsSpecialistAsync(userId, dto);
+            return Ok(new AppointmentResponseDTO(
+                a.Id, a.PatientId, a.SpecialistId, a.ReferralId, a.StartTime, a.EndTime, a.Status));
         }
     }
 }

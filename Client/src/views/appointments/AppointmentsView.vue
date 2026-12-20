@@ -4,11 +4,13 @@ import ContentCard from '@/components/Layout/ContentCard.vue'
 import FormMessage from '@/components/forms/FormMessage.vue'
 import ConfirmDialog from '@/components/elements/ConfirmDialog.vue'
 import BaseButton from '@/components/elements/BaseButton.vue'
+import PaginationControls from '@/components/elements/PaginationControls.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useFormMessage } from '@/composables/forms/useFormMessage'
 import SelectField from '@/components/forms/SelectField.vue'
 import { useCancelAppointment } from '@/composables/appointments/useCancelAppointment'
 import { useRescheduleAppointment } from '@/composables/appointments/useRescheduleAppointment'
+import { Feature, isFeatureEnabled } from '@/features'
 import { appointmentService } from '@/services/appointmentService'
 import { messageOf } from '@/composables/api/types'
 import {
@@ -20,7 +22,8 @@ import {
   statusBadgeClass,
   statusLabel,
 } from '@/utils/appointmentFormat'
-import type { OverdueReferralAppointmentsPage } from '@/types/appointment'
+import type { OverdueReferralAppointment } from '@/types/appointment'
+import type { PagedResult } from '@/types/pagination'
 import type {
   AppointmentOverviewItem,
   CancelAppointmentResult,
@@ -30,10 +33,17 @@ import type {
 // Afsprakenoverzicht (AFS-04a): patiënt en specialist zien hun eigen afspraken, een
 // ziekenhuismedewerker ziet alle afspraken. Geplande afspraken in de toekomst kunnen hier worden geannuleerd.
 
+// Cancelling (AFS-04a) and rescheduling (AFS-04b) each have their own flag.
+const cancelEnabled = isFeatureEnabled(Feature.AppointmentCancel)
+const rescheduleEnabled = isFeatureEnabled(Feature.AppointmentReschedule)
+
 const authStore = useAuthStore()
 const role = computed(() => authStore.user?.role)
 const columns = computed(() => counterpartColumns(role.value))
-const isAdministration = computed(() => role.value === 'Ziekenhuismedewerker')
+const canSeeOverdueNotices = computed(
+  () =>
+    role.value === 'Ziekenhuismedewerker' && isFeatureEnabled(Feature.AppointmentAutoScheduling),
+)
 
 /**
  * On small screens every row is shown as a card: the cells are stacked and each one gets its
@@ -86,7 +96,7 @@ async function onRescheduled(result: RescheduleAppointmentResult) {
 // AFS-04b: een ziekenhuismedewerker (alle afspraken) of specialist (eigen afspraken) verzet een afspraak.
 const reschedule = useRescheduleAppointment(onRescheduled)
 
-const overdue = ref<OverdueReferralAppointmentsPage>({ items: [], hasNextPage: false })
+const overdue = ref<PagedResult<OverdueReferralAppointment> | null>(null)
 const noticePage = ref(1)
 const noticesLoading = ref(false)
 const noticesError = ref('')
@@ -97,7 +107,13 @@ async function loadNotices(target: number) {
   noticesLoading.value = true
   noticesError.value = ''
   try {
-    overdue.value = await appointmentService.getOverdueReferralAppointments(target)
+    const result = await appointmentService.getOverdueReferralAppointments(target)
+    if (result.totalPages > 0 && target > result.totalPages) {
+      noticePage.value = result.totalPages
+      overdue.value = await appointmentService.getOverdueReferralAppointments(noticePage.value)
+    } else {
+      overdue.value = result
+    }
   } catch {
     noticesError.value = 'De termijnmeldingen konden niet worden opgehaald.'
   } finally {
@@ -106,7 +122,7 @@ async function loadNotices(target: number) {
 }
 
 async function reloadAppointmentData() {
-  await Promise.all([loadAppointments(), isAdministration.value ? loadNotices(1) : undefined])
+  await Promise.all([loadAppointments(), canSeeOverdueNotices.value ? loadNotices(1) : undefined])
 }
 
 onMounted(reloadAppointmentData)
@@ -196,7 +212,7 @@ onMounted(reloadAppointmentData)
               <td class="block pt-3 md:table-cell md:py-3">
                 <div class="flex flex-wrap gap-2">
                   <BaseButton
-                    v-if="item.canCancel"
+                    v-if="cancelEnabled && item.canCancel"
                     variant="danger"
                     :data-testid="`appointment-cancel-${item.id}`"
                     :aria-label="`Afspraak op ${appointmentDescription(item)} annuleren`"
@@ -205,7 +221,7 @@ onMounted(reloadAppointmentData)
                     Annuleren
                   </BaseButton>
                   <BaseButton
-                    v-if="item.canReschedule"
+                    v-if="rescheduleEnabled && item.canReschedule"
                     variant="secondary"
                     :data-testid="`appointment-reschedule-${item.id}`"
                     :aria-label="`Afspraak op ${appointmentDescription(item)} verzetten`"
@@ -213,7 +229,13 @@ onMounted(reloadAppointmentData)
                   >
                     Verzetten
                   </BaseButton>
-                  <span v-if="!item.canCancel && !item.canReschedule" class="sr-only">
+                  <span
+                    v-if="
+                      !(cancelEnabled && item.canCancel) &&
+                      !(rescheduleEnabled && item.canReschedule)
+                    "
+                    class="sr-only"
+                  >
                     Geen acties mogelijk
                   </span>
                 </div>
@@ -224,7 +246,7 @@ onMounted(reloadAppointmentData)
       </div>
     </div>
     <section
-      v-if="isAdministration"
+      v-if="canSeeOverdueNotices"
       class="mt-6 space-y-4 border-t border-gray-200 pt-6"
       aria-labelledby="overdue-referrals-title"
     >
@@ -239,9 +261,7 @@ onMounted(reloadAppointmentData)
           >Opnieuw proberen</BaseButton
         >
       </div>
-      <p v-else-if="overdue.items.length === 0" role="status">
-        Geen termijnmeldingen op deze pagina.
-      </p>
+      <p v-else-if="!overdue?.items.length" role="status">Geen termijnmeldingen op deze pagina.</p>
       <div v-else class="overflow-x-auto rounded-xl border border-gray-200">
         <table class="w-full text-left text-sm">
           <caption class="sr-only">
@@ -267,23 +287,14 @@ onMounted(reloadAppointmentData)
           </tbody>
         </table>
       </div>
-      <nav
-        v-if="!noticesLoading && !noticesError && (noticePage > 1 || overdue.hasNextPage)"
-        aria-label="Paginering termijnmeldingen"
-        class="flex flex-wrap items-center gap-3"
-      >
-        <BaseButton v-if="noticePage > 1" variant="secondary" @click="loadNotices(noticePage - 1)">
-          Vorige pagina
-        </BaseButton>
-        <span aria-live="polite">Pagina {{ noticePage }}</span>
-        <BaseButton
-          v-if="overdue.hasNextPage"
-          variant="secondary"
-          @click="loadNotices(noticePage + 1)"
-        >
-          Volgende pagina
-        </BaseButton>
-      </nav>
+      <PaginationControls
+        v-if="overdue && !noticesError"
+        :page="noticePage"
+        :total-pages="overdue.totalPages"
+        :loading="noticesLoading"
+        label="Paginering termijnmeldingen"
+        @update:page="loadNotices"
+      />
     </section>
   </ContentCard>
 

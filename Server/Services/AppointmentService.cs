@@ -3,6 +3,7 @@ using Server.Exceptions;
 using Server.Models;
 using Server.Models.DTO;
 using Server.Models.DTO.Requests;
+using Server.Models.DTO.Common;
 using Server.Models.DTO.Responses;
 using Server.Models.Enums;
 using Server.Repositories.InterFaces;
@@ -29,8 +30,8 @@ namespace Server.Services
         private const int MaxScheduleAttempts = 3;
 
         /// <inheritdoc />
-        public Task<OverdueReferralAppointmentsPageDTO> GetOverdueReferralAppointmentsAsync(int page,
-            CancellationToken cancellationToken) => repository.GetOverdueReferralAppointmentsAsync(page, cancellationToken);
+        public Task<PagedResult<OverdueReferralAppointmentDTO>> GetOverdueReferralAppointmentsAsync(PagedQuery query,
+            CancellationToken cancellationToken) => repository.GetOverdueReferralAppointmentsAsync(query, cancellationToken);
 
         private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
 

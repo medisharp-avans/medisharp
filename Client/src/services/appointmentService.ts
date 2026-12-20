@@ -1,5 +1,6 @@
 import api from '@/services/api'
-import type { OverdueReferralAppointmentsPage, Patient, TreatmentCode } from '@/types/appointment'
+import type { OverdueReferralAppointment, Patient, TreatmentCode } from '@/types/appointment'
+import type { PagedResult } from '@/types/pagination'
 import type {
   AppointmentOverviewItem,
   AvailableSlot,
@@ -19,8 +20,10 @@ export interface CreatedAppointment {
 }
 
 export const appointmentService = {
-  async getOverdueReferralAppointments(page: number): Promise<OverdueReferralAppointmentsPage> {
-    const response = await api.get<OverdueReferralAppointmentsPage>(
+  async getOverdueReferralAppointments(
+    page: number,
+  ): Promise<PagedResult<OverdueReferralAppointment>> {
+    const response = await api.get<PagedResult<OverdueReferralAppointment>>(
       'appointments/overdue-referrals',
       {
         params: { page },

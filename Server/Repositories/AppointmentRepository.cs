@@ -6,6 +6,7 @@ using Server.Exceptions;
 using Server.Models;
 using Server.Models.DTO;
 using Server.Models.DTO.Requests;
+using Server.Models.DTO.Common;
 using Server.Models.DTO.Responses;
 using Server.Models.Enums;
 using Server.Repositories.InterFaces;
@@ -29,12 +30,11 @@ namespace Server.Repositories
         }
 
         /// <inheritdoc />
-        public async Task<OverdueReferralAppointmentsPageDTO> GetOverdueReferralAppointmentsAsync(int page,
+        public async Task<PagedResult<OverdueReferralAppointmentDTO>> GetOverdueReferralAppointmentsAsync(PagedQuery query,
             CancellationToken cancellationToken)
         {
-            const int pageSize = 25;
             // Referral timestamps are UTC, while appointment times and the target are Dutch wall-clock times.
-            var items = await _context.Appointments.AsNoTracking()
+            var overdue = _context.Appointments.AsNoTracking()
                 .Where(a => a.IsAutoScheduled && a.Status == AppointmentStatus.Ingepland && a.ReferralId != null)
                 .Select(a => new
                 {
@@ -50,9 +50,21 @@ namespace Server.Repositories
                 })
                 .Where(row => row.Appointment.StartTime.Date > row.DeadlineDate ||
                     (row.Appointment.StartTime.Date == row.DeadlineDate &&
-                        row.Appointment.StartTime.TimeOfDay > row.DeadlineTime))
+                        row.Appointment.StartTime.TimeOfDay > row.DeadlineTime));
+
+            var page = new PagedResult<OverdueReferralAppointmentDTO>
+            {
+                Page = query.Page,
+                PageSize = query.PageSize,
+                TotalCount = await overdue.CountAsync(cancellationToken)
+            };
+            var skip = (query.Page - 1L) * query.PageSize;
+            if (skip >= page.TotalCount)
+                return page;
+
+            page.Items = await overdue
                 .OrderBy(row => row.Appointment.StartTime).ThenBy(row => row.Appointment.Id)
-                .Skip((page - 1) * pageSize).Take(pageSize + 1)
+                .Skip((int)skip).Take(query.PageSize)
                 .Select(row => new OverdueReferralAppointmentDTO(
                     row.Appointment.ReferralId!.Value,
                     Patient.FormatDisplayName(row.Appointment.Patient.FirstName, row.Appointment.Patient.NamePrefix,
@@ -61,9 +73,7 @@ namespace Server.Repositories
                     row.Appointment.Referral!.Specialism, row.Appointment.StartTime))
                 .ToListAsync(cancellationToken);
 
-            var hasNextPage = items.Count > pageSize;
-            if (hasNextPage) items.RemoveAt(pageSize);
-            return new OverdueReferralAppointmentsPageDTO(items, hasNextPage);
+            return page;
         }
 
         /// <inheritdoc />

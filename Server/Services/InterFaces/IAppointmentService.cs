@@ -1,6 +1,7 @@
 ﻿
 using Server.Models;
 using Server.Models.DTO.Requests;
+using Server.Models.DTO.Common;
 using Server.Models.DTO.Responses;
 using Server.Models.Enums;
 
@@ -12,7 +13,7 @@ namespace Server.Services.InterFaces
     public interface IAppointmentService
     {
         /// <summary>Gets one page of appointments that need a scheduling target notice.</summary>
-        Task<OverdueReferralAppointmentsPageDTO> GetOverdueReferralAppointmentsAsync(int page,
+        Task<PagedResult<OverdueReferralAppointmentDTO>> GetOverdueReferralAppointmentsAsync(PagedQuery query,
             CancellationToken cancellationToken);
 
         /// <summary>

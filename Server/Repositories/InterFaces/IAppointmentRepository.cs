@@ -1,6 +1,7 @@
 ﻿using Server.Models;
 using Server.Models.DTO;
 using Server.Models.DTO.Requests;
+using Server.Models.DTO.Common;
 using Server.Models.DTO.Responses;
 
 namespace Server.Repositories.InterFaces
@@ -8,7 +9,7 @@ namespace Server.Repositories.InterFaces
     public interface IAppointmentRepository : IRepository<Appointment>
     {
         /// <summary>Gets active automatic referral appointments outside the three-week scheduling target.</summary>
-        Task<OverdueReferralAppointmentsPageDTO> GetOverdueReferralAppointmentsAsync(int page,
+        Task<PagedResult<OverdueReferralAppointmentDTO>> GetOverdueReferralAppointmentsAsync(PagedQuery query,
             CancellationToken cancellationToken);
 
         /// <summary>Records a calendar verification failure while the referral is still open.</summary>
