@@ -29,6 +29,10 @@ namespace Server.Repositories.InterFaces
         /// <returns>A list of <see cref="PlanningResponseDTO"/> representing the specialists. Returns an empty list if the specialism is invalid.</returns>
         Task<List<PlanningResponseDTO>> GetSpecialistsBySpecialism(string spec);
 
+        /// <summary>Gets specialist IDs and display names for a selected specialism.</summary>
+        Task<IReadOnlyList<SpecialistOptionDTO>> GetSpecialistOptionsAsync(
+            Specialism specialism, CancellationToken cancellationToken);
+
         /// <summary>Gets the specialists and their calendar connection data for automatic referral scheduling.</summary>
         Task<IReadOnlyList<Specialist>> GetSpecialistsForReferralAsync(
             Specialism specialism, CancellationToken cancellationToken);

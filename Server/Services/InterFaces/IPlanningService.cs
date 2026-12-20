@@ -2,6 +2,7 @@
 using Server.Models;
 using Server.Models.DTO;
 using Server.Models.DTO.Responses;
+using Server.Models.Enums;
 
 namespace Server.Services.InterFaces
 {
@@ -30,6 +31,10 @@ namespace Server.Services.InterFaces
         /// <param name="spec">The name or identifier of the medical specialism.</param>
         /// <returns>A list of <see cref="PlanningResponseDTO"/> representing the specialists.</returns>
         Task<List<PlanningResponseDTO>> GetSpecialistsBySpecialism(string spec);
+
+        /// <summary>Gets specialist IDs and display names for a selected specialism.</summary>
+        Task<IReadOnlyList<SpecialistOptionDTO>> GetSpecialistOptionsAsync(
+            Specialism specialism, CancellationToken cancellationToken);
 
         /// <summary>
         /// Finds a slot for a saved referral. The preferred specialist has priority within the target period.

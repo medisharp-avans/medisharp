@@ -6,6 +6,7 @@ import type {
   ReferralOptions,
   ReferralPatientSearch,
   ReferralSaveResult,
+  SpecialistOption,
 } from '@/types/referrals'
 
 const requestOptions = { skipErrorRedirect: true, requiresAuth: true }
@@ -120,4 +121,17 @@ export async function findReferralPatients(
 /** Haalt de referentielijsten voor medicatie en allergieën uit de database. */
 export async function getReferralOptions(signal: AbortSignal): Promise<ReferralOptions> {
   return (await api.get<ReferralOptions>('/referrals/options', { ...requestOptions, signal })).data
+}
+
+export async function getReferralSpecialists(
+  specialism: string,
+  signal: AbortSignal,
+): Promise<SpecialistOption[]> {
+  return (
+    await api.get<SpecialistOption[]>('/referrals/specialists', {
+      ...requestOptions,
+      params: { specialism },
+      signal,
+    })
+  ).data
 }

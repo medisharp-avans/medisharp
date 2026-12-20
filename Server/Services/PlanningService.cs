@@ -54,6 +54,11 @@ namespace Server.Services
         }
 
         /// <inheritdoc />
+        public Task<IReadOnlyList<SpecialistOptionDTO>> GetSpecialistOptionsAsync(
+            Specialism specialism, CancellationToken cancellationToken) =>
+            repository.GetSpecialistOptionsAsync(specialism, cancellationToken);
+
+        /// <inheritdoc />
         public async Task<Specialist?> GetSpecialismByUserId(int userId)
         {
             return await repository.GetSpecialistAsync(userId);
