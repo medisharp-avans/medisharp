@@ -2,6 +2,7 @@ using System.Globalization;
 using Server.Models;
 using Server.Services.InterFaces;
 using Microsoft.Extensions.Options;
+using Server.Extensions;
 
 namespace Server.Services
 {
@@ -10,12 +11,14 @@ namespace Server.Services
     {
         private readonly IEmailService _emailService;
         private readonly AppointmentNotificationOptions _options;
+        private readonly IConfiguration _configuration;
 
         /// <summary>Creates the notification service with its email sender and configuration.</summary>
-        public AppointmentNotificationService(IEmailService emailService, IOptions<AppointmentNotificationOptions> options)
+        public AppointmentNotificationService(IEmailService emailService, IOptions<AppointmentNotificationOptions> options, IConfiguration configuration)
         {
             _emailService = emailService;
             _options = options.Value;
+            _configuration = configuration;
         }
 
         /// <summary>Sends the patient a confirmation with the appointment details.</summary>
@@ -43,6 +46,9 @@ namespace Server.Services
 
         private Task SendAppointmentEmailAsync(Appointment appointment, string subject, string message)
         {
+            if (!_configuration.IsFeatureEnabled(Feature.AppointmentNotifications))
+                return Task.CompletedTask;
+
             var patient = appointment.Patient
                 ?? throw new InvalidOperationException("De patiëntgegevens voor de afspraak ontbreken.");
             var specialist = appointment.Specialist?.User

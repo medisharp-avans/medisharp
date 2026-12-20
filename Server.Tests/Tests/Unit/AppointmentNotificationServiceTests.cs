@@ -1,5 +1,7 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using Moq;
+using Server.Extensions;
 using Server.Models;
 using Server.Services;
 using Server.Services.InterFaces;
@@ -22,8 +24,17 @@ namespace Server.Tests.Unit
                 Microsoft.Extensions.Options.Options.Create(new AppointmentNotificationOptions
                 {
                     Location = Location
-                }));
+                }),
+                ConfigurationForNotifications(true));
         }
+
+        private static IConfiguration ConfigurationForNotifications(bool enabled) =>
+        new ConfigurationBuilder()
+        .AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            [$"{FeatureFlags.SectionName}:{Feature.AppointmentNotifications}"] = enabled.ToString()
+        })
+        .Build();
 
         [TestMethod]
         public async Task SendCreatedAsync_ValidAppointment_EmailContainsAppointmentDetails()
@@ -160,6 +171,23 @@ namespace Server.Tests.Unit
                 It.IsAny<string>(),
                 It.Is<string>(body => body.Contains("Beste Noor Testpersoon"))),
                 Times.Once);
+        }
+
+        [TestMethod]
+        public async Task SendCreatedAsync_FeatureDisabled_DoesNotSendEmail()
+        {
+            var service = new AppointmentNotificationService(
+                _emailService.Object,
+                Microsoft.Extensions.Options.Options.Create(new AppointmentNotificationOptions
+                {
+                    Location = Location
+                }),
+                ConfigurationForNotifications(false));
+
+            await service.SendCreatedAsync(new Appointment());
+
+            _emailService.Verify(email => email.SendAsync(
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
         }
     }
 }
