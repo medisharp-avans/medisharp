@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Server.Options;
 using Server.Data;
 using Server.Data.Interceptors;
@@ -25,7 +26,7 @@ namespace Server.Services
         public static IServiceCollection AddRegisteredServices(this IServiceCollection services)
         {
             // Shared
-            services.AddSingleton(TimeProvider.System);
+            services.TryAddSingleton<TimeProvider>(TimeProvider.System);
             services.AddMemoryCache();
             services.AddScoped<IEmailService, EmailService>();
             services.AddScoped<ICalculateService, CalculateService>();

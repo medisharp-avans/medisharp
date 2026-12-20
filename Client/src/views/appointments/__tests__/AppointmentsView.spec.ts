@@ -111,3 +111,36 @@ it('laat het afsprakenoverzicht werken zonder termijnmeldingen als AFS-06 uitsta
   expect(wrapper.text()).not.toContain('Streeftermijn overschreden')
   expect(request.mock.calls.map(([url]) => url)).toEqual(['/api/appointments'])
 })
+
+it('toont een belmelding met telefoonnummer en verwijdert die na afhandelen', async () => {
+  features[Feature.AppointmentAutoScheduling] = false
+  request.mockResolvedValueOnce(Response.json([]))
+  request.mockResolvedValueOnce(
+    Response.json([
+      {
+        id: 12,
+        appointmentId: 7,
+        patientName: 'Jan Jansen',
+        phoneNumber: '0612345678',
+        originalStartTime: '2027-01-11T14:00:00',
+      },
+    ]),
+  )
+  request.mockResolvedValueOnce(Response.json({}))
+  const wrapper = openAppointments('Ziekenhuismedewerker')
+
+  await flushPromises()
+  expect(request.mock.calls.map(([url]) => url)).toEqual([
+    '/api/appointments',
+    '/api/appointments/call-notices',
+  ])
+  expect(wrapper.text()).toContain('Jan Jansen')
+  expect(wrapper.text()).toContain('0612345678')
+
+  await wrapper.get('[data-testid="call-notice-dismiss-12"]').trigger('click')
+  await flushPromises()
+
+  expect(request.mock.calls[2][0]).toBe('/api/appointments/call-notices/12/dismiss')
+  expect(request.mock.calls[2][1].method).toBe('POST')
+  expect(wrapper.find('[data-testid="call-notice-12"]').exists()).toBe(false)
+})
