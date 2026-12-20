@@ -2,8 +2,8 @@
 using Server.Exceptions;
 using Server.Models;
 using Server.Models.DTO;
-using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
+using Server.Models.Enums;
 using Server.Repositories.InterFaces;
 using Server.Services.InterFaces;
 
@@ -15,10 +15,12 @@ namespace Server.Services
     /// </summary>
     /// <param name="repository">The repository used to retrieve planning data and specialist availability.</param>
     /// <param name="calculateService">The service used to calculate appointment durations.</param>
+    /// <param name="agendaService">The service that verifies external availability for periods outside the standard sync.</param>
     /// <param name="auditService">The service used to write audit log entries.</param>
     public class PlanningService(
         IPlanningRepository repository,
         ICalculateService calculateService,
+        IAgendaService agendaService,
         IAuditService auditService) : IPlanningService
     {
         private static readonly TimeZoneInfo DutchTimeZone =
@@ -58,57 +60,71 @@ namespace Server.Services
         }
 
         /// <inheritdoc />
-        /// <exception cref="KeyNotFoundException">Thrown when the specified treatment code does not exist.</exception>
-        /// <exception cref="SlotUnavailableException">Thrown when no suitable specialist or available time slot is found within the three-week search window.</exception>
-        public async Task<SpecialistAppointmentDTO> SetSpecialistForAppointment(AppointmentAutomaticRequestDTO dto)
+        public async Task<SpecialistAppointmentDTO?> FindSlotForReferralAsync(
+            Referral referral, CancellationToken cancellationToken)
         {
-            // Step 1: Determine the exact appointment duration based on the treatment code's quarter-hour units.
-            // Throws KeyNotFoundException if the treatment code does not exist.
-            var baseReference = DateTime.Today;
-            var calculatedEnd = await calculateService.CalculateAppointmentEndTime(baseReference, dto.TreatmentCode);
-            var duration = calculatedEnd - baseReference;
+            var specialists = await repository.GetSpecialistsForReferralAsync(referral.Specialism, cancellationToken);
+            if (specialists.Count == 0) return null;
 
-            // Step 2: Build the ordered list of candidate specialists.
-            // Priority rule: If a preferred specialist is specified, evaluate their entire 3-week window first.
-            // If none is provided or no slot is available, fall back to all other specialists in the requested specialism.
-            var candidateSpecialistIds = new List<int>();
+            var duration = await GetDurationAsync(referral.TreatmentCode);
+            if (duration <= TimeSpan.Zero || duration > TimeSpan.FromHours(8)) return null;
 
-            if (dto.PreferredSpecialistId.HasValue)
+            // Appointment times are stored in Dutch local time. Day 21 includes the time of receipt.
+            var receivedAt = TimeZoneInfo.ConvertTimeFromUtc(
+                DateTime.SpecifyKind(referral.CreatedAt, DateTimeKind.Utc), DutchTimeZone);
+            var afterDeadline = receivedAt.AddDays(Referral.SchedulingTargetDays).AddTicks(1);
+            var tomorrow = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, DutchTimeZone).Date.AddDays(1);
+
+            var preferredSpecialistId = referral.PreferredSpecialistId;
+            if (tomorrow < afterDeadline)
             {
-                candidateSpecialistIds.Add(dto.PreferredSpecialistId.Value);
-            }
-
-            // Specialism is optional: without it, only the preferred specialist is a candidate.
-            if (dto.Specialism is { } specialism)
-            {
-                var specialistsInSpecialism = await repository.GetSpecialistsBySpecialism(specialism.ToString());
-                foreach (var specialist in specialistsInSpecialism)
+                var preferred = specialists.FirstOrDefault(s => s.Id == preferredSpecialistId);
+                if (preferred is not null)
                 {
-                    if (specialist.SpecialistId.HasValue &&
-                        !candidateSpecialistIds.Contains(specialist.SpecialistId.Value))
-                    {
-                        candidateSpecialistIds.Add(specialist.SpecialistId.Value);
-                    }
+                    var preferredSlot = await FindFirstAvailableSlotAsync(preferred, tomorrow, afterDeadline, duration, cancellationToken);
+                    if (preferredSlot is not null) return preferredSlot;
                 }
+
+                var slot = await FindEarliestSlotAsync(specialists.Where(s => s.Id != preferredSpecialistId),
+                    tomorrow, afterDeadline, duration, cancellationToken);
+                if (slot is not null) return slot;
             }
 
-            // Step 3: Define the 3-week (21-day) search window starting tomorrow at 00:00 Dutch local time.
-            var (windowStart, windowEnd) = GetPlanningWindow(
-                TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, DutchTimeZone));
+            // Search consecutive bounded windows without placing a limit on the booking date.
+            var windowStart = afterDeadline > tomorrow ? afterDeadline : tomorrow;
+            while (windowStart.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+                windowStart = windowStart.Date.AddDays(1);
 
-            // Step 4: Iterate through candidate specialists in priority order and return the earliest valid slot found.
-            foreach (var specialistId in candidateSpecialistIds)
+            while (true)
             {
-                var slot = await FindFirstAvailableSlotAsync(specialistId, windowStart, windowEnd, duration);
-                if (slot != null)
-                {
-                    return slot;
-                }
+                cancellationToken.ThrowIfCancellationRequested();
+                var windowEnd = windowStart.Date.AddDays(Referral.SchedulingTargetDays);
+                var slot = await FindEarliestSlotAsync(specialists, windowStart, windowEnd, duration, cancellationToken);
+                if (slot is not null) return slot;
+                windowStart = windowEnd;
+            }
+        }
+
+        private async Task<TimeSpan> GetDurationAsync(string treatmentCode)
+        {
+            var reference = DateTime.Today;
+            return await calculateService.CalculateAppointmentEndTime(reference, treatmentCode) - reference;
+        }
+
+        private async Task<SpecialistAppointmentDTO?> FindEarliestSlotAsync(
+            IEnumerable<Specialist> specialists, DateTime windowStart, DateTime windowEnd, TimeSpan duration,
+            CancellationToken cancellationToken)
+        {
+            SpecialistAppointmentDTO? earliest = null;
+            foreach (var specialist in specialists)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var slot = await FindFirstAvailableSlotAsync(specialist, windowStart, earliest?.StartTime ?? windowEnd,
+                    duration, cancellationToken);
+                if (slot is not null) earliest = slot;
             }
 
-            // Step 5: No specialist had an open slot within the 3-week window.
-            throw new SlotUnavailableException(
-                "Geen beschikbare specialist gevonden binnen de termijn van 3 weken.");
+            return earliest;
         }
 
         /// <summary>
@@ -117,29 +133,54 @@ namespace Server.Services
         /// The entire appointment duration must fit within working hours and must not overlap
         /// with existing appointments or external calendar events.
         /// </summary>
-        /// <param name="specialistId">The ID of the specialist whose availability is being checked.</param>
+        /// <param name="specialist">The specialist, including their external calendar connection.</param>
         /// <param name="windowStart">The start of the search window in Dutch local time.</param>
         /// <param name="windowEnd">The end of the search window in Dutch local time.</param>
         /// <param name="duration">The required duration of the appointment.</param>
+        /// <param name="cancellationToken">Cancels a calendar request.</param>
         /// <returns>
         /// A <see cref="SpecialistAppointmentDTO"/> containing the earliest available time slot,
         /// or <see langword="null"/> if no suitable slot is found.
         /// </returns>
         private async Task<SpecialistAppointmentDTO?> FindFirstAvailableSlotAsync(
-            int specialistId,
-            DateTime windowStart,
-            DateTime windowEnd,
-            TimeSpan duration)
+            Specialist specialist, DateTime windowStart, DateTime windowEnd, TimeSpan duration,
+            CancellationToken cancellationToken)
         {
-            // Fetch all combined busy intervals (internal appointments + external iCal events) in one query
-            // to avoid N+1 database calls inside the time-slot loop.
-            var busyIntervals = await repository.GetBusyIntervalsAsync(specialistId, windowStart, windowEnd);
+            if (windowEnd <= windowStart) return null;
 
-            // Iterate day by day through the 3-week (21-day) window.
-            for (int dayOffset = 0; dayOffset < 21; dayOffset++)
+            // A slot starting before the cutoff can end later that workday.
+            var busyUntil = windowEnd.TimeOfDay == TimeSpan.Zero ? windowEnd : windowEnd.Date.AddDays(1);
+            var busyIntervals = await repository.GetBusyIntervalsAsync(specialist.Id, windowStart, busyUntil);
+            if (string.IsNullOrEmpty(specialist.EncryptedIcalUrl))
+                return FindFreeSlot(specialist.Id, windowStart, windowEnd, duration, busyIntervals);
+
+            var requiredUntilUtc = TimeZoneInfo.ConvertTimeToUtc(busyUntil, DutchTimeZone);
+            var coveredUntilUtc = specialist.LastSyncedUtc?.Date.AddMonths(CalendarSyncService.StandardSyncMonths);
+            if (coveredUntilUtc >= requiredUntilUtc)
+                return FindFreeSlot(specialist.Id, windowStart, windowEnd, duration, busyIntervals);
+
+            var requiredFromUtc = TimeZoneInfo.ConvertTimeToUtc(windowStart, DutchTimeZone);
+            if (coveredUntilUtc is DateTime coveredUntil && coveredUntil > requiredFromUtc)
             {
-                var currentDay = windowStart.AddDays(dayOffset);
+                var cachedUntil = TimeZoneInfo.ConvertTimeFromUtc(coveredUntil, DutchTimeZone);
+                var cachedSlot = FindFreeSlot(specialist.Id, windowStart, windowEnd, duration, busyIntervals, cachedUntil);
+                if (cachedSlot is not null) return cachedSlot;
+                requiredFromUtc = coveredUntil;
+            }
 
+            if (!await agendaService.SyncConfirmedRangeAsync(specialist, requiredFromUtc, requiredUntilUtc, cancellationToken))
+                throw new ExternalCalendarUnavailableException();
+
+            busyIntervals = await repository.GetBusyIntervalsAsync(specialist.Id, windowStart, busyUntil);
+            return FindFreeSlot(specialist.Id, windowStart, windowEnd, duration, busyIntervals);
+        }
+
+        private static SpecialistAppointmentDTO? FindFreeSlot(
+            int specialistId, DateTime windowStart, DateTime windowEnd, TimeSpan duration,
+            IReadOnlyList<(DateTime Start, DateTime End)> busyIntervals, DateTime? coveredUntil = null)
+        {
+            for (var currentDay = windowStart.Date; currentDay < windowEnd; currentDay = currentDay.AddDays(1))
+            {
                 // Skip weekends: appointments can only be scheduled Monday through Friday.
                 if (currentDay.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
                     continue;
@@ -162,7 +203,7 @@ namespace Server.Services
                     // 2. Candidate starts while free, but its end time spills over into the start of a later event.
                     // 3. Candidate completely envelops a shorter existing event.
                     // Back-to-back events (e.g., busy ends at 10:30 and candidate starts at 10:30) do NOT conflict.
-                    bool isValidTime = IsValidAppointmentTime(
+                    bool isValidTime = (coveredUntil is null || candidateEnd <= coveredUntil) && IsValidAppointmentTime(
                         candidateStart,
                         candidateEnd,
                         windowStart,
@@ -186,7 +227,6 @@ namespace Server.Services
                 }
             }
 
-            // No free slot found for this specialist within the 3-week window.
             return null;
         }
 
@@ -235,6 +275,7 @@ namespace Server.Services
                 unspecifiedTime,
                 DutchTimeZone.GetUtcOffset(unspecifiedTime));
         }
+
 
         /// <inheritdoc />
         public async Task<string?> GetSlotUnavailableReasonAsync(

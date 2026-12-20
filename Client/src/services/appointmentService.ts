@@ -1,10 +1,11 @@
 import api from '@/services/api'
 import type {
+  OverdueReferralAppointment,
   Patient,
-  Specialist,
   SpecialistScheduleInterval,
   TreatmentCode,
 } from '@/types/appointment'
+import type { PagedResult } from '@/types/pagination'
 import type {
   AppointmentOverviewItem,
   AvailableSlot,
@@ -24,15 +25,22 @@ export interface CreatedAppointment {
 }
 
 export const appointmentService = {
-  async getPatients(): Promise<Patient[]> {
-    const response = await api.get('planning/search/patients')
+  async getOverdueReferralAppointments(
+    page: number,
+  ): Promise<PagedResult<OverdueReferralAppointment>> {
+    const response = await api.get<PagedResult<OverdueReferralAppointment>>(
+      'appointments/overdue-referrals',
+      {
+        params: { page },
+        requiresAuth: true,
+        skipErrorRedirect: true,
+      },
+    )
     return response.data
   },
 
-  async getSpecialists(specialism: string): Promise<Specialist[]> {
-    const response = await api.get('planning/search/specialists', {
-      params: { specialism },
-    })
+  async getPatients(): Promise<Patient[]> {
+    const response = await api.get('planning/search/patients')
     return response.data
   },
 
@@ -60,22 +68,6 @@ export const appointmentService = {
     return response.data
   },
 
-  async createAppointment(data: {
-    patientId: number
-    specialism: number
-    preferredSpecialistId: number | null
-    reason: string
-    questionnaire: string | null
-    urgency: number
-    treatmentCode: string
-  }): Promise<CreatedAppointment> {
-    const response = await api.post<CreatedAppointment>('appointments/automatic', data, {
-      skipErrorRedirect: true,
-    })
-
-    return response.data
-  },
-
   /**
    * Controleert vóór het opslaan of de ingelogde specialist op dit tijdstip een afspraak kan hebben
    * voor deze behandeling (werkdag, 09:00–17:00, binnen de termijn en niet bezet).
@@ -94,9 +86,6 @@ export const appointmentService = {
   async createManualAppointment(data: {
     patientId: number
     startTime: string
-    reason: string
-    questionnaire: string | null
-    urgency: number
     treatmentCode: string
   }): Promise<CreatedAppointment> {
     const response = await api.post<CreatedAppointment>('appointments/manual', data, {

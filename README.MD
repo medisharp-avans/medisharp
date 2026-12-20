@@ -392,6 +392,23 @@ Run it again to change the password. The password follows the rules in section 3
 
 The `db` service publishes no port, so SQL Server cannot be reached from outside Docker. Give access to it only on staging, and only after the team agreed how: over an SSH tunnel, or on a published port limited to the reviewer's IP address (ports published by Docker can bypass ufw).
 
+### 2.10 Production accounts (one time)
+
+Production has no seeded accounts. Create one login per role once, after the first deploy, with the `create-accounts` command in the server image (`Server/Data/CreateAccountsCommand.cs`):
+
+1. In Dokploy, open the `production` environment, go to the **Containers** tab, open the `server` container and click **Terminal**. Alternatively, run `docker exec -it <server container> sh` on the server; `docker ps` shows the container's name.
+2. Run, with a mailbox the team can read (the 2-step login code goes to it):
+
+   ```sh
+   dotnet Server.dll create-accounts "mailbox+{role}@example.com"
+   ```
+
+   `{role}` becomes the same names as in section 2.8 (`huisarts`, `specialist`, `patient`, `ziekenhuismedewerker`, `administratiebeheer`, `systeembeheerder`).
+
+3. Copy the printed passwords into the team's password manager right away. Each account gets its own random password of 20 characters, and it is shown **only once**. It is not logged and not stored anywhere else.
+
+The command uses the container's own database settings and stops when it is done; the running site is not affected. An email address that already exists is skipped and never changed, so running it a second time does no harm. It also means a lost password cannot be recovered this way: a new template creates new accounts, or someone with database access sets a new password. The patient account gets the fictitious BSN `000000009` and the new GP; the specialist gets the specialism `Algemeen`.
+
 ---
 
 ## 3. Environment variables (`.env`)
@@ -491,7 +508,8 @@ Feature flags decide per environment which parts of the application are live, so
 | `passwordReset`         | `password/forgot`, `password/reset`                                   | Password pages and the links to them   | on                         | off        | BEH-03 (reset)               |
 | `profile`               |                                                                       | Profile page and the profile menu link | on                         | on         | -                            |
 | `appointments`          | `GET appointments`                                                    | Appointment overview                   | on                         | off        | Overview for AFS-04a/04b     |
-| `appointmentPlanning`   | `appointments/automatic`, `appointments/manual`, `PlanningController` | New appointment page                   | on                         | off        | AFS-03                       |
+| `appointmentPlanning`   | `appointments/manual`, `PlanningController`                          | New appointment page                   | on                         | off        | AFS-03                       |
+| `appointmentAutoScheduling` | Automatic planning on referral intake, `appointments/overdue-referrals` | Overdue notices and referral planning reasons | on                  | off        | AFS-06                       |
 | `appointmentCancel`     | `appointments/{id}/cancel`                                            | Cancel button                          | on                         | off        | AFS-04a                      |
 | `appointmentReschedule` | `appointments/{id}/available-slots` and `reschedule`                  | Reschedule button                      | on                         | off        | AFS-04b                      |
 | `calendarSync`          | `CalendarController`                                                  | Calendar card on the profile page      | on                         | on         | AFS-07                       |

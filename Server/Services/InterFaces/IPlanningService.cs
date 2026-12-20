@@ -1,7 +1,6 @@
 ﻿
 using Server.Models;
 using Server.Models.DTO;
-using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
 
 namespace Server.Services.InterFaces
@@ -33,15 +32,11 @@ namespace Server.Services.InterFaces
         Task<List<PlanningResponseDTO>> GetSpecialistsBySpecialism(string spec);
 
         /// <summary>
-        /// Finds an available specialist and time slot for an appointment.
-        /// A preferred specialist is evaluated first, followed by other specialists
-        /// within the requested medical specialism.
+        /// Finds a slot for a saved referral. The preferred specialist has priority within the target period.
+        /// If no specialist is available then, the search continues until the first available slot.
         /// </summary>
-        /// <param name="dto">The request containing the patient, treatment code, specialism and preferred specialist.</param>
-        /// <returns>A <see cref="SpecialistAppointmentDTO"/> containing the selected specialist and appointment time.</returns>
-        /// <exception cref="KeyNotFoundException">Thrown when the specified treatment code does not exist.</exception>
-        /// <exception cref="Exceptions.SlotUnavailableException">Thrown when no suitable specialist or available time slot is found within the three-week search window.</exception>
-        Task<SpecialistAppointmentDTO> SetSpecialistForAppointment(AppointmentAutomaticRequestDTO dto);
+        /// <returns>The selected slot, or <see langword="null"/> if no specialist or usable treatment duration is available.</returns>
+        Task<SpecialistAppointmentDTO?> FindSlotForReferralAsync(Referral referral, CancellationToken cancellationToken);
 
         /// <summary>
         /// Retrieves the specialist associated with the specified user.
@@ -70,6 +65,7 @@ namespace Server.Services.InterFaces
             int specialistId,
             DateTime startTime,
             DateTime endTime);
+
 
         /// <summary>
         /// Explains why a requested appointment time cannot be planned for a specialist, in Dutch for the user.

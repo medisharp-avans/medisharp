@@ -15,18 +15,7 @@ public sealed class AcceptanceAccountSeeder(
     IConfiguration configuration,
     ILogger<AcceptanceAccountSeeder> logger) : IHostedService
 {
-    private const string RolePlaceholder = "{role}";
     private const int MinLength = 12;
-
-    private static readonly (UserRole Role, string Name, string LastName)[] Accounts =
-    [
-        (UserRole.Huisarts, "huisarts", "Huisarts"),
-        (UserRole.Specialist, "specialist", "Specialist"),
-        (UserRole.Patient, "patient", "Patiënt"),
-        (UserRole.Ziekenhuismedewerker, "ziekenhuismedewerker", "Ziekenhuismedewerker"),
-        (UserRole.Administratiemedewerker, "administratiebeheer", "Administratiebeheer"),
-        (UserRole.Systeembeheerder, "systeembeheerder", "Systeembeheerder")
-    ];
 
     private static readonly PasswordHasher<User> PasswordHasher = new();
 
@@ -36,9 +25,9 @@ public sealed class AcceptanceAccountSeeder(
         var password = configuration["AcceptanceAccounts:Password"] ?? "";
 
         // Wrong settings must not take the whole site down: log an error and continue without the accounts.
-        if (!emailTemplate.Contains(RolePlaceholder) || !emailTemplate.Contains('@'))
+        if (!RoleAccounts.IsValidTemplate(emailTemplate))
         {
-            logger.LogError("Acceptance accounts not created: ACCEPTANCE_EMAIL_TEMPLATE is missing or is not an address with {Placeholder}.", RolePlaceholder);
+            logger.LogError("Acceptance accounts not created: ACCEPTANCE_EMAIL_TEMPLATE is missing or is not an address with {Placeholder}.", RoleAccounts.RolePlaceholder);
             return;
         }
 
@@ -52,9 +41,9 @@ public sealed class AcceptanceAccountSeeder(
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
         var users = new Dictionary<UserRole, User>();
-        foreach (var (role, name, lastName) in Accounts)
+        foreach (var (role, name, lastName) in RoleAccounts.All)
         {
-            var email = emailTemplate.Replace(RolePlaceholder, name);
+            var email = emailTemplate.Replace(RoleAccounts.RolePlaceholder, name);
             users[role] = await EnsureUserAsync(db, email, role, lastName, password, cancellationToken);
         }
 
@@ -106,9 +95,11 @@ public sealed class AcceptanceAccountSeeder(
         users[UserRole.Specialist].SpecialistDetails ??= new Specialist { Specialism = Specialism.Cardiologie };
 
         // A new patient gets the acceptance GP; an existing one keeps what the testers changed.
-        users[UserRole.Patient].PatientDetails ??= new Patient
+        var patientUser = users[UserRole.Patient];
+        patientUser.PatientDetails ??= new Patient
         {
             Bsn = "000000009", // fictitious
+            Email = patientUser.Email,
             PhoneNumber = "0600000000",
             Address = "Acceptatiestraat 1",
             City = "Breda",
