@@ -74,6 +74,29 @@ public class ReferralIntakeApiTests : DatabaseTestBase
     }
 
     [TestMethod]
+    public async Task CreateReferral_SavesPreferredSpecialistSelectedByGp()
+    {
+        var preferredSpecialistId = await DbContext.Specialists
+            .Where(specialist => specialist.Specialism == Specialism.KNO)
+            .OrderBy(specialist => specialist.Id)
+            .Select(specialist => specialist.Id)
+            .FirstAsync();
+        await using var api = await ReferralTestApi.StartAsync(autoSchedulingEnabled: false);
+        using var gp = api.CreateClient(UserRole.Huisarts);
+        var request = JsonSerializer.SerializeToNode(Afs01ReferralTestData.Valid(), JsonSerializerOptions.Web)!
+            .AsObject();
+        request["preferredSpecialistId"] = preferredSpecialistId;
+
+        using var result = await gp.PostAsJsonAsync(CreateUrl, request);
+
+        Assert.AreEqual(HttpStatusCode.Created, result.StatusCode, await result.Content.ReadAsStringAsync());
+        var reply = await result.Content.ReadFromJsonAsync<CreatedReferralDTO>();
+        Assert.IsNotNull(reply);
+        var stored = await DbContext.Referrals.AsNoTracking().SingleAsync(referral => referral.Id == reply.Id);
+        Assert.AreEqual(preferredSpecialistId, stored.PreferredSpecialistId);
+    }
+
+    [TestMethod]
     public async Task ReferralStaysOpenWhenNoSpecialistHasAFreeSlot()
     {
         await using var api = await ReferralTestApi.StartAsync();
