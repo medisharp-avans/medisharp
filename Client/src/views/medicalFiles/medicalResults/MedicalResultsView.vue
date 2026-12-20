@@ -120,7 +120,7 @@ function formatSize(bytes: number) {
 </script>
 
 <template>
-  <ContentCard max-width="4xl">
+  <ContentCard max-width="7xl">
     <template #title>Onderzoeksresultaten</template>
     <template #description>
       Overzicht van je onderzoeksuitslagen. Klap een uitslag uit om de details en bijlagen te

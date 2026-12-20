@@ -129,7 +129,7 @@ onMounted(reloadAppointmentData)
 </script>
 
 <template>
-  <ContentCard max-width="4xl">
+  <ContentCard max-width="7xl">
     <template #title>Afspraken</template>
     <template #description>{{ description }}</template>
 

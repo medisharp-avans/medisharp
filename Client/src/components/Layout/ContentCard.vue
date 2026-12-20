@@ -20,9 +20,9 @@ const widthClasses: Record<string, string> = {
 </script>
 
 <template>
-  <div class="mx-auto my-6 w-full px-4 sm:my-8 sm:px-6" :class="widthClasses[maxWidth]">
+  <div class="mx-auto mt-4 mb-0 w-full px-0 sm:my-8 sm:px-6" :class="widthClasses[maxWidth]">
     <section
-      class="w-full rounded-xl border border-gray-200 bg-gray-100 p-6 text-gray-900 shadow-xs sm:p-8"
+      class="w-full rounded-none border-0 border-gray-200 bg-gray-100 p-4 text-gray-900 shadow-xs sm:rounded-xl sm:border sm:p-8"
     >
       <div class="mb-5 border-b border-gray-200 pb-4">
         <h2 class="text-lg font-semibold text-gray-900">
