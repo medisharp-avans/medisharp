@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Server.Models;
 using Server.Models.DTO.Responses;
@@ -40,6 +41,7 @@ public class ReferralIntakeApiTests : DatabaseTestBase
         var stored = await DbContext.Referrals.Include(r => r.Patient).SingleAsync(r => r.Patient.Bsn == request.Bsn);
         Assert.AreEqual(ReferralStatus.Ingepland, stored.Status);
         Assert.AreEqual(1, stored.GeneralPractitionerId);
+        Assert.IsNull(stored.PreferredSpecialistId);
         Assert.AreEqual(request.ReasonForReferral, stored.Reason);
         Assert.AreEqual(request.MedicalInformation, stored.MedicalInformation);
         Assert.AreEqual(request.Medication, stored.Medication);
@@ -94,6 +96,29 @@ public class ReferralIntakeApiTests : DatabaseTestBase
         Assert.IsNotNull(reply);
         var stored = await DbContext.Referrals.AsNoTracking().SingleAsync(referral => referral.Id == reply.Id);
         Assert.AreEqual(preferredSpecialistId, stored.PreferredSpecialistId);
+    }
+
+    [TestMethod]
+    [DataRow(true, DisplayName = "Voorkeursspecialist van een ander specialisme")]
+    [DataRow(false, DisplayName = "Onbekende voorkeursspecialist")]
+    public async Task CreateReferral_RejectsInvalidPreferredSpecialist(bool specialistExists)
+    {
+        var preferredSpecialistId = specialistExists
+            ? await DbContext.Specialists.Where(specialist => specialist.Specialism == Specialism.Cardiologie)
+                .Select(specialist => specialist.Id).SingleAsync()
+            : int.MaxValue;
+        await using var api = await ReferralTestApi.StartAsync();
+        using var gp = api.CreateClient(UserRole.Huisarts);
+        var request = Afs01ReferralTestData.Valid() with { PreferredSpecialistId = preferredSpecialistId };
+
+        using var result = await gp.PostAsJsonAsync(CreateUrl, request);
+
+        Assert.AreEqual(HttpStatusCode.BadRequest, result.StatusCode);
+        var problem = await result.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+        Assert.IsNotNull(problem);
+        Assert.IsTrue(problem.Errors.ContainsKey("preferredSpecialistId"));
+        Assert.IsFalse(await DbContext.Patients.AnyAsync(patient => patient.Bsn == request.Bsn));
+        Assert.AreEqual(2, await DbContext.Referrals.CountAsync());
     }
 
     [TestMethod]

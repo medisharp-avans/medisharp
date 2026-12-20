@@ -33,12 +33,19 @@ public class ReferralUploadTests : DatabaseTestBase
         await using var api = await ReferralTestApi.StartAsync(attachmentPath: _directory);
         using var gp = api.CreateClient(UserRole.Huisarts);
         var bytes = Afs01ReferralTestData.FileBytes(format);
-        using var form = Afs01ReferralTestData.Upload($"test.{format}", bytes);
+        var preferredSpecialistId = await DbContext.Specialists
+            .Where(specialist => specialist.Specialism == Specialism.KNO)
+            .OrderBy(specialist => specialist.Id)
+            .Select(specialist => specialist.Id)
+            .FirstAsync();
+        var request = Afs01ReferralTestData.Valid() with { PreferredSpecialistId = preferredSpecialistId };
+        using var form = Afs01ReferralTestData.Upload($"test.{format}", bytes, request);
         using var response = await gp.PostAsync(UploadUrl, form);
         Assert.AreEqual(HttpStatusCode.Created, response.StatusCode);
 
         var stored = await DbContext.Attachments.Include(attachment => attachment.Referral).SingleAsync();
         Assert.AreEqual("Z0005", stored.Referral.TreatmentCode);
+        Assert.AreEqual(preferredSpecialistId, stored.Referral.PreferredSpecialistId);
         Assert.AreEqual(mediaType, stored.ContentType);
         CollectionAssert.AreEqual(bytes, await File.ReadAllBytesAsync(Path.Combine(_directory, stored.StorageKey)));
     }

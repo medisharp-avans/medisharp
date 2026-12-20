@@ -56,6 +56,12 @@ public class ReferralIntakeService(IReferralRepository repository, ITreatmentCod
         var gpId = await repository.FindGeneralPractitionerIdAsync(userId, cancellationToken);
         if (gpId is null) return new CreateReferralResult { MissingGeneralPractitioner = true };
 
+        if (request.PreferredSpecialistId is int preferredSpecialistId &&
+            !await repository.IsSpecialistInSpecialismAsync(preferredSpecialistId, treatment.Specialism, cancellationToken))
+        {
+            return Invalid("preferredSpecialistId", "Kies een specialist van het gekozen specialisme");
+        }
+
         var postalCode = request.PatientPostalCode!.Trim();
         var patient = new Patient
         {
@@ -74,6 +80,7 @@ public class ReferralIntakeService(IReferralRepository repository, ITreatmentCod
         {
             GeneralPractitionerId = gpId.Value,
             Specialism = treatment.Specialism,
+            PreferredSpecialistId = request.PreferredSpecialistId,
             TreatmentCode = treatment.Code,
             Reason = string.IsNullOrWhiteSpace(request.ClinicalQuestion) ? request.ReasonForReferral! :
                 $"{request.ReasonForReferral}\n{request.ClinicalQuestion.Trim()}",
