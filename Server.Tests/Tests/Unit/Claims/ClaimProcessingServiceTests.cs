@@ -1,11 +1,7 @@
-﻿using System.Net;
+﻿using Server.Models.Claims;
+using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
-using Server.Models;
-using Server.Models.Claims;
-using Server.Models.DTO.Claims;
-using Server.Models.Enums;
-using Server.Models.Enums.Claims;
 using Server.Repositories.InterFaces;
 using Server.Repositories.InterFaces.Claims;
 using Server.Services;

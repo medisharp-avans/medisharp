@@ -1,9 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
-using Server.Models;
-using Server.Models.Claims;
-using Server.Models.DTO.Common;
-using Server.Models.Enums;
-using Server.Models.Enums.Claims;
+﻿using Server.Models.Claims;
+using Microsoft.EntityFrameworkCore;
 using Server.Repositories;
 using Server.Repositories.Claims;
 using Server.Tests.TestDb;
@@ -64,8 +60,6 @@ namespace Server.Tests.Tests.Integration.Claims
                 LastName = "Berg",
                 IsTemporaryPatient = true,
                 Bsn = "100000004",
-                Address = "Teststraat 2",
-                City = "Breda",
                 GeneralPractitionerId = existing.GeneralPractitionerId
             };
             DbContext.Set<Patient>().Add(patient);
@@ -78,7 +72,8 @@ namespace Server.Tests.Tests.Integration.Claims
                 SpecialistId = specialistId,
                 StartTime = DecOverviewTestDataInitializer.Now.Date.AddDays(-6).AddHours(9),
                 EndTime = DecOverviewTestDataInitializer.Now.Date.AddDays(-6).AddHours(10),
-                Status = AppointmentStatus.Voltooid
+                Status = AppointmentStatus.Voltooid,
+                TreatmentCode = "OVZ001"
             };
             DbContext.Set<Appointment>().Add(appointment);
             await DbContext.SaveChangesAsync();

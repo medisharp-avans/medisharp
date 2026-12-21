@@ -10,7 +10,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 using Server.Data;
-using Server.Models.Enums;
 
 namespace Server.Tests.Utils;
 

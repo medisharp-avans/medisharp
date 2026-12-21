@@ -1,8 +1,6 @@
 ﻿
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Server.Models;
-using Server.Models.Enums;
 
 namespace Server.Tests.TestDb
 {
@@ -33,7 +31,6 @@ namespace Server.Tests.TestDb
                 LastName = lastName,
                 Email = email,
                 Role = role,
-                IsActive = true,
                 IsLockedOut = false
             };
 

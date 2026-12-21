@@ -1,5 +1,4 @@
 ﻿using Server.Models.Claims;
-using Server.Models.Enums.Claims;
 
 namespace Server.Tests.Tests.Unit.Claims
 {
