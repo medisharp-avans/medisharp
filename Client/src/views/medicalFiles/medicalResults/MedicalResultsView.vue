@@ -59,6 +59,33 @@ async function loadResults() {
   }
 }
 
+const downloadingId = ref<string | null>(null)
+const downloadError = ref<string | null>(null)
+
+async function downloadAttachment(attachmentId: string, fileName: string) {
+  downloadError.value = null
+  downloadingId.value = attachmentId
+
+  try {
+    const blob = await dossierService.downloadAttachment(attachmentId)
+    const objectUrl = URL.createObjectURL(blob)
+
+    const link = document.createElement('a')
+    link.href = objectUrl
+    link.download = fileName
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+
+    URL.revokeObjectURL(objectUrl)
+  } catch (err) {
+    if (axios.isCancel(err)) return
+    downloadError.value = messageOf(err)
+  } finally {
+    downloadingId.value = null
+  }
+}
+
 watch(query, () => void loadResults(), { immediate: true })
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined
@@ -327,6 +354,16 @@ function formatSize(bytes: number) {
                 class="mt-4 border-t border-gray-200 pt-3.5"
               >
                 <h3 class="text-sm font-semibold text-gray-900">Bijlagen</h3>
+
+                <p
+                  v-if="downloadError"
+                  role="alert"
+                  data-testid="attachment-download-error"
+                  class="mt-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs font-medium text-red-900"
+                >
+                  {{ downloadError }}
+                </p>
+
                 <p
                   v-if="!item.attachments || item.attachments.length === 0"
                   :data-testid="`research-result-no-attachments-${item.id}`"
@@ -334,18 +371,31 @@ function formatSize(bytes: number) {
                 >
                   Geen bijlagen bij dit onderzoek.
                 </p>
+
                 <ul v-else class="mt-2 flex flex-col gap-2">
                   <li
                     v-for="file in item.attachments"
                     :key="file.id"
                     :data-testid="`attachment-item-${file.id}`"
-                    class="flex flex-col justify-between gap-1 rounded-lg border border-gray-300 bg-white px-3 py-2 sm:flex-row sm:items-center"
+                    class="flex flex-col justify-between gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 sm:flex-row sm:items-center"
                   >
-                    <span class="font-medium text-gray-900 break-all">{{ file.fileName }}</span>
-                    <span class="text-xs text-gray-700 shrink-0">
-                      {{ file.contentType }} • {{ formatSize(file.sizeInBytes) }} •
-                      {{ formatDate(file.uploadedAt) }}
-                    </span>
+                    <div class="min-w-0">
+                      <p class="font-medium text-gray-900 break-all">{{ file.fileName }}</p>
+                      <p class="text-xs text-gray-700">
+                        {{ file.contentType }} • {{ formatSize(file.sizeInBytes) }} •
+                        {{ formatDate(file.uploadedAt) }}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      :data-testid="`download-attachment-${file.id}`"
+                      :disabled="downloadingId === file.id"
+                      class="inline-flex min-h-9 shrink-0 items-center justify-center rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-sky-900 transition-colors hover:border-sky-900 hover:bg-sky-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-800 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                      @click="downloadAttachment(file.id, file.fileName)"
+                    >
+                      {{ downloadingId === file.id ? 'Downloaden...' : 'Downloaden' }}
+                    </button>
                   </li>
                 </ul>
               </div>

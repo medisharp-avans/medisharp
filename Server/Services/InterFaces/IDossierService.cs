@@ -20,5 +20,9 @@ namespace Server.Services.InterFaces
         /// Thrown when no patient profile is found for <paramref name="userId"/>.
         /// </exception>
         Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResultPatient(PagedQuery query, int userId);
+        Task<(Stream Content, string ContentType, string FileName)?> DownloadAttachmentAsync(
+            Guid attachmentId,
+            int userId,
+            CancellationToken cancellationToken);
     }
 }

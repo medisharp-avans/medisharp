@@ -41,5 +41,31 @@ namespace Server.Controllers
             var result = await service.GetResearchResultPatient(query, userId);
             return Ok(result);
         }
+
+        /// <summary>
+        /// Downloads an attachment belonging to a research result of the authenticated patient.
+        /// </summary>
+        /// <param name="attachmentId">The unique identifier of the attachment.</param>
+        /// <param name="cancellationToken">Cancellation token for the request.</param>
+        /// <returns>The requested file stream when authorized and found.</returns>
+        /// <response code="200">Returns the attachment file.</response>
+        /// <response code="401">The user is not authenticated or the user ID claim could not be resolved.</response>
+        /// <response code="403">The user is not authorized or the attachment does not belong to the patient.</response>
+        /// <response code="404">The attachment or underlying file was not found.</response>
+        // GET: api/dossier/attachments/{attachmentId}/download
+        [HttpGet("attachments/{attachmentId:guid}/download")]
+        [Authorize(Roles = nameof(UserRole.Patient))]
+        [RequiresFeature(Feature.MedicalResults)]
+        public async Task<IActionResult> DownloadAttachment(Guid attachmentId, CancellationToken cancellationToken)
+        {
+            if (!User.TryGetUserId(out var userId))
+                return Unauthorized();
+
+            var download = await service.DownloadAttachmentAsync(attachmentId, userId, cancellationToken);
+            if (download is null)
+                return NotFound();
+
+            return File(download.Value.Content, download.Value.ContentType, download.Value.FileName);
+        }
     }
 }

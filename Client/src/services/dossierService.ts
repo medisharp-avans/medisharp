@@ -19,4 +19,12 @@ export const dossierService = {
     })
     return response.data
   },
+
+  async downloadAttachment(attachmentId: string, signal?: AbortSignal): Promise<Blob> {
+    const response = await api.get<Blob>(`dossier/attachments/${attachmentId}/download`, {
+      responseType: 'blob',
+      signal,
+    })
+    return response.data
+  },
 }
