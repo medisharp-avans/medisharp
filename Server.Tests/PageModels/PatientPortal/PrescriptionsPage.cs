@@ -29,6 +29,11 @@ namespace Server.Tests.PageModels.PatientPortal
         public List<string> Medications =>
             Driver.FindElements(TestId("prescription-medication")).Select(e => e.Text.Trim()).ToList();
 
+        /// <summary>"Lopend" of "Afgelopen" bij de voorschrijving met dit medicijn.</summary>
+        public string StatusOf(string medication) =>
+            Driver.FindElements(Row).Single(r => r.Text.Contains(medication))
+                .FindElement(TestId("prescription-status")).Text.Trim();
+
         /// <summary>De hele tekst van de voorschrijving met dit medicijn.</summary>
         public string RowText(string medication) =>
             Driver.FindElements(Row).Single(r => r.Text.Contains(medication)).Text;

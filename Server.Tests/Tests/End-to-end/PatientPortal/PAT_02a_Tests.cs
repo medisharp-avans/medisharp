@@ -61,5 +61,13 @@ namespace Server.Tests.Tests.EndToEnd.PatientPortal
             StringAssert.Contains(row, $"{start.Day}-{start.Month}-{start.Year}");
             StringAssert.Contains(row, "Dr. Bakker");
         }
+
+        [TestMethod, TestCategory("TC-PAT-02a_2_2")]
+        public void TC_PAT_02a_2_2_OudeVoorschrijving_StaatAlsAfgelopen()
+        {
+            var page = OpenAsJan();
+
+            Assert.AreEqual("Afgelopen", page.StatusOf(Pat02aTestDataInitializer.TwelveYearsAgo));
+        }
     }
 }
