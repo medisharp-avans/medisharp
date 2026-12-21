@@ -33,7 +33,7 @@ public class ReferralSchedulingTests : DatabaseTestBase
         var planningService = new PlanningService(planningRepository, calculateService,
             agendaService ?? Mock.Of<IAgendaService>(), Mock.Of<IAuditService>());
         return new AppointmentService(new AppointmentRepository(DbContext), planningService,
-            planningRepository, calculateService, Mock.Of<IClaimService>(), Mock.Of<IAppointmentNotificationService>()););
+            planningRepository, calculateService, Mock.Of<IClaimService>(), Mock.Of<IAppointmentNotificationService>());
     }
 
     [TestMethod]
