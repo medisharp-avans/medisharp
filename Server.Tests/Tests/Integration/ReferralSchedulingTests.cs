@@ -31,7 +31,7 @@ public class ReferralSchedulingTests : DatabaseTestBase
         var planningService = new PlanningService(planningRepository, calculateService,
             agendaService ?? Mock.Of<IAgendaService>(), Mock.Of<IAuditService>());
         return new AppointmentService(new AppointmentRepository(DbContext), planningService,
-            planningRepository, calculateService);
+            planningRepository, calculateService, Mock.Of<IAppointmentNotificationService>());
     }
 
     [TestMethod]
@@ -154,7 +154,7 @@ public class ReferralSchedulingTests : DatabaseTestBase
                     return slot;
                 });
             var service = new AppointmentService(new AppointmentRepository(context), synchronizedPlanner.Object,
-                planningRepository, calculator);
+                planningRepository, calculator, Mock.Of<IAppointmentNotificationService>());
             var referral = await context.Referrals.SingleAsync(r => r.Id == referralId);
             Assert.IsNotNull(await service.ScheduleReferralAsync(referral));
         }
