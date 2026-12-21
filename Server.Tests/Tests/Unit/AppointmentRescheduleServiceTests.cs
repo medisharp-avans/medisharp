@@ -53,6 +53,7 @@ namespace Server.Tests.Tests.Unit
                 _planningRepositoryMock.Object,
                 new Mock<ICalculateService>().Object,
                 _claimServiceMock.Object,
+                new Mock<IAppointmentNotificationService>().Object,
                 FixedTimeProvider.AtDutchTime(Now));
 
             _appointment = new Appointment

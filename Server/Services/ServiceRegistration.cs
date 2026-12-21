@@ -39,6 +39,7 @@ namespace Server.Services
 
             // AFS: appointments, planning and calendar sync
             services.AddScoped<IAppointmentService, AppointmentService>();
+            services.AddScoped<IAppointmentNotificationService, AppointmentNotificationService>();
             services.AddScoped<IPlanningService, PlanningService>();
             services.AddScoped<IAgendaService, CalendarSyncService>();
             services.AddHostedService<CalendarBackgroundWorker>();

@@ -25,6 +25,7 @@ namespace Server.Tests.Tests.Unit
         private Mock<IPlanningRepository> _planningRepositoryMock = null!;
         private Mock<ICalculateService> _calculateServiceMock = null!;
         private Mock<IClaimService> _claimServiceMock = null!;
+        private Mock<IAppointmentNotificationService> _notificationServiceMock = null!;
 
         private AppointmentService _sut = null!;
 
@@ -39,10 +40,11 @@ namespace Server.Tests.Tests.Unit
             _planningRepositoryMock = new Mock<IPlanningRepository>();
             _calculateServiceMock = new Mock<ICalculateService>();
             _claimServiceMock = new Mock<IClaimService>();
+            _notificationServiceMock = new Mock<IAppointmentNotificationService>();
 
             _sut = new AppointmentService(_repositoryMock.Object, _planningServiceMock.Object,
                 _planningRepositoryMock.Object, _calculateServiceMock.Object,
-                _claimServiceMock.Object);
+                _claimServiceMock.Object, _notificationServiceMock.Object);
 
             _planningServiceMock.Setup(p => p.FindSlotForReferralAsync(It.IsAny<Referral>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new SpecialistAppointmentDTO { SpecialistId = 2, StartTime = Start, EndTime = End });
@@ -106,6 +108,14 @@ namespace Server.Tests.Tests.Unit
         }
 
         [TestMethod]
+        public async Task CreateManualAppointmentAsSpecialist_ValidDto_SendsAppointmentNotification()
+        {
+            var result = await _sut.CreateManualAppointmentAsSpecialistAsync(20, CreateValidManualDto());
+
+            _notificationServiceMock.Verify(n => n.SendCreatedAsync(result), Times.Once);
+        }
+
+        [TestMethod]
         public async Task CreateManualAppointmentAsSpecialist_UnknownPatient_CreatesNothing()
         {
             var dto = CreateValidManualDto();
@@ -160,6 +170,20 @@ namespace Server.Tests.Tests.Unit
                 slot.SpecialistId == 2 && slot.StartTime == ConvertDateTimeTo.UtcTime(Start) &&
                 slot.EndTime == ConvertDateTimeTo.UtcTime(End)), CancellationToken.None), Times.Once);
             VerifyNoFollowUpCreated();
+        }
+
+        [TestMethod]
+        public async Task ScheduleReferral_FreeSlot_SendsAppointmentNotification()
+        {
+            var referral = CreateSavedReferral();
+            var appointment = new Appointment { Id = 9 };
+            _repositoryMock
+                .Setup(r => r.CreateForReferralAsync(referral, It.IsAny<SpecialistAppointmentDTO>(), CancellationToken.None))
+                .ReturnsAsync(appointment);
+
+            await _sut.ScheduleReferralAsync(referral);
+
+            _notificationServiceMock.Verify(n => n.SendCreatedAsync(appointment), Times.Once);
         }
 
         [TestMethod]
