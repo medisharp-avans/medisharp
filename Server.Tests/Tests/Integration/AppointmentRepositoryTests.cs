@@ -1,12 +1,8 @@
-
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Server.Exceptions;
 using Server.Models;
 using Server.Models.DTO.Requests;
-using Server.Models.Enums;
 using Server.Repositories;
-using Server.Repositories.InterFaces;
 using Server.Tests.TestDb;
 using Server.Tests.TestDb.DataInitializers;
 using Server.Utils;
@@ -14,10 +10,10 @@ using Server.Utils;
 namespace Server.Tests.Tests.Integration
 {
     /// <summary>
-    /// Integratietests voor CreateWithReferralAsync en GetAppointmentsForSpecialistAsync.
+    /// Integratietests voor het opslaan van vervolgafspraken en GetAppointmentsForSpecialistAsync.
     /// HasOverlapAsync en IsWithinAvailabilityAsync zitten niet meer in AppointmentRepository;
     /// die worden getest in PlanningRepositoryAvailabilityTests.
-    /// Gebruikt de seed: specialist 1 (KNO), patiënt 2 en huisarts 1.
+    /// Gebruikt de seed: specialist 1 (KNO) en patiënt 2.
     /// </summary>
     [TestClass]
     public class AppointmentRepositoryPlanningTests : DatabaseTestBase
@@ -33,7 +29,7 @@ namespace Server.Tests.Tests.Integration
         }
 
         [TestInitialize]
-        public async Task CreateSut()
+        public void CreateSut()
         {
             _sut = new AppointmentRepository(DbContext);
         }
@@ -43,70 +39,42 @@ namespace Server.Tests.Tests.Integration
             PatientId = 2,
             SpecialistId = specialistId,
             StartTime = Start,
-            EndTime = End
-        };
-
-        private static CreateReferralRequestDTO ReferralDto() => new()
-        {
-            PatientId = 2,
-            GeneralPractitionerId = 1,
-            Specialism = Specialism.KNO,
-            Reason = "Oorpijn",
-            Urgency = ReferralUrgency.Regulier,
+            EndTime = End,
             TreatmentCode = "KNO002"
         };
 
         private static async Task<int> CountReferralsAsync() =>
             Convert.ToInt32((await TestDatabase.QueryAsync("SELECT COUNT(*) FROM Referrals")).Rows[0][0]);
 
-        #region CreateWithReferralAsync tests
+        #region CreateAsync tests
 
         [TestMethod]
-        public async Task CreateWithReferralAsync_ValidDtos_StoresAppointmentLinkedToNewReferral()
+        public async Task CreateAsync_StoresFollowUpWithCodeAndWithoutReferral()
         {
             var referralsBefore = await CountReferralsAsync();
+            var result = await _sut.CreateAsync(AppointmentDto());
 
-            var result = await _sut.CreateWithReferralAsync(AppointmentDto(), ReferralDto());
-
-            Assert.IsGreaterThan(0, result.Id);
-            Assert.AreEqual(referralsBefore + 1, await CountReferralsAsync());
-
-            var rows = await TestDatabase.QueryAsync(@"
-                SELECT r.Status, r.TreatmentCode, r.PatientId
-                FROM Appointments a JOIN Referrals r ON r.Id = a.ReferralId
-                WHERE a.Id = @id", new SqlParameter("@id", result.Id));
-
-            Assert.HasCount(1, rows.Rows);
-            Assert.AreEqual("Ingepland", rows.Rows[0]["Status"]);
-            Assert.AreEqual("KNO002", rows.Rows[0]["TreatmentCode"]);
-            Assert.AreEqual(2, rows.Rows[0]["PatientId"]);
+            var stored = await DbContext.Appointments.AsNoTracking().SingleAsync(a => a.Id == result.Id);
+            Assert.AreEqual(1, stored.SpecialistId);
+            Assert.AreEqual(Start, stored.StartTime);
+            Assert.AreEqual(End, stored.EndTime);
+            Assert.IsFalse(stored.IsAutoScheduled);
+            Assert.AreEqual("KNO002", stored.TreatmentCode);
+            Assert.IsNull(stored.ReferralId);
+            Assert.AreEqual(referralsBefore, await CountReferralsAsync());
         }
 
         [TestMethod]
-        public async Task CreateWithReferralAsync_ValidDtos_StoresAppointmentSpecialistAndTimes()
+        public async Task CreateAsync_SameSlotTwice_ThrowsSlotUnavailableAndCreatesNoReferral()
         {
-            var result = await _sut.CreateWithReferralAsync(AppointmentDto(), ReferralDto());
-
-            var rows = await TestDatabase.QueryAsync(
-                "SELECT SpecialistId, StartTime, EndTime FROM Appointments WHERE Id = @id",
-                new SqlParameter("@id", result.Id));
-
-            Assert.AreEqual(1, rows.Rows[0]["SpecialistId"]);
-            Assert.AreEqual(Start, rows.Rows[0]["StartTime"]);
-            Assert.AreEqual(End, rows.Rows[0]["EndTime"]);
-        }
-
-        [TestMethod]
-        public async Task CreateWithReferralAsync_SameSlotTwice_ThrowsSlotUnavailableAndCreatesNoReferral()
-        {
-            await _sut.CreateWithReferralAsync(AppointmentDto(), ReferralDto());
+            await _sut.CreateAsync(AppointmentDto());
             var referralsBefore = await CountReferralsAsync();
 
             await using var context = TestDatabase.CreateDbContext();
             var second = new AppointmentRepository(context);
 
             var exception = await Assert.ThrowsAsync<SlotUnavailableException>(
-                () => second.CreateWithReferralAsync(AppointmentDto(), ReferralDto()));
+                () => second.CreateAsync(AppointmentDto()));
 
             Assert.Contains("Dit tijdslot is niet meer beschikbaar", exception.Message);
             Assert.AreEqual(referralsBefore, await CountReferralsAsync(), "Er is een wees-verwijzing achtergebleven.");
@@ -126,35 +94,35 @@ namespace Server.Tests.Tests.Integration
             var nextDayTenLocal = new DateTime(2027, 1, 13, 10, 0, 0);
             var nextDayElevenLocal = new DateTime(2027, 1, 13, 11, 0, 0);
 
-            await _sut.CreateWithReferralAsync(
+            await _sut.CreateAsync(
                 new CreateAppointmentDTO
                 {
                     PatientId = 2,
+                    TreatmentCode = "KNO002",
                     SpecialistId = 1,
                     StartTime = ConvertDateTimeTo.UtcTime(tenLocal),
                     EndTime = ConvertDateTimeTo.UtcTime(elevenLocal)
-                },
-                ReferralDto());
+                });
 
-            await _sut.CreateWithReferralAsync(
+            await _sut.CreateAsync(
                 new CreateAppointmentDTO
                 {
                     PatientId = 2,
+                    TreatmentCode = "KNO002",
                     SpecialistId = 1,
                     StartTime = ConvertDateTimeTo.UtcTime(morningLocal),
                     EndTime = ConvertDateTimeTo.UtcTime(tenLocal)
-                },
-                ReferralDto());
+                });
 
-            await _sut.CreateWithReferralAsync(
+            await _sut.CreateAsync(
                 new CreateAppointmentDTO
                 {
                     PatientId = 2,
+                    TreatmentCode = "KNO002",
                     SpecialistId = 1,
                     StartTime = ConvertDateTimeTo.UtcTime(nextDayTenLocal),
                     EndTime = ConvertDateTimeTo.UtcTime(nextDayElevenLocal)
-                },
-                ReferralDto());
+                });
 
             var result = await _sut.GetAppointmentsForSpecialistAsync(
                 1,
@@ -169,7 +137,7 @@ namespace Server.Tests.Tests.Integration
         [TestMethod]
         public async Task GetAppointmentsForSpecialistAsync_ExistingAppointment_ReturnsPatientAndUser()
         {
-            await _sut.CreateWithReferralAsync(AppointmentDto(), ReferralDto());
+            await _sut.CreateAsync(AppointmentDto());
 
             var result = await _sut.GetAppointmentsForSpecialistAsync(
                 1,

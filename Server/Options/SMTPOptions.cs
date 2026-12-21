@@ -6,7 +6,7 @@ namespace Server.Options
     /// SMTP settings from the "Smtp" configuration section (one Purelymail account).
     /// Set the password via user-secrets locally or the <c>Smtp__Password</c> environment variable, never in appsettings.json.
     /// </summary>
-    public class SMTPOptions 
+    public class SMTPOptions
     {
         public const string SectionName = "SMTP";
 

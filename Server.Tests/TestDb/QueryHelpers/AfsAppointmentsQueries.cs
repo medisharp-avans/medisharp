@@ -20,24 +20,19 @@ namespace Server.Tests.TestDb.QueryHelpers
 
         private static SqlParameter NameParam(string name) => new("@u", name);
 
-        /// <summary>De verwijzing die bij de afspraak van deze specialist op dit tijdstip hoort.</summary>
-        public static async Task<(string Status, string TreatmentCode, int Specialism)> AppointmentReferralAsync(
+        /// <summary>De afspraak van deze specialist op dit tijdstip.</summary>
+        public static async Task<(string Status, string TreatmentCode, int? ReferralId, DateTime EndTime)> BookingAsync(
             string specialist, DateTime start)
         {
-            var t = await TestDatabase.QueryAsync(@"
-                SELECT r.Status, r.TreatmentCode, r.Specialism
-                FROM Appointments a JOIN Referrals r ON r.Id = a.ReferralId
-                WHERE a.SpecialistId = @s AND a.StartTime = @st",
-                new SqlParameter("@s", await SpecialistIdAsync(specialist)),
-                new SqlParameter("@st", ToUtc(start)));
+            var result = await TestDatabase.QueryAsync("""
+                SELECT Status, care_code, ReferralId, EndTime
+                FROM Appointments
+                WHERE SpecialistId = @specialistId AND StartTime = @start
+                """, new SqlParameter("@specialistId", await SpecialistIdAsync(specialist)), new SqlParameter("@start", ToUtc(start)));
 
-            var row = t.Rows[0];
-
-            return (
-                row["Status"].ToString()!,
-                row["TreatmentCode"].ToString()!,
-                (int)Enum.Parse<Specialism>(row["Specialism"].ToString()!)
-            );
+            var row = result.Rows[0];
+            return ((string)row["Status"], (string)row["care_code"],
+                row.IsNull("ReferralId") ? null : (int)row["ReferralId"], Server.Utils.ConvertDateTimeTo.DutchTime((DateTime)row["EndTime"]));
         }
 
 
@@ -51,9 +46,9 @@ namespace Server.Tests.TestDb.QueryHelpers
                 SELECT p.Id, p.GeneralPractitionerId, @spec, 'Testverwijzing', '', 'Regulier', 'KNO002', 'Ingepland', SYSUTCDATETIME()
                 FROM Patients p WHERE p.Id = @p;
 
-                INSERT INTO Appointments (PatientId, SpecialistId, ReferralId, StartTime, EndTime, Status)
+                INSERT INTO Appointments (PatientId, SpecialistId, ReferralId, StartTime, EndTime, Status, care_code)
                 OUTPUT INSERTED.Id
-                SELECT @p, @s, r.Id, @st, DATEADD(MINUTE, tc.DurationInQuarters * 15, @st), @status
+                SELECT @p, @s, r.Id, @st, DATEADD(MINUTE, tc.DurationInQuarters * 15, @st), @status, tc.Code
                 FROM @ref r CROSS JOIN TreatmentCodes tc
                 WHERE tc.Code = 'KNO002';",
                 new SqlParameter("@p", await PatientIdAsync(patient)),

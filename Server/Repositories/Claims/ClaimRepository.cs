@@ -60,11 +60,11 @@ namespace Server.Repositories.Claims
                         .Select(l => new ClaimLineDetailsDTO
                         {
                             id = l.Id,
-                            TreatmentDescription = l.Appointment.Referral != null
-                                ? l.Appointment.Referral.TreatmentCodeDetails.Description
+                            TreatmentDescription = l.Appointment.TreatmentCodeDetails != null
+                                ? l.Appointment.TreatmentCodeDetails.Description
                                 : string.Empty,
-                            TreatmentCode = l.Appointment.Referral != null
-                                ? l.Appointment.Referral.TreatmentCodeDetails.Code
+                            TreatmentCode = l.Appointment.TreatmentCodeDetails != null
+                                ? l.Appointment.TreatmentCodeDetails.Code
                                 : string.Empty,
                             AppointmentStartTime = l.Appointment.StartTime,
                             AppointmentEndTime = l.Appointment.EndTime,
@@ -88,8 +88,7 @@ namespace Server.Repositories.Claims
             _context.Claims
                 .Include(c => c.ClaimLines)
                     .ThenInclude(l => l.Appointment)
-                        .ThenInclude(a => a.Referral!)
-                            .ThenInclude(r => r.TreatmentCodeDetails)
+                        .ThenInclude(a => a.TreatmentCodeDetails)
                 .Where(c => claimIds.Contains(c.Id))
                 .AsSplitQuery()
                 .ToListAsync();
@@ -104,7 +103,6 @@ namespace Server.Repositories.Claims
         public Task<List<ClaimLine>> GetLinesAwaitingInsurerAsync() =>
             _context.ClaimLines
                 .Include(l => l.Appointment)
-                    .ThenInclude(a => a.Referral)
                 .Include(l => l.Claim)
                     .ThenInclude(c => c.ClaimLines)
                 .Where(l => l.Status == ClaimLineStatus.Pending && l.SubmittedAt != null)
@@ -144,8 +142,7 @@ namespace Server.Repositories.Claims
                 SubmittedAt = c.SubmittedAt,
                 LastModifiedAt = c.LastModifiedAt,
                 IsSubmitted = c.BatchId != null || c.SubmittedAt != null,
-                // A referral always has a treatment code, so a line without a referral is a line without a code.
-                HasTreatmentWithoutCode = c.ClaimLines.Any(l => l.Appointment.Referral == null)
+                HasTreatmentWithoutCode = c.ClaimLines.Any(l => l.Appointment.TreatmentCode == null)
             });
 
         /// <summary>Keeps the rows whose claim number, patient or reviewer matches the search term.</summary>
@@ -232,7 +229,7 @@ namespace Server.Repositories.Claims
                     HasInsurance: a.Patient.HasInsurance,
                     EncryptedPolicyNumber: a.Patient.EncryptedPolicyNumber,
                     Status: a.Status,
-                    Amount: a.Referral != null ? a.Referral.TreatmentCodeDetails.Cost : (decimal?)null))
+                    Amount: a.TreatmentCodeDetails != null ? a.TreatmentCodeDetails.Cost : (decimal?)null))
                 .FirstOrDefaultAsync();
 
         /// <inheritdoc />

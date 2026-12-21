@@ -14,6 +14,7 @@ export const Feature = {
   PasswordReset: 'passwordReset',
   Profile: 'profile',
   Appointments: 'appointments',
+  AppointmentAutoScheduling: 'appointmentAutoScheduling',
   AppointmentPlanning: 'appointmentPlanning',
   AppointmentCancel: 'appointmentCancel',
   AppointmentReschedule: 'appointmentReschedule',

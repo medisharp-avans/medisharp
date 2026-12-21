@@ -1,6 +1,8 @@
 ﻿using Server.Models;
+using Server.Models.DTO;
 using Server.Models.DTO.Requests;
 using Server.Models.Enums;
+using Server.Models.DTO.Common;
 using Server.Models.DTO.Responses;
 
 namespace Server.Repositories.InterFaces
@@ -15,22 +17,27 @@ namespace Server.Repositories.InterFaces
         /// <returns>A list of appointments belonging to the specialist on the specified date, ordered by start time.</returns>
         Task<List<Appointment>> GetAppointmentsForSpecialistAsync(int specialistId, DateOnly date);
 
-        /// <summary>
-        /// Creates a new appointment for an existing referral specified by <paramref name="dto"/>.ReferralId.
-        /// </summary>
-        /// <param name="dto">The data transfer object containing appointment creation details.</param>
-        /// <returns>The newly created <see cref="Appointment"/> entity.</returns>
+        /// <summary>Gets active automatic referral appointments outside the three-week scheduling target.</summary>
+        Task<PagedResult<OverdueReferralAppointmentDTO>> GetOverdueReferralAppointmentsAsync(PagedQuery query,
+            CancellationToken cancellationToken);
+
+        /// <summary>Records a calendar verification failure while the referral is still open.</summary>
+        Task RecordExternalCalendarUnavailableAsync(int referralId, CancellationToken cancellationToken);
+
+        /// <summary>Creates a follow-up appointment for a specialist.</summary>
         Task<Appointment> CreateAsync(CreateAppointmentDTO dto);
 
         /// <summary>
-        /// Creates both a referral (with the status "Ingepland") and the appointment in a single atomic database transaction, ensuring all-or-nothing execution.
-        /// Note that any provided ReferralId within the appointment DTO will be ignored.
+        /// Creates the appointment for an already saved referral and sets the referral's status to "Ingepland"
+        /// in the same save, so both change together or not at all.
         /// </summary>
-        /// <param name="appointment">The appointment details to create.</param>
-        /// <param name="referral">The referral details to create alongside the appointment.</param>
+        /// <param name="referral">The saved (tracked) referral the appointment belongs to.</param>
+        /// <param name="slot">The specialist and time slot found by the planner.</param>
+        /// <param name="cancellationToken">Cancels the save.</param>
         /// <returns>The newly created <see cref="Appointment"/> entity.</returns>
-        /// <exception cref="Server.Exceptions.SlotUnavailableException">Thrown when the requested time slot was just taken by another appointment.</exception>
-        Task<Appointment> CreateWithReferralAsync(CreateAppointmentDTO appointment, CreateReferralRequestDTO referral);
+        /// <exception cref="Server.Exceptions.SlotUnavailableException">Thrown when the time slot was just taken by another appointment.</exception>
+        Task<Appointment> CreateForReferralAsync(Referral referral, SpecialistAppointmentDTO slot,
+            CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Retrieves an appointment by its ID, including its associated referral.
@@ -49,7 +56,7 @@ namespace Server.Repositories.InterFaces
         Task<Appointment> UpdateStatus(Appointment appointment, AppointmentStatus status);
 
         /// <summary>
-        /// Retrieves an appointment that is about to be changed (cancelled or rescheduled), including its referral and treatment code.
+        /// Retrieves an appointment that is about to be changed (cancelled or rescheduled), including its treatment code.
         /// The entity is tracked, so changes are saved with <c>SaveChangesAsync</c>.
         /// </summary>
         /// <param name="id">The id of the appointment.</param>

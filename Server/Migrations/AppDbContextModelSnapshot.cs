@@ -74,6 +74,12 @@ namespace Server.Migrations
                     b.Property<DateTime>("EndTime")
                         .HasColumnType("datetime2");
 
+                    b.Property<bool>("IsAutoScheduled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_auto_scheduled");
+
                     b.Property<int>("PatientId")
                         .HasColumnType("int");
 
@@ -92,6 +98,11 @@ namespace Server.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<string>("TreatmentCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("care_code");
+
                     b.HasKey("Id");
 
                     b.HasIndex("PatientId");
@@ -99,6 +110,8 @@ namespace Server.Migrations
                     b.HasIndex("ReferralId")
                         .IsUnique()
                         .HasFilter("[ReferralId] IS NOT NULL");
+
+                    b.HasIndex("TreatmentCode");
 
                     b.HasIndex("SpecialistId", "StartTime")
                         .IsUnique()
@@ -650,6 +663,11 @@ namespace Server.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<bool>("IsTemporaryPatient")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("LastName")
                         .IsConcurrencyToken()
                         .HasMaxLength(200)
@@ -691,6 +709,8 @@ namespace Server.Migrations
                             t.HasCheckConstraint("CK_Patients_Bsn", "LEN([Bsn]) = 9 AND [Bsn] NOT LIKE '%[^0-9]%'");
 
                             t.HasCheckConstraint("CK_Patients_PolicyNumber", "[HasInsurance] = 0 OR ([PolicyNumber] IS NOT NULL AND LEN([PolicyNumber]) > 0)");
+
+                            t.HasCheckConstraint("CK_Patients_UserId_Temporary", "[IsTemporaryPatient] = 1 OR ([UserId] IS NOT NULL AND NULLIF(LTRIM(RTRIM([Email])), N'') IS NOT NULL)");
                         });
                 });
 
@@ -733,6 +753,11 @@ namespace Server.Migrations
                     b.Property<string>("Reason")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("SchedulingIssue")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)")
+                        .HasColumnName("scheduling_issue");
 
                     b.Property<string>("Specialism")
                         .IsRequired()
@@ -1949,11 +1974,18 @@ namespace Server.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
+                    b.HasOne("Server.Models.TreatmentCode", "TreatmentCodeDetails")
+                        .WithMany()
+                        .HasForeignKey("TreatmentCode")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.Navigation("Patient");
 
                     b.Navigation("Referral");
 
                     b.Navigation("Specialist");
+
+                    b.Navigation("TreatmentCodeDetails");
                 });
 
             modelBuilder.Entity("Server.Models.Attachment", b =>

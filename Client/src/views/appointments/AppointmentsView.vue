@@ -8,6 +8,7 @@ import BaseInput from '@/components/elements/BaseInput.vue'
 import SelectField from '@/components/forms/SelectField.vue'
 import PeriodAppointmentsTable from '@/components/appointments/PeriodAppointmentsTable.vue'
 import DayAppointmentsTable from '@/components/appointments/DayAppointmentsTable.vue'
+import PaginationControls from '@/components/elements/PaginationControls.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useFormMessage } from '@/composables/forms/useFormMessage'
 import { useCancelAppointment } from '@/composables/appointments/useCancelAppointment'
@@ -16,6 +17,9 @@ import { useDateNavigation } from '@/composables/general/useDateNavigation'
 import { appointmentService } from '@/services/appointmentService'
 import { messageOf } from '@/composables/api/types'
 import { AppointmentStatus, type Appointment } from '@/types/appointment'
+import type { OverdueReferralAppointment } from '@/types/appointment'
+import type { PagedResult } from '@/types/pagination'
+import { Feature, isFeatureEnabled } from '@/features'
 import type {
   AppointmentOverviewItem,
   CancelAppointmentResult,
@@ -28,6 +32,10 @@ type ViewMode = 'period' | 'day'
 
 const authStore = useAuthStore()
 const role = computed(() => authStore.user?.role)
+const canSeeOverdueNotices = computed(
+  () =>
+    role.value === 'Ziekenhuismedewerker' && isFeatureEnabled(Feature.AppointmentAutoScheduling),
+)
 
 const viewMode = ref<ViewMode>('period')
 const periodAppointments = ref<AppointmentOverviewItem[]>([])
@@ -76,14 +84,14 @@ async function onCancelled(result: CancelAppointmentResult) {
       ? 'De afspraak is geannuleerd. Omdat dit binnen 24 uur voor de afspraak was, komen de kosten voor uw eigen rekening.'
       : 'De afspraak is geannuleerd.',
   )
-  await loadAppointments()
+  await reloadAppointmentData()
 }
 
 const cancellation = useCancelAppointment(onCancelled)
 
 async function onRescheduled(result: RescheduleAppointmentResult) {
   success(`De afspraak is verzet naar ${slotLabel(result)}.`)
-  await loadAppointments()
+  await reloadAppointmentData()
 }
 
 const reschedule = useRescheduleAppointment(onRescheduled)
@@ -95,7 +103,7 @@ async function completeAppointment(appointmentId: number): Promise<void> {
       appointmentId,
       AppointmentStatus.Voltooid,
     )
-    await loadAppointments()
+    await reloadAppointmentData()
     success(response)
   } catch (err) {
     fail(err, 'Er is iets misgegaan bij het afronden van de afspraak.')
@@ -111,7 +119,36 @@ watch(viewMode, () => {
   loadAppointments()
 })
 
-onMounted(loadAppointments)
+const overdue = ref<PagedResult<OverdueReferralAppointment> | null>(null)
+const noticePage = ref(1)
+const noticesLoading = ref(false)
+const noticesError = ref('')
+const dateFormat = new Intl.DateTimeFormat('nl-NL', { dateStyle: 'medium', timeStyle: 'short' })
+
+async function loadNotices(target: number) {
+  noticePage.value = target
+  noticesLoading.value = true
+  noticesError.value = ''
+  try {
+    const result = await appointmentService.getOverdueReferralAppointments(target)
+    if (result.totalPages > 0 && target > result.totalPages) {
+      noticePage.value = result.totalPages
+      overdue.value = await appointmentService.getOverdueReferralAppointments(noticePage.value)
+    } else {
+      overdue.value = result
+    }
+  } catch {
+    noticesError.value = 'De termijnmeldingen konden niet worden opgehaald.'
+  } finally {
+    noticesLoading.value = false
+  }
+}
+
+async function reloadAppointmentData() {
+  await Promise.all([loadAppointments(), canSeeOverdueNotices.value ? loadNotices(1) : undefined])
+}
+
+onMounted(reloadAppointmentData)
 </script>
 
 <template>
@@ -220,6 +257,57 @@ onMounted(loadAppointments)
         @complete="completeAppointment($event)"
       />
     </div>
+    <section
+      v-if="canSeeOverdueNotices"
+      class="mt-6 space-y-4 border-t border-gray-200 pt-6"
+      aria-labelledby="overdue-referrals-title"
+    >
+      <h3 id="overdue-referrals-title" class="text-lg font-semibold">Streeftermijn overschreden</h3>
+      <p class="text-gray-600">
+        Afspraken die automatisch meer dan drie weken na ontvangst van de verwijzing zijn ingepland.
+      </p>
+      <p v-if="noticesLoading" role="status">Termijnmeldingen laden…</p>
+      <div v-else-if="noticesError" class="space-y-2">
+        <p role="alert">{{ noticesError }}</p>
+        <BaseButton variant="secondary" @click="loadNotices(noticePage)"
+          >Opnieuw proberen</BaseButton
+        >
+      </div>
+      <p v-else-if="!overdue?.items.length" role="status">Geen termijnmeldingen op deze pagina.</p>
+      <div v-else class="overflow-x-auto rounded-xl border border-gray-200">
+        <table class="w-full text-left text-sm">
+          <caption class="sr-only">
+            Afspraken buiten de streeftermijn
+          </caption>
+          <thead class="bg-gray-50">
+            <tr>
+              <th scope="col" class="p-3">Patiënt</th>
+              <th scope="col" class="p-3">Specialisme</th>
+              <th scope="col" class="p-3">Afspraak</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-200">
+            <tr v-for="item in overdue.items" :key="item.referralId">
+              <td class="p-3">{{ item.patientName || 'Naam onbekend' }}</td>
+              <td class="p-3">{{ item.specialism }}</td>
+              <td class="p-3">
+                <time :datetime="item.startTime">{{
+                  dateFormat.format(new Date(item.startTime))
+                }}</time>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <PaginationControls
+        v-if="overdue && !noticesError"
+        :page="noticePage"
+        :total-pages="overdue.totalPages"
+        :loading="noticesLoading"
+        label="Paginering termijnmeldingen"
+        @update:page="loadNotices"
+      />
+    </section>
   </ContentCard>
 
   <ConfirmDialog

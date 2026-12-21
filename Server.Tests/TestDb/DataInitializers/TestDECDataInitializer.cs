@@ -86,6 +86,7 @@ namespace Server.Tests.TestDb.DataInitializers
                     PatientId = jan.Id,
                     SpecialistId = specialist.Id,
                     ReferralId = referrals[day - 1].Id,
+                    TreatmentCode = seedTreatment.Code,
                     StartTime = Now.Date.AddDays(-day).AddHours(9),
                     EndTime = Now.Date.AddDays(-day).AddHours(10),
                     Status = AppointmentStatus.Voltooid
@@ -123,6 +124,7 @@ namespace Server.Tests.TestDb.DataInitializers
         private static Patient CreatePatient(AppDbContext db, User user, GeneralPractitioner gp, string bsn, string policyNumber) => new()
         {
             UserId = user.Id,
+            Email = user.Email,
             Bsn = bsn,
             PhoneNumber = "0612345678",
             Address = "Teststraat 1",

@@ -226,6 +226,37 @@ it('slaat een verwijzing op zonder telefoonnummer', async () => {
   wrapper.unmount()
 })
 
+it('meldt dat de afspraak automatisch is ingepland, zonder datum of tijd', async () => {
+  const { wrapper, post } = await setup()
+  post.mockResolvedValue(
+    new Response(
+      JSON.stringify({ id: 3, status: 'Ingepland', createdAtUtc: '2026-12-09T19:47:07Z' }),
+      {
+        status: 201,
+      },
+    ),
+  )
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(wrapper.text()).toContain('de afspraak is automatisch ingepland')
+  expect(wrapper.text()).not.toContain('geen vrij tijdslot')
+  wrapper.unmount()
+})
+
+it('meldt dat de verwijzing open blijft als er geen tijdslot vrij was', async () => {
+  const { wrapper, post } = await setup()
+  post.mockResolvedValue(
+    new Response(JSON.stringify({ id: 4, status: 'Open', createdAtUtc: '2026-12-09T19:47:07Z' }), {
+      status: 201,
+    }),
+  )
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(wrapper.text()).toContain('opgeslagen met status Open')
+  expect(wrapper.text()).toContain('nog geen vrij tijdslot')
+  wrapper.unmount()
+})
+
 it('weigert een ongeldige postcode en accepteert kleine letters zonder spatie', async () => {
   const { wrapper, post } = await setup()
   const postcode = wrapper.get('#patient-postal-code')

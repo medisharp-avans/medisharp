@@ -122,6 +122,7 @@ namespace Server.Tests.TestDb.DataInitializers
             var patient1 = new Patient
             {
                 User = patientUser1,
+                Email = patientUser1.Email,
                 Bsn = "111222333",
                 PhoneNumber = "0612345678",
                 Address = "Teststraat 1",
@@ -134,6 +135,7 @@ namespace Server.Tests.TestDb.DataInitializers
             var patient2 = new Patient
             {
                 User = patientUser2,
+                Email = patientUser2.Email,
                 Bsn = "111222334",
                 PhoneNumber = "0612345679",
                 Address = "Teststraat 2",
@@ -146,6 +148,7 @@ namespace Server.Tests.TestDb.DataInitializers
             var patient3 = new Patient
             {
                 User = patientUser3,
+                Email = patientUser3.Email,
                 Bsn = "111222335",
                 PhoneNumber = "0612345680",
                 Address = "Teststraat 3",
@@ -209,7 +212,7 @@ namespace Server.Tests.TestDb.DataInitializers
                 Urgency = ReferralUrgency.Regulier,
                 TreatmentCode = cardiologyCode.Code,
                 TreatmentCodeDetails = cardiologyCode,
-                Status = "Open",
+                Status = ReferralStatus.Open,
                 CreatedAt = new DateTime(2026, 1, 1, 9, 0, 0)
             };
 
@@ -223,7 +226,7 @@ namespace Server.Tests.TestDb.DataInitializers
                 Urgency = ReferralUrgency.Regulier,
                 TreatmentCode = dermatologyCode.Code,
                 TreatmentCodeDetails = dermatologyCode,
-                Status = "Open",
+                Status = ReferralStatus.Open,
                 CreatedAt = new DateTime(2026, 1, 2, 9, 0, 0)
             };
 

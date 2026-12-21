@@ -85,6 +85,7 @@ namespace Server.Tests.Tests.Integration
                 PatientId = patientId,
                 SpecialistId = specialist.Id,
                 Referral = referral,
+                TreatmentCode = referral?.TreatmentCode,
                 StartTime = DateTime.UtcNow.AddDays(-1),
                 EndTime = DateTime.UtcNow.AddDays(-1).AddMinutes(15),
                 Status = status

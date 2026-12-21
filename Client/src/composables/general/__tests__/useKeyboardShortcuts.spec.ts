@@ -32,6 +32,20 @@ describe('handleKeyboardShortcut', () => {
     expect(document.activeElement).toBe(navLink)
   })
 
+  it('focuses the visible menu button on Alt + N when the mobile navigation is closed', () => {
+    const menuButton = document.createElement('button')
+    menuButton.id = 'menu-button'
+    menuButton.setAttribute('aria-expanded', 'false')
+    vi.spyOn(menuButton, 'getClientRects').mockReturnValue([
+      new DOMRect(),
+    ] as unknown as DOMRectList)
+    document.querySelector('header')?.append(menuButton)
+
+    handleKeyboardShortcut(new KeyboardEvent('keydown', { key: 'n', altKey: true }))
+
+    expect(document.activeElement).toBe(menuButton)
+  })
+
   it('focuses the profile button on Alt + P', () => {
     const event = new KeyboardEvent('keydown', { key: 'P', altKey: true })
     const preventDefaultSpy = vi.spyOn(event, 'preventDefault')
