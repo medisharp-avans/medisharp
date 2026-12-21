@@ -7,9 +7,9 @@ import { ClaimStatus, ClaimLineStatus, type ClaimDetails } from '@/types/claim'
 
 vi.mock('@/services/claimService', () => ({
   claimService: {
-    getClaimDetails: vi.fn(),
-    updateClaimStatus: vi.fn(),
-    updateAmount: vi.fn(),
+    getClaimDetails: vi.fn<(id: number) => Promise<ClaimDetails>>(),
+    updateClaimStatus: vi.fn<(id: number, status: ClaimStatus) => Promise<void>>(),
+    updateAmount: vi.fn<(claimId: number, lineId: number, amount: number) => Promise<void>>(),
   },
 }))
 
@@ -43,10 +43,10 @@ describe('ClaimDetailsDialog', () => {
   beforeEach(() => {
     vi.mocked(claimService.getClaimDetails).mockResolvedValue(structuredClone(mockClaim))
 
-    HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
+    HTMLDialogElement.prototype.showModal = vi.fn<() => void>(function (this: HTMLDialogElement) {
       this.setAttribute('open', '')
     })
-    HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
+    HTMLDialogElement.prototype.close = vi.fn<() => void>(function (this: HTMLDialogElement) {
       this.removeAttribute('open')
     })
   })
