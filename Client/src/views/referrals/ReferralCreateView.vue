@@ -395,7 +395,7 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
               v-model="draft.patientFirstName"
               label="Voornaam"
               :error="fieldError('patientFirstName')"
-              :maxlength="200"
+              :maxlength="100"
               autocomplete="off"
               required
             />
@@ -404,7 +404,7 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
               v-model="draft.patientNamePrefix"
               label="Tussenvoegsel (optioneel)"
               :error="fieldError('patientNamePrefix')"
-              :maxlength="200"
+              :maxlength="100"
               autocomplete="off"
             />
             <BaseInput
@@ -412,7 +412,7 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
               v-model="draft.patientLastName"
               label="Achternaam"
               :error="fieldError('patientLastName')"
-              :maxlength="200"
+              :maxlength="100"
               autocomplete="off"
               required
             />
@@ -442,7 +442,7 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
               v-model="draft.patientHouseNumber"
               label="Huisnummer"
               hint="Voeg een eventuele toevoeging toe, bijvoorbeeld 12A."
-              :maxlength="20"
+              :maxlength="10"
               :error="fieldError('patientHouseNumber')"
               autocomplete="off"
               required
@@ -452,7 +452,7 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
               v-model="draft.patientPhoneNumber"
               label="Telefoonnummer (optioneel)"
               type="tel"
-              :maxlength="32"
+              :maxlength="20"
               :error="fieldError('patientPhoneNumber')"
               autocomplete="off"
             />
