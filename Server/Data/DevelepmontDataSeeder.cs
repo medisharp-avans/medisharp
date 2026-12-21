@@ -1,9 +1,5 @@
 ﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Server.Models;
-using Server.Models.Claims;
-using Server.Models.Enums;
-using Server.Models.Enums.Claims;
 
 namespace Server.Data;
 
@@ -32,8 +28,8 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
     private const string EmmaTestBsn = "999994396";
     private const string DaanTestBsn = "999994931";
     private const string NoorTestBsn = "999993653";
-    private const string EmmaTestPostalCode = "1230 OO";
-    private const string DaanTestPostalCode = "1240 II";
+    private const string EmmaTestPostalCode = "1230OO";
+    private const string DaanTestPostalCode = "1240II";
 
     /// <summary>Password of every seeded user, e.g. log in as "dev-seed-huisarts" (development only).</summary>
     public const string DevPassword = "DevWachtwoord123!";
@@ -94,10 +90,8 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             PhoneNumber = "0612345678",
             PostalCode = EmmaTestPostalCode,
             HouseNumber = "1",
-            Address = "Teststraat 1",
-            City = "Utrecht",
             GeneralPractitionerId = gp.Id,
-            HasInsurance = true
+            PolicyNumber = "DEV-POLIS-0001"
         };
 
         var patient2 = new Patient
@@ -107,10 +101,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             PhoneNumber = "0687654321",
             PostalCode = DaanTestPostalCode,
             HouseNumber = "2",
-            Address = "Voorbeeldlaan 2",
-            City = "Nieuwegein",
-            GeneralPractitionerId = gp.Id,
-            HasInsurance = false
+            GeneralPractitionerId = gp.Id
         };
 
         // A patient without a user account, like one registered through a referral.
@@ -122,12 +113,10 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             LastName = "Testpersoon",
             Email = $"{UserEmailPrefix}patient-3{UserEmailDomain}",
             PhoneNumber = "0611223344",
-            PostalCode = "1250 AA",
+            PostalCode = "1250AA",
             HouseNumber = "3",
-            Address = "Proefstraat 3",
-            City = "Utrecht",
             GeneralPractitionerId = gp.Id,
-            HasInsurance = true
+            PolicyNumber = "DEV-POLIS-0001"
         };
 
         db.Patients.AddRange(patient1, patient2, temporaryPatient);
@@ -152,7 +141,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             GeneralPractitionerId = gp.Id,
             Specialism = Specialism.KNO,
             Reason = "Testverwijzing voor een patiënt zonder account.",
-            Questionnaire = "Ontwikkeldata: klachten sinds een week.",
+            ClinicalQuestion = "Ontwikkeldata: klachten sinds een week.",
             Urgency = ReferralUrgency.Regulier,
             TreatmentCode = check.Code,
             Status = "Open",
@@ -305,6 +294,9 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             .ToListAsync(cancellationToken);
 
         // Delete dependents first because the relationships use NoAction.
+        db.Allergies.RemoveRange(await db.Allergies
+            .Where(a => seededPatientIds.Contains(a.PatientId) || seededUserIds.Contains(a.AddedById))
+            .ToListAsync(cancellationToken));
         db.ClaimLines.RemoveRange(claims.SelectMany(c => c.ClaimLines));
         db.Claims.RemoveRange(claims);
         db.ClaimBatches.RemoveRange(claimBatches);
@@ -356,8 +348,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         LastName = lastName,
         Email = $"{UserEmailPrefix}{name}{UserEmailDomain}",
         PasswordHash = PasswordHasher.HashPassword(null!, DevPassword),
-        Role = role,
-        IsActive = true
+        Role = role
     };
 
     private static GeneralPractitioner CreateGeneralPractitioner(User user) => new()
@@ -376,17 +367,13 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         GeneralPractitioner gp,
         string bsn,
         string phoneNumber,
-        string address,
-        string city,
         bool hasInsurance) => new()
     {
         UserId = user.Id,
         Bsn = bsn,
         PhoneNumber = phoneNumber,
-        Address = address,
-        City = city,
         GeneralPractitionerId = gp.Id,
-        HasInsurance = hasInsurance
+        PolicyNumber = hasInsurance ? "DEV-POLIS-0001" : null
     };
 
     /// <summary>The code gets the DEV- prefix, so it is removed again with the rest of the seed data.</summary>
@@ -421,7 +408,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         Specialism = preferredSpecialist.Specialism,
         PreferredSpecialistId = preferredSpecialist.Id,
         Reason = reason,
-        Questionnaire = questionnaire,
+        ClinicalQuestion = questionnaire,
         Urgency = ReferralUrgency.Regulier,
         TreatmentCode = treatmentCode.Code,
         Status = status,
@@ -462,6 +449,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         PatientId = patient.Id,
         SpecialistId = specialist.Id,
         ReferralId = referral?.Id,
+        TreatmentCode = treatmentCode.Code,
         StartTime = startTime,
         EndTime = startTime.AddMinutes(treatmentCode.DurationInQuarters * 15),
         Status = status
@@ -482,7 +470,9 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         Status = status,
         CreatedAt = DateTime.UtcNow.AddDays(-createdDaysAgo),
         LastModifiedAt = DateTime.UtcNow.AddDays(-lastModifiedDaysAgo),
-        SubmittedAt = submittedDaysAgo.HasValue ? DateTime.UtcNow.AddDays(-submittedDaysAgo.Value) : null,
+        Batch = submittedDaysAgo is int days && reviewedBy is not null
+            ? new ClaimBatch { SentById = reviewedBy.Id, SubmittedAt = DateTime.UtcNow.AddDays(-days) }
+            : null,
         ClaimLines = claimLines
     };
 

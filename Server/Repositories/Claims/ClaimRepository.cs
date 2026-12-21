@@ -1,13 +1,6 @@
 ﻿using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Server.Data;
-using Server.Models;
-using Server.Models.Claims;
-using Server.Models.DTO.Common;
-using Server.Models.DTO.Responses;
-using Server.Models.DTO.Responses.Claims;
-using Server.Models.Enums;
-using Server.Models.Enums.Claims;
 using Server.Repositories.InterFaces;
 using Server.Repositories.InterFaces.Claims;
 
@@ -90,9 +83,9 @@ namespace Server.Repositories.Claims
                 TotalAmount = c.ClaimLines.Sum(l => l.SubmittedAmount),
                 ReviewedByName = c.ReviewedBy != null ? c.ReviewedBy.User.FirstName + " " + c.ReviewedBy.User.LastName : null,
                 CreatedAt = c.CreatedAt,
-                SubmittedAt = c.SubmittedAt,
+                SubmittedAt = c.Batch != null ? c.Batch.SubmittedAt : (DateTime?)null,
                 LastModifiedAt = c.LastModifiedAt,
-                IsSubmitted = c.BatchId != null || c.SubmittedAt != null,
+                IsSubmitted = c.BatchId != null,
                 // A referral always has a treatment code, so a line without a referral is a line without a code.
                 HasTreatmentWithoutCode = c.ClaimLines.Any(l => l.Appointment.Referral == null)
             });

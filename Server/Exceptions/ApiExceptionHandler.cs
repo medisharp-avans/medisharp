@@ -1,6 +1,5 @@
 ﻿using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
-using Server.Models.DTO.Responses;
 
 namespace Server.Exceptions
 {

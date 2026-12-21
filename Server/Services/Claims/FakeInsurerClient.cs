@@ -1,7 +1,4 @@
 ﻿using System.Net;
-using Server.Models.DTO.Claims;
-using Server.Models.Enums;
-using Server.Models.Enums.Claims;
 using Server.Services.InterFaces;
 using Server.Services.InterFaces.Claims;
 

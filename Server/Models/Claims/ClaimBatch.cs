@@ -1,4 +1,5 @@
-﻿namespace Server.Models.Claims
+﻿
+namespace Server.Models.Claims
 {
     /// <summary>A batch of claims sent to the insurer in one go (table claim_batches).</summary>
     public class ClaimBatch

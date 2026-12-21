@@ -1,11 +1,4 @@
-﻿using Server.Models;
-using Server.Models.Claims;
-using Server.Models.DTO.Common;
-using Server.Models.DTO.Responses;
-using Server.Models.DTO.Responses.Claims;
-using Server.Models.Enums;
-using Server.Models.Enums.Claims;
-
+﻿
 namespace Server.Repositories.InterFaces.Claims
 {
     /// <summary>
