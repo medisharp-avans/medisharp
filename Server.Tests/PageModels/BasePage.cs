@@ -66,13 +66,26 @@ namespace Server.Tests.PageModels
             dropdown.SelectByValue(value);
         }
 
+        /// <summary>
+        /// Replaces the text of a searchable select with key presses. Not with Clear(): that sends no input
+        /// event, so Vue keeps the old text and puts it back in the field.
+        /// </summary>
+        protected void TypeInSearch(By by, string text, string? description = null)
+        {
+            TestLog.Step($"Type '{text}' in {description ?? by.ToString()}");
+            var element = Driver.WaitForElement(by);
+            element.SendKeys(Keys.Control + "a");
+            element.SendKeys(Keys.Delete);
+            element.SendKeys(text);
+        }
+
         /// <summary>Types in a searchable select and clicks the suggestion with exactly this value.</summary>
         protected void SelectFromSearch(By by, string text, string? description = null)
         {
             var listId = Driver.WaitForElement(by).GetDomAttribute("aria-controls")
                 ?? throw new InvalidOperationException($"{description ?? by.ToString()} is not a searchable select.");
 
-            Type(by, text, description);
+            TypeInSearch(by, text, description);
 
             // Compared in code, so a value with a quote ("'t Hart") needs no escaping in a selector.
             new QuickWait(Driver, TimeSpan.FromSeconds(10))

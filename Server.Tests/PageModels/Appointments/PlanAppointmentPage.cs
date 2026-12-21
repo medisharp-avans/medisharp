@@ -46,7 +46,7 @@ namespace Server.Tests.PageModels.Appointments
         /// <summary>Typt vrije tekst in het patiëntveld, zonder een patiënt uit de lijst te kiezen.</summary>
         public PlanAppointmentPage TypePatient(string text)
         {
-            Type(TestId("patient-id"), text, "patiënt");
+            TypeInSearch(TestId("patient-id"), text, "patiënt");
 
             // Sluit de suggestielijst, zodat die de knoppen eronder niet bedekt.
             Driver.FindElement(TestId("patient-id")).SendKeys(Keys.Escape);
