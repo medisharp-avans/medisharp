@@ -11,3 +11,15 @@ export interface Prescription {
   instructions: string | null
   specialistName: string
 }
+
+/** Kolommen waarop het overzicht gesorteerd kan worden (zie PrescriptionRepository). */
+export type PrescriptionSortField = 'Medication' | 'StartDate' | 'Specialist'
+
+/** Zoeken, sorteren en pagina voor GET api/prescriptions/mine (PagedQuery op de server). */
+export interface PrescriptionQuery {
+  search?: string
+  sortBy?: PrescriptionSortField
+  sortDescending?: boolean
+  page: number
+  pageSize: number
+}
