@@ -1,11 +1,4 @@
-﻿using Server.Models;
-using Server.Models.Claims;
-using Server.Models.DTO.Common;
-using Server.Models.DTO.Responses;
-using Server.Models.DTO.Responses.Claims;
-using Server.Models.Enums;
-using Server.Models.Enums.Claims;
-using Server.Repositories.InterFaces;
+﻿using Server.Repositories.InterFaces;
 using Server.Repositories.InterFaces.Claims;
 using Server.Services.InterFaces;
 using Server.Services.InterFaces.Claims;
@@ -63,7 +56,6 @@ namespace Server.Services.Claims
                 claim.Batch = batch;
                 // AC-DEC-01_6: "Ingediend" until the insurer answered all lines (ClaimProcessingService).
                 claim.Status = ClaimStatus.Submitted;
-                claim.SubmittedAt = now;
                 claim.LastModifiedAt = now;
 
                 foreach (var line in claim.ClaimLines)
@@ -87,16 +79,16 @@ namespace Server.Services.Claims
         private static void EnsureCanBeSubmitted(Claim claim)
         {
             var block = ClaimSubmissionRules.BlockOf(
-                isSubmitted: claim.BatchId != null || claim.SubmittedAt != null,
+                isSubmitted: claim.BatchId != null,
                 claim.Status,
                 claim.ClaimLines.Count,
-                hasTreatmentWithoutCode: claim.ClaimLines.Any(l => l.Appointment.Referral?.TreatmentCodeDetails == null));
+                hasTreatmentWithoutCode: claim.ClaimLines.Any(l => l.Appointment.TreatmentCodeDetails == null));
 
             if (block is { } reason)
                 throw new InvalidOperationException(ClaimSubmissionRules.MessageFor(claim.Id, reason));
         }
 
-        private static TreatmentCode TreatmentCodeOf(ClaimLine line) => line.Appointment.Referral!.TreatmentCodeDetails;
+        private static TreatmentCode TreatmentCodeOf(ClaimLine line) => line.Appointment.TreatmentCodeDetails!;
 
         /// <summary>
         /// What the insurer receives for one claim: only the policy number and per line the code, price and date

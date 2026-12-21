@@ -1,13 +1,6 @@
 ﻿using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Server.Data;
-using Server.Models;
-using Server.Models.Claims;
-using Server.Models.DTO.Common;
-using Server.Models.DTO.Responses;
-using Server.Models.DTO.Responses.Claims;
-using Server.Models.Enums;
-using Server.Models.Enums.Claims;
 using Server.Repositories.InterFaces;
 using Server.Repositories.InterFaces.Claims;
 
@@ -41,8 +34,7 @@ namespace Server.Repositories.Claims
             _context.Claims
                 .Include(c => c.ClaimLines)
                     .ThenInclude(l => l.Appointment)
-                        .ThenInclude(a => a.Referral!)
-                            .ThenInclude(r => r.TreatmentCodeDetails)
+                        .ThenInclude(a => a.TreatmentCodeDetails)
                 .Where(c => claimIds.Contains(c.Id))
                 .AsSplitQuery()
                 .ToListAsync();
@@ -55,7 +47,6 @@ namespace Server.Repositories.Claims
         public Task<List<ClaimLine>> GetLinesAwaitingInsurerAsync() =>
             _context.ClaimLines
                 .Include(l => l.Appointment)
-                    .ThenInclude(a => a.Referral)
                 .Include(l => l.Claim)
                     .ThenInclude(c => c.ClaimLines)
                 .Where(l => l.Status == ClaimLineStatus.Pending && l.SubmittedAt != null)
@@ -83,18 +74,17 @@ namespace Server.Repositories.Claims
                 // on the patient comes first and the account name is the fallback, like in ReferralRepository.
                 PatientName = c.Patient.FirstName != null && c.Patient.LastName != null
                     ? c.Patient.FirstName + " " + (c.Patient.NamePrefix == null ? "" : c.Patient.NamePrefix + " ") + c.Patient.LastName
-                    : c.Patient.User == null ? "" : c.Patient.User.FirstName + " " + c.Patient.User.LastName,
+                    : c.Patient.User == null ? "" : c.Patient.User.FirstName + " " + (c.Patient.User.NamePrefix == null ? "" : c.Patient.User.NamePrefix + " ") + c.Patient.User.LastName,
                 PolicyNumber = c.PolicyNumber,
                 Status = c.Status,
                 LineCount = c.ClaimLines.Count,
                 TotalAmount = c.ClaimLines.Sum(l => l.SubmittedAmount),
-                ReviewedByName = c.ReviewedBy != null ? c.ReviewedBy.User.FirstName + " " + c.ReviewedBy.User.LastName : null,
+                ReviewedByName = c.ReviewedBy != null ? c.ReviewedBy.User.FirstName + " " + (c.ReviewedBy.User.NamePrefix == null ? "" : c.ReviewedBy.User.NamePrefix + " ") + c.ReviewedBy.User.LastName : null,
                 CreatedAt = c.CreatedAt,
-                SubmittedAt = c.SubmittedAt,
+                SubmittedAt = c.Batch != null ? c.Batch.SubmittedAt : (DateTime?)null,
                 LastModifiedAt = c.LastModifiedAt,
-                IsSubmitted = c.BatchId != null || c.SubmittedAt != null,
-                // A referral always has a treatment code, so a line without a referral is a line without a code.
-                HasTreatmentWithoutCode = c.ClaimLines.Any(l => l.Appointment.Referral == null)
+                IsSubmitted = c.BatchId != null,
+                HasTreatmentWithoutCode = c.ClaimLines.Any(l => l.Appointment.TreatmentCode == "")
             });
 
         /// <summary>Keeps the rows whose claim number, patient, policy number or reviewer matches the search term.</summary>

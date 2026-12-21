@@ -1,6 +1,5 @@
 ﻿using System.Net.Http.Json;
 using System.Text.Json;
-using Server.Models.DTO.Claims;
 using Server.Services.InterFaces;
 using Server.Services.InterFaces.Claims;
 

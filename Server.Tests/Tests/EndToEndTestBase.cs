@@ -1,5 +1,4 @@
 using OpenQA.Selenium;
-using OpenQA.Selenium.Chrome;
 using Server.Tests.Utils;
 
 namespace Server.Tests.Tests
@@ -14,23 +13,14 @@ namespace Server.Tests.Tests
         /// <summary>The Chrome browser of this test.</summary>
         protected IWebDriver Driver { get; private set; } = null!;
 
-        /// <summary>Makes sure the API and client run, then opens a new Chrome browser.</summary>
+        /// <summary>Makes sure the API and client run, then gives the test a new Chrome browser.</summary>
         [TestInitialize]
         public async Task StartBrowserAsync()
         {
             // Starts the API and client once for the whole test run, after the first database reset
             await AppServer.EnsureStartedAsync();
 
-            var options = new ChromeOptions { AcceptInsecureCertificates = true };
-            // The tests only open localhost, so Chrome does not need to look up proxy settings (saves about a second per browser)
-            options.AddArgument("--no-proxy-server");
-            // A fixed size instead of maximizing, so the layout is the same on every computer and in headless mode
-            options.AddArgument("--window-size=1920,1080");
-            if (TestSettings.Headless)
-                options.AddArgument("--headless=new");
-
-            // Selenium has no async API, so the browser is started and stopped synchronously
-            Driver = new ChromeDriver(options);
+            Driver = Browser.Take();
         }
 
         /// <summary>

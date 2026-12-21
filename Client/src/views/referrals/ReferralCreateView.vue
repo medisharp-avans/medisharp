@@ -166,6 +166,7 @@ function selectAttachments(event: Event) {
 }
 const saving = ref(false)
 const saved = ref(false)
+const planned = ref(false)
 
 /** Controleert het formaat bij verlaten van het veld, na selectie en bij opslaan. */
 function validateBsn() {
@@ -207,6 +208,7 @@ async function saveReferral() {
   try {
     const result = await createReferral({ ...draft }, attachments.value)
     if (result.saved) {
+      planned.value = result.planned
       saved.value = true
       attachments.value = []
       nameQuery.value = ''
@@ -338,7 +340,17 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
       >
         <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
       </svg>
-      <p class="font-medium">De verwijzing is opgeslagen met status Open.</p>
+      <div v-if="planned">
+        <p class="font-medium">
+          De verwijzing is opgeslagen en de afspraak is automatisch ingepland.
+        </p>
+      </div>
+      <div v-else>
+        <p class="font-medium">De verwijzing is opgeslagen met status Open.</p>
+        <p class="mt-1">
+          Er was nog geen vrij tijdslot bij een specialist. De verwijzing blijft open staan.
+        </p>
+      </div>
     </div>
     <form v-else class="space-y-6" autocomplete="off" @submit.prevent="saveReferral">
       <div
@@ -383,7 +395,7 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
               v-model="draft.patientFirstName"
               label="Voornaam"
               :error="fieldError('patientFirstName')"
-              :maxlength="200"
+              :maxlength="100"
               autocomplete="off"
               required
             />
@@ -392,7 +404,7 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
               v-model="draft.patientNamePrefix"
               label="Tussenvoegsel (optioneel)"
               :error="fieldError('patientNamePrefix')"
-              :maxlength="200"
+              :maxlength="100"
               autocomplete="off"
             />
             <BaseInput
@@ -400,7 +412,7 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
               v-model="draft.patientLastName"
               label="Achternaam"
               :error="fieldError('patientLastName')"
-              :maxlength="200"
+              :maxlength="100"
               autocomplete="off"
               required
             />
@@ -430,7 +442,7 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
               v-model="draft.patientHouseNumber"
               label="Huisnummer"
               hint="Voeg een eventuele toevoeging toe, bijvoorbeeld 12A."
-              :maxlength="20"
+              :maxlength="10"
               :error="fieldError('patientHouseNumber')"
               autocomplete="off"
               required
@@ -440,7 +452,7 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
               v-model="draft.patientPhoneNumber"
               label="Telefoonnummer (optioneel)"
               type="tel"
-              :maxlength="32"
+              :maxlength="20"
               :error="fieldError('patientPhoneNumber')"
               autocomplete="off"
             />

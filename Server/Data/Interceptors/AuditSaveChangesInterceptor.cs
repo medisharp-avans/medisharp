@@ -3,8 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Storage;
-using Server.Models;
-using Server.Models.Enums;
 using Server.Services.InterFaces;
 
 namespace Server.Data.Interceptors

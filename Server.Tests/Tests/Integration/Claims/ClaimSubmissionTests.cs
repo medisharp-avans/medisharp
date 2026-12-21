@@ -1,12 +1,6 @@
+using Server.Models.Claims;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
-using Server.Models;
-using Server.Models.Claims;
-using Server.Models.DTO.Common;
-using Server.Models.DTO.Responses;
-using Server.Models.DTO.Responses.Claims;
-using Server.Models.Enums;
-using Server.Models.Enums.Claims;
 using Server.Repositories;
 using Server.Repositories.Claims;
 using Server.Services;
@@ -61,7 +55,7 @@ namespace Server.Tests.Tests.Integration.Claims
         #region Helpers
 
         /// <summary>
-        /// Creates a completed appointment with its own referral, so it can be claimed once.
+        /// Creates a completed appointment with its own treatment code, so it can be claimed once.
         /// </summary>
         private Appointment CreateTreatment(TreatmentCode code)
         {
@@ -74,16 +68,17 @@ namespace Server.Tests.Tests.Integration.Claims
                 StartTime = start,
                 EndTime = start.AddMinutes(code.DurationInQuarters * 15),
                 Status = AppointmentStatus.Voltooid,
+                TreatmentCode = code.Code,
                 Referral = new Referral
                 {
                     Patient = _patient,
                     GeneralPractitionerId = _patient.GeneralPractitionerId!.Value,
                     Specialism = code.Specialism,
                     Reason = "Pijn op de borst",
-                    Questionnaire = "Rookt, vader had hartinfarct",
+                    ClinicalQuestion = "Rookt, vader had hartinfarct",
                     Urgency = ReferralUrgency.Regulier,
                     TreatmentCode = code.Code,
-                    Status = "Gepland",
+                    Status = ReferralStatus.Ingepland,
                     CreatedAt = new DateTime(2026, 9, 1, 9, 0, 0)
                 }
             };
@@ -166,7 +161,6 @@ namespace Server.Tests.Tests.Integration.Claims
             {
                 var claim = await StoredClaimAsync(id);
                 Assert.IsNull(claim.BatchId, $"Claim {claim.PolicyNumber} may not be in a batch.");
-                Assert.IsNull(claim.SubmittedAt, $"Claim {claim.PolicyNumber} may not be submitted.");
                 Assert.IsTrue(claim.ClaimLines.All(l => l.SubmissionCount == 0), $"No line of {claim.PolicyNumber} may be sent.");
             }
         }
@@ -412,7 +406,6 @@ namespace Server.Tests.Tests.Integration.Claims
                 var claim = await StoredClaimAsync(id);
                 Assert.AreEqual(result.BatchId, claim.BatchId, $"{claim.PolicyNumber} is not in the batch.");
                 Assert.AreEqual(ClaimStatus.Submitted, claim.Status, $"{claim.PolicyNumber} is not marked as submitted.");
-                Assert.IsNotNull(claim.SubmittedAt, $"{claim.PolicyNumber} has no submit date.");
                 foreach (var line in claim.ClaimLines)
                 {
                     Assert.AreEqual(ClaimLineStatus.Pending, line.Status);
@@ -438,7 +431,6 @@ namespace Server.Tests.Tests.Integration.Claims
                 var claim = await StoredClaimAsync(id);
                 Assert.AreEqual(ClaimStatus.ReadyToSend, claim.Status, $"{claim.PolicyNumber} changed status.");
                 Assert.IsNull(claim.BatchId, $"{claim.PolicyNumber} is in a batch.");
-                Assert.IsNull(claim.SubmittedAt, $"{claim.PolicyNumber} has a submit date.");
             }
         }
 

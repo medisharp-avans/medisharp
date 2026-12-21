@@ -1,9 +1,5 @@
 ﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Server.Models;
-using Server.Models.Claims;
-using Server.Models.Enums;
-using Server.Models.Enums.Claims;
 
 namespace Server.Data;
 
@@ -12,9 +8,10 @@ namespace Server.Data;
 /// before creating a fresh set. The same data is removed on graceful shutdown.
 ///
 /// Seeded data (all fictitious):
-///  - 1 GP (huisarts), 2 specialists (Cardiologie, Dermatologie), 2 patients, 1 hospital employee, 1 system administrator
+///  - 1 GP (huisarts), 2 specialists (Cardiologie, Dermatologie), 2 patients, 1 temporary patient without account, 1 hospital employee, 1 system administrator
 ///  - 3 treatment codes (DEV-CONSULT, DEV-FOLLOWUP, DEV-CHECK)
 ///  - 2 referrals: #1 already planned (Ingepland, with an appointment), #2 still Open (to plan)
+///  - 1 open referral (#3) for the temporary patient
 ///  - 1 appointment for referral #1 on the next workday at 09:00
 ///  - 5 completed appointments in the past for patient #1, claimed in 4 claims
 ///    (2x ToReview, 1x ReadyToSend, 1x Processed) for the claims overview (DEC-01)
@@ -31,8 +28,9 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
     // Official RvIG test numbers: https://www.rvig.nl/aansluiting-testen-toetsen-bsn
     private const string EmmaTestBsn = "999994396";
     private const string DaanTestBsn = "999994931";
-    private const string EmmaTestPostalCode = "1230 OO";
-    private const string DaanTestPostalCode = "1240 II";
+    private const string NoorTestBsn = "999993653";
+    private const string EmmaTestPostalCode = "1230OO";
+    private const string DaanTestPostalCode = "1240II";
 
     /// <summary>Password of every seeded user, e.g. log in as "dev-seed-huisarts" (development only).</summary>
     public const string DevPassword = "DevWachtwoord123!";
@@ -89,30 +87,42 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         var patient1 = new Patient
         {
             UserId = patient1User.Id,
+            Email = patient1User.Email,
             Bsn = EmmaTestBsn,
             PhoneNumber = "0612345678",
             PostalCode = EmmaTestPostalCode,
             HouseNumber = "1",
-            Address = "Teststraat 1",
-            City = "Utrecht",
             GeneralPractitionerId = gp.Id,
-            HasInsurance = true
+            PolicyNumber = "DEV-POLIS-0001"
         };
 
         var patient2 = new Patient
         {
             UserId = patient2User.Id,
+            Email = patient2User.Email,
             Bsn = DaanTestBsn,
             PhoneNumber = "0687654321",
             PostalCode = DaanTestPostalCode,
             HouseNumber = "2",
-            Address = "Voorbeeldlaan 2",
-            City = "Nieuwegein",
-            GeneralPractitionerId = gp.Id,
-            HasInsurance = false
+            GeneralPractitionerId = gp.Id
         };
 
-        db.Patients.AddRange(patient1, patient2);
+        // A patient without a user account, like one registered through a referral.
+        var temporaryPatient = new Patient
+        {
+            IsTemporaryPatient = true,
+            Bsn = NoorTestBsn,
+            FirstName = "Noor",
+            LastName = "Testpersoon",
+            Email = $"{UserEmailPrefix}patient-3{UserEmailDomain}",
+            PhoneNumber = "0611223344",
+            PostalCode = "1250AA",
+            HouseNumber = "3",
+            GeneralPractitionerId = gp.Id,
+            PolicyNumber = "DEV-POLIS-0001"
+        };
+
+        db.Patients.AddRange(patient1, patient2, temporaryPatient);
 
         // ----- Treatment codes -----
         var consult = CreateTreatmentCode("CONSULT", "Standaard eerste consult (ontwikkeldata)", Specialism.Cardiologie, durationInQuarters: 4, cost: 75.00m);
@@ -123,12 +133,15 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         await db.SaveChangesAsync(cancellationToken);
 
         // ----- Referrals: #1 is already planned, #2 is still open so it can be planned in the UI -----
-        var referral1 = CreateReferral(patient1, gp, specialist1, consult, "Ingepland", daysAgo: 2,
+        var referral1 = CreateReferral(patient1, gp, specialist1, consult, ReferralStatus.Ingepland, daysAgo: 2,
             "Testverwijzing wegens aanhoudende klachten.", "Ontwikkeldata: klachten bestaan enkele weken.");
-        var referral2 = CreateReferral(patient2, gp, specialist2, check, "Open", daysAgo: 1,
+        var referral2 = CreateReferral(patient2, gp, specialist2, check, ReferralStatus.Open, daysAgo: 1,
             "Testverwijzing voor een controle.", "Ontwikkeldata: periodieke controle.");
 
-        db.Referrals.AddRange(referral1, referral2);
+        var referral3 = CreateReferral(temporaryPatient, gp, null, check, ReferralStatus.Open, daysAgo: 0,
+            "Testverwijzing voor een patiënt zonder account.", "Ontwikkeldata: klachten sinds een week.");
+
+        db.Referrals.AddRange(referral1, referral2, referral3);
         await db.SaveChangesAsync(cancellationToken);
 
         // ----- Planned appointment for referral #1 on the next workday at 09:00 -----
@@ -139,14 +152,12 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
 
         // ----- Completed appointments in the past for patient #1 -----
         // Each claim line needs its own appointment, because an appointment is claimed at most once.
-        // Each appointment also gets its own referral: the treatment code (and so the price sent to the insurer)
-        // comes from the referral, and a claim with a treatment without a code cannot be submitted.
         var today = DateTime.UtcNow.Date;
-        var pastConsult1 = await CreateCompletedAppointmentAsync(db, patient1, gp, specialist1, consult, today.AddDays(-10).AddHours(9), cancellationToken);
-        var pastFollowUp1 = await CreateCompletedAppointmentAsync(db, patient1, gp, specialist1, followUp, today.AddDays(-10).AddHours(11), cancellationToken);
-        var pastCheck = await CreateCompletedAppointmentAsync(db, patient1, gp, specialist1, check, today.AddDays(-7).AddHours(9), cancellationToken);
-        var pastFollowUp2 = await CreateCompletedAppointmentAsync(db, patient1, gp, specialist1, followUp, today.AddDays(-4).AddHours(9), cancellationToken);
-        var pastConsult2 = await CreateCompletedAppointmentAsync(db, patient1, gp, specialist1, consult, today.AddDays(-2).AddHours(9), cancellationToken);
+        var pastConsult1 = CreateAppointment(patient1, specialist1, consult, today.AddDays(-10).AddHours(9), AppointmentStatus.Voltooid);
+        var pastFollowUp1 = CreateAppointment(patient1, specialist1, followUp, today.AddDays(-10).AddHours(11), AppointmentStatus.Voltooid);
+        var pastCheck = CreateAppointment(patient1, specialist1, check, today.AddDays(-7).AddHours(9), AppointmentStatus.Voltooid);
+        var pastFollowUp2 = CreateAppointment(patient1, specialist1, followUp, today.AddDays(-4).AddHours(9), AppointmentStatus.Voltooid);
+        var pastConsult2 = CreateAppointment(patient1, specialist1, consult, today.AddDays(-2).AddHours(9), AppointmentStatus.Voltooid);
 
         db.Appointments.AddRange(pastConsult1, pastFollowUp1, pastCheck, pastFollowUp2, pastConsult2);
         await db.SaveChangesAsync(cancellationToken);
@@ -176,8 +187,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         {
             var treatment = treatments[i % treatments.Length];
             var daysAgo = 12 + (i * 2);
-            var appointment = await CreateCompletedAppointmentAsync(db, patient1, gp, specialist1, treatment,
-                today.AddDays(-daysAgo).AddHours(10), cancellationToken);
+            var appointment = CreateAppointment(patient1, specialist1, treatment, today.AddDays(-daysAgo).AddHours(10), AppointmentStatus.Voltooid);
             db.Appointments.Add(appointment);
             await db.SaveChangesAsync(cancellationToken);
 
@@ -188,12 +198,14 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
 
         // ----- Prescriptions for patient #1 (PAT-02a), one older than 10 years -----
         var todayDate = DateOnly.FromDateTime(today);
+        // The medications themselves come from the HasData seed in MedicationConfiguration
+        var medications = await db.Medications.ToDictionaryAsync(m => m.Name, cancellationToken);
         db.Prescriptions.AddRange(
-            CreatePrescription(patient1, specialist1, "Metoprolol", "50 mg", "1x per dag", 90, todayDate.AddMonths(-1), null,
-                "Innemen bij het ontbijt."),
-            CreatePrescription(patient1, specialist2, "Hydrocortisoncrème 1%", null, "2x per dag", 28, todayDate.AddMonths(-8),
-                todayDate.AddMonths(-7), "Dun aanbrengen op de plekken."),
-            CreatePrescription(patient1, specialist1, "Amoxicilline", "500 mg", "3x per dag", 21, todayDate.AddYears(-12),
+            CreatePrescription(patient1, specialist1, medications["Metformine"], "500 mg", "2x per dag", 180, todayDate.AddMonths(-1), null,
+                "Innemen bij het eten."),
+            CreatePrescription(patient1, specialist2, medications["Ibuprofen"], "400 mg", "3x per dag", 21, todayDate.AddMonths(-8),
+                todayDate.AddMonths(-8).AddDays(7), "Niet op een lege maag innemen."),
+            CreatePrescription(patient1, specialist1, medications["Amoxicilline"], "500 mg", "3x per dag", 21, todayDate.AddYears(-12),
                 todayDate.AddYears(-12).AddDays(7), null));
         await db.SaveChangesAsync(cancellationToken);
     }
@@ -208,7 +220,8 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             .ToListAsync(cancellationToken);
 
         var seededPatientIds = await db.Patients
-            .Where(p => p.UserId.HasValue && seededUserIds.Contains(p.UserId.Value))
+            .Where(p => (p.UserId.HasValue && seededUserIds.Contains(p.UserId.Value)) ||
+                (p.IsTemporaryPatient && p.Bsn == NoorTestBsn))
             .Select(p => p.Id)
             .ToListAsync(cancellationToken);
 
@@ -246,6 +259,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             .Where(a =>
                 seededPatientIds.Contains(a.PatientId) ||
                 seededSpecialistIds.Contains(a.SpecialistId) ||
+                (a.TreatmentCode != null && seededTreatmentCodes.Contains(a.TreatmentCode)) ||
                 (a.ReferralId.HasValue && seededReferralIds.Contains(a.ReferralId.Value)))
             .ToListAsync(cancellationToken);
 
@@ -289,6 +303,9 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
 
         // Delete dependents first because the relationships use NoAction.
         db.Prescriptions.RemoveRange(prescriptions);
+        db.Allergies.RemoveRange(await db.Allergies
+            .Where(a => seededPatientIds.Contains(a.PatientId) || seededUserIds.Contains(a.AddedById))
+            .ToListAsync(cancellationToken));
         db.ClaimLines.RemoveRange(claims.SelectMany(c => c.ClaimLines));
         db.Claims.RemoveRange(claims);
         db.ClaimBatches.RemoveRange(claimBatches);
@@ -340,8 +357,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         LastName = lastName,
         Email = $"{UserEmailPrefix}{name}{UserEmailDomain}",
         PasswordHash = PasswordHasher.HashPassword(null!, DevPassword),
-        Role = role,
-        IsActive = true
+        Role = role
     };
 
     private static GeneralPractitioner CreateGeneralPractitioner(User user) => new()
@@ -360,26 +376,22 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         GeneralPractitioner gp,
         string bsn,
         string phoneNumber,
-        string address,
-        string city,
         bool hasInsurance) => new()
     {
         UserId = user.Id,
         Bsn = bsn,
         PhoneNumber = phoneNumber,
-        Address = address,
-        City = city,
         GeneralPractitionerId = gp.Id,
-        HasInsurance = hasInsurance
+        PolicyNumber = hasInsurance ? "DEV-POLIS-0001" : null
     };
 
     /// <summary>The code gets the DEV- prefix, so it is removed again with the rest of the seed data.</summary>
-    private static Prescription CreatePrescription(Patient patient, Specialist specialist, string medication, string? dosage,
+    private static Prescription CreatePrescription(Patient patient, Specialist specialist, Medication medication, string? dosage,
         string frequency, int numberOfDoses, DateOnly startDate, DateOnly? endDate, string? instructions) => new()
     {
         PatientId = patient.Id,
         SpecialistId = specialist.Id,
-        Medication = medication,
+        MedicationId = medication.Id,
         Dosage = dosage,
         Frequency = frequency,
         NumberOfDoses = numberOfDoses,
@@ -404,50 +416,28 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         IsActive = true
     };
 
-    /// <summary>A regular referral to the preferred specialist, for that specialist's specialism.</summary>
+    /// <summary>A regular referral with an optional preferred specialist.</summary>
     private static Referral CreateReferral(
         Patient patient,
         GeneralPractitioner gp,
-        Specialist preferredSpecialist,
+        Specialist? preferredSpecialist,
         TreatmentCode treatmentCode,
-        string status,
+        ReferralStatus status,
         int daysAgo,
         string reason,
         string questionnaire) => new()
     {
         PatientId = patient.Id,
         GeneralPractitionerId = gp.Id,
-        Specialism = preferredSpecialist.Specialism,
-        PreferredSpecialistId = preferredSpecialist.Id,
+        Specialism = preferredSpecialist?.Specialism ?? treatmentCode.Specialism,
+        PreferredSpecialistId = preferredSpecialist?.Id,
         Reason = reason,
-        Questionnaire = questionnaire,
+        ClinicalQuestion = questionnaire,
         Urgency = ReferralUrgency.Regulier,
         TreatmentCode = treatmentCode.Code,
         Status = status,
         CreatedAt = DateTime.UtcNow.AddDays(-daysAgo)
     };
-
-    /// <summary>
-    /// A completed appointment in the past with its own referral (status "Afgerond"), saved so the appointment
-    /// can point to it. The referral was written two weeks before the appointment.
-    /// </summary>
-    private static async Task<Appointment> CreateCompletedAppointmentAsync(
-        AppDbContext db,
-        Patient patient,
-        GeneralPractitioner gp,
-        Specialist specialist,
-        TreatmentCode treatmentCode,
-        DateTime startTime,
-        CancellationToken cancellationToken)
-    {
-        var referral = CreateReferral(patient, gp, specialist, treatmentCode, "Afgerond",
-            daysAgo: (DateTime.UtcNow.Date - startTime.Date).Days + 14,
-            "Testverwijzing voor een afgeronde behandeling.", "Ontwikkeldata: afgeronde behandeling.");
-        db.Referrals.Add(referral);
-        await db.SaveChangesAsync(cancellationToken);
-
-        return CreateAppointment(patient, specialist, treatmentCode, startTime, AppointmentStatus.Voltooid, referral);
-    }
 
     /// <summary>The end time follows from the duration of the treatment code (in quarters of an hour).</summary>
     private static Appointment CreateAppointment(
@@ -461,6 +451,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         PatientId = patient.Id,
         SpecialistId = specialist.Id,
         ReferralId = referral?.Id,
+        TreatmentCode = treatmentCode.Code,
         StartTime = startTime,
         EndTime = startTime.AddMinutes(treatmentCode.DurationInQuarters * 15),
         Status = status
@@ -481,7 +472,9 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         Status = status,
         CreatedAt = DateTime.UtcNow.AddDays(-createdDaysAgo),
         LastModifiedAt = DateTime.UtcNow.AddDays(-lastModifiedDaysAgo),
-        SubmittedAt = submittedDaysAgo.HasValue ? DateTime.UtcNow.AddDays(-submittedDaysAgo.Value) : null,
+        Batch = submittedDaysAgo is int days && reviewedBy is not null
+            ? new ClaimBatch { SentById = reviewedBy.Id, SubmittedAt = DateTime.UtcNow.AddDays(-days) }
+            : null,
         ClaimLines = claimLines
     };
 

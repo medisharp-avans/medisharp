@@ -1,5 +1,4 @@
 ﻿using System.Net;
-using Server.Models.DTO.Claims;
 
 namespace Server.Services.InterFaces.Claims
 {

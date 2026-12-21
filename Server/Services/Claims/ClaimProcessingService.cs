@@ -1,9 +1,4 @@
 ﻿using System.Net;
-using Server.Models;
-using Server.Models.Claims;
-using Server.Models.DTO.Claims;
-using Server.Models.Enums;
-using Server.Models.Enums.Claims;
 using Server.Repositories.InterFaces;
 using Server.Repositories.InterFaces.Claims;
 using Server.Services.InterFaces;
@@ -43,7 +38,7 @@ namespace Server.Services.Claims
         /// <summary>Sends one line and applies the answer. False when the insurer gave no answer.</summary>
         private async Task<bool> TrySendAsync(ClaimLine line, CancellationToken cancellationToken)
         {
-            var treatmentCode = line.Appointment.Referral?.TreatmentCode;
+            var treatmentCode = line.Appointment.TreatmentCode;
             if (string.IsNullOrWhiteSpace(treatmentCode))
             {
                 _logger.LogWarning("Claim line {LineId} has no treatment code and is not sent to the insurer.", line.Id);
