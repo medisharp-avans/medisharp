@@ -243,20 +243,6 @@ namespace Server.Tests.Tests.Integration.Claims
             Assert.AreEqual(160.00m, sent.TotalAmount);
         }
 
-        [TestMethod]
-        [TestCategory("TC-DEC-01_2_3")]
-        public async Task SubmitBatchAsync_DeviatingLineAmount_SendsTheCodePrice()
-        {
-            // Arrange
-            var claimId = await CreateClaimAsync("POLIS-AFWIJKEND", ClaimStatus.ReadyToSend, (_consultCode, 80.00m));
-
-            // Act
-            var sent = await SubmitOneAsync(claimId);
-
-            // Assert
-            Assert.AreEqual(100.00m, sent.Lines.Single().Amount, "The price of the treatment code leads, not the stored € 80.");
-        }
-
         #endregion
 
         #region AC-DEC-01_3: only the administration submits

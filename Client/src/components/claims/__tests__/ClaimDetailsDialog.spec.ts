@@ -126,7 +126,9 @@ describe('ClaimDetailsDialog', () => {
     })
 
     const wrapper = mount(Host, { attachTo: document.body })
-    const triggerBtn = wrapper.find<HTMLButtonElement>('[data-testid="trigger-claim-line-101"]').element
+    const triggerBtn = wrapper.find<HTMLButtonElement>(
+      '[data-testid="trigger-claim-line-101"]',
+    ).element
 
     triggerBtn.focus()
     triggerBtn.click()

@@ -45,7 +45,6 @@ namespace Server
 
                 await MigrationHelper.BackfillPatientsFromLegacyColumnAsync(
                     db, encryption, MigrationHelper.PatientPolicyNumberPurpose);
-                await MigrationHelper.BackfillAppointmentsLocalToUtcAsync(db);
                 return 0;
             }
 

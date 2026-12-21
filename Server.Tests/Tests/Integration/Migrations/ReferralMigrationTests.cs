@@ -48,7 +48,6 @@ public class ReferralMigrationTests : DatabaseTestBase
             db.AddRange(user, otherUser, gp, specialist, treatment);
             await db.SaveChangesAsync();
 
-            // Write a row in the previous schema before the referral intake columns exist.
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO Patients (UserId, Bsn, PhoneNumber, Address, City, GeneralPractitionerId)
                 VALUES ({user.Id}, {"111222333"}, {"0612345678"}, {"Teststraat 1"}, {"Utrecht"}, {gp.Id});
@@ -63,9 +62,9 @@ public class ReferralMigrationTests : DatabaseTestBase
 
             await db.GetService<IMigrator>().MigrateAsync("20261216135119_AddAppointmentTreatmentCode");
             await db.Database.ExecuteSqlInterpolatedAsync($"""
-                INSERT INTO Patients (UserId, Bsn, Address, City, IsTemporaryPatient, Email)
-                VALUES ({otherUser.Id}, '111222334', N'Teststraat 2', N'Utrecht', 0, N'contact@example.test'),
-                       (NULL, '111222335', N'Teststraat 3', N'Utrecht', 1, NULL);
+                INSERT INTO Patients (UserId, Bsn, Address, City, IsTemporaryPatient, Email, PolicyNumber)
+                VALUES ({otherUser.Id}, '111222334', N'Teststraat 2', N'Utrecht', 0, N'contact@example.test', N'PolisNummer-001'),
+                       (NULL, '111222335', N'Teststraat 3', N'Utrecht', 1, NULL, N'PolisNummer-001');
                 """);
 
             await db.Database.MigrateAsync();

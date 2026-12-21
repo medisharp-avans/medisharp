@@ -178,6 +178,7 @@ namespace Server.Repositories
         {
             return await _dbSet
                 .Include(a => a.Referral)
+                .Include(a => a.Patient.User)
                 .FirstOrDefaultAsync(a => a.Id == id);
         }
 

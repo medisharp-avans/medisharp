@@ -1,4 +1,3 @@
-
 using Moq;
 using Server.Exceptions;
 using Server.Models;
@@ -67,6 +66,21 @@ namespace Server.Tests.Tests.Unit
             StartTime = Start,
             TreatmentCode = "KNO002"
         };
+
+        private static Appointment CreateTestAppointment(
+            AppointmentStatus status = AppointmentStatus.Ingepland,
+            int specialistId = 1) => new()
+            {
+                Id = 1,
+                SpecialistId = specialistId,
+                Status = status,
+                Patient = new Patient
+                {
+                    Id = 1,
+                    UserId = 1,
+                    User = new User { Id = 1 }
+                }
+            };
 
         private void VerifyNoFollowUpCreated() =>
             _repositoryMock.Verify(r => r.CreateAsync(It.IsAny<CreateAppointmentDTO>()), Times.Never);
@@ -250,7 +264,6 @@ namespace Server.Tests.Tests.Unit
 
         #endregion
 
-
         [TestMethod]
         public async Task GetAppointmentsForSpecialistAsync_ExistingSpecialist_ReturnsAppointments()
         {
@@ -308,8 +321,6 @@ namespace Server.Tests.Tests.Unit
                 Times.Never);
         }
 
-
-
         #region Appointment status tests
 
         [TestMethod]
@@ -345,11 +356,7 @@ namespace Server.Tests.Tests.Unit
         {
             _repositoryMock
                 .Setup(r => r.GetByIdWithReferralAsync(1))
-                .ReturnsAsync(new Appointment
-                {
-                    Id = 1,
-                    Status = AppointmentStatus.Ingepland
-                });
+                .ReturnsAsync(CreateTestAppointment());
             _planningRepositoryMock
                 .Setup(r => r.GetSpecialistAsync(99))
                 .ReturnsAsync((Specialist?)null);
@@ -377,11 +384,7 @@ namespace Server.Tests.Tests.Unit
         {
             _repositoryMock
                 .Setup(r => r.GetByIdWithReferralAsync(1))
-                .ReturnsAsync(new Appointment
-                {
-                    Id = 1,
-                    Status = AppointmentStatus.Ingepland
-                });
+                .ReturnsAsync(CreateTestAppointment(specialistId: 1));
             _planningRepositoryMock
                 .Setup(r => r.GetSpecialistAsync(10))
                 .ReturnsAsync(new Specialist { Id = 2, UserId = 10 });
@@ -411,14 +414,9 @@ namespace Server.Tests.Tests.Unit
         [DataRow(AppointmentStatus.Geannuleerd)]
         [DataRow(AppointmentStatus.TeLaatGeannuleerd)]
         public async Task UpdateAppointmentStatus_TerminalStatus_ThrowsInvalidOperation(
-    AppointmentStatus currentStatus)
+            AppointmentStatus currentStatus)
         {
-            var appointment = new Appointment
-            {
-                Id = 1,
-                SpecialistId = 1,
-                Status = currentStatus
-            };
+            var appointment = CreateTestAppointment(status: currentStatus, specialistId: 1);
 
             _repositoryMock
                 .Setup(r => r.GetByIdWithReferralAsync(1))
@@ -448,12 +446,7 @@ namespace Server.Tests.Tests.Unit
         [TestMethod]
         public async Task UpdateAppointmentStatus_ValidStatus_UpdatesAppointment()
         {
-            var appointment = new Appointment
-            {
-                Id = 1,
-                SpecialistId = 1,
-                Status = AppointmentStatus.Ingepland
-            };
+            var appointment = CreateTestAppointment(specialistId: 1);
 
             _repositoryMock
                 .Setup(r => r.GetByIdWithReferralAsync(1))
@@ -495,12 +488,7 @@ namespace Server.Tests.Tests.Unit
         [TestMethod]
         public async Task UpdateAppointmentStatus_MarkAsCompleted_CreatesClaimLine()
         {
-            var appointment = new Appointment
-            {
-                Id = 1,
-                SpecialistId = 1,
-                Status = AppointmentStatus.Ingepland
-            };
+            var appointment = CreateTestAppointment(specialistId: 1);
 
             _repositoryMock
                 .Setup(r => r.GetByIdWithReferralAsync(1))

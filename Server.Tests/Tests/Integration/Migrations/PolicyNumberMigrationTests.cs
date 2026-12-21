@@ -20,7 +20,12 @@ public class PolicyNumberMigrationTests : DatabaseTestBase
 {
     protected override Func<DbContext, Task> GetTestDataInitializer() => new BaseTestDataInitializer().SeedAsync;
 
-    private static IEncryptionService CreateEncryptionService(string connectionString)
+    private sealed record EncryptionContext(ServiceProvider Provider, IEncryptionService Service) : IAsyncDisposable
+    {
+        public ValueTask DisposeAsync() => Provider.DisposeAsync();
+    }
+
+    private static EncryptionContext CreateEncryptionContext(string connectionString)
     {
         var services = new ServiceCollection();
         services.AddDbContext<AppDbContext>(options => options.UseSqlServer(connectionString));
@@ -30,7 +35,8 @@ public class PolicyNumberMigrationTests : DatabaseTestBase
         services.AddScoped<IEncryptionService, EncryptionService>();
 
         var provider = services.BuildServiceProvider();
-        return provider.GetRequiredService<IEncryptionService>();
+        var service = provider.GetRequiredService<IEncryptionService>();
+        return new EncryptionContext(provider, service);
     }
 
     [TestMethod]
@@ -45,7 +51,7 @@ public class PolicyNumberMigrationTests : DatabaseTestBase
 
         try
         {
-            // 1. Migreer naar het punt net vóór de encryptie-/kolomwijziging
+            // 1. Start vóór de encryptie- en kolomwijziging
             await db.GetService<IMigrator>().MigrateAsync("20261208151125_AddRejectionReasonEnum");
 
             var user = TestDbInitializer.CreateUser("Sanne", "Bakker", "sanne@example.test", UserRole.Patient);
@@ -55,7 +61,7 @@ public class PolicyNumberMigrationTests : DatabaseTestBase
             const string originalPolicyNumber = "POL-987654321";
             var nowUtc = DateTime.UtcNow;
 
-            // 2. Schrijf in het oude schema vóórdat PolicyNumber / policy_number wordt verwijderd
+            // 2. Schrijf oude waarden terwijl PolicyNumber en policy_number nog bestaan
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO Patients (UserId, Bsn, PhoneNumber, Address, City, PolicyNumber)
                 VALUES ({user.Id}, {"222333444"}, {"0611223344"}, {"Dorpsstraat 12"}, {"Leerdam"}, {originalPolicyNumber});
@@ -66,29 +72,30 @@ public class PolicyNumberMigrationTests : DatabaseTestBase
                 VALUES (@PatientId, {originalPolicyNumber}, {"ToReview"}, {nowUtc}, {nowUtc});
                 """);
 
-            // 3. Migreer naar de encryptiemigratie (vóórdat oude kolommen verdwijnen) en voer backfill uit
-            await db.GetService<IMigrator>().MigrateAsync("AddEncryptionPolicyNumbers");
+            // 3. Migreer naar de stap waarin EncryptedPolicyNumber is toegevoegd (nog vóór DropColumn op PolicyNumber)
+            await db.GetService<IMigrator>().MigrateAsync("20261208193002_AddEncryptionPolicyNumbers");
 
-            var encryptionService = CreateEncryptionService(connection.ConnectionString);
+            // 4. Voer de backfill uit terwijl de oude kolom nog bestaat
+            await using var encryption = CreateEncryptionContext(connection.ConnectionString);
             await MigrationHelper.BackfillPatientsFromLegacyColumnAsync(
                 db,
-                encryptionService,
+                encryption.Service,
                 MigrationHelper.PatientPolicyNumberPurpose);
 
-            // Pas eventueel vervolgmigraties toe (zoals het droppen van oude kolommen):
-            // await db.Database.MigrateAsync();
+            // 5. Migreer daarna door naar de laatste migratie (die oude kolommen dropt)
+            await db.Database.MigrateAsync();
 
-            // 4. Controleer met een verse context dat de patiënt verzekerd blijft en ontsleutelbaar is
+            // 6. Verifieer in een verse DbContext
             await using var verifyDb = new AppDbContext(options);
             var patient = await verifyDb.Patients.AsNoTracking().SingleAsync(p => p.UserId == user.Id);
 
             Assert.IsTrue(patient.HasInsurance);
             Assert.IsFalse(string.IsNullOrWhiteSpace(patient.EncryptedPolicyNumber));
-
-            var decryptedPatientPolicy = encryptionService.Decrypt(
-                patient.EncryptedPolicyNumber!,
-                MigrationHelper.PatientPolicyNumberPurpose);
-            Assert.AreEqual(originalPolicyNumber, decryptedPatientPolicy);
+            Assert.AreEqual(
+                originalPolicyNumber,
+                encryption.Service.Decrypt(
+                    patient.EncryptedPolicyNumber!,
+                    MigrationHelper.PatientPolicyNumberPurpose));
         }
         finally
         {

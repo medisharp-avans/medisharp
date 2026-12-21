@@ -1,7 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Migrations;
-using Server.Data;
-using Server.Services;
+﻿using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
@@ -27,18 +24,6 @@ namespace Server.Migrations
                 maxLength: 500,
                 nullable: false,
                 defaultValue: "");
-
-            migrationBuilder.DropCheckConstraint(
-                name: "CK_Patients_PolicyNumber",
-                table: "Patients");
-
-            migrationBuilder.DropColumn(
-                name: "PolicyNumber",
-                table: "Patients");
-
-            migrationBuilder.DropColumn(
-                name: "policy_number",
-                table: "claims");
         }
 
         /// <inheritdoc />
@@ -51,21 +36,6 @@ namespace Server.Migrations
             migrationBuilder.DropColumn(
                 name: "EncryptedPolicyNumber",
                 table: "claims");
-
-            migrationBuilder.AddColumn<string>(
-                name: "PolicyNumber",
-                table: "Patients",
-                type: "nvarchar(30)",
-                maxLength: 30,
-                nullable: true);
-
-            migrationBuilder.AddColumn<string>(
-                name: "policy_number",
-                table: "claims",
-                type: "nvarchar(30)",
-                maxLength: 30,
-                nullable: false,
-                defaultValue: "");
         }
     }
 }

@@ -9,7 +9,7 @@ public static class MigrationHelper
     public const string PatientPolicyNumberPurpose = "Medisharp.Patient.PolicyNumber";
     public const string ClaimPolicyNumberPurpose = "Medisharp.Claim.PolicyNumber";
 
-    public sealed record LegacyPolicyRow(int Id, string? PolicyNumber);
+    public sealed record LegacyPolicyRow(int Id, string? PolicyNumber, string? EncryptedPolicyNumber);
 
     public static async Task BackfillPatientsFromLegacyColumnAsync(
         AppDbContext context,
@@ -27,40 +27,24 @@ public static class MigrationHelper
         var rows = await context.Database
             .SqlQueryRaw<LegacyPolicyRow>(
                 """
-                SELECT [Id], [PolicyNumber]
-                FROM [Patients]
+                SELECT [Id], [PolicyNumber], [EncryptedPolicyNumber]
+                FROM [dbo].[Patients]
                 WHERE [PolicyNumber] IS NOT NULL AND LTRIM(RTRIM([PolicyNumber])) <> ''
                 """)
             .ToListAsync();
 
         foreach (var row in rows)
         {
-            var patient = await context.Patients.FindAsync(row.Id);
-            if (patient is null) continue;
+            if (!string.IsNullOrWhiteSpace(row.EncryptedPolicyNumber))
+                continue;
 
-            if (string.IsNullOrWhiteSpace(patient.EncryptedPolicyNumber))
-            {
-                patient.EncryptedPolicyNumber = encryptionService.Encrypt(
-                    row.PolicyNumber!.Trim(),
-                    purpose);
-            }
+            var encrypted = encryptionService.Encrypt(row.PolicyNumber!.Trim(), purpose);
+
+            await context.Database.ExecuteSqlInterpolatedAsync($"""
+                UPDATE [dbo].[Patients]
+                SET [EncryptedPolicyNumber] = {encrypted}
+                WHERE [Id] = {row.Id}
+                """);
         }
-
-        await context.SaveChangesAsync();
-    }
-
-    public static async Task BackfillAppointmentsLocalToUtcAsync(
-        AppDbContext context,
-        CancellationToken cancellationToken = default)
-    {
-        var appointments = await context.Appointments.ToListAsync(cancellationToken);
-
-        foreach (var appointment in appointments)
-        {
-            appointment.StartTime = ConvertDateTimeTo.UtcTime(appointment.StartTime);
-            appointment.EndTime = ConvertDateTimeTo.UtcTime(appointment.EndTime);
-        }
-
-        await context.SaveChangesAsync(cancellationToken);
     }
 }

@@ -205,9 +205,9 @@ function handleDialogKeydown(event: KeyboardEvent) {
   const first = focusable[0]
   const last = focusable[focusable.length - 1]
   const active = document.activeElement as HTMLElement | null
-  
-  if(!first || !last) return
-  
+
+  if (!first || !last) return
+
   if (event.shiftKey && (!active || active === first || !dialogRef.value.contains(active))) {
     event.preventDefault()
     last.focus()
