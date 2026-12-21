@@ -1,9 +1,12 @@
-
+﻿
 namespace Server.Repositories.InterFaces.PatientPortal
 {
     public interface IPrescriptionRepository : IRepository<Prescription>
     {
-        /// <summary>All prescriptions of the patient with this user account, newest first.</summary>
-        Task<IReadOnlyList<PrescriptionDTO>> GetForPatientUserAsync(int userId, CancellationToken cancellationToken);
+        /// <summary>
+        /// One page of the prescriptions of the patient with this user account. Without a sort column: newest first.
+        /// Search looks in the medication and the name of the specialist; sort on "medication", "startdate" or "specialist".
+        /// </summary>
+        Task<PagedResult<PrescriptionDTO>> GetPageForPatientUserAsync(int userId, PagedQuery query, CancellationToken cancellationToken);
     }
 }

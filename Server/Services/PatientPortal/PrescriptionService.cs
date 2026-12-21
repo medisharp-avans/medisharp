@@ -1,4 +1,4 @@
-using Server.Repositories.InterFaces;
+﻿using Server.Repositories.InterFaces;
 using Server.Services.InterFaces;
 
 namespace Server.Services.PatientPortal
@@ -6,14 +6,7 @@ namespace Server.Services.PatientPortal
     public class PrescriptionService(IPrescriptionRepository repository, IAuditService auditService) : IPrescriptionService
     {
         /// <inheritdoc />
-        public async Task<IReadOnlyList<PrescriptionDTO>> GetOwnAsync(int userId, CancellationToken cancellationToken)
-        {
-            var prescriptions = await repository.GetForPatientUserAsync(userId, cancellationToken);
-
-            // Medical data, so viewing it goes in the audit trail (PRI-02)
-            await auditService.LogViewAsync(nameof(Prescription), details: $"Eigen voorschrijvingen ({prescriptions.Count})");
-
-            return prescriptions;
-        }
+        public Task<PagedResult<PrescriptionDTO>> GetOwnAsync(int userId, PagedQuery query, CancellationToken cancellationToken) =>
+            throw new NotImplementedException();
     }
 }
