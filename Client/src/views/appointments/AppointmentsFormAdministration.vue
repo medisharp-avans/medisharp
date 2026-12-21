@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import DatalistField from '@/components/forms/DataListField.vue'
+import SearchableSelect from '@/components/forms/SearchableSelect.vue'
 import SelectField from '@/components/forms/SelectField.vue'
 import TextAreaField from '@/components/forms/TextAreaField.vue'
 import FormMessage from '@/components/forms/FormMessage.vue'
@@ -329,7 +329,7 @@ function planAnother() {
       >
         <!-- Stap 1: patiënt & specialisme -->
         <template #step-patient>
-          <DatalistField
+          <SearchableSelect
             id="patientId"
             v-model="patientText"
             label="Patiënt"
@@ -355,7 +355,7 @@ function planAnother() {
 
         <!-- Stap 2: behandeling -->
         <template #step-care>
-          <DatalistField
+          <SearchableSelect
             id="specialistId"
             v-model="specialistText"
             label="Voorkeursspecialist"
@@ -368,7 +368,7 @@ function planAnother() {
             optional
           />
 
-          <DatalistField
+          <SearchableSelect
             id="treatmentCode"
             v-model="codeText"
             label="Behandelcode"

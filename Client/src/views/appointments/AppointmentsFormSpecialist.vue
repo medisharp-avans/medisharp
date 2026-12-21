@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import DatalistField from '@/components/forms/DataListField.vue'
+import SearchableSelect from '@/components/forms/SearchableSelect.vue'
 import TextAreaField from '@/components/forms/TextAreaField.vue'
 import FormMessage from '@/components/forms/FormMessage.vue'
 import StepForm from '@/components/forms/StepForm.vue'
@@ -338,7 +338,7 @@ function showSubmitError(error: unknown) {
     >
       <!-- Stap 1: patiënt -->
       <template #step-patient>
-        <DatalistField
+        <SearchableSelect
           id="patientId"
           v-model="patientText"
           label="Patiënt"
@@ -353,7 +353,7 @@ function showSubmitError(error: unknown) {
 
       <!-- Stap 2: behandeling -->
       <template #step-care>
-        <DatalistField
+        <SearchableSelect
           id="treatmentCode"
           v-model="codeText"
           label="Behandelcode"

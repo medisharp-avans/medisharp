@@ -66,28 +66,20 @@ namespace Server.Tests.PageModels
             dropdown.SelectByValue(value);
         }
 
-        /// <summary>
-        /// Types into a search field with a datalist (DatalistInput.vue). The options are loaded from
-        /// the API, so this first waits until the list contains the text. Text that is not an option
-        /// makes the form refuse to continue to the next step.
-        /// </summary>
-        protected void TypeInDatalist(By by, string text, string? description = null)
+        /// <summary>Types in a searchable select and clicks the suggestion with exactly this value.</summary>
+        protected void SelectFromSearch(By by, string text, string? description = null)
         {
-            var element = Driver.WaitForElement(by);
-            element.Click();
-            var listId = element.GetDomAttribute("list")
-                ?? throw new InvalidOperationException($"{description ?? by.ToString()} has no datalist.");
-
-            new QuickWait(Driver, TimeSpan.FromSeconds(10))
-            {
-                Message = $"'{text}' did not appear in the options of {description ?? by.ToString()}."
-            }.Until(d => d.FindElements(By.CssSelector($"#{listId} option"))
-                          .Any(o => o.GetDomAttribute("value") == text));
+            var listId = Driver.WaitForElement(by).GetDomAttribute("aria-controls")
+                ?? throw new InvalidOperationException($"{description ?? by.ToString()} is not a searchable select.");
 
             Type(by, text, description);
 
-            // Closes the browser's suggestion popup so it cannot cover the buttons below.
-            element.SendKeys(Keys.Escape);
+            // Compared in code, so a value with a quote ("'t Hart") needs no escaping in a selector.
+            new QuickWait(Driver, TimeSpan.FromSeconds(10))
+            {
+                Message = $"'{text}' did not appear in the options of {description ?? by.ToString()}."
+            }.Until(d => d.FindElements(By.CssSelector($"#{listId} [role='option']"))
+                          .FirstOrDefault(o => o.GetDomAttribute("data-value") == text))!.Click();
         }
 
         protected void TypeInDatePicker(By by, DateTime dateTime, string? description = null)

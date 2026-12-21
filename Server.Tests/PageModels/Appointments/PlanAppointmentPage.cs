@@ -39,7 +39,7 @@ namespace Server.Tests.PageModels.Appointments
         /// <summary>Stap "patient": patiënt selecteren.</summary>
         public PlanAppointmentPage FillPatientStep(string patient)
         {
-            TypeInDatalist(TestId("patient-id"), patient, "patiënt");
+            SelectFromSearch(TestId("patient-id"), patient, "patiënt");
             return this;
         }
 
@@ -56,7 +56,7 @@ namespace Server.Tests.PageModels.Appointments
         /// <summary>Stap "care": behandelcode selecteren.</summary>
         public PlanAppointmentPage FillCareStep(string treatmentCode = "KNO002")
         {
-            TypeInDatalist(TestId("treatment-code"), treatmentCode, "behandelcode");
+            SelectFromSearch(TestId("treatment-code"), treatmentCode, "behandelcode");
             return this;
         }
 

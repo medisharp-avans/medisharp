@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { createPinia } from 'pinia'
-import DataListField from '@/components/forms/DataListField.vue'
+import SearchableSelect from '@/components/forms/SearchableSelect.vue'
 import DateTimeField from '@/components/forms/DateTimeField.vue'
 import StepForm from '@/components/forms/StepForm.vue'
 import TextAreaField from '@/components/forms/TextAreaField.vue'
@@ -33,12 +33,12 @@ it('gaat na het aanmaken terug naar de afsprakenpagina met een melding', async (
     global: { plugins: [createPinia()], stubs: { RouterLink: RouterLinkStub } },
   })
   await flushPromises()
-  const [patient] = wrapper.findAllComponents(DataListField)
+  const [patient] = wrapper.findAllComponents(SearchableSelect)
   const patientOption = patient!.props('options')[0]!
   patient!.vm.$emit('update:modelValue', patientOption.value)
   wrapper.getComponent(StepForm).vm.$emit('update:modelValue', 1)
   await flushPromises()
-  wrapper.getComponent(DataListField).vm.$emit('update:modelValue', 'KNO002')
+  wrapper.getComponent(SearchableSelect).vm.$emit('update:modelValue', 'KNO002')
   wrapper.getComponent(StepForm).vm.$emit('update:modelValue', 2)
   await flushPromises()
   wrapper.getComponent(DateTimeField).vm.$emit('update:modelValue', '2027-01-12T10:00:00')
