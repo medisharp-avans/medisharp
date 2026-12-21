@@ -122,9 +122,6 @@ namespace Server.Tests.Tests.EndToEnd
                 {
                     patientId,
                     startTime = startTime ?? FirstSlot,
-                    reason = "Testafspraak",
-                    questionnaire = "",
-                    urgency = (int)ReferralUrgency.Regulier,
                     treatmentCode = "KNO002"
                 });
         }
@@ -134,7 +131,7 @@ namespace Server.Tests.Tests.EndToEnd
         // =========================================================
 
         [TestMethod, TestCategory("TC-AFS-03_1_1")]
-        public async Task TC_AFS_03_1_1_Medewerker_PlantAfspraak_AfspraakEnVerwijzingZijnOpgeslagen()
+        public async Task TC_AFS_03_1_1_Medewerker_PlantAfspraak_AfspraakIsOpgeslagenZonderVerwijzing()
         {
             var referralsBefore =
                 await AfsAppointmentsQueries.CountReferralsOfPatientAsync(Jan);
@@ -149,8 +146,8 @@ namespace Server.Tests.Tests.EndToEnd
             Assert.IsFalse(plan.IsStepFormShown);
             Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsAsync(DeVries, FirstSlot));
             Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsOfPatientAsync(Jan));
-            Assert.AreEqual(referralsBefore + 1, await AfsAppointmentsQueries.CountReferralsOfPatientAsync(Jan));
-            Assert.AreEqual("Ingepland", (await AfsAppointmentsQueries.AppointmentReferralAsync(DeVries, FirstSlot)).Status);
+            Assert.AreEqual(referralsBefore, await AfsAppointmentsQueries.CountReferralsOfPatientAsync(Jan));
+            Assert.AreEqual("Ingepland", (await AfsAppointmentsQueries.BookingAsync(DeVries, FirstSlot)).Status);
         }
 
         [TestMethod, TestCategory("TC-AFS-03_1_2")]
@@ -187,9 +184,6 @@ namespace Server.Tests.Tests.EndToEnd
                 {
                     patientId,
                     startTime = FirstSlot,
-                    reason = "Testafspraak",
-                    questionnaire = "",
-                    urgency = (int)ReferralUrgency.Regulier,
                     treatmentCode = "KNO002"
                 });
 
@@ -204,11 +198,11 @@ namespace Server.Tests.Tests.EndToEnd
         }
 
         // =========================================================
-        // AC-AFS-03_2 – Automatisch aanmaken van een verwijzing
+        // AC-AFS-03_2 – Vervolgafspraken zonder verwijzing
         // =========================================================
 
         [TestMethod, TestCategory("TC-AFS-03_2_1")]
-        public async Task TC_AFS_03_2_1_Medewerker_PlantZonderBestaandeVerwijzing_VerwijzingWordtAangemaakt()
+        public async Task TC_AFS_03_2_1_Medewerker_PlantZonderBestaandeVerwijzing_AlleenAfspraakWordtAangemaakt()
         {
             Assert.AreEqual(0, await AfsAppointmentsQueries.CountReferralsOfPatientAsync(Piet));
 
@@ -219,17 +213,18 @@ namespace Server.Tests.Tests.EndToEnd
 
             Assert.IsTrue(plan.HasSuccessMessage, plan.Message);
             Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsOfPatientAsync(Piet));
-            Assert.AreEqual(1, await AfsAppointmentsQueries.CountReferralsOfPatientAsync(Piet));
+            Assert.AreEqual(0, await AfsAppointmentsQueries.CountReferralsOfPatientAsync(Piet));
 
-            var referral = await AfsAppointmentsQueries.AppointmentReferralAsync(DeVries, FirstSlot);
+            var appointment = await AfsAppointmentsQueries.BookingAsync(DeVries, FirstSlot);
 
-            Assert.AreEqual("Ingepland", referral.Status);
-            Assert.AreEqual((int)Specialism.KNO, referral.Specialism);
-            Assert.AreEqual("KNO002", referral.TreatmentCode);
+            Assert.AreEqual("Ingepland", appointment.Status);
+            Assert.AreEqual("KNO002", appointment.TreatmentCode);
+            Assert.AreEqual(FirstSlot.AddHours(1), appointment.EndTime);
+            Assert.IsNull(appointment.ReferralId);
         }
 
         [TestMethod, TestCategory("TC-AFS-03_2_2")]
-        public async Task TC_AFS_03_2_2_Medewerker_PlantVervolgafspraak_KrijgtEigenVerwijzing()
+        public async Task TC_AFS_03_2_2_Medewerker_PlantVervolgafspraak_LaatEerdereVerwijzingBehouden()
         {
             var earlier = FirstSlot.AddDays(-7);
 
@@ -246,13 +241,14 @@ namespace Server.Tests.Tests.EndToEnd
 
             Assert.IsTrue(plan.HasSuccessMessage, plan.Message);
             Assert.AreEqual(2, await AfsAppointmentsQueries.CountAppointmentsOfPatientAsync(Jan));
-            Assert.AreEqual(referralsBefore + 1, await AfsAppointmentsQueries.CountReferralsOfPatientAsync(Jan));
-            Assert.AreEqual("Ingepland", (await AfsAppointmentsQueries.AppointmentReferralAsync(DeVries, earlier)).Status);
-            Assert.AreEqual("Ingepland", (await AfsAppointmentsQueries.AppointmentReferralAsync(DeVries, FirstSlot)).Status);
+            Assert.AreEqual(referralsBefore, await AfsAppointmentsQueries.CountReferralsOfPatientAsync(Jan));
+            Assert.IsNotNull((await AfsAppointmentsQueries.BookingAsync(DeVries, earlier)).ReferralId);
+            Assert.IsNull((await AfsAppointmentsQueries.BookingAsync(DeVries, FirstSlot)).ReferralId);
+            Assert.AreEqual("Ingepland", (await AfsAppointmentsQueries.BookingAsync(DeVries, FirstSlot)).Status);
         }
 
         [TestMethod, TestCategory("TC-AFS-03_2_3")]
-        public async Task TC_AFS_03_2_3_Backend_AccepteertAfspraakZonderVerwijzingEnMaaktErEenAan()
+        public async Task TC_AFS_03_2_3_Backend_AccepteertAfspraakZonderVerwijzing()
         {
             LoginAs(Driver, "devries@test.nl");
 
@@ -263,7 +259,7 @@ namespace Server.Tests.Tests.EndToEnd
                 $"Verwacht succesvolle boeking (2xx), kreeg {response.Status}.\nBackend response: {response.Body}");
 
             Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsOfPatientAsync(Piet));
-            Assert.AreEqual(1, await AfsAppointmentsQueries.CountReferralsOfPatientAsync(Piet));
+            Assert.AreEqual(0, await AfsAppointmentsQueries.CountReferralsOfPatientAsync(Piet));
         }
 
         // =========================================================
@@ -390,9 +386,6 @@ namespace Server.Tests.Tests.EndToEnd
             plan.FillCareStep().NextStep("details");
 
             Assert.IsTrue(plan.HasField("start-time"));
-            Assert.IsTrue(plan.HasField("reason"));
-            Assert.IsTrue(plan.HasField("questionnaire"));
-            Assert.IsTrue(plan.HasField("urgency"));
 
             plan.FillDetailsStep(FirstSlot).NextStep("review");
 
@@ -508,9 +501,6 @@ namespace Server.Tests.Tests.EndToEnd
                         {
                             patientId = patientJan,
                             startTime = FirstSlot,
-                            reason = "Testafspraak",
-                            questionnaire = "",
-                            urgency = (int)ReferralUrgency.Regulier,
                             treatmentCode = "KNO002"
                         }));
 
@@ -522,9 +512,6 @@ namespace Server.Tests.Tests.EndToEnd
                         {
                             patientId = patientPiet,
                             startTime = FirstSlot,
-                            reason = "Testafspraak",
-                            questionnaire = "",
-                            urgency = (int)ReferralUrgency.Regulier,
                             treatmentCode = "KNO002"
                         }));
 
@@ -550,7 +537,7 @@ namespace Server.Tests.Tests.EndToEnd
                     await AfsAppointmentsQueries.CountTotalAppointmentsOfSpecialistAsync(DeVries));
 
                 Assert.AreEqual(
-                    referralsBefore + succeededCount,
+                    referralsBefore,
                     await AfsAppointmentsQueries.CountReferralsAsync());
             }
         }

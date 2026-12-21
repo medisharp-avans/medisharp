@@ -28,6 +28,11 @@ namespace Server.Services.InterFaces
         /// <returns>A <see cref="Task"/> representing the asynchronous synchronization operation.</returns>
         Task SyncUserEventsAsync(Specialist connection, string? preloadedIcs = null);
 
+        /// <summary>Synchronizes an extra UTC range when the feed confirms coverage of the entire period.</summary>
+        /// <returns>Whether the requested range was confirmed and synchronized.</returns>
+        Task<bool> SyncConfirmedRangeAsync(Specialist connection, DateTime fromUtc, DateTime toUtc,
+            CancellationToken cancellationToken);
+
         /// <summary>
         /// Checks whether the specified specialist currently has an active external calendar connection.
         /// </summary>

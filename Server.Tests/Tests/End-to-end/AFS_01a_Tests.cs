@@ -19,7 +19,7 @@ public class AFS_01a_Tests : EndToEndTestBase
     [TestMethod, TestCategory("TC-AFS-01a_1_1")]
     [DataRow(ReferralUrgency.Regulier)]
     [DataRow(ReferralUrgency.Urgent)]
-    public async Task GpCanCreateAnOpenReferral(ReferralUrgency urgency)
+    public async Task GpCanCreateAReferralThatIsPlannedAutomatically(ReferralUrgency urgency)
     {
         var page = OpenForm();
         page.Fill(Afs01ReferralTestData.Valid() with { PatientPhoneNumber = null, Urgency = urgency });
@@ -27,10 +27,11 @@ public class AFS_01a_Tests : EndToEndTestBase
         page.WaitForConfirmation();
 
         var referral = await FindCreatedReferralAsync();
-        Assert.AreEqual("Open", referral.Status);
+        Assert.AreEqual(ReferralStatus.Ingepland, referral.Status);
         Assert.AreEqual(urgency, referral.Urgency);
         Assert.IsNull(referral.Patient.PhoneNumber);
-        Assert.IsFalse(await DbContext.Appointments.AnyAsync(a => a.PatientId == referral.PatientId));
+        Assert.IsTrue(await DbContext.Appointments.AnyAsync(a =>
+            a.ReferralId == referral.Id && a.PatientId == referral.PatientId));
     }
 
     [TestMethod, TestCategory("TC-AFS-01a_1_1")]

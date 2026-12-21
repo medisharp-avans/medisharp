@@ -3,6 +3,7 @@ using Server.Exceptions;
 using Server.Models.DTO.Responses;
 using Server.Data;
 using Server.Models;
+using Server.Models.Enums;
 using Server.Repositories.InterFaces;
 
 namespace Server.Repositories
@@ -49,19 +50,17 @@ namespace Server.Repositories
             int page, int? ownerUserId, CancellationToken cancellationToken)
         {
             const int pageSize = 25;
-            var query = _context.Referrals.AsNoTracking().Where(referral => referral.Status == "Open");
+            var query = _context.Referrals.AsNoTracking().Where(referral => referral.Status == ReferralStatus.Open);
             if (ownerUserId.HasValue)
                 query = query.Where(referral => referral.GeneralPractitioner.UserId == ownerUserId);
 
             return await query.OrderBy(referral => referral.CreatedAt).ThenBy(referral => referral.Id)
                 .Skip((page - 1) * pageSize).Take(pageSize)
                 .Select(referral => new ReferralListItemDTO(referral.Id,
-                    referral.Patient.FirstName != null && referral.Patient.LastName != null
-                        ? referral.Patient.FirstName + " " +
-                            (referral.Patient.NamePrefix == null ? "" : referral.Patient.NamePrefix + " ") +
-                            referral.Patient.LastName
-                        : (referral.Patient.User == null ? "" : referral.Patient.User.FirstName + " " + referral.Patient.User.LastName),
-                    referral.Specialism, referral.Urgency.ToString(), referral.Status, referral.TreatmentCode, referral.Patient.Bsn))
+                    Patient.FormatDisplayName(referral.Patient.FirstName, referral.Patient.NamePrefix,
+                        referral.Patient.LastName, referral.Patient.User!.FirstName, referral.Patient.User!.LastName) ?? "",
+                    referral.Specialism, referral.Urgency.ToString(), referral.Status.ToString(), referral.TreatmentCode,
+                    referral.Patient.Bsn, ownerUserId.HasValue ? null : referral.SchedulingIssue))
                 .ToListAsync(cancellationToken);
         }
 
@@ -78,6 +77,10 @@ namespace Server.Repositories
         /// <summary>Reuses a matching BSN and commits any new patient and referral together.</summary>
         public async Task AddIntakeAsync(Patient submittedPatient, Referral referral, CancellationToken cancellationToken)
         {
+            if (submittedPatient is { UserId: null, User: null, IsTemporaryPatient: false })
+                throw new ArgumentException("A patient without a user account must be temporary.",
+                    nameof(submittedPatient));
+
             var existing = await FindPatientAsync(submittedPatient.Bsn, cancellationToken);
             referral.Patient = existing ?? submittedPatient;
             if (existing is not null) CompletePatient(existing, submittedPatient);

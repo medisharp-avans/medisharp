@@ -35,6 +35,36 @@ namespace Server.Tests.Utils
                 }
             });
 
+        /// <summary>Waits for a new email to the specified address and returns its readable contents.</summary>
+        public static string WaitForMailTo(string email, HashSet<string> before)
+        {
+            var stopwatch = Stopwatch.StartNew();
+            while (stopwatch.Elapsed < TestSettings.Timeout)
+            {
+                foreach (var file in Snapshot().Except(before))
+                {
+                    string text;
+                    try
+                    {
+                        text = File.ReadAllText(file);
+                    }
+                    catch (IOException)
+                    {
+                        continue;
+                    }
+
+                    if (text.Contains($"To: {email}", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return MakeReadable(text);
+                    }
+                }
+
+                Thread.Sleep(100);
+            }
+
+            throw new TimeoutException(
+                $"No email to {email} in {Directory} within {TestSettings.Timeout.TotalSeconds} s.");
+        }
 
         public static string WaitForLoginCode(string email, HashSet<string> before) =>
             WaitForMatch(email, before, _code, "login code");
@@ -54,8 +84,7 @@ namespace Server.Tests.Utils
                     string text;
                     try
                     {
-   
-                        text = File.ReadAllText(file).Replace("=\r\n", "").Replace("=3D", "=");
+                        text = MakeReadable(File.ReadAllText(file));
                     }
                     catch (IOException)
                     {
@@ -80,5 +109,8 @@ namespace Server.Tests.Utils
                 $"No {description} for {email} in {Directory} within {TestSettings.Timeout.TotalSeconds} s. " +
                 "Is the API started with the 'Tests' launch profile?");
         }
+
+        private static string MakeReadable(string text) =>
+            text.Replace("=\r\n", "").Replace("=\n", "").Replace("=3D", "=");
     }
 }

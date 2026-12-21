@@ -9,6 +9,9 @@ namespace Server.Models
 
         public User? User { get; set; }
 
+        /// <summary>A patient without a user account, such as one registered through a referral.</summary>
+        public bool IsTemporaryPatient { get; set; }
+
         public string Bsn { get; set; } = string.Empty;
 
         public string? PhoneNumber { get; set; }
@@ -24,7 +27,7 @@ namespace Server.Models
 
         public string? HouseNumber { get; set; }
 
-        /// <summary>Contact email before an account is linked. A linked account provides the current email.</summary>
+        /// <summary>Contact email, required for non-temporary patients. A linked account provides the current email.</summary>
         public string? Email { get; set; }
 
         public string Address { get; set; } = string.Empty;
@@ -45,5 +48,14 @@ namespace Server.Models
 
         public ICollection<ResearchResult> ResearchResults { get; set; }
             = new List<ResearchResult>();
+
+        internal static string? FormatDisplayName(string? firstName, string? namePrefix, string? lastName,
+            string? accountFirstName, string? accountLastName)
+        {
+            if (firstName is not null && lastName is not null)
+                return namePrefix is null ? $"{firstName} {lastName}" : $"{firstName} {namePrefix} {lastName}";
+
+            return accountFirstName is null ? null : $"{accountFirstName} {accountLastName}";
+        }
     }
 }

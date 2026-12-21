@@ -18,7 +18,7 @@ namespace Server.Repositories
         /// <inheritdoc />
         public async Task<Patient?> GetPatientByUserIdAsync(int userId)
         {
-            return await context.Set<Patient>()
+            return await _context.Set<Patient>()
                 .AsNoTracking()
                 .FirstOrDefaultAsync(p => p.UserId == userId);
         }
@@ -36,7 +36,7 @@ namespace Server.Repositories
             var page = query.Page < 1 ? 1 : query.Page;
             var pageSize = Math.Clamp(query.PageSize, 1, MaxPageSize);
 
-            var baseQuery = context.Set<ResearchResult>()
+            var baseQuery = _context.Set<ResearchResult>()
                 .AsNoTracking()
                 .Where(r => r.PatientId == patientId);
 
