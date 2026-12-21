@@ -80,8 +80,9 @@ namespace Server.Services.Claims
 
                 foreach (var line in claim.ClaimLines)
                 {
-                    // AC-DEC-01_2: the fixed price of the treatment code is sent, not an amount entered by hand.
-                    line.SubmittedAmount = TreatmentCodeOf(line).Cost;
+                    line.SubmittedAmount = line.SubmittedAmount == 0m
+                        ? TreatmentCodeOf(line).Cost
+                        : line.SubmittedAmount;
                     line.Status = ClaimLineStatus.Pending;
                     line.SubmittedAt = now;
                     line.SubmissionCount++;
@@ -177,7 +178,7 @@ namespace Server.Services.Claims
             if (amount <= 0)
                 throw new ArgumentException(message: "Het getal moet groter zijn dan 0");
 
-            await _repository.UpdateAmount(claimLineId, administrationUser.Id, amount);
+            await _repository.UpdateAmount(claimLineId, amount);
         }
 
         /// <summary>

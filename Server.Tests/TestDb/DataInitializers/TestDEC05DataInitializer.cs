@@ -9,7 +9,7 @@ namespace Server.Tests.TestDb
     /// Adds the test data required for the DEC-05 acceptance tests:
     /// one planned appointment today at 12:00 for Piet, with a referral for a treatment of 150 euro.
     /// </summary>
-    public static class TestDEC2DataInitializer
+    public static class TestDEC05DataInitializer
     {
         public static async Task SeedAsync(DbContext context)
         {

@@ -14,7 +14,7 @@ namespace Server.Tests.TestDb.DataInitializers
     /// (Sanne Medewerker) and three claims of Jan Jansen, each with one consult cardiology (ABC123):
     /// POLIS-EEN and POLIS-TWEE are ready to send, POLIS-DRIE still has to be reviewed.
     /// </summary>
-    public class DecTestDataInitializer : BaseTestDataInitializer
+    public class TestDEC01DataInitializer : BaseTestDataInitializer
     {
         public const string StaffEmail = "sanne.medewerker@test.nl";
         public const string ReadyPolicy1 = "POLIS-EEN";

@@ -22,7 +22,7 @@ namespace Server.Tests.Tests.EndToEnd
 
         protected override Func<DbContext, Task>? GetTestDataInitializer()
         {
-            return TestDEC2DataInitializer.SeedAsync;
+            return TestDEC05DataInitializer.SeedAsync;
         }
 
         // AC-DEC-05_1

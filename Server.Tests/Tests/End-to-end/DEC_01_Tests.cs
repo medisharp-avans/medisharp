@@ -21,12 +21,12 @@ namespace Server.Tests.Tests.EndToEnd
 
         protected override Func<DbContext, Task>? GetTestDataInitializer()
         {
-            return new DecTestDataInitializer().SeedAsync;
+            return new TestDEC01DataInitializer().SeedAsync;
         }
 
         private ClaimsPage OpenClaimsAsStaff()
         {
-            new LoginPage(Driver).LoginAs(DecTestDataInitializer.StaffEmail);
+            new LoginPage(Driver).LoginAs(TestDEC01DataInitializer.StaffEmail);
             new PortalNavigation(Driver).GoToClaims();
             return new ClaimsPage(Driver).Open();
         }
@@ -38,15 +38,15 @@ namespace Server.Tests.Tests.EndToEnd
         [TestMethod, TestCategory("TC-DEC-01_3_1")]
         public async Task TC_DEC_01_3_1_Administratiemedewerker_DientDeclaratieIn_DeclaratieIsIngediend()
         {
-            var claimId = await DecClaimsQueries.ClaimIdAsync(DecTestDataInitializer.ReadyPolicy1);
+            var claimId = await DecClaimsQueries.ClaimIdAsync(TestDEC01DataInitializer.ReadyPolicy1);
             var page = OpenClaimsAsStaff();
 
             page.Select(claimId).SubmitBatch();
 
             Assert.IsTrue(page.HasSuccessMessage, page.Message);
-            var batchId = await DecClaimsQueries.BatchIdAsync(DecTestDataInitializer.ReadyPolicy1);
+            var batchId = await DecClaimsQueries.BatchIdAsync(TestDEC01DataInitializer.ReadyPolicy1);
             Assert.AreEqual($"Batch {batchId} met 1 declaratie ingediend bij de verzekeraar.", page.Message);
-            Assert.IsTrue(await DecClaimsQueries.IsSubmittedAsync(DecTestDataInitializer.ReadyPolicy1));
+            Assert.IsTrue(await DecClaimsQueries.IsSubmittedAsync(TestDEC01DataInitializer.ReadyPolicy1));
         }
 
         [TestMethod, TestCategory("TC-DEC-01_3_2")]
@@ -69,8 +69,8 @@ namespace Server.Tests.Tests.EndToEnd
         [TestMethod, TestCategory("TC-DEC-01_5_1")]
         public async Task TC_DEC_01_5_1_TweeKlaarstaandeDeclaraties_AlsEenBatchIngediend()
         {
-            var first = await DecClaimsQueries.ClaimIdAsync(DecTestDataInitializer.ReadyPolicy1);
-            var second = await DecClaimsQueries.ClaimIdAsync(DecTestDataInitializer.ReadyPolicy2);
+            var first = await DecClaimsQueries.ClaimIdAsync(TestDEC01DataInitializer.ReadyPolicy1);
+            var second = await DecClaimsQueries.ClaimIdAsync(TestDEC01DataInitializer.ReadyPolicy2);
             var page = OpenClaimsAsStaff();
 
             page.Select(first).Select(second).SubmitBatch();
@@ -79,15 +79,15 @@ namespace Server.Tests.Tests.EndToEnd
             StringAssert.Contains(page.Message, "met 2 declaraties ingediend bij de verzekeraar.");
             Assert.AreEqual(1, await DecClaimsQueries.CountBatchesAsync());
             Assert.AreEqual(
-                await DecClaimsQueries.BatchIdAsync(DecTestDataInitializer.ReadyPolicy1),
-                await DecClaimsQueries.BatchIdAsync(DecTestDataInitializer.ReadyPolicy2));
+                await DecClaimsQueries.BatchIdAsync(TestDEC01DataInitializer.ReadyPolicy1),
+                await DecClaimsQueries.BatchIdAsync(TestDEC01DataInitializer.ReadyPolicy2));
         }
 
         [TestMethod, TestCategory("TC-DEC-01_5_4")]
         public async Task TC_DEC_01_5_4_OngecontroleerdeDeclaratie_KanNietWordenGeselecteerd()
         {
-            var ready = await DecClaimsQueries.ClaimIdAsync(DecTestDataInitializer.ReadyPolicy1);
-            var toReview = await DecClaimsQueries.ClaimIdAsync(DecTestDataInitializer.ToReviewPolicy);
+            var ready = await DecClaimsQueries.ClaimIdAsync(TestDEC01DataInitializer.ReadyPolicy1);
+            var toReview = await DecClaimsQueries.ClaimIdAsync(TestDEC01DataInitializer.ToReviewPolicy);
             var page = OpenClaimsAsStaff();
 
             Assert.IsTrue(page.WaitUntilNotSelectable(toReview), "A claim that is still to review has a checkbox.");
@@ -105,7 +105,7 @@ namespace Server.Tests.Tests.EndToEnd
         [TestMethod, TestCategory("TC-DEC-01_6_3")]
         public async Task TC_DEC_01_6_3_IngediendeDeclaratie_KanNietMeerWordenGeselecteerd()
         {
-            var claimId = await DecClaimsQueries.ClaimIdAsync(DecTestDataInitializer.ReadyPolicy1);
+            var claimId = await DecClaimsQueries.ClaimIdAsync(TestDEC01DataInitializer.ReadyPolicy1);
             var page = OpenClaimsAsStaff();
             page.Select(claimId).SubmitBatch();
             Assert.IsTrue(page.HasSuccessMessage, page.Message);

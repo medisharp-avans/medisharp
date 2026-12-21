@@ -46,7 +46,9 @@ namespace Server.Controllers
                 return Ok(appointments.Select(a => new AppointmentResponseDTO(
                     a.Id,
                     a.PatientId,
-                    a.Patient.User.FullName,
+                    string.IsNullOrWhiteSpace(a.Patient.User?.FullName)
+                        ? $"{a.Patient.FirstName} {a.Patient.LastName}".Trim()
+                        : a.Patient.User.FullName,
                     a.SpecialistId,
                     a.ReferralId,
                     a.StartTime,

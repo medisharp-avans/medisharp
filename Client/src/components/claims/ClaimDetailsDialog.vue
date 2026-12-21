@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch, nextTick } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch, nextTick } from 'vue'
 import { claimService } from '@/services/claimService'
 import { formatTime, formatDate, formatDateTime } from '@/utils/dateFormat'
 import {
@@ -26,6 +26,10 @@ const emit = defineEmits<{
   'update:amount': [claimId: number, amount: number]
 }>()
 
+const dialogRef = ref<HTMLDialogElement | null>(null)
+const closeButtonRef = ref<HTMLButtonElement | null>(null)
+const previousActiveElement = ref<HTMLElement | null>(null)
+
 const claim = ref<ClaimDetails | null>(null)
 const loading = ref(true)
 const error = ref(false)
@@ -48,10 +52,6 @@ const nextStatus = computed<ClaimStatus | null>(() => {
     return ClaimStatus.ToReview
   }
 
-  if (claim.value?.status === ClaimStatus.HandledManually) {
-    return ClaimStatus.ToReview
-  }
-
   return null
 })
 
@@ -60,10 +60,7 @@ const nextStatusLabel = computed(() => {
     return 'Markeer als versturen'
   }
 
-  if (
-    nextStatus.value === ClaimStatus.ToReview ||
-    nextStatus.value === ClaimStatus.HandledManually
-  ) {
+  if (nextStatus.value === ClaimStatus.ToReview) {
     return 'Markeer als controleren'
   }
 
@@ -102,12 +99,9 @@ async function updateStatus() {
 }
 
 function startEditingAmount(claimLineId: number) {
-  if (updatingAmount.value) return
-
-  if (!claim.value) return
+  if (updatingAmount.value || !claim.value) return
 
   const claimLine = claim.value.claimLines.find((line) => line.id === claimLineId)
-
   if (!claimLine) return
 
   editingAmountLineId.value = claimLineId
@@ -127,7 +121,6 @@ async function updateAmount(claimLineId: number) {
   if (!claim.value || updatingAmount.value) return
 
   const claimLine = claim.value.claimLines.find((line) => line.id === claimLineId)
-
   const newAmount = editedAmount.value
 
   if (!claimLine || newAmount === null || !Number.isFinite(newAmount) || newAmount <= 0) {
@@ -164,15 +157,65 @@ async function updateAmount(claimLineId: number) {
   }
 }
 
+function openNativeModal() {
+  const dialog = dialogRef.value
+  if (dialog && !dialog.open && typeof dialog.showModal === 'function') {
+    dialog.showModal()
+  }
+}
+
+function closeNativeModal() {
+  const dialog = dialogRef.value
+  if (dialog?.open && typeof dialog.close === 'function') {
+    dialog.close()
+  }
+}
+
 function closeDialog() {
+  closeNativeModal()
   emit('close')
   nextTick(() => {
     previousActiveElement.value?.focus()
   })
 }
 
-const closeButtonRef = ref<HTMLButtonElement | null>(null)
-const previousActiveElement = ref<HTMLElement | null>(null)
+function handleDialogClick(event: MouseEvent) {
+  if (event.target === dialogRef.value) {
+    closeDialog()
+  }
+}
+
+function isFocusableVisible(el: HTMLElement): boolean {
+  if (el.closest('[hidden], [inert]')) return false
+  const style = window.getComputedStyle(el)
+  return style.display !== 'none' && style.visibility !== 'hidden'
+}
+
+function handleDialogKeydown(event: KeyboardEvent) {
+  if (event.key !== 'Tab' || !dialogRef.value) return
+
+  const focusable = Array.from(
+    dialogRef.value.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ),
+  ).filter(isFocusableVisible)
+
+  if (focusable.length === 0) return
+
+  const first = focusable[0]
+  const last = focusable[focusable.length - 1]
+  const active = document.activeElement as HTMLElement | null
+  
+  if(!first || !last) return
+  
+  if (event.shiftKey && (!active || active === first || !dialogRef.value.contains(active))) {
+    event.preventDefault()
+    last.focus()
+  } else if (!event.shiftKey && (!active || active === last || !dialogRef.value.contains(active))) {
+    event.preventDefault()
+    first.focus()
+  }
+}
 
 watch(loading, async (isLoading) => {
   if (!isLoading && claim.value) {
@@ -181,11 +224,10 @@ watch(loading, async (isLoading) => {
   }
 })
 
-onMounted(() => {
-  previousActiveElement.value = document.activeElement as HTMLElement | null
-})
-
 onMounted(async () => {
+  previousActiveElement.value = document.activeElement as HTMLElement | null
+  openNativeModal()
+
   try {
     claim.value = await claimService.getClaimDetails(props.claimId)
   } catch {
@@ -194,286 +236,287 @@ onMounted(async () => {
     loading.value = false
   }
 })
+
+onBeforeUnmount(() => {
+  closeNativeModal()
+})
 </script>
 
 <template>
-  <div
-    class="fixed inset-0 z-100 overflow-y-auto backdrop-blur-sm"
-    @click.self="closeDialog"
-    data-testid="claim-details-backdrop"
+  <dialog
+    ref="dialogRef"
+    :aria-labelledby="`claim-dialog-title-${claimId}`"
+    class="m-auto max-h-[90vh] w-full max-w-4xl rounded-2xl border-0 bg-white p-0 shadow-xl backdrop:bg-black/40 backdrop:backdrop-blur-sm"
+    data-testid="claim-details-dialog"
+    @cancel.prevent="closeDialog"
+    @click="handleDialogClick"
+    @keydown="handleDialogKeydown"
   >
-    <div class="flex min-h-full items-center justify-center p-4">
-      <section
-        role="dialog"
-        aria-modal="true"
-        :aria-labelledby="`claim-dialog-title-${claimId}`"
-        class="relative flex max-h-[90vh] w-full max-w-4xl flex-col rounded-2xl bg-white shadow-xl"
-        data-testid="claim-details-dialog"
-      >
-        <header class="flex items-center justify-between border-b border-gray-200 px-6 py-4">
-          <h2 :id="`claim-dialog-title-${claimId}`" class="text-xl font-bold text-gray-900">
-            Declaratie #{{ claimId }}
-          </h2>
-          <button
-            type="button"
-            class="rounded-lg px-3 py-2 text-gray-500 hover:bg-gray-100 hover:text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
-            aria-label="Declaratie sluiten"
-            data-testid="claim-dialog-close"
-            @click="closeDialog"
-            ref="closeButtonRef"
-          >
-            ✕
-          </button>
-        </header>
+    <div class="flex max-h-[90vh] flex-col">
+      <header class="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+        <h2 :id="`claim-dialog-title-${claimId}`" class="text-xl font-bold text-gray-900">
+          Declaratie #{{ claimId }}
+        </h2>
+        <button
+          ref="closeButtonRef"
+          type="button"
+          class="rounded-lg px-3 py-2 text-gray-500 hover:bg-gray-100 hover:text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+          aria-label="Declaratie sluiten"
+          data-testid="claim-dialog-close"
+          @click="closeDialog"
+        >
+          ✕
+        </button>
+      </header>
 
-        <div class="overflow-y-auto p-6">
-          <p
-            v-if="loading"
-            class="py-8 text-center text-gray-600"
-            data-testid="claim-details-loading"
-          >
-            Declaratiegegevens worden geladen...
-          </p>
+      <div class="overflow-y-auto p-6">
+        <p
+          v-if="loading"
+          class="py-8 text-center text-gray-600"
+          data-testid="claim-details-loading"
+        >
+          Declaratiegegevens worden geladen...
+        </p>
 
-          <p
-            v-else-if="error"
-            role="alert"
-            class="py-8 text-center text-red-700"
-            data-testid="claim-details-error"
-          >
-            De declaratiegegevens konden niet worden geladen. Probeer het later opnieuw.
-          </p>
+        <p
+          v-else-if="error"
+          role="alert"
+          class="py-8 text-center text-red-700"
+          data-testid="claim-details-error"
+        >
+          De declaratiegegevens konden niet worden geladen. Probeer het later opnieuw.
+        </p>
 
-          <template v-else-if="claim">
-            <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              <div>
-                <p class="text-sm text-gray-500">Patiënt</p>
-                <p class="font-semibold text-gray-900" data-testid="claim-details-patient-name">
-                  {{ claim.patientName }}
-                </p>
-              </div>
-              <div>
-                <p class="text-sm text-gray-500">Polisnummer</p>
-                <p class="font-semibold text-gray-900" data-testid="claim-details-policy-number">
-                  {{ claim.policyNumber }}
-                </p>
-              </div>
-
-              <div>
-                <p class="text-sm text-gray-500">Status</p>
-                <div class="mt-1 flex flex-wrap items-center gap-3">
-                  <span
-                    :class="claimStatusClasses[claim.status]"
-                    class="rounded-full border px-3 py-1 text-sm font-medium"
-                    data-testid="claim-details-status"
-                  >
-                    {{ claimStatusLabels[claim.status] }}
-                  </span>
-                  <BaseButton
-                    v-if="nextStatus !== null"
-                    variant="secondary"
-                    :disabled="updatingStatus"
-                    @click="updateStatus"
-                  >
-                    {{ updatingStatus ? 'Bezig...' : nextStatusLabel }}
-                  </BaseButton>
-                </div>
-                <p
-                  v-if="statusUpdateError"
-                  role="alert"
-                  class="mt-2 text-sm text-red-600"
-                  data-testid="claim-details-update-error"
-                >
-                  {{ statusUpdateError }}
-                </p>
-              </div>
-              <div>
-                <p class="text-sm text-gray-500">Aangemaakt op</p>
-                <p class="font-medium">{{ formatDateTime(claim.createdAt) }}</p>
-              </div>
-              <div>
-                <p class="text-sm text-gray-500">Verzonden op</p>
-                <p class="font-medium" data-testid="claim-details-submitted-at">
-                  {{ formatDate(claim.submittedAt ?? '') }}
-                </p>
-              </div>
-              <div>
-                <p class="text-sm text-gray-500">Laatst gewijzigd</p>
-                <p class="font-medium" data-testid="claim-details-last-modified-at">
-                  {{ formatDateTime(claim.lastModifiedAt) }}
-                </p>
-              </div>
-
-              <div class="sm:col-span-2 lg:col-span-3">
-                <p class="text-sm text-gray-500">Gecontroleerd door</p>
-                <p class="font-medium" data-testid="claim-details-reviewed-by">
-                  {{ claim.reviewedByName ?? 'Nog niet gecontroleerd' }}
-                </p>
-              </div>
+        <template v-else-if="claim">
+          <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div>
+              <p class="text-sm text-gray-500">Patiënt</p>
+              <p class="font-semibold text-gray-900" data-testid="claim-details-patient-name">
+                {{ claim.patientName }}
+              </p>
+            </div>
+            <div>
+              <p class="text-sm text-gray-500">Polisnummer</p>
+              <p class="font-semibold text-gray-900" data-testid="claim-details-policy-number">
+                {{ claim.policyNumber }}
+              </p>
             </div>
 
-            <div class="mt-8">
-              <h3
-                class="mb-4 text-lg font-semibold text-gray-900"
-                data-testid="claim-details-count-lines"
-              >
-                Behandelingen ({{ claim.claimLines.length }})
-              </h3>
-              <div
-                v-if="claim.claimLines.length === 0"
-                class="rounded-xl bg-gray-50 p-6 text-center text-gray-600"
-                data-testid="claim-details-empty-lines"
-              >
-                Deze declaratie bevat nog geen behandelingen.
-              </div>
-              <div v-else class="overflow-x-auto rounded-xl border border-gray-200">
-                <table
-                  class="w-full min-w-212.5 text-left text-sm"
-                  data-testid="claim-details-lines-table"
+            <div>
+              <p class="text-sm text-gray-500">Status</p>
+              <div class="mt-1 flex flex-wrap items-center gap-3">
+                <span
+                  :class="claimStatusClasses[claim.status]"
+                  class="rounded-full border px-3 py-1 text-sm font-medium"
+                  data-testid="claim-details-status"
                 >
-                  <thead class="bg-gray-50 text-gray-700">
-                    <tr>
-                      <th scope="col" class="px-4 py-3">Behandeling</th>
-                      <th scope="col" class="px-4 py-3">Datum</th>
-                      <th scope="col" class="px-4 py-3 text-right">Ingediend</th>
-                      <th scope="col" class="px-4 py-3 text-right">Vergoed</th>
-                      <th scope="col" class="px-4 py-3">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr
-                      v-for="line in claim.claimLines"
-                      :key="line.id"
-                      :data-testid="`claim-details-line-${line.id}`"
-                      class="border-t border-gray-200"
-                    >
-                      <td class="px-4 py-3">
-                        <p class="font-medium text-gray-900">
-                          {{ line.treatmentDescription }}
-                        </p>
-                        <p class="text-xs text-gray-500">
-                          {{ line.treatmentCode }}
-                        </p>
-                      </td>
-                      <td class="whitespace-nowrap px-4 py-3">
-                        {{ formatDate(line.appointmentStartTime) }}
-                        <p class="text-xs text-gray-500">
-                          {{ formatTime(line.appointmentStartTime) }} -
-                          {{ formatTime(line.appointmentEndTime) }}
-                        </p>
-                      </td>
-                      <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums">
-                        <div
-                          v-if="editingAmountLineId === line.id"
-                          class="flex flex-col items-end gap-2"
-                        >
-                          <input
-                            v-model.number="editedAmount"
-                            type="number"
-                            min="0.01"
-                            step="0.01"
-                            aria-label="Nieuw ingediend bedrag"
-                            :data-testid="`claim-details-amount-input-${line.id}`"
-                            class="w-28 rounded-lg border border-gray-300 px-2 py-1 text-right focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                  {{ claimStatusLabels[claim.status] }}
+                </span>
+                <BaseButton
+                  v-if="nextStatus !== null"
+                  variant="secondary"
+                  :disabled="updatingStatus"
+                  @click="updateStatus"
+                >
+                  {{ updatingStatus ? 'Bezig...' : nextStatusLabel }}
+                </BaseButton>
+              </div>
+              <p
+                v-if="statusUpdateError"
+                role="alert"
+                class="mt-2 text-sm text-red-600"
+                data-testid="claim-details-update-error"
+              >
+                {{ statusUpdateError }}
+              </p>
+            </div>
+            <div>
+              <p class="text-sm text-gray-500">Aangemaakt op</p>
+              <p class="font-medium">{{ formatDateTime(claim.createdAt) }}</p>
+            </div>
+            <div>
+              <p class="text-sm text-gray-500">Verzonden op</p>
+              <p class="font-medium" data-testid="claim-details-submitted-at">
+                {{ formatDate(claim.submittedAt ?? '') }}
+              </p>
+            </div>
+            <div>
+              <p class="text-sm text-gray-500">Laatst gewijzigd</p>
+              <p class="font-medium" data-testid="claim-details-last-modified-at">
+                {{ formatDateTime(claim.lastModifiedAt) }}
+              </p>
+            </div>
+
+            <div class="sm:col-span-2 lg:col-span-3">
+              <p class="text-sm text-gray-500">Gecontroleerd door</p>
+              <p class="font-medium" data-testid="claim-details-reviewed-by">
+                {{ claim.reviewedByName ?? 'Nog niet gecontroleerd' }}
+              </p>
+            </div>
+          </div>
+
+          <div class="mt-8">
+            <h3
+              class="mb-4 text-lg font-semibold text-gray-900"
+              data-testid="claim-details-count-lines"
+            >
+              Behandelingen ({{ claim.claimLines.length }})
+            </h3>
+            <div
+              v-if="claim.claimLines.length === 0"
+              class="rounded-xl bg-gray-50 p-6 text-center text-gray-600"
+              data-testid="claim-details-empty-lines"
+            >
+              Deze declaratie bevat nog geen behandelingen.
+            </div>
+            <div v-else class="overflow-x-auto rounded-xl border border-gray-200">
+              <table
+                class="w-full min-w-212.5 text-left text-sm"
+                data-testid="claim-details-lines-table"
+              >
+                <thead class="bg-gray-50 text-gray-700">
+                  <tr>
+                    <th scope="col" class="px-4 py-3">Behandeling</th>
+                    <th scope="col" class="px-4 py-3">Datum</th>
+                    <th scope="col" class="px-4 py-3 text-right">Ingediend</th>
+                    <th scope="col" class="px-4 py-3 text-right">Vergoed</th>
+                    <th scope="col" class="px-4 py-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="line in claim.claimLines"
+                    :key="line.id"
+                    :data-testid="`claim-details-line-${line.id}`"
+                    class="border-t border-gray-200"
+                  >
+                    <td class="px-4 py-3">
+                      <p class="font-medium text-gray-900">
+                        {{ line.treatmentDescription }}
+                      </p>
+                      <p class="text-xs text-gray-500">
+                        {{ line.treatmentCode }}
+                      </p>
+                    </td>
+                    <td class="whitespace-nowrap px-4 py-3">
+                      {{ formatDate(line.appointmentStartTime) }}
+                      <p class="text-xs text-gray-500">
+                        {{ formatTime(line.appointmentStartTime) }} -
+                        {{ formatTime(line.appointmentEndTime) }}
+                      </p>
+                    </td>
+                    <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+                      <div
+                        v-if="editingAmountLineId === line.id"
+                        class="flex flex-col items-end gap-2"
+                      >
+                        <input
+                          v-model.number="editedAmount"
+                          type="number"
+                          min="0.01"
+                          step="0.01"
+                          aria-label="Nieuw ingediend bedrag"
+                          :data-testid="`claim-details-amount-input-${line.id}`"
+                          class="w-28 rounded-lg border border-gray-300 px-2 py-1 text-right focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                          :disabled="updatingAmount"
+                          @keyup.enter="updateAmount(line.id)"
+                          @keyup.esc="cancelEditingAmount"
+                        />
+
+                        <div class="flex gap-2">
+                          <button
+                            type="button"
+                            class="text-xs font-medium text-blue-700 hover:text-blue-900 disabled:opacity-50"
                             :disabled="updatingAmount"
-                            @keyup.enter="updateAmount(line.id)"
-                            @keyup.esc="cancelEditingAmount"
-                          />
-
-                          <div class="flex gap-2">
-                            <button
-                              type="button"
-                              class="text-xs font-medium text-blue-700 hover:text-blue-900 disabled:opacity-50"
-                              :disabled="updatingAmount"
-                              :data-testid="`claim-details-amount-save-${line.id}`"
-                              @click="updateAmount(line.id)"
-                            >
-                              {{ updatingAmount ? 'Opslaan...' : 'Opslaan' }}
-                            </button>
-
-                            <button
-                              type="button"
-                              class="text-xs font-medium text-gray-600 hover:text-gray-900"
-                              :disabled="updatingAmount"
-                              :data-testid="`claim-details-amount-cancel-${line.id}`"
-                              @click="cancelEditingAmount"
-                            >
-                              Annuleren
-                            </button>
-                          </div>
-
-                          <p
-                            v-if="amountUpdateError"
-                            role="alert"
-                            class="max-w-40 text-xs text-red-600"
+                            :data-testid="`claim-details-amount-save-${line.id}`"
+                            @click="updateAmount(line.id)"
                           >
-                            {{ amountUpdateError }}
-                          </p>
-                        </div>
-
-                        <div v-else class="flex items-center justify-end gap-2">
-                          <span :data-testid="`claim-details-submitted-amount-${line.id}`">{{
-                            formatAmount(line.submittedAmount)
-                          }}</span>
+                            {{ updatingAmount ? 'Opslaan...' : 'Opslaan' }}
+                          </button>
 
                           <button
-                            v-if="
-                              claim.status !== ClaimStatus.Processed &&
-                              claim.status !== ClaimStatus.ReadyToSend
-                            "
                             type="button"
-                            class="rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
-                            :aria-label="`Bedrag aanpassen voor ${line.treatmentDescription}`"
-                            :data-testid="`claim-details-amount-edit-${line.id}`"
-                            title="Bedrag aanpassen"
-                            @click="startEditingAmount(line.id)"
+                            class="text-xs font-medium text-gray-600 hover:text-gray-900"
+                            :disabled="updatingAmount"
+                            :data-testid="`claim-details-amount-cancel-${line.id}`"
+                            @click="cancelEditingAmount"
                           >
-                            <HugeiconsIcon :icon="PencilEdit01Icon" :size="16" />
+                            Annuleren
                           </button>
                         </div>
-                      </td>
-                      <td
-                        class="whitespace-nowrap px-4 py-3 text-right tabular-nums"
-                        :data-testid="`claim-details-reimbursed-amount-${line.id}`"
-                      >
-                        {{
-                          line.reimbursedAmount !== null ? formatAmount(line.reimbursedAmount) : '—'
-                        }}
-                      </td>
-                      <td class="px-4 py-3">
-                        <span
-                          class="inline-flex whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium"
-                          :class="claimLineStatusClasses[line.status]"
-                          :data-testid="`claim-details-line-status-${line.id}`"
-                        >
-                          {{ claimLineStatusLabels[line.status] }}
-                        </span>
 
                         <p
-                          v-if="line.status === ClaimLineStatus.Rejected && line.rejectionReason"
-                          class="mt-1 max-w-52 text-xs text-red-700"
-                          :data-testid="`claim-details-rejection-reason-${line.id}`"
+                          v-if="amountUpdateError"
+                          role="alert"
+                          class="max-w-40 text-xs text-red-600"
                         >
-                          {{ line.rejectionReason }}
+                          {{ amountUpdateError }}
                         </p>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+                      </div>
+
+                      <div v-else class="flex items-center justify-end gap-2">
+                        <span :data-testid="`claim-details-submitted-amount-${line.id}`">{{
+                          formatAmount(line.submittedAmount)
+                        }}</span>
+
+                        <button
+                          v-if="
+                            claim.status !== ClaimStatus.Processed &&
+                            claim.status !== ClaimStatus.ReadyToSend
+                          "
+                          type="button"
+                          class="rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                          :aria-label="`Bedrag aanpassen voor ${line.treatmentDescription}`"
+                          :data-testid="`claim-details-amount-edit-${line.id}`"
+                          title="Bedrag aanpassen"
+                          @click="startEditingAmount(line.id)"
+                        >
+                          <HugeiconsIcon :icon="PencilEdit01Icon" :size="16" />
+                        </button>
+                      </div>
+                    </td>
+                    <td
+                      class="whitespace-nowrap px-4 py-3 text-right tabular-nums"
+                      :data-testid="`claim-details-reimbursed-amount-${line.id}`"
+                    >
+                      {{
+                        line.reimbursedAmount !== null ? formatAmount(line.reimbursedAmount) : '—'
+                      }}
+                    </td>
+                    <td class="px-4 py-3">
+                      <span
+                        class="inline-flex whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium"
+                        :class="claimLineStatusClasses[line.status]"
+                        :data-testid="`claim-details-line-status-${line.id}`"
+                      >
+                        {{ claimLineStatusLabels[line.status] }}
+                      </span>
+
+                      <p
+                        v-if="line.status === ClaimLineStatus.Rejected && line.rejectionReason"
+                        class="mt-1 max-w-52 text-xs text-red-700"
+                        :data-testid="`claim-details-rejection-reason-${line.id}`"
+                      >
+                        {{ line.rejectionReason }}
+                      </p>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
-          </template>
-        </div>
-        <footer class="flex justify-end border-t border-gray-200 px-6 py-4">
-          <BaseButton
-            variant="secondary"
-            @click="closeDialog"
-            data-testid="claim-details-footer-close"
-          >
-            Sluiten
-          </BaseButton>
-        </footer>
-      </section>
+          </div>
+        </template>
+      </div>
+
+      <footer class="flex justify-end border-t border-gray-200 px-6 py-4">
+        <BaseButton
+          variant="secondary"
+          @click="closeDialog"
+          data-testid="claim-details-footer-close"
+        >
+          Sluiten
+        </BaseButton>
+      </footer>
     </div>
-  </div>
+  </dialog>
 </template>

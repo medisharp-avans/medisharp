@@ -389,7 +389,7 @@ namespace Server.Tests.Tests.Integration.Claims
                 .Select(c => c.LastModifiedAt)
                 .SingleAsync(TestContext.CancellationToken);
 
-            await _sut.UpdateAmount(claimLineId, employeeId, 195.50m);
+            await _sut.UpdateAmount(claimLineId, 195.50m);
 
             var updatedLine = await DbContext.ClaimLines
                 .AsNoTracking()
@@ -409,7 +409,7 @@ namespace Server.Tests.Tests.Integration.Claims
             var employeeId = await GetHospitalEmployeeIdAsync();
 
             await Assert.ThrowsExactlyAsync<KeyNotFoundException>(
-                () => _sut.UpdateAmount(int.MaxValue, employeeId, 100m));
+                () => _sut.UpdateAmount(int.MaxValue, 100m));
         }
 
         [TestMethod]
@@ -423,7 +423,7 @@ namespace Server.Tests.Tests.Integration.Claims
             var employeeId = await GetHospitalEmployeeIdAsync();
 
             await Assert.ThrowsExactlyAsync<InvalidOperationException>(
-                () => _sut.UpdateAmount(claimLineId, employeeId, 100m));
+                () => _sut.UpdateAmount(claimLineId, 100m));
         }
 
         [TestMethod]
@@ -437,7 +437,7 @@ namespace Server.Tests.Tests.Integration.Claims
             var employeeId = await GetHospitalEmployeeIdAsync();
 
             await Assert.ThrowsExactlyAsync<InvalidOperationException>(
-                () => _sut.UpdateAmount(claimLineId, employeeId, 100m));
+                () => _sut.UpdateAmount(claimLineId, 100m));
         }
     }
 }

@@ -82,10 +82,9 @@ namespace Server.Repositories.InterFaces.Claims
         /// Updates the amount of a specific claim line and records the employee who updated it.
         /// </summary>
         /// <param name="claimLineId">The ID of the claim line to update.</param>
-        /// <param name="userId">The ID of the administration employee performing the update.</param>
         /// <param name="amount">The new amount for the claim line.</param>
         /// <exception cref="KeyNotFoundException">The claim line does not exist.</exception>
         /// <exception cref="DbUpdateException">Persisting the updated amount to the database failed.</exception>
-        Task UpdateAmount(int claimLineId, int userId, decimal amount);
+        Task UpdateAmount(int claimLineId, decimal amount);
     }
 }

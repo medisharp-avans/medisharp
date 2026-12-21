@@ -331,7 +331,7 @@ namespace Server.Repositories.Claims
         }
 
         /// <inheritdoc />
-        public async Task UpdateAmount(int claimLineId, int employeeId, decimal amount)
+        public async Task UpdateAmount(int claimLineId, decimal amount)
         {
             var claimLine = await GetClaimLine(claimLineId);
 

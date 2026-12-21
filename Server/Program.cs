@@ -4,13 +4,14 @@ using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
-using Server.Options;
 using Server.Data;
-using Server.Exceptions;
 using Server.Data.Interceptors;
+using Server.Exceptions;
 using Server.Middleware;
+using Server.Options;
 using Server.Repositories;
 using Server.Services;
+using Server.Services.InterFaces;
 using System.Reflection;
 using System.Security.Claims;
 using System.Text;
@@ -28,11 +29,24 @@ namespace Server
             if (args is [CreateAccountsCommand.Name, .. var commandArgs])
             {
                 var commandBuilder = WebApplication.CreateBuilder();
-                // Keep the terminal readable: no SQL or startup logging between the output.
                 commandBuilder.Configuration.AddInMemoryCollection(
                     new Dictionary<string, string?> { ["Logging:LogLevel:Default"] = "Warning" });
                 await using var commandApp = await BuildApplicationAsync(commandBuilder);
                 return await CreateAccountsCommand.RunAsync(commandApp.Services, commandArgs);
+            }
+
+            if (args is ["backfill-upgrade", ..])
+            {
+                var commandBuilder = WebApplication.CreateBuilder(args);
+                await using var commandApp = await BuildApplicationAsync(commandBuilder);
+                await using var scope = commandApp.Services.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                var encryption = scope.ServiceProvider.GetRequiredService<IEncryptionService>();
+
+                await MigrationHelper.BackfillPatientsFromLegacyColumnAsync(
+                    db, encryption, MigrationHelper.PatientPolicyNumberPurpose);
+                await MigrationHelper.BackfillAppointmentsLocalToUtcAsync(db);
+                return 0;
             }
 
             var app = await BuildApplicationAsync(WebApplication.CreateBuilder(args));

@@ -420,7 +420,10 @@ namespace Server.Services
             var specialist = await GetSpecialistByUserIdAsync(userId);
 
             if (exiAppointment == null || specialist == null)
-                throw new KeyNotFoundException(message: "De afspraak die u probeert aan te passen, of de specialist die het probeert, bestaat niet");
+                throw new KeyNotFoundException(message: "De afspraak die u probeert aan te passen, of de specialist die het probeert, bestaat niet.");
+
+            if (exiAppointment.Patient.User == null || exiAppointment.Patient.UserId == null)
+                throw new InvalidOperationException(message: "De patiënt waar u een afspraak voor probeert af te handelen, is nog niet geregistreerd in het systeem.");
 
             if (specialist.Id != exiAppointment.SpecialistId)
                 throw new UnauthorizedAccessException(message: "U mag deze afspraak niet aanpassen.");

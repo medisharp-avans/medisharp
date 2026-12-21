@@ -1,4 +1,7 @@
-﻿using Microsoft.EntityFrameworkCore.Migrations;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Server.Data;
+using Server.Services;
 
 #nullable disable
 
@@ -10,18 +13,6 @@ namespace Server.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropCheckConstraint(
-                name: "CK_Patients_PolicyNumber",
-                table: "Patients");
-
-            migrationBuilder.DropColumn(
-                name: "PolicyNumber",
-                table: "Patients");
-
-            migrationBuilder.DropColumn(
-                name: "policy_number",
-                table: "claims");
-
             migrationBuilder.AddColumn<string>(
                 name: "EncryptedPolicyNumber",
                 table: "Patients",
@@ -36,6 +27,18 @@ namespace Server.Migrations
                 maxLength: 500,
                 nullable: false,
                 defaultValue: "");
+
+            migrationBuilder.DropCheckConstraint(
+                name: "CK_Patients_PolicyNumber",
+                table: "Patients");
+
+            migrationBuilder.DropColumn(
+                name: "PolicyNumber",
+                table: "Patients");
+
+            migrationBuilder.DropColumn(
+                name: "policy_number",
+                table: "claims");
         }
 
         /// <inheritdoc />

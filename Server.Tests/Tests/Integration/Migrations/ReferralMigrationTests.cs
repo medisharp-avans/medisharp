@@ -9,7 +9,7 @@ using Server.Tests.TestDb;
 using Server.Tests.TestDb.DataInitializers;
 using Server.Tests.Utils;
 
-namespace Server.Tests.Tests.Integration;
+namespace Server.Tests.Tests.Integration.Migrations;
 
 [TestClass]
 [TestCategory("Integration")]
