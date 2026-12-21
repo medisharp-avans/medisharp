@@ -1,6 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import ContentCard from '@/components/Layout/ContentCard.vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { FilterRemoveIcon } from '@hugeicons/core-free-icons'
+import BackLink from '@/components/elements/BackLink.vue'
+import PaginationControls from '@/components/elements/PaginationControls.vue'
+import SearchField from '@/components/elements/SearchField.vue'
+import SortableColumnHeader from '@/components/elements/SortableColumnHeader.vue'
+import { usePageShortcuts } from '@/composables/general/usePageShortcuts'
 import FormMessage from '@/components/forms/FormMessage.vue'
 import ConfirmDialog from '@/components/elements/ConfirmDialog.vue'
 import BaseButton from '@/components/elements/BaseButton.vue'
@@ -13,6 +19,7 @@ import { Feature, isFeatureEnabled } from '@/features'
 import { appointmentService } from '@/services/appointmentService'
 import { messageOf } from '@/composables/api/types'
 import {
+  APPOINTMENT_STATUS_LABELS,
   appointmentDescription,
   counterpartColumns,
   formatAppointmentDate,
@@ -24,6 +31,7 @@ import {
 import type { OverdueReferralAppointmentsPage } from '@/types/appointment'
 import type {
   AppointmentOverviewItem,
+  AppointmentStatus,
   CancelAppointmentResult,
   RescheduleAppointmentResult,
 } from '@/types/appointmentOverview'
@@ -46,7 +54,7 @@ const isAdministration = computed(() => role.value === 'Ziekenhuismedewerker')
  * From md up it is a normal table again.
  */
 const cellClass =
-  'flex gap-3 py-1 before:w-28 before:shrink-0 before:font-semibold before:content-[attr(data-label)] md:table-cell md:py-3 md:pr-4 md:before:content-none'
+  'flex gap-3 py-1 before:w-28 before:shrink-0 before:font-semibold before:content-[attr(data-label)] md:table-cell md:px-4 md:py-3 md:before:content-none'
 
 const description = computed(() =>
   role.value === 'Ziekenhuismedewerker'
@@ -59,6 +67,128 @@ const loading = ref(false)
 const loadError = ref<string | null>(null)
 
 const { message, success } = useFormMessage()
+
+// ----- Search, status filter, sort and paging -----
+// Same controls as the claims overview, but done here: the API returns the whole period at once.
+const PAGE_SIZE = 20
+type SortField = 'startTime' | 'patientName' | 'specialistName' | 'specialism' | 'status'
+
+const search = ref('')
+/** Only appointments with this status; '' shows all appointments. */
+const DEFAULT_STATUS: AppointmentStatus = 'Ingepland'
+const statusFilter = ref<AppointmentStatus | ''>(DEFAULT_STATUS)
+/** Without a sort column: by status (most important first), then by date as the server sends it. */
+const sortBy = ref<SortField | null>(null)
+const sortDescending = ref(false)
+const page = ref(1)
+
+const STATUS_ORDER: AppointmentStatus[] = [
+  'Ingepland',
+  'Geannuleerd',
+  'TeLaatGeannuleerd',
+  'Voltooid',
+]
+const byStatus = (a: AppointmentOverviewItem, b: AppointmentOverviewItem) =>
+  STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status)
+
+const statusOptions = Object.entries(APPOINTMENT_STATUS_LABELS).map(([value, label]) => ({
+  value: value as AppointmentStatus,
+  label,
+}))
+
+const sortColumns = computed(() => {
+  const all: { field: SortField; label: string }[] = [
+    { field: 'patientName', label: 'Patiënt' },
+    { field: 'specialistName', label: 'Specialist' },
+    { field: 'specialism', label: 'Specialisme' },
+    { field: 'status', label: 'Status' },
+  ]
+  return all.filter(
+    (column) =>
+      (column.field !== 'patientName' || columns.value.includes('patient')) &&
+      (column.field !== 'specialistName' || columns.value.includes('specialist')),
+  )
+})
+
+const filtered = computed(() => {
+  const term = search.value.trim().toLowerCase()
+  const rows = appointments.value.filter(
+    (item) =>
+      (statusFilter.value === '' || item.status === statusFilter.value) &&
+      [
+        ...columns.value.map((column) =>
+          column === 'patient' ? item.patientName : item.specialistName,
+        ),
+        item.specialism,
+        formatAppointmentDate(item.startTime),
+      ].some((value) => value.toLowerCase().includes(term)),
+  )
+
+  const field = sortBy.value
+  if (!field) return rows.sort(byStatus)
+  const direction = sortDescending.value ? -1 : 1
+  return rows.sort(
+    (a, b) =>
+      direction * (field === 'status' ? byStatus(a, b) : a[field].localeCompare(b[field], 'nl')),
+  )
+})
+
+const totalPages = computed(() => Math.ceil(filtered.value.length / PAGE_SIZE))
+const visible = computed(() =>
+  filtered.value.slice((page.value - 1) * PAGE_SIZE, page.value * PAGE_SIZE),
+)
+
+// A new search or sort starts at page 1 again; a shorter list must not leave an empty page.
+watch([search, statusFilter, sortBy, sortDescending], () => {
+  page.value = 1
+})
+watch(totalPages, (total) => {
+  page.value = Math.min(page.value, Math.max(total, 1))
+})
+
+function toggleSort(field: SortField) {
+  if (sortBy.value === field) {
+    sortDescending.value = !sortDescending.value
+  } else {
+    sortBy.value = field
+    sortDescending.value = false
+  }
+}
+
+const hasFilters = computed(
+  () =>
+    search.value.trim() !== '' || statusFilter.value !== DEFAULT_STATUS || sortBy.value !== null,
+)
+
+function resetFilters() {
+  search.value = ''
+  statusFilter.value = DEFAULT_STATUS
+  sortBy.value = null
+  sortDescending.value = false
+}
+
+usePageShortcuts([
+  {
+    key: 'k',
+    description: 'Zoeken',
+    allowInInput: true,
+    run: () => document.getElementById('appointments-search')?.focus(),
+  },
+  {
+    key: 'ArrowLeft',
+    description: 'Vorige pagina',
+    run: () => {
+      if (page.value > 1) page.value -= 1
+    },
+  },
+  {
+    key: 'ArrowRight',
+    description: 'Volgende pagina',
+    run: () => {
+      if (page.value < totalPages.value) page.value += 1
+    },
+  },
+])
 
 async function loadAppointments() {
   loading.value = true
@@ -118,65 +248,110 @@ onMounted(reloadAppointmentData)
 </script>
 
 <template>
-  <ContentCard max-width="4xl">
-    <template #title>Afspraken</template>
-    <template #description>{{ description }}</template>
+  <section class="p-2 sm:p-6 text-gray-900" aria-labelledby="appointments-title">
+    <BackLink v-if="role === 'Specialist'" :to="{ name: 'Appointments' }" class="mb-4">
+      Terug naar afspraken
+    </BackLink>
+    <header class="mb-6">
+      <h1 id="appointments-title" class="text-2xl font-bold">Afspraken</h1>
+      <p class="mt-2 text-gray-600">{{ description }}</p>
+    </header>
 
-    <div class="space-y-4">
-      <FormMessage :message="message" testid="appointments-message" />
-
-      <p
-        v-if="loading && appointments.length === 0"
-        role="status"
-        data-testid="appointments-loading"
+    <div
+      v-if="appointments.length > 0"
+      class="mb-4 flex w-full max-w-3xl flex-wrap items-end gap-2"
+    >
+      <SearchField
+        id="appointments-search"
+        v-model="search"
+        :placeholder="role === 'Specialist' ? 'Patiënt of datum' : 'Naam of datum'"
+        class="min-w-0 basis-full sm:basis-auto sm:flex-1"
+        data-testid="appointments-search"
+      />
+      <div class="min-w-0 flex-1 sm:w-56 sm:flex-none">
+        <SelectField
+          id="appointments-status-filter"
+          v-model="statusFilter"
+          label="Status"
+          :options="statusOptions"
+          empty-label="Alle statussen"
+          class="h-10"
+          data-testid="appointments-status-filter"
+        />
+      </div>
+      <button
+        type="button"
+        :disabled="!hasFilters"
+        class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white"
+        title="Zoeken, statusfilter en sortering wissen"
+        aria-label="Zoeken, statusfilter en sortering wissen"
+        data-testid="appointments-reset-filters"
+        @click="resetFilters"
       >
-        Afspraken worden geladen...
-      </p>
+        <HugeiconsIcon :icon="FilterRemoveIcon" class="w-5 h-5" aria-hidden="true" />
+      </button>
+    </div>
 
-      <p
-        v-else-if="loadError"
-        role="alert"
-        data-testid="appointments-error"
-        class="rounded-md bg-red-50 p-3 text-red-800"
+    <FormMessage :message="message" testid="appointments-message" class="mb-3" />
+
+    <p v-if="loading && appointments.length === 0" role="status" data-testid="appointments-loading">
+      Afspraken worden geladen...
+    </p>
+
+    <p v-else-if="loadError" role="alert" data-testid="appointments-error" class="text-red-700">
+      De afspraken konden niet worden geladen. {{ loadError }}
+    </p>
+
+    <p v-else-if="appointments.length === 0" data-testid="appointments-empty">
+      Er zijn geen afspraken in deze periode.
+    </p>
+
+    <p v-else-if="filtered.length === 0" data-testid="appointments-no-results">
+      Geen afspraken gevonden met deze zoekterm of status.
+    </p>
+
+    <template v-else>
+      <div
+        class="md:overflow-x-auto md:rounded-2xl md:border md:border-gray-200 md:bg-white md:shadow-sm"
       >
-        De afspraken konden niet worden geladen. {{ loadError }}
-      </p>
-
-      <p v-else-if="appointments.length === 0" data-testid="appointments-empty">
-        Er zijn geen afspraken in deze periode.
-      </p>
-
-      <div v-else class="md:overflow-x-auto">
         <table
-          class="block w-full border-collapse text-left text-sm md:table md:min-w-xl"
+          class="block w-full text-left text-sm md:table"
           data-testid="appointments-table"
+          :aria-busy="loading"
         >
           <caption class="sr-only">
-            Afspraken, gesorteerd op datum
+            Afspraken. Klik op een kolomkop om te sorteren.
           </caption>
-          <thead class="hidden md:table-header-group">
-            <tr class="border-b border-gray-300">
-              <th scope="col" class="py-2 pr-4 font-semibold">Datum</th>
-              <th scope="col" class="py-2 pr-4 font-semibold">Tijd</th>
-              <th v-if="columns.includes('patient')" scope="col" class="py-2 pr-4 font-semibold">
-                Patiënt
-              </th>
-              <th v-if="columns.includes('specialist')" scope="col" class="py-2 pr-4 font-semibold">
-                Specialist
-              </th>
-              <th scope="col" class="py-2 pr-4 font-semibold">Specialisme</th>
-              <th scope="col" class="py-2 pr-4 font-semibold">Status</th>
-              <th scope="col" class="py-2 font-semibold">Acties</th>
+          <thead class="hidden bg-gray-50 text-gray-700 md:table-header-group">
+            <tr>
+              <SortableColumnHeader
+                label="Datum"
+                :active="sortBy === 'startTime'"
+                :descending="sortDescending"
+                data-testid="appointments-sort-startTime"
+                @sort="toggleSort('startTime')"
+              />
+              <th scope="col" class="px-4 py-3 font-semibold">Tijd</th>
+              <SortableColumnHeader
+                v-for="column in sortColumns"
+                :key="column.field"
+                :label="column.label"
+                :active="sortBy === column.field"
+                :descending="sortDescending"
+                :data-testid="`appointments-sort-${column.field}`"
+                @sort="toggleSort(column.field)"
+              />
+              <th scope="col" class="px-4 py-3 font-semibold">Acties</th>
             </tr>
           </thead>
           <tbody class="block space-y-3 md:table-row-group">
             <tr
-              v-for="item in appointments"
+              v-for="item in visible"
               :key="item.id"
               :data-testid="`appointment-row-${item.id}`"
-              class="block rounded-lg border border-gray-200 p-3 align-middle md:table-row md:rounded-none md:border-0 md:border-b md:p-0"
+              class="block rounded-2xl border border-gray-200 bg-white p-3 align-middle hover:bg-gray-100 md:table-row md:rounded-none md:border-0 md:border-t md:p-0"
             >
-              <td :class="cellClass" data-label="Datum">
+              <td :class="cellClass" class="whitespace-nowrap" data-label="Datum">
                 {{ formatAppointmentDate(item.startTime) }}
               </td>
               <td :class="cellClass" class="whitespace-nowrap" data-label="Tijd">
@@ -192,23 +367,14 @@ onMounted(reloadAppointmentData)
               <td :class="cellClass" data-label="Status">
                 <span
                   :data-testid="`appointment-status-${item.id}`"
-                  class="inline-block rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap"
+                  class="inline-flex items-center rounded-full border px-2 py-1 text-xs font-semibold whitespace-nowrap"
                   :class="statusBadgeClass(item.status)"
                 >
                   {{ statusLabel(item.status) }}
                 </span>
               </td>
-              <td class="block pt-3 md:table-cell md:py-3">
-                <div class="flex flex-wrap gap-2">
-                  <BaseButton
-                    v-if="cancelEnabled && item.canCancel"
-                    variant="danger"
-                    :data-testid="`appointment-cancel-${item.id}`"
-                    :aria-label="`Afspraak op ${appointmentDescription(item)} annuleren`"
-                    @click="cancellation.start(item)"
-                  >
-                    Annuleren
-                  </BaseButton>
+              <td class="block pt-3 md:table-cell md:px-4 md:py-3">
+                <div class="flex flex-wrap gap-2 md:flex-nowrap">
                   <BaseButton
                     v-if="rescheduleEnabled && item.canReschedule"
                     variant="secondary"
@@ -217,6 +383,15 @@ onMounted(reloadAppointmentData)
                     @click="reschedule.start(item)"
                   >
                     Verzetten
+                  </BaseButton>
+                  <BaseButton
+                    v-if="cancelEnabled && item.canCancel"
+                    variant="danger"
+                    :data-testid="`appointment-cancel-${item.id}`"
+                    :aria-label="`Afspraak op ${appointmentDescription(item)} annuleren`"
+                    @click="cancellation.start(item)"
+                  >
+                    Annuleren
                   </BaseButton>
                   <span
                     v-if="
@@ -233,7 +408,14 @@ onMounted(reloadAppointmentData)
           </tbody>
         </table>
       </div>
-    </div>
+
+      <PaginationControls
+        v-model:page="page"
+        :total-pages="totalPages"
+        label="Paginering afspraken"
+      />
+    </template>
+
     <section
       v-if="isAdministration"
       class="mt-6 space-y-4 border-t border-gray-200 pt-6"
@@ -253,23 +435,23 @@ onMounted(reloadAppointmentData)
       <p v-else-if="overdue.items.length === 0" role="status">
         Geen termijnmeldingen op deze pagina.
       </p>
-      <div v-else class="overflow-x-auto rounded-xl border border-gray-200">
+      <div v-else class="overflow-x-auto rounded-2xl border border-gray-200 bg-white shadow-sm">
         <table class="w-full text-left text-sm">
           <caption class="sr-only">
             Afspraken buiten de streeftermijn
           </caption>
-          <thead class="bg-gray-50">
+          <thead class="bg-gray-50 text-gray-700">
             <tr>
-              <th scope="col" class="p-3">Patiënt</th>
-              <th scope="col" class="p-3">Specialisme</th>
-              <th scope="col" class="p-3">Afspraak</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Patiënt</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Specialisme</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Afspraak</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-gray-200">
             <tr v-for="item in overdue.items" :key="item.referralId">
-              <td class="p-3">{{ item.patientName || 'Naam onbekend' }}</td>
-              <td class="p-3">{{ item.specialism }}</td>
-              <td class="p-3">
+              <td class="px-4 py-3">{{ item.patientName || 'Naam onbekend' }}</td>
+              <td class="px-4 py-3">{{ item.specialism }}</td>
+              <td class="px-4 py-3">
                 <time :datetime="item.startTime">{{
                   dateFormat.format(new Date(item.startTime))
                 }}</time>
@@ -296,7 +478,7 @@ onMounted(reloadAppointmentData)
         </BaseButton>
       </nav>
     </section>
-  </ContentCard>
+  </section>
 
   <ConfirmDialog
     :open="cancellation.isOpen.value"

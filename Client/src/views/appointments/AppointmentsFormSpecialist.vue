@@ -14,8 +14,10 @@ import { useFormMessage } from '@/composables/forms/useFormMessage'
 import { enumToOptions } from '@/utils/enumToOptions'
 import { getApiErrorMessage, getApiErrorStatus } from '@/utils/apiError'
 import { ReferralUrgency, type Patient, type TreatmentCode } from '@/types/appointment'
+import BackLink from '@/components/elements/BackLink.vue'
 import ContentCard from '@/components/Layout/ContentCard.vue'
-import AppointmentCreated from '@/components/appointments/AppointmentCreated.vue'
+import { useRouter } from 'vue-router'
+import { formatAppointmentDate, formatAppointmentTime } from '@/utils/appointmentFormat'
 
 const steps = [
   {
@@ -54,13 +56,7 @@ const patients = ref<Patient[]>([])
 const treatmentCodes = ref<TreatmentCode[]>([])
 const loading = ref(false)
 
-/** De zojuist aangemaakte afspraak; zolang die er is, staat het bevestigingsscherm in beeld. */
-const created = ref<{
-  patient: string
-  startTime: string
-  endTime: string
-  treatment: string
-} | null>(null)
+const router = useRouter()
 
 const { message, clear: clearMessage, error: showError, fail } = useFormMessage()
 
@@ -285,12 +281,12 @@ async function submit() {
       treatmentCode: treatmentCode.value.code,
     })
 
-    created.value = {
-      patient: patientText.value,
-      startTime: appointment.startTime,
-      endTime: appointment.endTime,
-      treatment: `${treatmentCode.value.code} – ${treatmentCode.value.description}`,
-    }
+    // Back to the overview with the two actions; it shows the confirmation.
+    const when = `${formatAppointmentDate(appointment.startTime)}, ${formatAppointmentTime(appointment.startTime, appointment.endTime)}`
+    await router.push({
+      name: 'Appointments',
+      state: { appointmentCreated: `Afspraak ingepland voor ${patientText.value} op ${when}.` },
+    })
   } catch (error) {
     showSubmitError(error)
   } finally {
@@ -321,123 +317,103 @@ function showSubmitError(error: unknown) {
   showError('De afspraak is niet opgeslagen. Pas het gemarkeerde veld aan en probeer het opnieuw.')
   step.value = { patientId: 0, treatmentCode: 1, startTime: 2, reason: 2 }[field]
 }
-
-/** Terug naar een leeg formulier om nog een afspraak in te plannen. */
-function planAnother() {
-  form.value = emptyForm()
-  patientText.value = ''
-  codeText.value = ''
-  step.value = 0
-  clearMessage()
-  errors.value = {}
-  created.value = null
-}
 </script>
 
 <template>
   <ContentCard max-width="4xl">
-    <template #title>Handmatige afspraak aanmaken</template>
+    <template #title>Nieuwe vervolgafspraak maken</template>
     <template #description>Velden zonder "optioneel" zijn verplicht.</template>
 
-    <AppointmentCreated
-      v-if="created"
-      :patient="created.patient"
-      :start-time="created.startTime"
-      :end-time="created.endTime"
-      :details="[{ label: 'Behandelcode', value: created.treatment }]"
-      @plan-another="planAnother"
-    />
+    <BackLink :to="{ name: 'Appointments' }" class="mb-4">Terug naar afspraken</BackLink>
 
-    <template v-else>
-      <FormMessage :message="message" class="mb-6" />
+    <FormMessage :message="message" class="mb-6" />
 
-      <StepForm
-        v-model="step"
-        :steps="steps"
-        :loading="loading"
-        submit-label="Afspraak aanmaken"
-        :validate="validateStep"
-        @submit="submit"
-      >
-        <!-- Stap 1: patiënt -->
-        <template #step-patient>
-          <DatalistField
-            id="patientId"
-            v-model="patientText"
-            label="Patiënt"
-            hint="Zoek op naam, BSN, e-mailadres, telefoonnummer, adres, postcode of woonplaats en kies een patiënt uit de lijst."
-            :options="patientOptions"
-            placeholder="Zoek op naam, BSN, e-mail, postcode…"
-            :error="errors.patientId"
-            data-testid="patient-id"
-            required
-          />
-        </template>
+    <StepForm
+      v-model="step"
+      :steps="steps"
+      :loading="loading"
+      submit-label="Afspraak aanmaken"
+      :validate="validateStep"
+      @submit="submit"
+    >
+      <!-- Stap 1: patiënt -->
+      <template #step-patient>
+        <DatalistField
+          id="patientId"
+          v-model="patientText"
+          label="Patiënt"
+          hint="Zoek op naam, BSN, e-mailadres, telefoonnummer, adres, postcode of woonplaats en kies een patiënt uit de lijst."
+          :options="patientOptions"
+          placeholder="Zoek op naam, BSN, e-mail, postcode…"
+          :error="errors.patientId"
+          data-testid="patient-id"
+          required
+        />
+      </template>
 
-        <!-- Stap 2: behandeling -->
-        <template #step-care>
-          <DatalistField
-            id="treatmentCode"
-            v-model="codeText"
-            label="Behandelcode"
-            :options="codeOptions"
-            placeholder="Zoek op code…"
-            :error="errors.treatmentCode"
-            data-testid="treatment-code"
-            required
-          />
-        </template>
+      <!-- Stap 2: behandeling -->
+      <template #step-care>
+        <DatalistField
+          id="treatmentCode"
+          v-model="codeText"
+          label="Behandelcode"
+          :options="codeOptions"
+          placeholder="Zoek op code…"
+          :error="errors.treatmentCode"
+          data-testid="treatment-code"
+          required
+        />
+      </template>
 
-        <!-- Stap 3: afspraakgegevens -->
-        <template #step-details>
-          <DateTimeField
-            id="startTime"
-            v-model="form.startTime"
-            label="Startdatum en -tijd"
-            :hint="startTimeHint"
-            :error="errors.startTime"
-            :min-date="firstPlanDay"
-            :max-date="lastPlanDay"
-            :min-time="{ hours: 9, minutes: 0 }"
-            :max-time="latestStartTime"
-            weekdays-only
-            data-testid="start-time"
-            required
-          />
+      <!-- Stap 3: afspraakgegevens -->
+      <template #step-details>
+        <DateTimeField
+          id="startTime"
+          v-model="form.startTime"
+          label="Startdatum en -tijd"
+          :hint="startTimeHint"
+          :error="errors.startTime"
+          :min-date="firstPlanDay"
+          :max-date="lastPlanDay"
+          :min-time="{ hours: 9, minutes: 0 }"
+          :max-time="latestStartTime"
+          weekdays-only
+          data-testid="start-time"
+          required
+        />
 
-          <TextAreaField
-            id="reason"
-            v-model="form.reason"
-            label="Reden"
-            :maxlength="500"
-            :error="errors.reason"
-            data-testid="reason"
-            required
-          />
+        <TextAreaField
+          id="reason"
+          v-model="form.reason"
+          label="Reden"
+          :maxlength="500"
+          :error="errors.reason"
+          data-testid="reason"
+          required
+        />
 
-          <TextAreaField
-            id="questionnaire"
-            v-model="form.questionnaire"
-            label="Vragenlijst"
-            data-testid="questionnaire"
-            optional
-          />
+        <TextAreaField
+          id="questionnaire"
+          v-model="form.questionnaire"
+          label="Vragenlijst"
+          data-testid="questionnaire"
+          optional
+        />
 
-          <SelectField
-            id="urgency"
-            v-model="form.urgency"
-            label="Urgentie"
-            :options="urgencyOptions"
-            data-testid="urgency"
-            required
-          />
-        </template>
+        <SelectField
+          id="urgency"
+          v-model="form.urgency"
+          label="Urgentie"
+          :options="urgencyOptions"
+          data-testid="urgency"
+          required
+        />
+      </template>
 
-        <!-- Stap 4: controleren -->
-        <template #step-review>
-          <SummaryList :items="summaryItems" @edit="step = $event" />
-        </template>
-      </StepForm>
-    </template>
+      <!-- Stap 4: controleren -->
+      <template #step-review>
+        <SummaryList :items="summaryItems" @edit="step = $event" />
+      </template>
+    </StepForm>
   </ContentCard>
 </template>

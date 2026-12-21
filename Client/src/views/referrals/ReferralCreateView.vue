@@ -5,7 +5,7 @@ import { computed, reactive, ref, watch, onMounted, onUnmounted } from 'vue'
 import { getSpecialisms, getTreatments } from '@/services/treatmentCatalog'
 import { createReferral, findReferralPatients, getReferralOptions } from '@/services/referrals'
 import { referralFieldLabels, type ReferralPatient, type TreatmentCodeDTO } from '@/types/referrals'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import BaseButton from '@/components/elements/BaseButton.vue'
 import BaseInput from '@/components/elements/BaseInput.vue'
 import SelectField from '@/components/forms/SelectField.vue'
@@ -166,7 +166,7 @@ function selectAttachments(event: Event) {
 }
 const saving = ref(false)
 const saved = ref(false)
-const planned = ref(false)
+const router = useRouter()
 
 /** Controleert het formaat bij verlaten van het veld, na selectie en bij opslaan. */
 function validateBsn() {
@@ -208,12 +208,16 @@ async function saveReferral() {
   try {
     const result = await createReferral({ ...draft }, attachments.value)
     if (result.saved) {
-      planned.value = result.planned
       saved.value = true
       attachments.value = []
       nameQuery.value = ''
       Object.keys(draft).forEach((key) => {
         draft[key as keyof typeof draft] = ''
+      })
+      // Back to the overview with the two actions; it shows the confirmation.
+      await router.push({
+        name: 'Referrals',
+        state: { referralSaved: result.planned ? 'planned' : 'open' },
       })
     } else {
       saveMessage.value = result.message
@@ -325,34 +329,7 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
     </div>
 
     <!-- Voorkom ook bij Enter dat de browser gegevens via een formulier-URL verstuurt. -->
-    <div
-      v-if="saved"
-      role="status"
-      class="flex items-start gap-3 rounded-xl border border-green-700 bg-green-50 p-5 text-green-900"
-    >
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        class="mt-0.5 size-5 shrink-0"
-        aria-hidden="true"
-      >
-        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-      </svg>
-      <div v-if="planned">
-        <p class="font-medium">
-          De verwijzing is opgeslagen en de afspraak is automatisch ingepland.
-        </p>
-      </div>
-      <div v-else>
-        <p class="font-medium">De verwijzing is opgeslagen met status Open.</p>
-        <p class="mt-1">
-          Er was nog geen vrij tijdslot bij een specialist. De verwijzing blijft open staan.
-        </p>
-      </div>
-    </div>
-    <form v-else class="space-y-6" autocomplete="off" @submit.prevent="saveReferral">
+    <form v-if="!saved" class="space-y-6" autocomplete="off" @submit.prevent="saveReferral">
       <div
         v-if="saveMessage"
         role="alert"

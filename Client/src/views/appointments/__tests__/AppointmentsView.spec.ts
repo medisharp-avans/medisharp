@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { resetApiTransport, useApiTransport } from '@/services/__tests__/mockApiTransport'
 import { useAuthStore } from '@/stores/auth'
@@ -13,7 +13,7 @@ function openAppointments(role: UserRole) {
   auth.user = { id: 1, fullName: 'Fictieve gebruiker', email: 'fictief@example.test', role }
   auth.token = 'test-token'
   auth.expiresAt = new Date(Date.now() + 120_000).toISOString()
-  return mount(AppointmentsView)
+  return mount(AppointmentsView, { global: { stubs: { RouterLink: RouterLinkStub } } })
 }
 
 beforeEach(() => {
@@ -76,3 +76,80 @@ it.each(['Patient', 'Specialist'] as const)(
     expect(request.mock.calls.map(([url]) => url)).toEqual(['/api/appointments'])
   },
 )
+
+it('zoekt, sorteert en wist de filters in het overzicht van de specialist', async () => {
+  const appointment = (id: number, patientName: string) => ({
+    id,
+    startTime: `2027-01-0${id}T09:00:00`,
+    endTime: `2027-01-0${id}T09:30:00`,
+    patientName,
+    specialistName: 'Dr. Jansen',
+    specialism: 'Cardiologie',
+    status: 'Ingepland',
+  })
+  request.mockResolvedValueOnce(
+    Response.json([appointment(4, 'Emma Testpersoon'), appointment(5, 'Anna de Boer')]),
+  )
+  const wrapper = openAppointments('Specialist')
+  await flushPromises()
+  const names = () => wrapper.findAll('[data-label="Patiënt"]').map((cell) => cell.text())
+
+  await wrapper.get('[data-testid="appointments-sort-patientName"]').trigger('click')
+  expect(names()).toEqual(['Anna de Boer', 'Emma Testpersoon'])
+
+  await wrapper.get('[data-testid="appointments-search"]').setValue('emma')
+  expect(names()).toEqual(['Emma Testpersoon'])
+
+  await wrapper.get('[data-testid="appointments-reset-filters"]').trigger('click')
+  expect(names()).toEqual(['Emma Testpersoon', 'Anna de Boer'])
+})
+
+it('toont standaard alleen geplande afspraken en op verzoek alles', async () => {
+  const appointment = (id: number, status: string) => ({
+    id,
+    startTime: `2027-01-0${id}T09:00:00`,
+    endTime: `2027-01-0${id}T09:30:00`,
+    patientName: 'Emma Testpersoon',
+    specialistName: 'Dr. Jansen',
+    specialism: 'Cardiologie',
+    status,
+  })
+  request.mockResolvedValueOnce(
+    Response.json([appointment(4, 'Voltooid'), appointment(5, 'Ingepland')]),
+  )
+  const wrapper = openAppointments('Specialist')
+  await flushPromises()
+  const rows = () => wrapper.findAll('tbody tr').map((row) => row.attributes('data-testid'))
+
+  expect(rows()).toEqual(['appointment-row-5'])
+  await wrapper.get('[data-testid="appointments-status-filter"]').setValue('')
+  expect(rows()).toEqual(['appointment-row-5', 'appointment-row-4'])
+})
+
+it('zet bij alle statussen gepland bovenaan en afgerond onderaan', async () => {
+  const appointment = (id: number, status: string) => ({
+    id,
+    startTime: `2027-01-0${id}T09:00:00`,
+    endTime: `2027-01-0${id}T09:30:00`,
+    patientName: 'Emma Testpersoon',
+    specialistName: 'Dr. Jansen',
+    specialism: 'Cardiologie',
+    status,
+  })
+  request.mockResolvedValueOnce(
+    Response.json([
+      appointment(1, 'Voltooid'),
+      appointment(2, 'TeLaatGeannuleerd'),
+      appointment(3, 'Geannuleerd'),
+      appointment(4, 'Ingepland'),
+      appointment(5, 'Ingepland'),
+    ]),
+  )
+  const wrapper = openAppointments('Specialist')
+  await flushPromises()
+  await wrapper.get('[data-testid="appointments-status-filter"]').setValue('')
+
+  expect(wrapper.findAll('tbody tr').map((row) => row.attributes('data-testid'))).toEqual(
+    [4, 5, 3, 2, 1].map((id) => `appointment-row-${id}`),
+  )
+})

@@ -196,28 +196,21 @@ namespace Server.Tests.PageModels.Appointments
                 .GetAttribute("role") == "alert";
 
         // =========================================================
-        // Bevestigingsscherm na het aanmaken
+        // Na het aanmaken
         // =========================================================
 
-        /// <summary>Na een geslaagde afspraak vervangt het bevestigingsscherm het stappenformulier.</summary>
-        public bool IsCreatedScreenShown => Exists(TestId("appointment-created"));
+        /// <summary>After a successful booking the specialist is back on /afspraken, which shows the confirmation.</summary>
+        public bool IsBackOnOverview => new Uri(Driver.Url).AbsolutePath.TrimEnd('/') == "/afspraken";
 
         public bool IsStepFormShown => Exists(TestId("step-form"));
 
-        /// <summary>De patiënt zoals die op het bevestigingsscherm staat.</summary>
-        public string CreatedPatient => Driver.FindElement(TestId("created-patient")).Text;
-
-        /// <summary>Klikt op "Plan nog een afspraak" en wacht op een leeg formulier.</summary>
+        /// <summary>Clicks "Nieuwe vervolgafspraak" on the overview and waits for an empty form.</summary>
         public PlanAppointmentPage PlanAnother()
         {
-            Click(TestId("plan-another"), "Plan nog een afspraak");
+            Click(By.LinkText("Nieuwe vervolgafspraak"), "Nieuwe vervolgafspraak");
             _steps.WaitForStep("patient");
             return this;
         }
-
-        /// <summary>Klikt op "Ga naar afspraken".</summary>
-        public void GoToAppointments() =>
-            Click(TestId("go-to-appointments"), "Ga naar afspraken");
 
         /// <summary>Alleen de velden van de huidige stap staan in de pagina.</summary>
         public bool HasField(string id) => Exists(TestId(id));

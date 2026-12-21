@@ -5,7 +5,18 @@ import { useAuthStore } from '@/stores/auth'
 import { resetApiTransport, useApiTransport } from '@/services/__tests__/mockApiTransport'
 import ReferralCreateView from '../ReferralCreateView.vue'
 
+const push = vi.fn<(to: unknown) => Promise<void>>()
+vi.mock('vue-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('vue-router')>()),
+  useRouter: () => ({ push }),
+}))
+const savedAs = (referralSaved: 'planned' | 'open') => ({
+  name: 'Referrals',
+  state: { referralSaved },
+})
+
 afterEach(() => {
+  push.mockReset()
   resetApiTransport()
   vi.unstubAllGlobals()
 })
@@ -209,7 +220,7 @@ it('blokkeert dubbele verzending en wist de invoer na bevestiging', async () => 
   expect(wrapper.get('fieldset').attributes('disabled')).toBeDefined()
   finish()
   await flushPromises()
-  expect(wrapper.text()).toContain('opgeslagen met status Open')
+  expect(push).toHaveBeenCalledWith(savedAs('open'))
   expect(wrapper.find('form').exists()).toBe(false)
   wrapper.unmount()
 })
@@ -222,11 +233,11 @@ it('slaat een verwijzing op zonder telefoonnummer', async () => {
   await wrapper.get('form').trigger('submit')
   await flushPromises()
   expect(post).toHaveBeenCalledTimes(1)
-  expect(wrapper.text()).toContain('opgeslagen met status Open')
+  expect(push).toHaveBeenCalledWith(savedAs('open'))
   wrapper.unmount()
 })
 
-it('meldt dat de afspraak automatisch is ingepland, zonder datum of tijd', async () => {
+it('gaat na opslaan terug en geeft door dat de afspraak is ingepland', async () => {
   const { wrapper, post } = await setup()
   post.mockResolvedValue(
     new Response(
@@ -238,12 +249,11 @@ it('meldt dat de afspraak automatisch is ingepland, zonder datum of tijd', async
   )
   await wrapper.get('form').trigger('submit')
   await flushPromises()
-  expect(wrapper.text()).toContain('de afspraak is automatisch ingepland')
-  expect(wrapper.text()).not.toContain('geen vrij tijdslot')
+  expect(push).toHaveBeenCalledWith(savedAs('planned'))
   wrapper.unmount()
 })
 
-it('meldt dat de verwijzing open blijft als er geen tijdslot vrij was', async () => {
+it('gaat na opslaan terug en geeft door dat de verwijzing open blijft', async () => {
   const { wrapper, post } = await setup()
   post.mockResolvedValue(
     new Response(JSON.stringify({ id: 4, status: 'Open', createdAtUtc: '2026-12-09T19:47:07Z' }), {
@@ -252,8 +262,7 @@ it('meldt dat de verwijzing open blijft als er geen tijdslot vrij was', async ()
   )
   await wrapper.get('form').trigger('submit')
   await flushPromises()
-  expect(wrapper.text()).toContain('opgeslagen met status Open')
-  expect(wrapper.text()).toContain('nog geen vrij tijdslot')
+  expect(push).toHaveBeenCalledWith(savedAs('open'))
   wrapper.unmount()
 })
 
