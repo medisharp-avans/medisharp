@@ -16,7 +16,7 @@ namespace Server.Controllers;
 [ApiController]
 [RequiresFeature(Feature.Referrals)]
 [Route("api/referrals")]
-public class ReferralsController(IReferralIntakeService service, IPlanningService planningService) : ControllerBase
+public class ReferralsController(IReferralIntakeService service) : ControllerBase
 {
     /// <summary>Creates an open referral and uses the patient registered under the same BSN.</summary>
     [HttpPost]
@@ -109,7 +109,7 @@ public class ReferralsController(IReferralIntakeService service, IPlanningServic
     public async Task<ActionResult<IReadOnlyList<SpecialistOptionDTO>>> GetSpecialists(
         [FromQuery, Required(ErrorMessage = "Kies een specialisme")] Specialism? specialism,
         CancellationToken cancellationToken) =>
-        Ok(await planningService.GetSpecialistOptionsAsync(specialism!.Value, cancellationToken));
+        Ok(await service.GetSpecialistOptionsAsync(specialism!.Value, cancellationToken));
 
     /// <summary>Lists the specialisms in the treatment catalogue.</summary>
     [HttpGet("/api/treatments/specialties")]

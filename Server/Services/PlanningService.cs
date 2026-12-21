@@ -3,7 +3,6 @@ using Server.Exceptions;
 using Server.Models;
 using Server.Models.DTO;
 using Server.Models.DTO.Responses;
-using Server.Models.Enums;
 using Server.Repositories.InterFaces;
 using Server.Services.InterFaces;
 
@@ -52,11 +51,6 @@ namespace Server.Services
         {
             return await repository.GetSpecialistsBySpecialism(spec);
         }
-
-        /// <inheritdoc />
-        public Task<IReadOnlyList<SpecialistOptionDTO>> GetSpecialistOptionsAsync(
-            Specialism specialism, CancellationToken cancellationToken) =>
-            repository.GetSpecialistOptionsAsync(specialism, cancellationToken);
 
         /// <inheritdoc />
         public async Task<Specialist?> GetSpecialismByUserId(int userId)
