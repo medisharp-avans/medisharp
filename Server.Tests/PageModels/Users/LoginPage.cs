@@ -74,7 +74,7 @@ namespace Server.Tests.PageModels.Users
 
         /// <summary>Waits until the app has left the login page after a successful login.</summary>
         public void WaitUntilLoggedIn() =>
-            new WebDriverWait(Driver, TestSettings.Timeout).Until(_ => !IsOnLoginPage);
+            new QuickWait(Driver, TestSettings.Timeout).Until(_ => !IsOnLoginPage);
 
         /// <summary>Shown after a blocked login (BEH-03): goes to the page to request a reset link.</summary>
         public ForgotPasswordPage ClickResetPassword()
@@ -128,7 +128,7 @@ namespace Server.Tests.PageModels.Users
             if (oldError != null)
                 Driver.WaitForStaleness(oldError);
 
-            new WebDriverWait(Driver, TestSettings.Timeout).Until(d =>
+            new QuickWait(Driver, TestSettings.Timeout).Until(d =>
             {
                 try
                 {

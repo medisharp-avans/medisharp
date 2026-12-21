@@ -67,7 +67,7 @@ public class ReferralPage(IWebDriver driver) : BasePage(driver)
     {
         if (value is null) return;
         var control = By.Id(id);
-        var select = new WebDriverWait(Driver, TestSettings.Timeout).Until(browser =>
+        var select = new QuickWait(Driver, TestSettings.Timeout).Until(browser =>
         {
             var element = browser.FindElements(control).FirstOrDefault();
             if (element is null || !element.Enabled) return null;

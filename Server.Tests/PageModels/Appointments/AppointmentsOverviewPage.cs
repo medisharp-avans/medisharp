@@ -131,6 +131,6 @@ namespace Server.Tests.PageModels.Appointments
             ((IJavaScriptExecutor)Driver).ExecuteScript(
                 $"const d = document.querySelector(\"[data-testid='{testId}']\"); return !!d && d.open;") is true;
 
-        private WebDriverWait Wait(string message) => new(Driver, TestSettings.Timeout) { Message = message };
+        private QuickWait Wait(string message) => new(Driver, TestSettings.Timeout) { Message = message };
     }
 }

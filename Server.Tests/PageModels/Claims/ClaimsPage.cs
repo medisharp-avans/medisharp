@@ -38,7 +38,7 @@ namespace Server.Tests.PageModels.Claims
             var checkbox = TestId($"claim-select-{claimId}");
             try
             {
-                new WebDriverWait(Driver, TestSettings.Timeout) { Message = $"Claim {claimId} still has a checkbox." }
+                new QuickWait(Driver, TestSettings.Timeout) { Message = $"Claim {claimId} still has a checkbox." }
                     .Until(d => d.FindElements(checkbox).Count == 0);
                 return true;
             }
@@ -88,7 +88,7 @@ namespace Server.Tests.PageModels.Claims
         private string WaitForVisibleTooltip()
         {
             var tooltip = Driver.FindElement(BlockedTooltip);
-            new WebDriverWait(Driver, TestSettings.Timeout) { Message = "The tooltip did not become visible." }
+            new QuickWait(Driver, TestSettings.Timeout) { Message = "The tooltip did not become visible." }
                 .Until(_ => tooltip.GetCssValue("opacity") == "1");
             return tooltip.Text;
         }

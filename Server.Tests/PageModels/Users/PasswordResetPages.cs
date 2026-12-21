@@ -27,7 +27,7 @@ namespace Server.Tests.PageModels.Users
             var mailsBefore = TestMailbox.Snapshot();
             Type(EmailField, email, "e-mailadres");
             Click(SubmitButton, "link versturen");
-            new WebDriverWait(Driver, TestSettings.Timeout).Until(_ => Exists(SuccessBox) || Exists(ErrorBox));
+            new QuickWait(Driver, TestSettings.Timeout).Until(_ => Exists(SuccessBox) || Exists(ErrorBox));
             Assert.IsTrue(Exists(SuccessBox), $"No confirmation after requesting a reset link. Error: {Driver.FindElements(ErrorBox).FirstOrDefault()?.Text}");
             return TestMailbox.WaitForPasswordResetLink(email, mailsBefore);
         }
@@ -46,7 +46,7 @@ namespace Server.Tests.PageModels.Users
         public ResetPasswordPage Open(string link)
         {
             Navigate(link);
-            new WebDriverWait(Driver, TestSettings.Timeout).Until(_ => Exists(PasswordField) || Exists(NewLinkButton));
+            new QuickWait(Driver, TestSettings.Timeout).Until(_ => Exists(PasswordField) || Exists(NewLinkButton));
             return this;
         }
 
@@ -56,7 +56,7 @@ namespace Server.Tests.PageModels.Users
             Type(PasswordField, password, "nieuw wachtwoord");
             Type(ConfirmationField, confirmation ?? password, "herhaal nieuw wachtwoord");
             Click(SubmitButton, "wachtwoord opslaan");
-            new WebDriverWait(Driver, TestSettings.Timeout).Until(_ =>
+            new QuickWait(Driver, TestSettings.Timeout).Until(_ =>
                 new Uri(Driver.Url).AbsolutePath.StartsWith("/login")
                 || Exists(ErrorBox)
                 || Exists(By.CssSelector("[data-testid^='reset-'] p")));

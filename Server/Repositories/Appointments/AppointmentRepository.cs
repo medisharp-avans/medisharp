@@ -49,7 +49,7 @@ namespace Server.Repositories.Appointments
                             (row.Appointment.Patient.NamePrefix == null ? "" : row.Appointment.Patient.NamePrefix + " ") +
                             row.Appointment.Patient.LastName
                         : (row.Appointment.Patient.User == null ? "" :
-                            row.Appointment.Patient.User.FirstName + " " + row.Appointment.Patient.User.LastName),
+                            row.Appointment.Patient.User.FirstName + " " + (row.Appointment.Patient.User.NamePrefix == null ? "" : row.Appointment.Patient.User.NamePrefix + " ") + row.Appointment.Patient.User.LastName),
                     row.Appointment.Referral!.Specialism, row.Appointment.StartTime))
                 .ToListAsync(cancellationToken);
 
@@ -201,8 +201,8 @@ namespace Server.Repositories.Appointments
                     PatientName = a.Patient.FirstName != null && a.Patient.LastName != null
                         ? a.Patient.FirstName + " " +
                             (a.Patient.NamePrefix == null ? "" : a.Patient.NamePrefix + " ") + a.Patient.LastName
-                        : (a.Patient.User == null ? "" : a.Patient.User.FirstName + " " + a.Patient.User.LastName),
-                    SpecialistName = a.Specialist.User.FirstName + " " + a.Specialist.User.LastName,
+                        : (a.Patient.User == null ? "" : a.Patient.User.FirstName + " " + (a.Patient.User.NamePrefix == null ? "" : a.Patient.User.NamePrefix + " ") + a.Patient.User.LastName),
+                    SpecialistName = a.Specialist.User.FirstName + " " + (a.Specialist.User.NamePrefix == null ? "" : a.Specialist.User.NamePrefix + " ") + a.Specialist.User.LastName,
                     Specialism = a.Specialist.Specialism.ToString()
                 })
                 .ToListAsync();

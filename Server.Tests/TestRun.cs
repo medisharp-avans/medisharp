@@ -10,6 +10,7 @@ namespace Server.Tests
         [AssemblyCleanup]
         public static void Cleanup()
         {
+            Browser.CloseSpare();
             AppServer.Stop();
             (TestLog.Logger as IDisposable)?.Dispose();
         }

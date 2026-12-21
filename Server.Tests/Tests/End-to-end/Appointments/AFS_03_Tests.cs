@@ -362,7 +362,7 @@ namespace Server.Tests.Tests.EndToEnd.Appointments
             Book(plan, Jan);
             plan.GoToAppointments();
 
-            new WebDriverWait(Driver, TimeSpan.FromSeconds(10))
+            new QuickWait(Driver, TimeSpan.FromSeconds(10))
                 .Until(d => new Uri(d.Url).AbsolutePath.TrimEnd('/') == "/afspraken");
         }
 

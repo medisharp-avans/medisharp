@@ -161,7 +161,7 @@ namespace Server.Tests.PageModels.Privacy
         /// </summary>
         private void WaitForNewResult(string oldLabel)
         {
-            new WebDriverWait(Driver, TestSettings.Timeout) { Message = "Het zoekresultaat van de audit trail werd niet ververst." }
+            new QuickWait(Driver, TestSettings.Timeout) { Message = "Het zoekresultaat van de audit trail werd niet ververst." }
                 .Until(_ =>
                 {
                     try
@@ -179,7 +179,7 @@ namespace Server.Tests.PageModels.Privacy
         }
 
         private void WaitForPage(int page) =>
-            new WebDriverWait(Driver, TestSettings.Timeout) { Message = $"Pagina {page} van de audit trail werd niet geladen." }
+            new QuickWait(Driver, TestSettings.Timeout) { Message = $"Pagina {page} van de audit trail werd niet geladen." }
                 .Until(_ =>
                 {
                     try { return (PageLabelOrNull ?? "").StartsWith($"Pagina {page} van"); }

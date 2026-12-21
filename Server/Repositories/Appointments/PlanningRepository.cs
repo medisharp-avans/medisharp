@@ -23,7 +23,7 @@ namespace Server.Repositories.Appointments
                     patientId = p.Id,
                     patientFullName = p.FirstName != null && p.LastName != null
                         ? p.FirstName + " " + (p.NamePrefix == null ? "" : p.NamePrefix + " ") + p.LastName
-                        : (p.User == null ? null : p.User.FirstName + " " + p.User.LastName),
+                        : (p.User == null ? null : p.User.FirstName + " " + (p.User.NamePrefix == null ? "" : p.User.NamePrefix + " ") + p.User.LastName),
                     Bsn = p.Bsn,
                     // A linked account holds the current email; otherwise use the contact email from the referral.
                     Email = p.User != null ? p.User.Email : p.Email,
@@ -56,7 +56,7 @@ namespace Server.Repositories.Appointments
                 .Select(s => new PlanningResponseDTO
                 {
                     SpecialistId = s.Id,
-                    SpecialistFullName = s.User.FirstName + " " + s.User.LastName,
+                    SpecialistFullName = s.User.FirstName + " " + (s.User.NamePrefix == null ? "" : s.User.NamePrefix + " ") + s.User.LastName,
                     Specialism = s.Specialism.ToString()
                 })
                 .ToListAsync();

@@ -25,7 +25,7 @@ namespace Server.Repositories.Privacy
             {
                 var term = query.Patient.Trim();
                 var patientIds = context.Patients
-                    .Where(p => p.User != null && ((p.User.FirstName + " " + p.User.LastName).Contains(term) || p.User.Email.Contains(term)))
+                    .Where(p => p.User != null && ((p.User.FirstName + " " + (p.User.NamePrefix == null ? "" : p.User.NamePrefix + " ") + p.User.LastName).Contains(term) || p.User.Email.Contains(term)))
                     .Select(p => (int?)p.Id);
                 lines = lines.Where(a => patientIds.Contains(a.PatientId));
             }
@@ -33,7 +33,7 @@ namespace Server.Repositories.Privacy
             {
                 var term = query.User.Trim();
                 var userIds = context.Users
-                    .Where(u => (u.FirstName + " " + u.LastName).Contains(term) || u.Email.Contains(term))
+                    .Where(u => (u.FirstName + " " + (u.NamePrefix == null ? "" : u.NamePrefix + " ") + u.LastName).Contains(term) || u.Email.Contains(term))
                     .Select(u => u.Id);
                 lines = lines.Where(a => a.UserEmail.Contains(term) || userIds.Contains(a.UserId));
             }

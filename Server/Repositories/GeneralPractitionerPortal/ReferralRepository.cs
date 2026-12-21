@@ -27,7 +27,8 @@ namespace Server.Repositories.GeneralPractitionerPortal
                     patient.GeneralPractitioner.UserId == gpUserId)
                 .Select(patient => new
                 {
-                    patient.Id, patient.Bsn, patient.NamePrefix,
+                    patient.Id, patient.Bsn,
+                    NamePrefix = patient.LastName != null || patient.User == null ? patient.NamePrefix : patient.User.NamePrefix,
                     patient.PostalCode, patient.HouseNumber, patient.PhoneNumber,
                     FirstName = patient.FirstName ?? (patient.User == null ? null : patient.User.FirstName),
                     LastName = patient.LastName ?? (patient.User == null ? null : patient.User.LastName),
@@ -63,7 +64,7 @@ namespace Server.Repositories.GeneralPractitionerPortal
                         ? referral.Patient.FirstName + " " +
                             (referral.Patient.NamePrefix == null ? "" : referral.Patient.NamePrefix + " ") +
                             referral.Patient.LastName
-                        : (referral.Patient.User == null ? "" : referral.Patient.User.FirstName + " " + referral.Patient.User.LastName),
+                        : (referral.Patient.User == null ? "" : referral.Patient.User.FirstName + " " + (referral.Patient.User.NamePrefix == null ? "" : referral.Patient.User.NamePrefix + " ") + referral.Patient.User.LastName),
                     referral.Specialism, referral.Urgency.ToString(), referral.Status, referral.TreatmentCode,
                     referral.Patient.Bsn, !ownerUserId.HasValue &&
                         referral.SchedulingIssue == ReferralSchedulingIssue.ExternalCalendarUnavailable

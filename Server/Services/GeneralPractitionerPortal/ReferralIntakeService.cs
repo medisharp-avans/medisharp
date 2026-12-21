@@ -71,8 +71,8 @@ public class ReferralIntakeService(IReferralRepository repository, ITreatmentCod
             GeneralPractitionerId = gpId.Value,
             Specialism = treatment.Specialism,
             TreatmentCode = treatment.Code,
-            Reason = string.IsNullOrWhiteSpace(request.ClinicalQuestion) ? request.ReasonForReferral! :
-                $"{request.ReasonForReferral}\n{request.ClinicalQuestion.Trim()}",
+            Reason = request.ReasonForReferral!,
+            ClinicalQuestion = Optional(request.ClinicalQuestion),
             Medication = request.Medication!,
             MedicalInformation = request.MedicalInformation!,
             Urgency = request.Urgency!.Value

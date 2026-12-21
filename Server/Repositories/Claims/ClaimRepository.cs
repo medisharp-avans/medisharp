@@ -76,12 +76,12 @@ namespace Server.Repositories.Claims
                 // on the patient comes first and the account name is the fallback, like in ReferralRepository.
                 PatientName = c.Patient.FirstName != null && c.Patient.LastName != null
                     ? c.Patient.FirstName + " " + (c.Patient.NamePrefix == null ? "" : c.Patient.NamePrefix + " ") + c.Patient.LastName
-                    : c.Patient.User == null ? "" : c.Patient.User.FirstName + " " + c.Patient.User.LastName,
+                    : c.Patient.User == null ? "" : c.Patient.User.FirstName + " " + (c.Patient.User.NamePrefix == null ? "" : c.Patient.User.NamePrefix + " ") + c.Patient.User.LastName,
                 PolicyNumber = c.PolicyNumber,
                 Status = c.Status,
                 LineCount = c.ClaimLines.Count,
                 TotalAmount = c.ClaimLines.Sum(l => l.SubmittedAmount),
-                ReviewedByName = c.ReviewedBy != null ? c.ReviewedBy.User.FirstName + " " + c.ReviewedBy.User.LastName : null,
+                ReviewedByName = c.ReviewedBy != null ? c.ReviewedBy.User.FirstName + " " + (c.ReviewedBy.User.NamePrefix == null ? "" : c.ReviewedBy.User.NamePrefix + " ") + c.ReviewedBy.User.LastName : null,
                 CreatedAt = c.CreatedAt,
                 SubmittedAt = c.Batch != null ? c.Batch.SubmittedAt : (DateTime?)null,
                 LastModifiedAt = c.LastModifiedAt,

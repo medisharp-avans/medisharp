@@ -1,6 +1,5 @@
 ﻿using Microsoft.Data.SqlClient;
 using OpenQA.Selenium;
-using OpenQA.Selenium.Chrome;
 using Server.Tests.Utils;
 
 namespace Server.Tests.TestDb.QueryHelpers
@@ -227,11 +226,7 @@ namespace Server.Tests.TestDb.QueryHelpers
     {
         public static IWebDriver Start()
         {
-            var options = new ChromeOptions { AcceptInsecureCertificates = true };
-            options.AddArgument("--no-proxy-server");
-            options.AddArgument("--window-size=1920,1080");
-            if (TestSettings.Headless) options.AddArgument("--headless=new");
-            return new ChromeDriver(options);
+            return Browser.Start();
         }
     }
 }
