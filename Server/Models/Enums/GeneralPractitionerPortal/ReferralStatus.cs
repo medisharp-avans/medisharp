@@ -1,4 +1,4 @@
-namespace Server.Models.Enums;
+namespace Server.Models.Enums.GeneralPractitionerPortal;
 
 public enum ReferralStatus
 {

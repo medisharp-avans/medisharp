@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Server.Models.DTO.Requests;
+namespace Server.Models.DTO.Requests.Appointments;
 
 public class CreateManualAppointmentRequestDTO
 {

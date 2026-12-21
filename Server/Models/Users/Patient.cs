@@ -58,12 +58,17 @@ namespace Server.Models.Users
             = new List<Appointment>();
 
         internal static string? FormatDisplayName(string? firstName, string? namePrefix, string? lastName,
-            string? accountFirstName, string? accountLastName)
+            string? accountFirstName, string? accountNamePrefix, string? accountLastName)
         {
             if (firstName is not null && lastName is not null)
                 return namePrefix is null ? $"{firstName} {lastName}" : $"{firstName} {namePrefix} {lastName}";
 
-            return accountFirstName is null ? null : $"{accountFirstName} {accountLastName}";
+            if (accountFirstName is null)
+                return null;
+
+            return accountNamePrefix is null
+                ? $"{accountFirstName} {accountLastName}"
+                : $"{accountFirstName} {accountNamePrefix} {accountLastName}";
         }
     }
 }

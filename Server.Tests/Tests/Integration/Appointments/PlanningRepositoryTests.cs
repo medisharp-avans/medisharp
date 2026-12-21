@@ -94,8 +94,7 @@ namespace Server.Tests.Tests.Integration.Appointments
                 LastName = "Verwezen",
                 Email = "emma@example.nl",
                 PostalCode = "1234AB",
-                HouseNumber = "12",
-                IsTemporaryPatient = true
+                HouseNumber = "12"
             };
             DbContext.Patients.Add(patientWithoutAccount);
             await DbContext.SaveChangesAsync(TestContext.CancellationToken);
