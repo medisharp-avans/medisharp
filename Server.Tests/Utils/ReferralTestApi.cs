@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 using Server.Data;
+using Server.Extensions;
 
 namespace Server.Tests.Utils;
 
@@ -21,7 +22,7 @@ public class ReferralTestApi(WebApplication app) : IAsyncDisposable
     private const string SigningKey = "referral-api-tests-signing-key-for-isolated-test-hosts-only";
 
     public static async Task<ReferralTestApi> StartAsync(string environment = "Development",
-        string? attachmentPath = null, ILoggerProvider? logger = null)
+        string? attachmentPath = null, ILoggerProvider? logger = null, bool? autoSchedulingEnabled = null)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
@@ -40,6 +41,9 @@ public class ReferralTestApi(WebApplication app) : IAsyncDisposable
             ["Attachments:StoragePath"] = attachmentPath,
             ["RateLimit:Enabled"] = "false"
         });
+        if (autoSchedulingEnabled.HasValue)
+            builder.Configuration[$"{FeatureFlags.SectionName}:{Feature.AppointmentAutoScheduling}"] =
+                autoSchedulingEnabled.Value.ToString();
         builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
         TestLog.ConfigureApiLogging(builder.Logging, logger);
         var app = await Program.BuildApplicationAsync(builder);

@@ -29,17 +29,6 @@ namespace Server.Services.InterFaces.Appointments
         Task<List<PlanningResponseDTO>> GetSpecialistsBySpecialism(string spec);
 
         /// <summary>
-        /// Finds an available specialist and time slot for an appointment.
-        /// A preferred specialist is evaluated first, followed by other specialists
-        /// within the requested medical specialism.
-        /// </summary>
-        /// <param name="dto">The request containing the patient, treatment code, specialism and preferred specialist.</param>
-        /// <returns>A <see cref="SpecialistAppointmentDTO"/> containing the selected specialist and appointment time.</returns>
-        /// <exception cref="KeyNotFoundException">Thrown when the specified treatment code does not exist.</exception>
-        /// <exception cref="Exceptions.SlotUnavailableException">Thrown when no suitable specialist or available time slot is found within the three-week search window.</exception>
-        Task<SpecialistAppointmentDTO> SetSpecialistForAppointment(AppointmentAutomaticRequestDTO dto);
-
-        /// <summary>
         /// Finds a slot for a saved referral. The preferred specialist has priority within the target period.
         /// If no specialist is available then, the search continues until the first available slot.
         /// </summary>
@@ -52,15 +41,6 @@ namespace Server.Services.InterFaces.Appointments
         /// <param name="userId">The ID of the user whose specialist record should be retrieved.</param>
         /// <returns>The associated <see cref="Specialist"/> entity, or <see langword="null"/> if no specialist exists.</returns>
         Task<Specialist?> GetSpecialismByUserId(int userId);
-
-        /// <summary>
-        /// Checks whether a requested appointment time is valid and available for a specialist.
-        /// </summary>
-        /// <param name="specialistId">The ID of the specialist.</param>
-        /// <param name="startTime">The requested appointment start time in Dutch local time.</param>
-        /// <param name="endTime">The requested appointment end time in Dutch local time.</param>
-        /// <returns><c>true</c> if the complete appointment fits within the planning rules and no conflicts exist; otherwise, <c>false</c>.</returns>
-        Task<bool> IsSlotAvailableAsync(int specialistId, DateTime startTime, DateTime endTime);
 
         /// <summary>
         /// Explains why a requested appointment time cannot be planned for a specialist, in Dutch for the user.

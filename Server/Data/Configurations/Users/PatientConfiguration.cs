@@ -31,7 +31,7 @@ namespace Server.Data.Configurations.Users
 
             builder.ToTable(t => t.HasCheckConstraint(
                 "CK_Patients_UserId_Temporary",
-                "[IsTemporaryPatient] = 1 OR [UserId] IS NOT NULL"));
+                "[IsTemporaryPatient] = 1 OR ([UserId] IS NOT NULL AND NULLIF(LTRIM(RTRIM([Email])), N'') IS NOT NULL)"));
 
             builder.HasOne(p => p.User)
                 .WithOne(u => u.PatientDetails)

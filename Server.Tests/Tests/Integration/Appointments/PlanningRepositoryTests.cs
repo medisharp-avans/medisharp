@@ -88,6 +88,7 @@ namespace Server.Tests.Tests.Integration.Appointments
             // Arrange
             var patientWithoutAccount = new Patient
             {
+                IsTemporaryPatient = true,
                 Bsn = "123456782",
                 FirstName = "Emma",
                 LastName = "Verwezen",

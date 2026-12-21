@@ -55,7 +55,7 @@ namespace Server.Tests.Tests.Integration.Claims
         #region Helpers
 
         /// <summary>
-        /// Creates a completed appointment with its own referral, so it can be claimed once.
+        /// Creates a completed appointment with its own treatment code, so it can be claimed once.
         /// </summary>
         private Appointment CreateTreatment(TreatmentCode code)
         {
@@ -78,7 +78,7 @@ namespace Server.Tests.Tests.Integration.Claims
                     ClinicalQuestion = "Rookt, vader had hartinfarct",
                     Urgency = ReferralUrgency.Regulier,
                     TreatmentCode = code.Code,
-                    Status = "Gepland",
+                    Status = ReferralStatus.Ingepland,
                     CreatedAt = new DateTime(2026, 9, 1, 9, 0, 0)
                 }
             };

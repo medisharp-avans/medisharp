@@ -79,7 +79,7 @@ namespace Server.Tests.Tests.Integration.SpecialistPortal
             var specialist = await context.Set<Specialist>()
                 .SingleAsync(s => s.Id == specialistId);
 
-            await repository.SyncEventsAsync(specialistId, From, To, feed, specialist, DateTime.UtcNow);
+            await repository.SyncEventsAsync(specialistId, From, To, feed, specialist, DateTime.UtcNow, CancellationToken.None);
         }
 
         private static async Task<List<ExternalCalendarEvent>> EventsOfAsync(int specialistId)

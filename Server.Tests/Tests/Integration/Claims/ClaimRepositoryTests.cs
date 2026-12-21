@@ -154,8 +154,8 @@ namespace Server.Tests.Tests.Integration.Claims
 
             Assert.AreEqual(ClaimSubmitBlock.AlreadySubmitted, blocks["POLIS-AAA"]);
             Assert.AreEqual(ClaimSubmitBlock.AlreadySubmitted, blocks["POLIS-BBB"]);
-            // Ready to send, but the test appointments have no referral and so no treatment code.
-            Assert.AreEqual(ClaimSubmitBlock.TreatmentWithoutCode, blocks["POLIS-CCC"]);
+            // Ready to send: every appointment has its own care code, also without a referral.
+            Assert.IsNull(blocks["POLIS-CCC"]);
             Assert.AreEqual(ClaimSubmitBlock.NotReadyToSend, blocks["POLIS-DDD"]);
         }
 

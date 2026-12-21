@@ -94,9 +94,11 @@ public sealed class AcceptanceAccountSeeder(
         users[UserRole.Specialist].SpecialistDetails ??= new Specialist { Specialism = Specialism.Cardiologie };
 
         // A new patient gets the acceptance GP; an existing one keeps what the testers changed.
-        users[UserRole.Patient].PatientDetails ??= new Patient
+        var patientUser = users[UserRole.Patient];
+        patientUser.PatientDetails ??= new Patient
         {
             Bsn = "000000009", // fictitious
+            Email = patientUser.Email,
             PhoneNumber = "0600000000",
             GeneralPractitioner = gp,
             PolicyNumber = "ACC-0001"
