@@ -3,6 +3,7 @@ import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { resetApiTransport, useApiTransport } from '@/services/__tests__/mockApiTransport'
 import { useAuthStore } from '@/stores/auth'
+import { Feature, features } from '@/features'
 import type { UserRole } from '@/types/authentication'
 import AppointmentsView from '../AppointmentsView.vue'
 
@@ -18,12 +19,16 @@ function openAppointments(role: UserRole) {
 
 beforeEach(() => {
   sessionStorage.clear()
+  features[Feature.AppointmentAutoScheduling] = true
   setActivePinia(createPinia())
   request.mockReset()
   useApiTransport(request)
 })
 
-afterEach(resetApiTransport)
+afterEach(() => {
+  delete features[Feature.AppointmentAutoScheduling]
+  resetApiTransport()
+})
 
 it('toont termijnmeldingen aan de administratie en vraagt de volgende pagina op', async () => {
   request.mockResolvedValueOnce(Response.json([]))
@@ -43,10 +48,28 @@ it('toont termijnmeldingen aan de administratie en vraagt de volgende pagina op'
           startTime: '2027-01-22T11:00:00',
         },
       ],
-      hasNextPage: true,
+      page: 1,
+      pageSize: 20,
+      totalCount: 21,
+      totalPages: 2,
     }),
   )
-  request.mockResolvedValueOnce(Response.json({ items: [], hasNextPage: false }))
+  request.mockResolvedValueOnce(
+    Response.json({
+      items: [
+        {
+          referralId: 44,
+          patientName: 'Noor Testpersoon',
+          specialism: 'KNO',
+          startTime: '2027-01-23T11:00:00',
+        },
+      ],
+      page: 2,
+      pageSize: 20,
+      totalCount: 21,
+      totalPages: 2,
+    }),
+  )
   const wrapper = openAppointments('Ziekenhuismedewerker')
 
   await flushPromises()
@@ -55,9 +78,11 @@ it('toont termijnmeldingen aan de administratie en vraagt de volgende pagina op'
     'Emma Testpersoon',
     'Anna de Boer',
   ])
-  await wrapper.get('button').trigger('click')
+  expect(wrapper.get('[data-testid="pagination-status"]').text()).toBe('Pagina 1 van 2')
+  await wrapper.get('[data-testid="pagination-next"]').trigger('click')
   await flushPromises()
-  expect(wrapper.text()).toContain('Geen termijnmeldingen')
+  expect(wrapper.get('[data-testid="pagination-status"]').text()).toBe('Pagina 2 van 2')
+  expect(wrapper.get('tbody').text()).toContain('Noor Testpersoon')
   expect(request.mock.calls.map(([url]) => url)).toEqual([
     '/api/appointments',
     '/api/appointments/overdue-referrals?page=1',
@@ -152,4 +177,14 @@ it('zet bij alle statussen gepland bovenaan en afgerond onderaan', async () => {
   expect(wrapper.findAll('tbody tr').map((row) => row.attributes('data-testid'))).toEqual(
     [4, 5, 3, 2, 1].map((id) => `appointment-row-${id}`),
   )
+})
+
+it('laat het afsprakenoverzicht werken zonder termijnmeldingen als AFS-06 uitstaat', async () => {
+  features[Feature.AppointmentAutoScheduling] = false
+  request.mockResolvedValueOnce(Response.json([]))
+  const wrapper = openAppointments('Ziekenhuismedewerker')
+
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('Streeftermijn overschreden')
+  expect(request.mock.calls.map(([url]) => url)).toEqual(['/api/appointments'])
 })

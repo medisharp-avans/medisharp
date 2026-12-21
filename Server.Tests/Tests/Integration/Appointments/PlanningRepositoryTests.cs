@@ -88,13 +88,13 @@ namespace Server.Tests.Tests.Integration.Appointments
             // Arrange
             var patientWithoutAccount = new Patient
             {
+                IsTemporaryPatient = true,
                 Bsn = "123456782",
                 FirstName = "Emma",
                 LastName = "Verwezen",
                 Email = "emma@example.nl",
                 PostalCode = "1234AB",
-                HouseNumber = "12",
-                IsTemporaryPatient = true
+                HouseNumber = "12"
             };
             DbContext.Patients.Add(patientWithoutAccount);
             await DbContext.SaveChangesAsync(TestContext.CancellationToken);

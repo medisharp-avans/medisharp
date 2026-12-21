@@ -93,6 +93,7 @@ namespace Server.Tests.TestDb.DataInitializers.Claims
         private static Patient CreatePatient(User user, GeneralPractitioner gp, string bsn) => new()
         {
             UserId = user.Id,
+            Email = user.Email,
             Bsn = bsn,
             PhoneNumber = "0612345678",
             GeneralPractitionerId = gp.Id,

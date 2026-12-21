@@ -24,12 +24,6 @@ namespace Server.Data.Configurations.Appointments
                 .HasForeignKey<Appointment>(a => a.ReferralId)
                 .OnDelete(DeleteBehavior.NoAction);
 
-            builder.HasOne(a => a.TreatmentCodeDetails)
-                .WithMany()
-                .HasForeignKey(a => a.TreatmentCode)
-                .OnDelete(DeleteBehavior.NoAction);
-
-            builder.Property(a => a.TreatmentCode).IsRequired().HasMaxLength(20);
             builder.Property(a => a.Type).IsRequired().HasMaxLength(20);
 
             builder.HasOne(a => a.CancelledBy)
@@ -38,6 +32,12 @@ namespace Server.Data.Configurations.Appointments
                 .OnDelete(DeleteBehavior.NoAction);
 
             builder.Property(a => a.StartTime).IsRequired();
+            builder.Property(a => a.TreatmentCode).HasColumnName("care_code").IsRequired().HasMaxLength(20);
+            builder.HasOne(a => a.TreatmentCodeDetails)
+                .WithMany()
+                .HasForeignKey(a => a.TreatmentCode)
+                .OnDelete(DeleteBehavior.NoAction);
+
             builder.Property(a => a.EndTime).IsRequired();
             builder.Property(a => a.IsAutoScheduled).HasColumnName("is_auto_scheduled").HasDefaultValue(false);
 

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
 import { useAuthStore } from '@/stores/auth'
+import { Feature, features } from '@/features'
 import { resetApiTransport, useApiTransport } from '@/services/__tests__/mockApiTransport'
 import OpenReferralsView from '../OpenReferralsView.vue'
 
@@ -29,7 +30,10 @@ beforeEach(() => {
   useApiTransport(fetchMock)
 })
 
-afterEach(resetApiTransport)
+afterEach(() => {
+  delete features[Feature.AppointmentAutoScheduling]
+  resetApiTransport()
+})
 
 describe('Open verwijzingen', () => {
   it('toont de rij en vraagt de juiste pagina op bij vooruit en terug gaan', async () => {
@@ -75,17 +79,22 @@ describe('Open verwijzingen', () => {
   })
 
   it.each([
-    ['Ziekenhuismedewerker', true],
-    ['Huisarts', false],
-  ] as const)('toont de agendamelding volgens de rol %s', async (role, visible) => {
-    const auth = useAuthStore()
-    auth.user = { id: 1, fullName: 'Fictieve gebruiker', email: 'fictief@example.test', role }
-    fetchMock.mockResolvedValueOnce(
-      json([{ ...row, schedulingIssue: 'ExternalCalendarUnavailable' }]),
-    )
-    const wrapper = view()
+    ['Ziekenhuismedewerker', true, true],
+    ['Ziekenhuismedewerker', false, false],
+    ['Huisarts', true, false],
+  ] as const)(
+    'toont de agendamelding volgens de rol %s met AFS-06 op %s',
+    async (role, enabled, visible) => {
+      features[Feature.AppointmentAutoScheduling] = enabled
+      const auth = useAuthStore()
+      auth.user = { id: 1, fullName: 'Fictieve gebruiker', email: 'fictief@example.test', role }
+      fetchMock.mockResolvedValueOnce(
+        json([{ ...row, schedulingIssue: 'ExternalCalendarUnavailable' }]),
+      )
+      const wrapper = view()
 
-    await flushPromises()
-    expect(wrapper.text().includes('Externe agenda kon niet worden gecontroleerd.')).toBe(visible)
-  })
+      await flushPromises()
+      expect(wrapper.text().includes('Externe agenda kon niet worden gecontroleerd.')).toBe(visible)
+    },
+  )
 })

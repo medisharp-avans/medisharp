@@ -96,6 +96,7 @@ public static class CreateAccountsCommand
                     user.PatientDetails = new Patient
                     {
                         Bsn = "000000009", // fictitious, fails the BSN check so it never matches a real person
+                        Email = user.Email,
                         // A role mismatch on the GP address leaves the patient without a GP instead of linking a wrong one.
                         GeneralPractitioner = users[UserRole.Huisarts].GeneralPractitionerDetails,
                         PolicyNumber = "TEST-0001"

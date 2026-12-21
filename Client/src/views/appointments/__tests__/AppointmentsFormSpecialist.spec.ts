@@ -4,7 +4,6 @@ import { createPinia } from 'pinia'
 import SearchableSelect from '@/components/forms/SearchableSelect.vue'
 import DateTimeField from '@/components/forms/DateTimeField.vue'
 import StepForm from '@/components/forms/StepForm.vue'
-import TextAreaField from '@/components/forms/TextAreaField.vue'
 import AppointmentsFormSpecialist from '../AppointmentsFormSpecialist.vue'
 
 const push = vi.fn<(to: unknown) => Promise<void>>()
@@ -42,7 +41,6 @@ it('gaat na het aanmaken terug naar de afsprakenpagina met een melding', async (
   wrapper.getComponent(StepForm).vm.$emit('update:modelValue', 2)
   await flushPromises()
   wrapper.getComponent(DateTimeField).vm.$emit('update:modelValue', '2027-01-12T10:00:00')
-  wrapper.getComponent(TextAreaField).vm.$emit('update:modelValue', 'Controle')
   wrapper.getComponent(StepForm).vm.$emit('submit')
   await flushPromises()
 

@@ -42,12 +42,12 @@ namespace Server.Data.Configurations.GeneralPractitionerPortal
             builder.Property(r => r.TreatmentCode).IsRequired().HasMaxLength(20);
             builder.Property(r => r.Status)
                 .IsRequired()
+                .HasConversion<string>()
                 .HasMaxLength(20)
-                .HasDefaultValue("Open");
+                .HasDefaultValue(ReferralStatus.Open);
 
             builder.Property(r => r.SchedulingIssue)
                 .HasColumnName("scheduling_issue")
-                .HasConversion<string>()
                 .HasMaxLength(40);
 
             builder.Property(r => r.CreatedAt)

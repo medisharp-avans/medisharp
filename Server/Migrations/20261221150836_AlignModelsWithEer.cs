@@ -232,14 +232,6 @@ namespace Server.Migrations
                 defaultValue: false);
 
             migrationBuilder.AddColumn<string>(
-                name: "TreatmentCode",
-                table: "Appointments",
-                type: "nvarchar(20)",
-                maxLength: 20,
-                nullable: false,
-                defaultValue: "");
-
-            migrationBuilder.AddColumn<string>(
                 name: "Type",
                 table: "Appointments",
                 type: "nvarchar(20)",
@@ -330,15 +322,47 @@ namespace Server.Migrations
                 GROUP BY r.PatientId, g.UserId, LEFT(r.Allergies, 150);
                 """);
 
-            // The care code comes from the referral, or from a treatment of the specialist when there is none.
+            // care_code already exists (AddAppointmentTreatmentCode) and becomes required. Missing codes come from
+            // the referral, or from a treatment of the specialist when there is none.
             migrationBuilder.Sql("""
-                UPDATE a SET TreatmentCode = COALESCE(r.TreatmentCode,
+                UPDATE a SET care_code = COALESCE(a.care_code, r.TreatmentCode,
                     (SELECT TOP 1 t.Code FROM TreatmentCodes t WHERE t.Specialism = s.Specialism ORDER BY t.Code))
                 FROM Appointments a
                 JOIN Specialists s ON s.Id = a.SpecialistId
                 LEFT JOIN Referrals r ON r.Id = a.ReferralId;
                 UPDATE Appointments SET IsLateCancellation = 1 WHERE Status = N'TeLaatGeannuleerd';
                 """);
+
+            migrationBuilder.DropForeignKey(
+                name: "FK_Appointments_TreatmentCodes_care_code",
+                table: "Appointments");
+
+            migrationBuilder.DropIndex(
+                name: "IX_Appointments_care_code",
+                table: "Appointments");
+
+            migrationBuilder.AlterColumn<string>(
+                name: "care_code",
+                table: "Appointments",
+                type: "nvarchar(20)",
+                maxLength: 20,
+                nullable: false,
+                oldClrType: typeof(string),
+                oldType: "nvarchar(20)",
+                oldMaxLength: 20,
+                oldNullable: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Appointments_care_code",
+                table: "Appointments",
+                column: "care_code");
+
+            migrationBuilder.AddForeignKey(
+                name: "FK_Appointments_TreatmentCodes_care_code",
+                table: "Appointments",
+                column: "care_code",
+                principalTable: "TreatmentCodes",
+                principalColumn: "Code");
 
             // Existing attachments were uploaded by the GP who sent the referral.
             migrationBuilder.Sql("""
@@ -403,11 +427,6 @@ namespace Server.Migrations
                 table: "Attachments",
                 sql: "[ReferralId] IS NULL OR [ResearchResultId] IS NULL");
 
-            migrationBuilder.CreateIndex(
-                name: "IX_Appointments_TreatmentCode",
-                table: "Appointments",
-                column: "TreatmentCode");
-
             migrationBuilder.AddCheckConstraint(
                 name: "CK_allergies_description",
                 table: "allergies",
@@ -439,13 +458,6 @@ namespace Server.Migrations
                 column: "patient_id");
 
             migrationBuilder.AddForeignKey(
-                name: "FK_Appointments_TreatmentCodes_TreatmentCode",
-                table: "Appointments",
-                column: "TreatmentCode",
-                principalTable: "TreatmentCodes",
-                principalColumn: "Code");
-
-            migrationBuilder.AddForeignKey(
                 name: "FK_Attachments_Referrals_ReferralId",
                 table: "Attachments",
                 column: "ReferralId",
@@ -470,10 +482,6 @@ namespace Server.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropForeignKey(
-                name: "FK_Appointments_TreatmentCodes_TreatmentCode",
-                table: "Appointments");
-
             migrationBuilder.DropForeignKey(
                 name: "FK_Attachments_Referrals_ReferralId",
                 table: "Attachments");
@@ -511,10 +519,6 @@ namespace Server.Migrations
             migrationBuilder.DropCheckConstraint(
                 name: "CK_Attachments_SingleParent",
                 table: "Attachments");
-
-            migrationBuilder.DropIndex(
-                name: "IX_Appointments_TreatmentCode",
-                table: "Appointments");
 
             migrationBuilder.DropCheckConstraint(
                 name: "CK_allergies_description",
@@ -585,9 +589,35 @@ namespace Server.Migrations
                 name: "IsLateCancellation",
                 table: "Appointments");
 
-            migrationBuilder.DropColumn(
-                name: "TreatmentCode",
+            migrationBuilder.DropForeignKey(
+                name: "FK_Appointments_TreatmentCodes_care_code",
                 table: "Appointments");
+
+            migrationBuilder.DropIndex(
+                name: "IX_Appointments_care_code",
+                table: "Appointments");
+
+            migrationBuilder.AlterColumn<string>(
+                name: "care_code",
+                table: "Appointments",
+                type: "nvarchar(20)",
+                maxLength: 20,
+                nullable: true,
+                oldClrType: typeof(string),
+                oldType: "nvarchar(20)",
+                oldMaxLength: 20);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Appointments_care_code",
+                table: "Appointments",
+                column: "care_code");
+
+            migrationBuilder.AddForeignKey(
+                name: "FK_Appointments_TreatmentCodes_care_code",
+                table: "Appointments",
+                column: "care_code",
+                principalTable: "TreatmentCodes",
+                principalColumn: "Code");
 
             migrationBuilder.DropColumn(
                 name: "Type",

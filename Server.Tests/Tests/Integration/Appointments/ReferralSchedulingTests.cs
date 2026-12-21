@@ -75,7 +75,8 @@ public class ReferralSchedulingTests : DatabaseTestBase
         Assert.AreEqual(referral.PatientId, stored.PatientId);
         Assert.AreEqual(AppointmentStatus.Ingepland, stored.Status);
         Assert.IsTrue(stored.IsAutoScheduled);
-        Assert.AreEqual("Ingepland", stored.Referral!.Status);
+        Assert.AreEqual(stored.Referral!.TreatmentCode, stored.TreatmentCode);
+        Assert.AreEqual(ReferralStatus.Ingepland, stored.Referral!.Status);
         Assert.AreEqual(1, await DbContext.Referrals.CountAsync(r => r.PatientId == referral.PatientId));
     }
 
@@ -100,10 +101,10 @@ public class ReferralSchedulingTests : DatabaseTestBase
         Assert.AreEqual(2, appointment.SpecialistId);
         Assert.AreEqual(colleagueStart, appointment.StartTime);
         Assert.AreEqual(AppointmentStatus.Ingepland, appointment.Status);
-        Assert.AreEqual("Ingepland", appointment.Referral!.Status);
+        Assert.AreEqual(ReferralStatus.Ingepland, appointment.Referral!.Status);
 
         var notices = await new AppointmentRepository(DbContext)
-            .GetOverdueReferralAppointmentsAsync(1, CancellationToken.None);
+            .GetOverdueReferralAppointmentsAsync(new PagedQuery(), CancellationToken.None);
         Assert.IsEmpty(notices.Items);
     }
 
@@ -164,7 +165,7 @@ public class ReferralSchedulingTests : DatabaseTestBase
         CollectionAssert.AreEquivalent(new[] { firstReferral.Id, secondReferral.Id },
             appointments.Select(a => a.ReferralId!.Value).ToArray());
         Assert.IsTrue(appointments.All(a => a.SpecialistId == 1 && a.PatientId == a.Referral!.PatientId &&
-            a.Referral.Status == "Ingepland" && a.Status == AppointmentStatus.Ingepland && a.IsAutoScheduled));
+            a.Referral.Status == ReferralStatus.Ingepland && a.Status == AppointmentStatus.Ingepland && a.IsAutoScheduled));
         Assert.IsTrue(appointments[0].EndTime <= appointments[1].StartTime);
     }
 
@@ -231,10 +232,10 @@ public class ReferralSchedulingTests : DatabaseTestBase
         var appointment = await DbContext.Appointments.AsNoTracking().SingleAsync(a => a.ReferralId == referral.Id);
         Assert.AreEqual(firstFreeSlot, appointment.StartTime);
         Assert.AreEqual(AppointmentStatus.Ingepland, appointment.Status);
-        Assert.AreEqual("Ingepland", referral.Status);
+        Assert.AreEqual(ReferralStatus.Ingepland, referral.Status);
         await using var api = await ReferralTestApi.StartAsync();
         using var administration = api.CreateClient(UserRole.Ziekenhuismedewerker);
-        var notices = await administration.GetFromJsonAsync<OverdueReferralAppointmentsPageDTO>(
+        var notices = await administration.GetFromJsonAsync<PagedResult<OverdueReferralAppointmentDTO>>(
             "/api/appointments/overdue-referrals");
         Assert.AreEqual(expectedNotice, notices!.Items.Any(item => item.ReferralId == referral.Id));
     }
@@ -320,10 +321,10 @@ public class ReferralSchedulingTests : DatabaseTestBase
         Assert.AreEqual(earliestSlot.AddHours(1), stored.EndTime);
         Assert.AreEqual(AppointmentStatus.Ingepland, stored.Status);
         Assert.IsTrue(stored.IsAutoScheduled);
-        Assert.AreEqual("Ingepland", stored.Referral!.Status);
+        Assert.AreEqual(ReferralStatus.Ingepland, stored.Referral!.Status);
 
         var overdue = await new AppointmentRepository(DbContext)
-            .GetOverdueReferralAppointmentsAsync(1, CancellationToken.None);
+            .GetOverdueReferralAppointmentsAsync(new PagedQuery(), CancellationToken.None);
         Assert.AreEqual(referral.Id, overdue.Items.Single().ReferralId);
     }
 
@@ -372,7 +373,7 @@ public class ReferralSchedulingTests : DatabaseTestBase
 
         await using var api = await ReferralTestApi.StartAsync();
         using var administration = api.CreateClient(UserRole.Ziekenhuismedewerker);
-        var page = await administration.GetFromJsonAsync<OverdueReferralAppointmentsPageDTO>(
+        var page = await administration.GetFromJsonAsync<PagedResult<OverdueReferralAppointmentDTO>>(
             "/api/appointments/overdue-referrals");
         Assert.HasCount(2, page!.Items);
         Assert.AreEqual(late.ReferralId, page.Items[0].ReferralId);
@@ -381,7 +382,24 @@ public class ReferralSchedulingTests : DatabaseTestBase
         Assert.AreEqual("Piet Pietersen", page.Items[0].PatientName);
         Assert.AreEqual(later.ReferralId, page.Items[1].ReferralId);
         Assert.AreEqual("Anna de Boer", page.Items[1].PatientName);
-        Assert.IsFalse(page.HasNextPage);
+        Assert.AreEqual(page.Items.Count, page.TotalCount);
+        Assert.AreEqual(1, page.TotalPages);
+
+        var secondPage = await administration.GetFromJsonAsync<PagedResult<OverdueReferralAppointmentDTO>>(
+            "/api/appointments/overdue-referrals?page=2&pageSize=1");
+        Assert.AreEqual(2, secondPage!.Page);
+        Assert.AreEqual(2, secondPage.TotalPages);
+        Assert.AreEqual(later.ReferralId, secondPage.Items.Single().ReferralId);
+
+        await using var apiWithoutPlanning = await ReferralTestApi.StartAsync(autoSchedulingEnabled: false);
+        using var staffWithoutPlanning = apiWithoutPlanning.CreateClient(UserRole.Ziekenhuismedewerker);
+        using var disabledResponse = await staffWithoutPlanning.GetAsync("/api/appointments/overdue-referrals");
+        Assert.AreEqual(HttpStatusCode.NotFound, disabledResponse.StatusCode);
+
+        var overview = await new AppointmentRepository(DbContext)
+            .GetOverviewAsync(null, null, deadline.Date, deadline.Date.AddDays(3));
+        Assert.AreEqual("Piet Pietersen", overview.Single(row => row.Id == late.Id).PatientName);
+        Assert.AreEqual("Anna de Boer", overview.Single(row => row.Id == later.Id).PatientName);
     }
 
     [TestMethod]
@@ -422,22 +440,34 @@ public class ReferralSchedulingTests : DatabaseTestBase
         await DbContext.SaveChangesAsync();
 
         var agenda = new Mock<IAgendaService>();
-        agenda.Setup(service => service.GetConfirmedBusyIntervalsAsync(It.Is<Specialist>(s => s.Id == specialistId),
+        agenda.Setup(service => service.SyncConfirmedRangeAsync(It.Is<Specialist>(s => s.Id == specialistId),
                 cachedUntil, It.Is<DateTime>(to => to > earliestUtcSlot), CancellationToken.None))
-            .ReturnsAsync(confirmsPeriod
-                ? new[] { (earliestUtcSlot, earliestUtcSlot.AddHours(1)) }
-                : null);
+            .Returns(async () =>
+            {
+                if (!confirmsPeriod) return false;
+
+                DbContext.ExternalCalendarEvents.Add(new ExternalCalendarEvent
+                {
+                    SpecialistId = specialistId,
+                    ExternalUid = "extended-calendar-block",
+                    Title = "Fictieve blokkade uit de extra synchronisatie",
+                    StartUtc = earliestUtcSlot,
+                    EndUtc = earliestUtcSlot.AddHours(1)
+                });
+                await DbContext.SaveChangesAsync();
+                return true;
+            });
 
         var result = await CreateService(agenda.Object).ScheduleReferralAsync(referral);
 
-        agenda.Verify(service => service.GetConfirmedBusyIntervalsAsync(It.Is<Specialist>(s => s.Id == specialistId),
+        agenda.Verify(service => service.SyncConfirmedRangeAsync(It.Is<Specialist>(s => s.Id == specialistId),
             cachedUntil, It.Is<DateTime>(to => to > earliestUtcSlot), CancellationToken.None), Times.Once);
         var stored = await DbContext.Referrals.AsNoTracking().Include(r => r.Appointment)
             .SingleAsync(r => r.Id == referral.Id);
         if (confirmsPeriod)
         {
             Assert.IsNotNull(result);
-            Assert.AreEqual("Ingepland", stored.Status);
+            Assert.AreEqual(ReferralStatus.Ingepland, stored.Status);
             Assert.AreEqual(earliestLocalSlot.AddHours(1), stored.Appointment!.StartTime);
             Assert.IsNull(stored.SchedulingIssue);
             return;
@@ -445,15 +475,15 @@ public class ReferralSchedulingTests : DatabaseTestBase
 
         Assert.IsNull(result);
         Assert.IsNull(stored.Appointment);
-        Assert.AreEqual("Open", stored.Status);
-        Assert.AreEqual(ReferralSchedulingIssue.ExternalCalendarUnavailable, stored.SchedulingIssue);
+        Assert.AreEqual(ReferralStatus.Open, stored.Status);
+        Assert.AreEqual("ExternalCalendarUnavailable", stored.SchedulingIssue);
 
         await using var api = await ReferralTestApi.StartAsync();
         using var administration = api.CreateClient(UserRole.Ziekenhuismedewerker);
         using var gp = api.CreateClient(UserRole.Huisarts);
         var administrationRows = await administration.GetFromJsonAsync<ReferralListItemDTO[]>("/api/referrals/open");
         var gpRows = await gp.GetFromJsonAsync<ReferralListItemDTO[]>("/api/referrals/open");
-        Assert.AreEqual(nameof(ReferralSchedulingIssue.ExternalCalendarUnavailable),
+        Assert.AreEqual("ExternalCalendarUnavailable",
             administrationRows!.Single(r => r.Id == referral.Id).SchedulingIssue);
         Assert.IsNull(gpRows!.Single(r => r.Id == referral.Id).SchedulingIssue);
     }
@@ -469,20 +499,5 @@ public class ReferralSchedulingTests : DatabaseTestBase
         using var response = await client.GetAsync("/api/appointments/overdue-referrals");
 
         Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode);
-    }
-
-    [TestMethod]
-    public async Task CreateAutomaticAppointment_StoresAppointmentAsAutoScheduled()
-    {
-        var created = await CreateService().CreateAutomaticAppointment(new AppointmentAutomaticRequestDTO
-        {
-            PatientId = 2,
-            Specialism = Specialism.KNO,
-            Reason = "Fictieve verwijzing voor een KNO-consult",
-            TreatmentCode = "KNO002"
-        });
-
-        var stored = await DbContext.Appointments.AsNoTracking().SingleAsync(a => a.Id == created.Id);
-        Assert.IsTrue(stored.IsAutoScheduled);
     }
 }

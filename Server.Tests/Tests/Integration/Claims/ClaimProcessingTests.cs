@@ -59,18 +59,7 @@ namespace Server.Tests.Tests.Integration.Claims
                 StartTime = start,
                 EndTime = start.AddMinutes(_code.DurationInQuarters * 15),
                 Status = AppointmentStatus.Voltooid,
-                TreatmentCode = _code.Code,
-                Referral = new Referral
-                {
-                    Patient = _patient,
-                    GeneralPractitionerId = _patient.GeneralPractitionerId!.Value,
-                    Specialism = _code.Specialism,
-                    Reason = "Controle",
-                    Urgency = ReferralUrgency.Regulier,
-                    TreatmentCode = _code.Code,
-                    Status = "Gepland",
-                    CreatedAt = new DateTime(2026, 9, 1, 9, 0, 0)
-                }
+                TreatmentCode = _code.Code
             };
 
             var claim = new Claim

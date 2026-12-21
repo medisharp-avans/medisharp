@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace Server.Data;
@@ -86,6 +86,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         var patient1 = new Patient
         {
             UserId = patient1User.Id,
+            Email = patient1User.Email,
             Bsn = EmmaTestBsn,
             PhoneNumber = "0612345678",
             PostalCode = EmmaTestPostalCode,
@@ -97,6 +98,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         var patient2 = new Patient
         {
             UserId = patient2User.Id,
+            Email = patient2User.Email,
             Bsn = DaanTestBsn,
             PhoneNumber = "0687654321",
             PostalCode = DaanTestPostalCode,
@@ -130,23 +132,13 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         await db.SaveChangesAsync(cancellationToken);
 
         // ----- Referrals: #1 is already planned, #2 is still open so it can be planned in the UI -----
-        var referral1 = CreateReferral(patient1, gp, specialist1, consult, "Ingepland", daysAgo: 2,
+        var referral1 = CreateReferral(patient1, gp, specialist1, consult, ReferralStatus.Ingepland, daysAgo: 2,
             "Testverwijzing wegens aanhoudende klachten.", "Ontwikkeldata: klachten bestaan enkele weken.");
-        var referral2 = CreateReferral(patient2, gp, specialist2, check, "Open", daysAgo: 1,
+        var referral2 = CreateReferral(patient2, gp, specialist2, check, ReferralStatus.Open, daysAgo: 1,
             "Testverwijzing voor een controle.", "Ontwikkeldata: periodieke controle.");
 
-        var referral3 = new Referral
-        {
-            PatientId = temporaryPatient.Id,
-            GeneralPractitionerId = gp.Id,
-            Specialism = Specialism.KNO,
-            Reason = "Testverwijzing voor een patiënt zonder account.",
-            ClinicalQuestion = "Ontwikkeldata: klachten sinds een week.",
-            Urgency = ReferralUrgency.Regulier,
-            TreatmentCode = check.Code,
-            Status = "Open",
-            CreatedAt = DateTime.UtcNow
-        };
+        var referral3 = CreateReferral(temporaryPatient, gp, null, check, ReferralStatus.Open, daysAgo: 0,
+            "Testverwijzing voor een patiënt zonder account.", "Ontwikkeldata: klachten sinds een week.");
 
         db.Referrals.AddRange(referral1, referral2, referral3);
         await db.SaveChangesAsync(cancellationToken);
@@ -159,14 +151,12 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
 
         // ----- Completed appointments in the past for patient #1 -----
         // Each claim line needs its own appointment, because an appointment is claimed at most once.
-        // Each appointment also gets its own referral: the treatment code (and so the price sent to the insurer)
-        // comes from the referral, and a claim with a treatment without a code cannot be submitted.
         var today = DateTime.UtcNow.Date;
-        var pastConsult1 = await CreateCompletedAppointmentAsync(db, patient1, gp, specialist1, consult, today.AddDays(-10).AddHours(9), cancellationToken);
-        var pastFollowUp1 = await CreateCompletedAppointmentAsync(db, patient1, gp, specialist1, followUp, today.AddDays(-10).AddHours(11), cancellationToken);
-        var pastCheck = await CreateCompletedAppointmentAsync(db, patient1, gp, specialist1, check, today.AddDays(-7).AddHours(9), cancellationToken);
-        var pastFollowUp2 = await CreateCompletedAppointmentAsync(db, patient1, gp, specialist1, followUp, today.AddDays(-4).AddHours(9), cancellationToken);
-        var pastConsult2 = await CreateCompletedAppointmentAsync(db, patient1, gp, specialist1, consult, today.AddDays(-2).AddHours(9), cancellationToken);
+        var pastConsult1 = CreateAppointment(patient1, specialist1, consult, today.AddDays(-10).AddHours(9), AppointmentStatus.Voltooid);
+        var pastFollowUp1 = CreateAppointment(patient1, specialist1, followUp, today.AddDays(-10).AddHours(11), AppointmentStatus.Voltooid);
+        var pastCheck = CreateAppointment(patient1, specialist1, check, today.AddDays(-7).AddHours(9), AppointmentStatus.Voltooid);
+        var pastFollowUp2 = CreateAppointment(patient1, specialist1, followUp, today.AddDays(-4).AddHours(9), AppointmentStatus.Voltooid);
+        var pastConsult2 = CreateAppointment(patient1, specialist1, consult, today.AddDays(-2).AddHours(9), AppointmentStatus.Voltooid);
 
         db.Appointments.AddRange(pastConsult1, pastFollowUp1, pastCheck, pastFollowUp2, pastConsult2);
         await db.SaveChangesAsync(cancellationToken);
@@ -196,8 +186,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         {
             var treatment = treatments[i % treatments.Length];
             var daysAgo = 12 + (i * 2);
-            var appointment = await CreateCompletedAppointmentAsync(db, patient1, gp, specialist1, treatment,
-                today.AddDays(-daysAgo).AddHours(10), cancellationToken);
+            var appointment = CreateAppointment(patient1, specialist1, treatment, today.AddDays(-daysAgo).AddHours(10), AppointmentStatus.Voltooid);
             db.Appointments.Add(appointment);
             await db.SaveChangesAsync(cancellationToken);
 
@@ -256,6 +245,7 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
             .Where(a =>
                 seededPatientIds.Contains(a.PatientId) ||
                 seededSpecialistIds.Contains(a.SpecialistId) ||
+                (a.TreatmentCode != null && seededTreatmentCodes.Contains(a.TreatmentCode)) ||
                 (a.ReferralId.HasValue && seededReferralIds.Contains(a.ReferralId.Value)))
             .ToListAsync(cancellationToken);
 
@@ -392,21 +382,21 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         IsActive = true
     };
 
-    /// <summary>A regular referral to the preferred specialist, for that specialist's specialism.</summary>
+    /// <summary>A regular referral with an optional preferred specialist.</summary>
     private static Referral CreateReferral(
         Patient patient,
         GeneralPractitioner gp,
-        Specialist preferredSpecialist,
+        Specialist? preferredSpecialist,
         TreatmentCode treatmentCode,
-        string status,
+        ReferralStatus status,
         int daysAgo,
         string reason,
         string questionnaire) => new()
     {
         PatientId = patient.Id,
         GeneralPractitionerId = gp.Id,
-        Specialism = preferredSpecialist.Specialism,
-        PreferredSpecialistId = preferredSpecialist.Id,
+        Specialism = preferredSpecialist?.Specialism ?? treatmentCode.Specialism,
+        PreferredSpecialistId = preferredSpecialist?.Id,
         Reason = reason,
         ClinicalQuestion = questionnaire,
         Urgency = ReferralUrgency.Regulier,
@@ -414,28 +404,6 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopeFactory) : I
         Status = status,
         CreatedAt = DateTime.UtcNow.AddDays(-daysAgo)
     };
-
-    /// <summary>
-    /// A completed appointment in the past with its own referral (status "Afgerond"), saved so the appointment
-    /// can point to it. The referral was written two weeks before the appointment.
-    /// </summary>
-    private static async Task<Appointment> CreateCompletedAppointmentAsync(
-        AppDbContext db,
-        Patient patient,
-        GeneralPractitioner gp,
-        Specialist specialist,
-        TreatmentCode treatmentCode,
-        DateTime startTime,
-        CancellationToken cancellationToken)
-    {
-        var referral = CreateReferral(patient, gp, specialist, treatmentCode, "Afgerond",
-            daysAgo: (DateTime.UtcNow.Date - startTime.Date).Days + 14,
-            "Testverwijzing voor een afgeronde behandeling.", "Ontwikkeldata: afgeronde behandeling.");
-        db.Referrals.Add(referral);
-        await db.SaveChangesAsync(cancellationToken);
-
-        return CreateAppointment(patient, specialist, treatmentCode, startTime, AppointmentStatus.Voltooid, referral);
-    }
 
     /// <summary>The end time follows from the duration of the treatment code (in quarters of an hour).</summary>
     private static Appointment CreateAppointment(

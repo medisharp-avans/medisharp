@@ -26,7 +26,7 @@ namespace Server.Models.Users
 
         public string? HouseNumber { get; set; }
 
-        /// <summary>Contact email before an account is linked. A linked account provides the current email.</summary>
+        /// <summary>Contact email, required for non-temporary patients. A linked account provides the current email.</summary>
         public string? Email { get; set; }
 
         public int? GeneralPractitionerId { get; set; }
@@ -56,5 +56,19 @@ namespace Server.Models.Users
 
         public ICollection<Appointment> Appointments { get; set; }
             = new List<Appointment>();
+
+        internal static string? FormatDisplayName(string? firstName, string? namePrefix, string? lastName,
+            string? accountFirstName, string? accountNamePrefix, string? accountLastName)
+        {
+            if (firstName is not null && lastName is not null)
+                return namePrefix is null ? $"{firstName} {lastName}" : $"{firstName} {namePrefix} {lastName}";
+
+            if (accountFirstName is null)
+                return null;
+
+            return accountNamePrefix is null
+                ? $"{accountFirstName} {accountLastName}"
+                : $"{accountFirstName} {accountNamePrefix} {accountLastName}";
+        }
     }
 }

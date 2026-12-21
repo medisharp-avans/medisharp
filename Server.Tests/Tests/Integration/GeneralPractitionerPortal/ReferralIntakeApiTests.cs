@@ -35,7 +35,7 @@ public class ReferralIntakeApiTests : DatabaseTestBase
             reply.RootElement.EnumerateObject().Select(field => field.Name).ToArray());
 
         var stored = await DbContext.Referrals.Include(r => r.Patient).SingleAsync(r => r.Patient.Bsn == request.Bsn);
-        Assert.AreEqual("Ingepland", stored.Status);
+        Assert.AreEqual(ReferralStatus.Ingepland, stored.Status);
         Assert.AreEqual(1, stored.GeneralPractitionerId);
         Assert.AreEqual(request.ReasonForReferral, stored.Reason);
         Assert.AreEqual(request.MedicalInformation, stored.MedicalInformation);
@@ -84,7 +84,7 @@ public class ReferralIntakeApiTests : DatabaseTestBase
         var reply = await result.Content.ReadFromJsonAsync<CreatedReferralDTO>();
         Assert.AreEqual("Open", reply!.Status);
         var stored = await DbContext.Referrals.SingleAsync(r => r.Id == reply.Id);
-        Assert.AreEqual("Open", stored.Status);
+        Assert.AreEqual(ReferralStatus.Open, stored.Status);
         Assert.IsFalse(await DbContext.Appointments.AnyAsync(a => a.ReferralId == stored.Id));
     }
 

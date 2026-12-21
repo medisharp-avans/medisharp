@@ -2,11 +2,6 @@ using System.Text.Json.Serialization;
 
 namespace Server.Models.DTO.Responses.Appointments;
 
-/// <summary>One page of automatic appointments that exceed the referral scheduling target.</summary>
-public record OverdueReferralAppointmentsPageDTO(
-    IReadOnlyList<OverdueReferralAppointmentDTO> Items,
-    bool HasNextPage);
-
 /// <summary>Appointment information needed by the administration to identify a late referral.</summary>
 public record OverdueReferralAppointmentDTO(
     int ReferralId,

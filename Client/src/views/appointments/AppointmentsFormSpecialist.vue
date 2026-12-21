@@ -1,19 +1,16 @@
 <script setup lang="ts">
 import SearchableSelect from '@/components/forms/SearchableSelect.vue'
-import TextAreaField from '@/components/forms/TextAreaField.vue'
 import FormMessage from '@/components/forms/FormMessage.vue'
 import StepForm from '@/components/forms/StepForm.vue'
 import SummaryList from '@/components/forms/SummaryList.vue'
-import SelectField from '@/components/forms/SelectField.vue'
 import DateTimeField from '@/components/forms/DateTimeField.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { appointmentService } from '@/services/appointmentService'
 import { useLookup } from '@/composables/forms/useLookup'
 import { usePatientLookup } from '@/composables/forms/usePatientLookup'
 import { useFormMessage } from '@/composables/forms/useFormMessage'
-import { enumToOptions } from '@/utils/enumToOptions'
 import { getApiErrorMessage, getApiErrorStatus } from '@/utils/apiError'
-import { ReferralUrgency, type Patient, type TreatmentCode } from '@/types/appointment'
+import type { Patient, TreatmentCode } from '@/types/appointment'
 import BackLink from '@/components/elements/BackLink.vue'
 import ContentCard from '@/components/Layout/ContentCard.vue'
 import { useRouter } from 'vue-router'
@@ -46,9 +43,6 @@ const step = ref(0)
 
 const emptyForm = () => ({
   startTime: '',
-  reason: '',
-  questionnaire: '',
-  urgency: ReferralUrgency.Regulier,
 })
 
 const form = ref(emptyForm())
@@ -83,11 +77,7 @@ const startTimeHint = computed(() => {
 })
 
 /** Foutmelding per veld (op id), getoond onder het veld zelf. */
-const errors = ref<Partial<Record<'patientId' | 'treatmentCode' | 'startTime' | 'reason', string>>>(
-  {},
-)
-
-const urgencyOptions = enumToOptions(ReferralUrgency)
+const errors = ref<Partial<Record<'patientId' | 'treatmentCode' | 'startTime', string>>>({})
 
 onMounted(async () => {
   try {
@@ -139,24 +129,6 @@ const summaryItems = computed(() => [
     value: form.value.startTime ? new Date(form.value.startTime).toLocaleString('nl-NL') : '',
     step: 2,
   },
-  {
-    testid: 'reason',
-    label: 'Reden',
-    value: form.value.reason,
-    step: 2,
-  },
-  {
-    testid: 'questionnaire',
-    label: 'Vragenlijst',
-    value: form.value.questionnaire || 'Geen',
-    step: 2,
-  },
-  {
-    testid: 'urgency',
-    label: 'Urgentie',
-    value: ReferralUrgency[form.value.urgency],
-    step: 2,
-  },
 ])
 
 // Een fout verdwijnt zodra de gebruiker het veld aanpast.
@@ -169,10 +141,6 @@ watch(codeText, () => {
 watch(
   () => form.value.startTime,
   () => delete errors.value.startTime,
-)
-watch(
-  () => form.value.reason,
-  () => delete errors.value.reason,
 )
 
 /**
@@ -200,10 +168,6 @@ async function validateStep(stepId: string): Promise<boolean> {
   }
 
   if (stepId === 'details') {
-    if (!form.value.reason.trim()) {
-      found.reason = 'Vul de reden voor de afspraak in.'
-    }
-
     if (!form.value.startTime) {
       found.startTime = 'Vul de datum en starttijd van de afspraak in.'
     } else if (getStartTimeProblem(form.value.startTime)) {
@@ -275,9 +239,6 @@ async function submit() {
     const appointment = await appointmentService.createManualAppointment({
       patientId: patient.value.patientId,
       startTime: form.value.startTime,
-      reason: form.value.reason,
-      questionnaire: form.value.questionnaire || null,
-      urgency: form.value.urgency,
       treatmentCode: treatmentCode.value.code,
     })
 
@@ -315,7 +276,7 @@ function showSubmitError(error: unknown) {
 
   errors.value = { [field]: text }
   showError('De afspraak is niet opgeslagen. Pas het gemarkeerde veld aan en probeer het opnieuw.')
-  step.value = { patientId: 0, treatmentCode: 1, startTime: 2, reason: 2 }[field]
+  step.value = { patientId: 0, treatmentCode: 1, startTime: 2 }[field]
 }
 </script>
 
@@ -379,33 +340,6 @@ function showSubmitError(error: unknown) {
           :max-time="latestStartTime"
           weekdays-only
           data-testid="start-time"
-          required
-        />
-
-        <TextAreaField
-          id="reason"
-          v-model="form.reason"
-          label="Reden"
-          :maxlength="500"
-          :error="errors.reason"
-          data-testid="reason"
-          required
-        />
-
-        <TextAreaField
-          id="questionnaire"
-          v-model="form.questionnaire"
-          label="Vragenlijst"
-          data-testid="questionnaire"
-          optional
-        />
-
-        <SelectField
-          id="urgency"
-          v-model="form.urgency"
-          label="Urgentie"
-          :options="urgencyOptions"
-          data-testid="urgency"
           required
         />
       </template>

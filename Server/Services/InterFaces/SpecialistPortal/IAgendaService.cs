@@ -27,10 +27,10 @@ namespace Server.Services.InterFaces.SpecialistPortal
         /// <returns>A <see cref="Task"/> representing the asynchronous synchronization operation.</returns>
         Task SyncUserEventsAsync(Specialist connection, string? preloadedIcs = null);
 
-        /// <summary>Fetches busy intervals when the feed confirms coverage of the entire requested UTC period.</summary>
-        /// <returns>Busy intervals in UTC, or <see langword="null"/> when the period cannot be verified.</returns>
-        Task<IReadOnlyList<(DateTime Start, DateTime End)>?> GetConfirmedBusyIntervalsAsync(
-            Specialist connection, DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken);
+        /// <summary>Synchronizes an extra UTC range when the feed confirms coverage of the entire period.</summary>
+        /// <returns>Whether the requested range was confirmed and synchronized.</returns>
+        Task<bool> SyncConfirmedRangeAsync(Specialist connection, DateTime fromUtc, DateTime toUtc,
+            CancellationToken cancellationToken);
 
         /// <summary>
         /// Checks whether the specified specialist currently has an active external calendar connection.
