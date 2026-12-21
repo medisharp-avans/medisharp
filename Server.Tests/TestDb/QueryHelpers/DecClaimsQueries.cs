@@ -1,6 +1,6 @@
 ﻿using Microsoft.Data.SqlClient;
 
-namespace Server.Tests.TestDb.QueryHelpers.Claims
+namespace Server.Tests.TestDb.QueryHelpers
 {
     /// <summary>Arrange and assert via the database for the end-to-end tests of DEC-01. Claims are found by policy number.</summary>
     public static class DecClaimsQueries

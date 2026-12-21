@@ -1,10 +1,9 @@
 ﻿using Microsoft.Data.SqlClient;
 using OpenQA.Selenium;
 using OpenQA.Selenium.Chrome;
-using Server.Tests.TestDb;
 using Server.Tests.Utils;
 
-namespace Server.Tests.TestDb.QueryHelpers.Appointments
+namespace Server.Tests.TestDb.QueryHelpers
 {
     public static class AfsAppointmentsQueries
     {

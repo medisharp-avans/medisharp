@@ -1,6 +1,6 @@
 using Microsoft.Data.SqlClient;
 
-namespace Server.Tests.TestDb.QueryHelpers.Users
+namespace Server.Tests.TestDb.QueryHelpers
 {
     public static class LoginQueries
     {

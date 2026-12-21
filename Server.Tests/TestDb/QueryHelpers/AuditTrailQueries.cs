@@ -1,6 +1,6 @@
 using Microsoft.Data.SqlClient;
 
-namespace Server.Tests.TestDb.QueryHelpers.Privacy
+namespace Server.Tests.TestDb.QueryHelpers
 {
     /// <summary>
     /// Arrange and assert via the database for the audit trail tests (PRI-02).

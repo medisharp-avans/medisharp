@@ -1,7 +1,7 @@
 ﻿
 using Microsoft.Data.SqlClient;
 
-namespace Server.Tests.TestDb.QueryHelpers.SpecialistPortal
+namespace Server.Tests.TestDb.QueryHelpers
 {
     /// <summary>
     /// Assert via de database voor AFS-07.
