@@ -7,7 +7,6 @@ namespace Server.Migrations
     /// <inheritdoc />
     public partial class RemovePolicyNumber : Migration
     {
-        /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropCheckConstraint(
@@ -23,7 +22,6 @@ namespace Server.Migrations
                 table: "claims");
         }
 
-        /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.AddColumn<string>(
