@@ -1,7 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Server.Data.Configurations.GeneralPractitionerPortal
+namespace Server.Data.Configurations.SpecialistPortal
 {
     /// <summary>Maps <see cref="Prescription"/> to the table prescriptions.</summary>
     public class PrescriptionConfiguration : IEntityTypeConfiguration<Prescription>

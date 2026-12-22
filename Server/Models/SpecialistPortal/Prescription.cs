@@ -1,4 +1,4 @@
-﻿namespace Server.Models.GeneralPractitionerPortal
+﻿namespace Server.Models.SpecialistPortal
 {
     /// <summary>A prescription of a specialist (table prescriptions).</summary>
     public class Prescription
