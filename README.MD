@@ -118,7 +118,7 @@ The API runs at <https://localhost:7004> (and <http://localhost:5174>). The clie
 What happens on startup:
 
 - **Migrations:** pending EF Core migrations are applied to the database, so a fresh database gets all tables automatically.
-- **Test data (Development only):** `DevelopmentDataSeeder` (`Server/Data/DevelepmontDataSeeder.cs`) creates fictitious users, patients, referrals and an appointment, including a temporary patient without an account (Noor, BSN `999993653`). Demo accounts and data are kept when a submitted referral depends on them. You can log in as `dev-huisarts@example.test` with the `DevPassword` from that file.
+- **Test data (Development only):** `DevelopmentDataSeeder` (`Server/Data/DevelopmentDataSeeder.cs`) creates a large set of fictitious data (users of every role, about 110 referrals, 250 appointments, 100 claims in every status, invoices, prescriptions and more), including a temporary patient without an account (Noor, BSN `999993653`). You can log in as `dev-huisarts@example.test` with the `DevPassword` from that file.
 - For referral demos, search for Emma Testpersoon (`999994396`) or Daan Testpersoon (`999994931`). Both use [official RvIG test numbers](https://www.rvig.nl/aansluiting-testen-toetsen-bsn). The development seeder updates retained demo patients that still have their original demo BSNs on startup.
 
 Referral intake uses the structured name on `Patient` and falls back to the account name for older patient records without those fields. For patients without an account, `Patient.Email` is the contact and invitation address. PAT-06 should link the verified account to the existing patient record. After linking, referral intake uses `User.Email` so account email changes take effect without synchronising two columns.
@@ -143,7 +143,7 @@ You can also open `Server/Server.slnx` in Visual Studio, pick the `https` profil
 
 #### Logging in during development (verification code)
 
-Logging in takes two steps: the password, then a 6-digit code that is emailed to the user. The seeded test users (`dev-huisarts@example.test`, `dev-specialist-1@example.test`, `dev-patient-1@example.test`, …, all with password `DevWachtwoord123!`, see `Server/Data/DevelepmontDataSeeder.cs`) cannot receive real email. To read the code locally, have the server save every email as a file instead of sending it. Set `SMTP:PickupDirectory` once in `Server/`:
+Logging in takes two steps: the password, then a 6-digit code that is emailed to the user. The seeded test users (`dev-huisarts@example.test`, `dev-specialist-1@example.test`, `dev-patient-1@example.test`, …, all with password `DevWachtwoord123!`, see `Server/Data/DevelopmentDataSeeder.cs`) cannot receive real email. To read the code locally, have the server save every email as a file instead of sending it. Set `SMTP:PickupDirectory` once in `Server/`:
 
 ```sh
 dotnet user-secrets set "SMTP:PickupDirectory" "bin/test-mails"
