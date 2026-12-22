@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Server.Tests.TestDb.DataInitializers;
 using Server.Tests.Utils;
 
-namespace Server.Tests.Tests.EndToEnd
+namespace Server.Tests.Tests.EndToEnd.Appointments
 {
     [TestClass]
     public class AFS_09_Tests : EndToEndTestBase

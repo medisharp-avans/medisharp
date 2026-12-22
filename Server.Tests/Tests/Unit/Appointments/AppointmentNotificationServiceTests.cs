@@ -6,7 +6,7 @@ using Server.Models;
 using Server.Services;
 using Server.Services.InterFaces;
 
-namespace Server.Tests.Unit
+namespace Server.Tests.Tests.Unit.Appointments
 {
     [TestClass]
     public class AppointmentNotificationServiceTests
