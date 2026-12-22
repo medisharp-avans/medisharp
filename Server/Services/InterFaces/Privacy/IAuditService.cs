@@ -20,6 +20,6 @@ namespace Server.Services.InterFaces.Privacy
         /// Searches the audit trail and logs that the logged in user viewed it (AC-PRI-02_3).
         /// The view is logged first, so it appears in the result and no lines are shown without a log.
         /// </summary>
-        Task<AuditLogPageResponseDTO> GetLogsAsync(AuditLogQueryDTO query);
+        Task<PagedResult<AuditLogResponseDTO>> GetLogsAsync(AuditLogQueryDTO query);
     }
 }

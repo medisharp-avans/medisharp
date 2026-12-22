@@ -292,9 +292,10 @@ namespace Server.Tests.Tests.EndToEnd.Privacy
         }
 
         [TestMethod, TestCategory("TC-PRI-02_5_6")]
-        public async Task TC_PRI_02_5_6_Beheerder_BladertDoorMeerDan50Regels_ZietTweedePagina()
+        public async Task TC_PRI_02_5_6_Beheerder_BladertDoorMeerDan20Regels_ZietTweedePagina()
         {
-            // Arrange: 60 regels, plus het bekijken = meer dan één pagina van 50
+            // Arrange: 60 regels, plus het bekijken = meer dan twee pagina's van 20 (de pagina toont 20 regels per pagina)
+            const int pageSize = 20;
             for (var i = 0; i < 60; i++)
                 await AuditTrailQueries.InsertAsync(DeVriesEmail, AuditAction.Inzien, "Patient", Day1.AddMinutes(i), _janId.ToString(), _janId);
 
@@ -302,9 +303,9 @@ namespace Server.Tests.Tests.EndToEnd.Privacy
             var page = OpenAuditTrailAsAdmin();
             var (current, pages, total) = page.Paging;
             Assert.AreEqual(1, current);
-            Assert.AreEqual(2, pages);
+            Assert.AreEqual((int)Math.Ceiling(total / (double)pageSize), pages);
             Assert.AreEqual((await AuditTrailQueries.AllAsync()).Count, total);
-            Assert.AreEqual(50, page.RowCount);
+            Assert.AreEqual(pageSize, page.RowCount);
             Assert.IsFalse(page.IsPreviousEnabled);
             Assert.IsTrue(page.IsNextEnabled);
 
@@ -313,14 +314,14 @@ namespace Server.Tests.Tests.EndToEnd.Privacy
             (current, pages, total) = page.Paging;
             Assert.AreEqual(2, current);
             Assert.AreEqual((await AuditTrailQueries.AllAsync()).Count, total);
-            Assert.AreEqual(total - 50, page.RowCount);
+            Assert.AreEqual(pageSize, page.RowCount);
             Assert.IsTrue(page.IsPreviousEnabled);
-            Assert.IsFalse(page.IsNextEnabled);
+            Assert.IsTrue(page.IsNextEnabled);
 
             // Terug naar de eerste pagina
             page.PreviousPage();
             Assert.AreEqual(1, page.Paging.Page);
-            Assert.AreEqual(50, page.RowCount);
+            Assert.AreEqual(pageSize, page.RowCount);
         }
 
         // =========================================================

@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Server.Data;
 using Server.Repositories.InterFaces;
@@ -32,9 +33,7 @@ namespace Server.Repositories.Privacy
             if (!string.IsNullOrWhiteSpace(query.User))
             {
                 var term = query.User.Trim();
-                var userIds = context.Users
-                    .Where(u => (u.FirstName + " " + (u.NamePrefix == null ? "" : u.NamePrefix + " ") + u.LastName).Contains(term) || u.Email.Contains(term))
-                    .Select(u => u.Id);
+                var userIds = UserIdsMatching(term);
                 lines = lines.Where(a => a.UserEmail.Contains(term) || userIds.Contains(a.UserId));
             }
             if (query.Action is not null) lines = lines.Where(a => a.Action == query.Action);
@@ -42,15 +41,61 @@ namespace Server.Repositories.Privacy
             if (query.From is not null) lines = lines.Where(a => a.Timestamp >= query.From);
             if (query.To is not null) lines = lines.Where(a => a.Timestamp < query.To);
 
+            lines = ApplySearch(lines, query.Search);
+
             var totalCount = await lines.CountAsync();
-            var items = await lines
-                .OrderByDescending(a => a.Timestamp)
-                .ThenByDescending(a => a.Id)
+            var items = await ApplySort(lines, query.SortBy, query.SortDescending)
                 .Skip((query.Page - 1) * query.PageSize)
                 .Take(query.PageSize)
                 .ToListAsync();
 
             return (items, totalCount);
         }
+
+        /// <summary>The ids of the users whose name or email address contains the text (also users who are no longer on a line).</summary>
+        private IQueryable<int> UserIdsMatching(string term) =>
+            context.Users
+                .Where(u => (u.FirstName + " " + (u.NamePrefix == null ? "" : u.NamePrefix + " ") + u.LastName).Contains(term) || u.Email.Contains(term))
+                .Select(u => u.Id);
+
+        /// <summary>Free text: the user (name or email address), the kind or key of the data, or the details.</summary>
+        private IQueryable<AuditLog> ApplySearch(IQueryable<AuditLog> lines, string? search)
+        {
+            if (string.IsNullOrWhiteSpace(search)) return lines;
+
+            var term = search.Trim();
+            var userIds = UserIdsMatching(term);
+            return lines.Where(a =>
+                a.UserEmail.Contains(term) ||
+                userIds.Contains(a.UserId) ||
+                a.EntityType.Contains(term) ||
+                a.EntityId == term ||
+                (a.Details != null && a.Details.Contains(term)));
+        }
+
+        /// <summary>
+        /// Sorts on the chosen column (case-insensitive). Without a known column: newest first.
+        /// The id is always the last tie-breaker, so paging is stable.
+        /// </summary>
+        private static IQueryable<AuditLog> ApplySort(IQueryable<AuditLog> lines, string? sortBy, bool descending)
+        {
+            IOrderedQueryable<AuditLog> sorted = sortBy?.ToLowerInvariant() switch
+            {
+                "timestamp" => Order(lines, a => a.Timestamp, descending),
+                "user" => Order(lines, a => a.UserEmail, descending),
+                "role" => Order(lines, a => a.UserRole, descending),
+                "action" => Order(lines, a => a.Action, descending),
+                "entity" => Order(lines, a => a.EntityType, descending),
+                "patient" => Order(lines, a => a.PatientId, descending),
+                _ => lines.OrderByDescending(a => a.Timestamp)
+            };
+            return sorted.ThenByDescending(a => a.Id);
+        }
+
+        private static IOrderedQueryable<AuditLog> Order<TKey>(
+            IQueryable<AuditLog> lines,
+            Expression<Func<AuditLog, TKey>> key,
+            bool descending) =>
+            descending ? lines.OrderByDescending(key) : lines.OrderBy(key);
     }
 }

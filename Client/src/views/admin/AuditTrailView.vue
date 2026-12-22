@@ -1,258 +1,344 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
-import { useFetch } from '@/composables/api/useFetch'
-import ContentCard from '@/components/Layout/ContentCard.vue'
-import BaseButton from '@/components/elements/BaseButton.vue'
-import PrimaryButton from '@/components/elements/PrimaryButton.vue'
+// The audit trail (PRI-02). Search, sort and paging happen on the server, like the claims overview.
+// There is no automatic refresh: every time the page is loaded the server logs that the audit trail was viewed.
+import { computed, ref, watch } from 'vue'
+import axios from 'axios'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { FilterRemoveIcon } from '@hugeicons/core-free-icons'
+import PaginationControls from '@/components/elements/PaginationControls.vue'
+import SearchField from '@/components/elements/SearchField.vue'
+import SortableColumnHeader from '@/components/elements/SortableColumnHeader.vue'
 import BaseInput from '@/components/elements/BaseInput.vue'
 import FormMessage from '@/components/forms/FormMessage.vue'
 import SelectField from '@/components/forms/SelectField.vue'
-import type { FormMessageData } from '@/composables/forms/useFormMessage'
+import { useFormMessage } from '@/composables/forms/useFormMessage'
+import { usePageShortcuts } from '@/composables/general/usePageShortcuts'
+import { auditService } from '@/services/auditService'
 import { ROLE_LABELS } from '@/stores/auth'
 import {
   AUDIT_ACTIONS,
+  auditActionClasses,
+  auditRoleClasses,
   type AuditAction,
-  type AuditLogPage,
+  type AuditLogEntry,
   type AuditLogQuery,
+  type AuditSortField,
 } from '@/types/auditLog'
+import type { PagedResult } from '@/types/pagination'
 
-const PAGE_SIZE = 50
+const PAGE_SIZE = 20
+const SEARCH_DELAY_MS = 300
 
-const COLUMNS = ['Moment', 'Gebruiker', 'Rol', 'Actie', 'Gegeven', 'Patiënt', 'Details'] as const
+const searchInput = ref('')
+const patientInput = ref('')
+const search = ref('')
+const patient = ref('')
+const action = ref<AuditAction | ''>('')
+const fromDate = ref('')
+const toDate = ref('')
+// Newest first, like the server does without a sort column.
+const sortBy = ref<AuditSortField | null>('Timestamp')
+const sortDescending = ref(true)
+const page = ref(1)
 
-const CELL = 'grid grid-cols-[6.5rem_1fr] gap-2 py-1 @3xl:table-cell @3xl:py-2 @3xl:pr-4'
+// ----- Loading the audit trail -----
+const result = ref<PagedResult<AuditLogEntry> | null>(null)
+const loading = ref(false)
+const errorMessage = useFormMessage()
 
-const LABEL = 'font-medium text-gray-700 @3xl:hidden'
-
-const form = reactive({
-  patient: '',
-  user: '',
-  action: '' as AuditAction | '',
-  from: '',
-  to: '',
-})
-
-const query = ref<AuditLogQuery>({ page: 1, pageSize: PAGE_SIZE })
-
-const { data, loading, error } = useFetch<AuditLogPage>('auditlogs', () => ({ ...query.value }))
-
-const actionOptions: { value: AuditAction | ''; label: string }[] = [
-  { value: '', label: 'Alle acties' },
-  ...AUDIT_ACTIONS.map((action) => ({ value: action, label: action })),
-]
-
-const errorMessage = computed<FormMessageData | null>(() =>
-  error.value
-    ? { type: 'error', text: `De audit trail kon niet worden geladen. ${error.value}` }
-    : null,
-)
-
-const totalPages = computed(() =>
-  data.value ? Math.max(1, Math.ceil(data.value.totalCount / data.value.pageSize)) : 1,
-)
-
-function toText(value: string): string | undefined {
-  return value.trim() || undefined
-}
-
-/** Een datum (jjjj-mm-dd) als begin van die dag in lokale tijd, als UTC-moment. */
+/** A date (yyyy-mm-dd) as the start of that day in local time, as a UTC moment. */
 function startOfDay(date: string, addDays = 0): string | undefined {
   if (!date) return undefined
   const [year, month, day] = date.split('-').map(Number)
   return new Date(year!, month! - 1, day! + addDays).toISOString()
 }
 
-function search(): void {
-  query.value = {
-    patient: toText(form.patient),
-    user: toText(form.user),
-    action: form.action || undefined,
-    from: startOfDay(form.from),
-    // De einddatum telt mee: zoek tot het begin van de dag erna
-    to: startOfDay(form.to, 1),
-    page: 1,
-    pageSize: PAGE_SIZE,
+const query = computed<AuditLogQuery>(() => ({
+  search: search.value || undefined,
+  patient: patient.value || undefined,
+  action: action.value || undefined,
+  from: startOfDay(fromDate.value),
+  // The end date counts too: search until the start of the next day.
+  to: startOfDay(toDate.value, 1),
+  sortBy: sortBy.value ?? undefined,
+  sortDescending: sortBy.value ? sortDescending.value : undefined,
+  page: page.value,
+  pageSize: PAGE_SIZE,
+}))
+
+// Cancels the previous request, so a slow old answer never overwrites a newer one.
+let controller: AbortController | null = null
+
+async function loadLogs() {
+  controller?.abort()
+  controller = new AbortController()
+  const signal = controller.signal
+
+  loading.value = true
+  errorMessage.clear()
+  try {
+    result.value = await auditService.getLogs(query.value, signal)
+  } catch (err) {
+    if (axios.isCancel(err)) return
+    errorMessage.fail(err, 'De audit trail kon niet worden geladen. Probeer het later opnieuw.')
+  } finally {
+    if (!signal.aborted) loading.value = false
   }
 }
 
-function goToPage(page: number): void {
-  query.value = { ...query.value, page }
+watch(query, loadLogs, { immediate: true })
+
+const entries = computed(() => result.value?.items ?? [])
+
+// Wait until the user stops typing, so not every key press sends a request (and logs a view).
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+watch([searchInput, patientInput], () => {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => {
+    search.value = searchInput.value.trim()
+    patient.value = patientInput.value.trim()
+  }, SEARCH_DELAY_MS)
+})
+
+// A new search, filter or sort starts at page 1 again.
+watch([search, patient, action, fromDate, toDate, sortBy, sortDescending], () => {
+  page.value = 1
+})
+
+// ----- Sorting -----
+const columns: { field: AuditSortField | null; label: string }[] = [
+  { field: 'Timestamp', label: 'Moment' },
+  { field: 'User', label: 'Gebruiker' },
+  { field: 'Role', label: 'Rol' },
+  { field: 'Action', label: 'Actie' },
+  { field: 'Entity', label: 'Gegeven' },
+  { field: 'Patient', label: 'Patiënt' },
+  { field: null, label: 'Details' },
+]
+
+function toggleSort(field: AuditSortField) {
+  if (sortBy.value === field) {
+    sortDescending.value = !sortDescending.value
+  } else {
+    sortBy.value = field
+    sortDescending.value = field === 'Timestamp'
+  }
 }
 
+const actionOptions = AUDIT_ACTIONS.map((value) => ({ value, label: value }))
+
+// ----- Reset search, filters and sort -----
+const hasFilters = computed(
+  () =>
+    searchInput.value.trim() !== '' ||
+    patientInput.value.trim() !== '' ||
+    action.value !== '' ||
+    fromDate.value !== '' ||
+    toDate.value !== '' ||
+    sortBy.value !== 'Timestamp' ||
+    !sortDescending.value,
+)
+
+function resetFilters() {
+  clearTimeout(searchTimer)
+  searchInput.value = ''
+  patientInput.value = ''
+  search.value = ''
+  patient.value = ''
+  action.value = ''
+  fromDate.value = ''
+  toDate.value = ''
+  sortBy.value = 'Timestamp'
+  sortDescending.value = true
+}
+
+// ----- Shortcuts (Ctrl + key), listed in the help icon in the header -----
+usePageShortcuts([
+  {
+    key: 'k',
+    description: 'Zoeken',
+    allowInInput: true,
+    run: () => document.getElementById('audit-search')?.focus(),
+  },
+  { key: 'ArrowLeft', description: 'Vorige pagina', run: () => goToPage(page.value - 1) },
+  { key: 'ArrowRight', description: 'Volgende pagina', run: () => goToPage(page.value + 1) },
+])
+
+function goToPage(target: number) {
+  if (!loading.value && target >= 1 && target <= (result.value?.totalPages ?? 0))
+    page.value = target
+}
+
+// ----- Formatting -----
 const dateTimeFormat = new Intl.DateTimeFormat('nl-NL', { dateStyle: 'short', timeStyle: 'medium' })
+const formatMoment = (timestamp: string) => dateTimeFormat.format(new Date(timestamp))
+const BADGE =
+  'inline-flex items-center px-2 py-1 rounded-full border text-xs font-semibold whitespace-nowrap'
+const FALLBACK_BADGE = 'bg-gray-100 text-gray-800 border-gray-200'
+const roleLabel = (role: string) => ROLE_LABELS[role as keyof typeof ROLE_LABELS] ?? role
 
-function formatMoment(timestamp: string): string {
-  return dateTimeFormat.format(new Date(timestamp))
-}
-
-function roleLabel(role: string): string {
-  return ROLE_LABELS[role as keyof typeof ROLE_LABELS] ?? role
-}
+const hasActiveSearch = computed(
+  () =>
+    search.value !== '' ||
+    patient.value !== '' ||
+    action.value !== '' ||
+    fromDate.value !== '' ||
+    toDate.value !== '',
+)
 </script>
 
 <template>
-  <ContentCard max-width="7xl">
-    <template #title>Audit trail</template>
-    <template #description>
-      Wie heeft wanneer welk gegeven ingezien, toegevoegd, gewijzigd of verwijderd. Regels kunnen
-      niet worden aangepast. Het bekijken van deze pagina wordt ook vastgelegd.
-    </template>
+  <section class="p-2 sm:p-6 text-gray-900" aria-labelledby="audit-title">
+    <header class="mb-6">
+      <h1 id="audit-title" class="text-2xl font-bold">Audit trail</h1>
+      <p class="mt-2 max-w-3xl text-gray-700">
+        Wie heeft wanneer welk gegeven ingezien, toegevoegd, gewijzigd of verwijderd. Regels kunnen
+        niet worden aangepast. Het bekijken van deze pagina wordt ook vastgelegd.
+      </p>
+    </header>
 
-    <div class="@container">
-      <form
-        class="grid grid-cols-1 gap-4 @md:grid-cols-2 @2xl:grid-cols-3"
-        data-testid="audit-filters"
-        @submit.prevent="search"
-      >
-        <BaseInput
-          v-model="form.patient"
-          label="Patiënt"
-          type="search"
-          :maxlength="100"
-          placeholder="Naam of e-mailadres"
-          data-testid="audit-filter-patient"
-        />
-        <BaseInput
-          v-model="form.user"
-          label="Gebruiker"
-          type="search"
-          :maxlength="100"
-          placeholder="Naam of e-mailadres"
-          data-testid="audit-filter-user"
-        />
+    <div
+      class="mb-4 flex w-full flex-wrap items-end gap-2 lg:flex-nowrap"
+      data-testid="audit-filters"
+    >
+      <SearchField
+        id="audit-search"
+        v-model="searchInput"
+        placeholder="Gebruiker, soort gegeven of details"
+        class="min-w-0 basis-full sm:basis-auto sm:flex-1"
+        data-testid="audit-search"
+      />
+      <SearchField
+        id="audit-patient"
+        v-model="patientInput"
+        label="Patiënt"
+        placeholder="Naam of e-mailadres"
+        class="min-w-0 basis-full sm:basis-auto sm:flex-1"
+        data-testid="audit-filter-patient"
+      />
+      <div class="min-w-36 flex-1 sm:w-44 sm:flex-none">
         <SelectField
           id="audit-action"
-          v-model="form.action"
+          v-model="action"
           label="Actie"
           :options="actionOptions"
+          empty-label="Alle acties"
+          class="h-10 rounded-xl! border-gray-300!"
           data-testid="audit-filter-action"
         />
-        <BaseInput v-model="form.from" label="Vanaf" type="date" data-testid="audit-filter-from" />
-        <BaseInput v-model="form.to" label="Tot en met" type="date" data-testid="audit-filter-to" />
-        <div class="flex items-end">
-          <PrimaryButton
-            class="w-full @md:w-auto"
-            data-testid="audit-search"
-            :loading="loading"
-            loading-label="Zoeken..."
-          >
-            Zoeken
-          </PrimaryButton>
-        </div>
-      </form>
-
-      <div v-if="errorMessage" class="mt-6">
-        <FormMessage :message="errorMessage" testid="audit-error" />
       </div>
-
-      <p
-        v-else-if="data && data.items.length === 0"
-        data-testid="audit-empty"
-        class="mt-6 text-sm text-gray-700"
+      <BaseInput
+        v-model="fromDate"
+        label="Vanaf"
+        type="date"
+        class="min-w-36 flex-1 gap-1! sm:w-40 sm:flex-none [&_input]:h-10 [&_input]:border-gray-300 [&_input]:py-0"
+        data-testid="audit-filter-from"
+      />
+      <BaseInput
+        v-model="toDate"
+        label="Tot en met"
+        type="date"
+        class="min-w-36 flex-1 gap-1! sm:w-40 sm:flex-none [&_input]:h-10 [&_input]:border-gray-300 [&_input]:py-0"
+        data-testid="audit-filter-to"
+      />
+      <button
+        type="button"
+        :disabled="!hasFilters"
+        class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white"
+        title="Zoeken, filters en sortering wissen"
+        aria-label="Zoeken, filters en sortering wissen"
+        data-testid="audit-reset-filters"
+        @click="resetFilters"
       >
-        Geen regels gevonden voor deze filters.
+        <HugeiconsIcon :icon="FilterRemoveIcon" class="w-5 h-5" aria-hidden="true" />
+      </button>
+    </div>
+
+    <p v-if="loading && !result" data-testid="audit-loading">De audit trail wordt geladen...</p>
+    <FormMessage
+      v-else-if="errorMessage.message.value"
+      :message="errorMessage.message.value"
+      testid="audit-error"
+    />
+    <p v-else-if="entries.length === 0" data-testid="audit-empty">
+      {{
+        hasActiveSearch
+          ? 'Geen regels gevonden voor deze zoekopdracht.'
+          : 'Er zijn nog geen regels in de audit trail.'
+      }}
+    </p>
+
+    <template v-else>
+      <p class="mb-2 text-sm text-gray-700" data-testid="audit-count" aria-live="polite">
+        {{ result?.totalCount }} {{ result?.totalCount === 1 ? 'regel' : 'regels' }}
       </p>
 
-      <div v-else-if="data" class="mt-6">
-        <div class="@3xl:overflow-x-auto">
-          <table
-            role="table"
-            class="block w-full text-left text-sm @3xl:table"
-            data-testid="audit-table"
-          >
-            <caption class="sr-only">
-              Regels van de audit trail, nieuwste eerst
-            </caption>
-            <thead
-              role="rowgroup"
-              class="sr-only border-b border-gray-300 text-gray-700 @3xl:not-sr-only @3xl:table-header-group"
-            >
-              <tr role="row">
-                <th
-                  v-for="column in COLUMNS"
-                  :key="column"
-                  role="columnheader"
-                  scope="col"
-                  class="py-2 pr-4 font-medium last:pr-0"
-                >
-                  {{ column }}
-                </th>
-              </tr>
-            </thead>
-            <tbody role="rowgroup" class="block space-y-3 @3xl:table-row-group @3xl:space-y-0">
-              <tr
-                v-for="entry in data.items"
-                :key="entry.id"
-                role="row"
-                class="block rounded-md border border-gray-200 bg-white p-3 @3xl:table-row @3xl:rounded-none @3xl:border-x-0 @3xl:border-t-0 @3xl:bg-transparent @3xl:p-0 @3xl:align-top"
-                data-testid="audit-row"
-              >
-                <td role="cell" :class="CELL">
-                  <span :class="LABEL" aria-hidden="true">Moment</span>
-                  <span class="@3xl:whitespace-nowrap">{{ formatMoment(entry.timestamp) }}</span>
-                </td>
-                <td role="cell" :class="CELL">
-                  <span :class="LABEL" aria-hidden="true">Gebruiker</span>
-                  <span class="wrap-anywhere">
-                    {{ entry.userEmail }} <span class="text-gray-600">(#{{ entry.userId }})</span>
-                  </span>
-                </td>
-                <td role="cell" :class="CELL">
-                  <span :class="LABEL" aria-hidden="true">Rol</span>
-                  <span>{{ roleLabel(entry.userRole) }}</span>
-                </td>
-                <td role="cell" :class="CELL">
-                  <span :class="LABEL" aria-hidden="true">Actie</span>
-                  <span>{{ entry.action }}</span>
-                </td>
-                <td role="cell" :class="CELL">
-                  <span :class="LABEL" aria-hidden="true">Gegeven</span>
-                  <span class="wrap-anywhere @3xl:whitespace-nowrap"
-                    >{{ entry.entityType
-                    }}<template v-if="entry.entityId"> #{{ entry.entityId }}</template></span
-                  >
-                </td>
-                <td role="cell" :class="CELL">
-                  <span :class="LABEL" aria-hidden="true">Patiënt</span>
-                  <span>{{ entry.patientId ?? '—' }}</span>
-                </td>
-                <td
-                  role="cell"
-                  :class="[CELL, 'text-gray-700 @3xl:pr-0', { '@max-3xl:hidden': !entry.details }]"
-                >
-                  <span :class="LABEL" aria-hidden="true">Details</span>
-                  <span class="wrap-anywhere">{{ entry.details ?? '' }}</span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <nav
-          aria-label="Paginering audit trail"
-          class="mt-4 grid grid-cols-2 gap-3 text-sm @lg:flex @lg:items-center @lg:justify-between"
+      <div class="overflow-x-auto bg-white rounded-2xl border border-gray-200 shadow-sm">
+        <table
+          class="w-full min-w-240 text-left text-sm"
+          data-testid="audit-table"
+          :aria-busy="loading"
         >
-          <BaseButton
-            variant="secondary"
-            :disabled="data.page <= 1 || loading"
-            data-testid="audit-previous"
-            @click="goToPage(data.page - 1)"
-          >
-            Vorige
-          </BaseButton>
-          <span data-testid="audit-page" class="order-first col-span-2 text-center @lg:order-0">
-            Pagina {{ data.page }} van {{ totalPages }} ({{ data.totalCount }} regels)
-          </span>
-          <BaseButton
-            variant="secondary"
-            :disabled="data.page >= totalPages || loading"
-            data-testid="audit-next"
-            @click="goToPage(data.page + 1)"
-          >
-            Volgende
-          </BaseButton>
-        </nav>
+          <caption class="sr-only">
+            Regels van de audit trail. Klik op een kolomkop om te sorteren.
+          </caption>
+          <thead class="bg-gray-50 text-gray-700">
+            <tr>
+              <template v-for="column in columns" :key="column.label">
+                <SortableColumnHeader
+                  v-if="column.field"
+                  :label="column.label"
+                  :active="sortBy === column.field"
+                  :descending="sortDescending"
+                  :data-testid="`audit-sort-${column.field}`"
+                  @sort="toggleSort(column.field)"
+                />
+                <th v-else scope="col" class="min-w-72 px-4 py-3 font-semibold whitespace-nowrap">
+                  {{ column.label }}
+                </th>
+              </template>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="entry in entries"
+              :key="entry.id"
+              class="border-t border-gray-200 align-top"
+              data-testid="audit-row"
+            >
+              <td class="px-4 py-3 whitespace-nowrap">{{ formatMoment(entry.timestamp) }}</td>
+              <td class="min-w-56 px-4 py-3 wrap-anywhere">
+                {{ entry.userEmail }} <span class="text-gray-600">(#{{ entry.userId }})</span>
+              </td>
+              <td class="px-4 py-3">
+                <span :class="[BADGE, auditRoleClasses[entry.userRole] ?? FALLBACK_BADGE]">{{
+                  roleLabel(entry.userRole)
+                }}</span>
+              </td>
+              <td class="px-4 py-3">
+                <span :class="[BADGE, auditActionClasses[entry.action] ?? FALLBACK_BADGE]">{{
+                  entry.action
+                }}</span>
+              </td>
+              <td class="min-w-40 px-4 py-3 wrap-anywhere">
+                {{ entry.entityType
+                }}<template v-if="entry.entityId"> #{{ entry.entityId }}</template>
+              </td>
+              <td class="px-4 py-3">{{ entry.patientId ?? '—' }}</td>
+              <td class="min-w-72 px-4 py-3 text-gray-700 wrap-anywhere">
+                {{ entry.details ?? '' }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
-    </div>
-  </ContentCard>
+
+      <PaginationControls
+        v-model:page="page"
+        :total-pages="result?.totalPages ?? 0"
+        :loading="loading"
+        label="Paginering audit trail"
+      />
+    </template>
+  </section>
 </template>

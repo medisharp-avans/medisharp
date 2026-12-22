@@ -17,18 +17,18 @@ namespace Server.Controllers
     [Authorize(Roles = nameof(UserRole.Systeembeheerder))]
     public class AuditLogsController(IAuditService service) : ControllerBase
     {
-        /// <summary>Searches the audit trail, newest first. The search itself is logged too (AC-PRI-02_3).</summary>
-        /// <param name="query">Optional filters and the page.</param>
+        /// <summary>Searches the audit trail, newest first unless a sort column is given. The search itself is logged too (AC-PRI-02_3).</summary>
+        /// <param name="query">Optional filters, search, sort and the page.</param>
         /// <response code="200">One page of lines.</response>
         /// <response code="400">Invalid filters, for example a start date after the end date.</response>
         /// <response code="401">Not logged in.</response>
         /// <response code="403">Logged in, but not as system administrator.</response>
         [HttpGet]
-        [ProducesResponseType<AuditLogPageResponseDTO>(StatusCodes.Status200OK)]
+        [ProducesResponseType<PagedResult<AuditLogResponseDTO>>(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
-        public async Task<ActionResult<AuditLogPageResponseDTO>> Get([FromQuery] AuditLogQueryDTO query)
+        public async Task<ActionResult<PagedResult<AuditLogResponseDTO>>> Get([FromQuery] AuditLogQueryDTO query)
         {
             return Ok(await service.GetLogsAsync(query));
         }

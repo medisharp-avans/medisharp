@@ -6,16 +6,17 @@ namespace Server.Tests.PageModels.Privacy
 {
     /// <summary>
     /// Page model van /audit-trail (PRI-02), alleen voor de systeembeheerder.
-    /// Testid's uit AuditTrailView.vue: audit-filter-*, audit-search, audit-table, audit-row,
-    /// audit-empty, audit-page, audit-previous en audit-next.
+    /// Testid's uit AuditTrailView.vue: audit-search, audit-filter-*, audit-table, audit-row,
+    /// audit-empty, audit-count en de testid's van PaginationControls. Zoeken gebeurt automatisch
+    /// kort nadat je stopt met typen; er is geen zoekknop.
     /// </summary>
     public class AuditTrailPage(IWebDriver driver) : BasePage(driver)
     {
         private static readonly By Table = TestId("audit-table");
         private static readonly By Rows = TestId("audit-row");
         private static readonly By Empty = TestId("audit-empty");
-        private static readonly By PageLabel = TestId("audit-page");
-        private static readonly By SearchButton = TestId("audit-search");
+        private static readonly By CountLabel = TestId("audit-count");
+        private static readonly By PageStatus = TestId("pagination-status");
 
         /// <summary>Eén regel zoals de tabel hem toont.</summary>
         public sealed record Row(string Moment, string User, string Role, string Action, string Entity, string Patient, string Details);
@@ -39,24 +40,34 @@ namespace Server.Tests.PageModels.Privacy
         // Filters
         // =========================================================
 
-        // BaseInput puts the data-testid on its wrapper, so the input is found inside it (SelectField puts it on the select)
+        // BaseInput puts the data-testid on its wrapper, so the input is found inside it
+        // (SearchField and SelectField put it on the input and the select themselves)
         private static By InputIn(string testId) => By.CssSelector($"[data-testid='{testId}'] input");
+
+        private string? _countBeforeFiltering;
+
+        /// <summary>Onthoudt het aantal regels van vóór het eerste filter, want de pagina zoekt al kort na het typen.</summary>
+        private void RememberCount() => _countBeforeFiltering ??= CountLabelOrNull;
 
         public AuditTrailPage FilterPatient(string text)
         {
-            Type(InputIn("audit-filter-patient"), text, "filter Patiënt");
+            RememberCount();
+            Type(TestId("audit-filter-patient"), text, "filter Patiënt");
             return this;
         }
 
+        /// <summary>Het vrije zoekveld zoekt ook op gebruiker (naam of e-mailadres).</summary>
         public AuditTrailPage FilterUser(string text)
         {
-            Type(InputIn("audit-filter-user"), text, "filter Gebruiker");
+            RememberCount();
+            Type(TestId("audit-search"), text, "zoekveld");
             return this;
         }
 
         /// <summary>Kiest een actie (Inzien, Toevoegen, Wijzigen, Verwijderen) of "" voor alle acties.</summary>
         public AuditTrailPage FilterAction(string action)
         {
+            RememberCount();
             Select(TestId("audit-filter-action"), action, "filter Actie");
             return this;
         }
@@ -64,19 +75,21 @@ namespace Server.Tests.PageModels.Privacy
         /// <summary>Vult de datumvelden "Vanaf" en "Tot en met" (een datuminput accepteert geen getypte tekst in elke locale).</summary>
         public AuditTrailPage FilterPeriod(DateTime? from, DateTime? to)
         {
+            RememberCount();
             SetDate(InputIn("audit-filter-from"), from, "filter Vanaf");
             SetDate(InputIn("audit-filter-to"), to, "filter Tot en met");
             return this;
         }
 
-        /// <summary>Klikt op "Zoeken" en wacht tot het nieuwe resultaat er staat.</summary>
-        /// <remarks>Zoek vanuit een getoonde tabel: van "geen regels" naar opnieuw "geen regels" is niet te zien.</remarks>
+        /// <summary>Wacht tot het resultaat van de ingevulde filters er staat (de pagina zoekt zelf, kort na het typen).</summary>
+        /// <remarks>
+        /// Vergelijkt met het aantal regels van vóór het eerste filter: van "geen regels" naar opnieuw "geen regels"
+        /// is niet te zien, dus vul de filters in vanuit een getoonde tabel.
+        /// </remarks>
         public AuditTrailPage Search()
         {
-            var oldLabel = PageLabelOrNull;
-            Assert.IsNotNull(oldLabel, "Search() verwacht dat er een tabel getoond wordt voordat er gezocht wordt.");
-            Click(SearchButton, "Zoeken");
-            WaitForNewResult(oldLabel);
+            WaitForNewResult(_countBeforeFiltering);
+            _countBeforeFiltering = null;
             return this;
         }
 
@@ -104,28 +117,32 @@ namespace Server.Tests.PageModels.Privacy
         public int ControlsInRows =>
             Driver.FindElements(By.CssSelector("[data-testid='audit-row'] :is(button, a, input, select, textarea)")).Count;
 
-        /// <summary>Bijvoorbeeld "Pagina 1 van 2 (61 regels)".</summary>
-        public string PageText => Driver.FindElement(PageLabel).Text;
+        /// <summary>Bijvoorbeeld "Pagina 1 van 4". Alleen zichtbaar bij meer dan één pagina.</summary>
+        public string PageText => Driver.FindElement(PageStatus).Text;
 
-        /// <summary>Huidige pagina, aantal pagina's en totaal aantal regels, gelezen uit het paginalabel.</summary>
+        /// <summary>Huidige pagina, aantal pagina's (1 als er geen paginering is) en totaal aantal regels.</summary>
         public (int Page, int Pages, int Total) Paging
         {
             get
             {
-                var match = System.Text.RegularExpressions.Regex.Match(PageText, @"Pagina (\d+) van (\d+) \((\d+) regels\)");
+                var total = System.Text.RegularExpressions.Regex.Match(Driver.FindElement(CountLabel).Text, @"(\d+) regel");
+                Assert.IsTrue(total.Success, $"Onverwacht aantal: '{Driver.FindElement(CountLabel).Text}'.");
+                if (!Exists(PageStatus)) return (1, 1, int.Parse(total.Groups[1].Value));
+
+                var match = System.Text.RegularExpressions.Regex.Match(PageText, @"Pagina (\d+) van (\d+)");
                 Assert.IsTrue(match.Success, $"Onverwacht paginalabel: '{PageText}'.");
-                return (int.Parse(match.Groups[1].Value), int.Parse(match.Groups[2].Value), int.Parse(match.Groups[3].Value));
+                return (int.Parse(match.Groups[1].Value), int.Parse(match.Groups[2].Value), int.Parse(total.Groups[1].Value));
             }
         }
 
-        public bool IsPreviousEnabled => Driver.FindElement(TestId("audit-previous")).Enabled;
+        public bool IsPreviousEnabled => Driver.FindElement(TestId("pagination-previous")).Enabled;
 
-        public bool IsNextEnabled => Driver.FindElement(TestId("audit-next")).Enabled;
+        public bool IsNextEnabled => Driver.FindElement(TestId("pagination-next")).Enabled;
 
         public AuditTrailPage NextPage()
         {
             var expected = Paging.Page + 1;
-            Click(TestId("audit-next"), "Volgende");
+            Click(TestId("pagination-next"), "Volgende");
             WaitForPage(expected);
             return this;
         }
@@ -133,7 +150,7 @@ namespace Server.Tests.PageModels.Privacy
         public AuditTrailPage PreviousPage()
         {
             var expected = Paging.Page - 1;
-            Click(TestId("audit-previous"), "Vorige");
+            Click(TestId("pagination-previous"), "Vorige");
             WaitForPage(expected);
             return this;
         }
@@ -142,7 +159,8 @@ namespace Server.Tests.PageModels.Privacy
         // Helpers
         // =========================================================
 
-        private string? PageLabelOrNull => Driver.FindElements(PageLabel).FirstOrDefault()?.Text;
+        /// <summary>Bijvoorbeeld "61 regels"; null zolang er geen tabel is.</summary>
+        private string? CountLabelOrNull => Driver.FindElements(CountLabel).FirstOrDefault()?.Text;
 
         private void SetDate(By by, DateTime? date, string description)
         {
@@ -157,18 +175,18 @@ namespace Server.Tests.PageModels.Privacy
 
         /// <summary>
         /// Wacht tot het resultaat na een zoekactie ververst is. Elke zoekactie legt zelf een regel vast
-        /// (AC-PRI-02_3), dus het paginalabel verandert altijd, of de tabel wordt vervangen door "geen regels".
+        /// (AC-PRI-02_3), dus het aantal regels verandert altijd, of de tabel wordt vervangen door "geen regels".
         /// </summary>
-        private void WaitForNewResult(string oldLabel)
+        private void WaitForNewResult(string? oldLabel)
         {
             new QuickWait(Driver, TestSettings.Timeout) { Message = "Het zoekresultaat van de audit trail werd niet ververst." }
                 .Until(_ =>
                 {
                     try
                     {
-                        if (!Driver.FindElement(SearchButton).Enabled) return false; // nog aan het laden
+                        if (Exists(Table) && Driver.FindElement(Table).GetDomAttribute("aria-busy") == "true") return false; // nog aan het laden
                         if (Exists(Empty)) return true;
-                        var label = PageLabelOrNull;
+                        var label = CountLabelOrNull;
                         return label != null && label != oldLabel;
                     }
                     catch (WebDriverException e) when (e.IsElementGone() || e is NoSuchElementException)
@@ -182,7 +200,7 @@ namespace Server.Tests.PageModels.Privacy
             new QuickWait(Driver, TestSettings.Timeout) { Message = $"Pagina {page} van de audit trail werd niet geladen." }
                 .Until(_ =>
                 {
-                    try { return (PageLabelOrNull ?? "").StartsWith($"Pagina {page} van"); }
+                    try { return Exists(PageStatus) && PageText.StartsWith($"Pagina {page} van"); }
                     catch (WebDriverException e) when (e.IsElementGone()) { return false; }
                 });
     }
