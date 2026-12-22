@@ -223,7 +223,6 @@ const hasActiveSearch = computed(
           label="Actie"
           :options="actionOptions"
           empty-label="Alle acties"
-          class="h-10 rounded-xl! border-gray-300!"
           data-testid="audit-filter-action"
         />
       </div>

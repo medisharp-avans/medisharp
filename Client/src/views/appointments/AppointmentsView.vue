@@ -285,7 +285,6 @@ onMounted(reloadAppointmentData)
           label="Status"
           :options="statusOptions"
           empty-label="Alle statussen"
-          class="h-10"
           data-testid="appointments-status-filter"
         />
       </div>

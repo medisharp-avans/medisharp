@@ -117,7 +117,7 @@ namespace Server.Tests.PageModels.Appointments
 
         /// <summary>The start times (ISO, Dutch time) of the free slots in the list.</summary>
         public List<DateTime> OfferedSlotStarts() =>
-            Driver.FindElements(By.CssSelector("#reschedule-slot option"))
+            Driver.FindElements(By.CssSelector("#reschedule-slot-listbox [role='option']"))
                 .Select(o => o.GetDomAttribute("value"))
                 .Where(v => !string.IsNullOrEmpty(v))
                 .Select(v => DateTime.Parse(v!))

@@ -366,7 +366,6 @@ const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToRevi
           label="Status"
           :options="claimStatusOptions"
           empty-label="Alle statussen"
-          class="h-10"
           data-testid="claims-status-filter"
         />
       </div>

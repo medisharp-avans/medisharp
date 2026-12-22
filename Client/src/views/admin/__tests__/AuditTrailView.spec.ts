@@ -1,3 +1,4 @@
+import { chooseOption } from '@/components/forms/__tests__/chooseOption'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { AuditLogEntry } from '@/types/auditLog'
@@ -78,7 +79,7 @@ describe('AuditTrailView', () => {
 
     await wrapper.find('[data-testid="audit-search"]').setValue(' devries@test.nl ')
     await wrapper.find('[data-testid="audit-filter-patient"]').setValue(' Jansen ')
-    await wrapper.find('[data-testid="audit-filter-action"]').setValue('Inzien')
+    await chooseOption(wrapper, '[data-testid="audit-filter-action"]', 'Inzien')
     vi.advanceTimersByTime(300)
     await flushPromises()
 
@@ -115,7 +116,7 @@ describe('AuditTrailView', () => {
 
   it('clears the search, filters and sort again', async () => {
     const wrapper = await mountView()
-    await wrapper.find('[data-testid="audit-filter-action"]').setValue('Inzien')
+    await chooseOption(wrapper, '[data-testid="audit-filter-action"]', 'Inzien')
     await flushPromises()
 
     await wrapper.find('[data-testid="audit-reset-filters"]').trigger('click')

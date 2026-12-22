@@ -10,6 +10,7 @@ import { RouterLink, useRouter } from 'vue-router'
 import BaseButton from '@/components/elements/BaseButton.vue'
 import BaseInput from '@/components/elements/BaseInput.vue'
 import SearchableSelect from '@/components/forms/SearchableSelect.vue'
+import SelectField from '@/components/forms/SelectField.vue'
 import TextAreaField from '@/components/forms/TextAreaField.vue'
 import SearchableMultiSelect from '@/components/forms/SearchableMultiSelect.vue'
 
@@ -241,11 +242,7 @@ async function saveReferral() {
 const specialties = ref<string[]>([])
 // The text in the searchable selects; the draft only gets a value when the text is exactly one option.
 const specialismText = ref('')
-const urgencyText = ref(draft.urgency)
-const urgencyOptions = ['Regulier', 'Urgent'].map((value) => ({ key: value, value }))
-watch(urgencyText, (text) => {
-  draft.urgency = urgencyOptions.some((option) => option.value === text) ? text : ''
-})
+const urgencyOptions = ['Regulier', 'Urgent'].map((value) => ({ value, label: value }))
 const treatmentText = ref('')
 const specialismOptions = computed(() =>
   specialties.value.map((name) => ({ key: name, value: name })),
@@ -549,9 +546,9 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
                   required
                 />
               </div>
-              <SearchableSelect
+              <SelectField
                 id="referral-urgency"
-                v-model="urgencyText"
+                v-model="draft.urgency"
                 label="Urgentie"
                 :options="urgencyOptions"
                 :error="fieldError('urgency')"

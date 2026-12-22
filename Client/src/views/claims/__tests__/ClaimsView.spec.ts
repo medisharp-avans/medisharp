@@ -1,3 +1,4 @@
+import { chooseOption } from '@/components/forms/__tests__/chooseOption'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
@@ -407,7 +408,11 @@ describe('ClaimsView', () => {
     await wrapper.find('[data-testid="pagination-next"]').trigger('click')
     expect(params().status).toBeUndefined()
 
-    await wrapper.find('[data-testid="claims-status-filter"]').setValue(ClaimStatus.ReadyToSend)
+    await chooseOption(
+      wrapper,
+      '[data-testid="claims-status-filter"]',
+      String(ClaimStatus.ReadyToSend),
+    )
     expect(params()).toMatchObject({ status: ClaimStatus.ReadyToSend, page: 1 })
     expect(reset().attributes('disabled')).toBeUndefined()
 

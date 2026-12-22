@@ -1,3 +1,4 @@
+import { chooseOption } from '@/components/forms/__tests__/chooseOption'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -147,7 +148,7 @@ it('toont standaard alleen geplande afspraken en op verzoek alles', async () => 
   const rows = () => wrapper.findAll('tbody tr').map((row) => row.attributes('data-testid'))
 
   expect(rows()).toEqual(['appointment-row-5'])
-  await wrapper.get('[data-testid="appointments-status-filter"]').setValue('')
+  await chooseOption(wrapper, '[data-testid="appointments-status-filter"]', '')
   expect(rows()).toEqual(['appointment-row-5', 'appointment-row-4'])
 })
 
@@ -172,7 +173,7 @@ it('zet bij alle statussen gepland bovenaan en afgerond onderaan', async () => {
   )
   const wrapper = openAppointments('Specialist')
   await flushPromises()
-  await wrapper.get('[data-testid="appointments-status-filter"]').setValue('')
+  await chooseOption(wrapper, '[data-testid="appointments-status-filter"]', '')
 
   expect(wrapper.findAll('tbody tr').map((row) => row.attributes('data-testid'))).toEqual(
     [4, 5, 3, 2, 1].map((id) => `appointment-row-${id}`),

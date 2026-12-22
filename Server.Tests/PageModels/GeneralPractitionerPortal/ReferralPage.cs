@@ -1,5 +1,4 @@
 using OpenQA.Selenium;
-using OpenQA.Selenium.Support.UI;
 using Server.Tests.Utils;
 
 namespace Server.Tests.PageModels.GeneralPractitionerPortal;
@@ -26,7 +25,7 @@ public class ReferralPage(IWebDriver driver) : BasePage(driver)
         if (request.Specialism is not null && request.TreatmentCode is not null)
             ChooseWhenAvailable("referral-treatment", request.TreatmentCode);
         TypeIfPresent("referral-reason", request.ReasonForReferral);
-        ChooseWhenAvailable("referral-urgency", request.Urgency?.ToString());
+        if (request.Urgency is not null) Select(By.Id("referral-urgency"), request.Urgency.ToString()!, "Urgentie");
         TypeIfPresent("referral-medical-information", request.MedicalInformation);
         SelectFromSearch(By.Id("referral-medication"), request.Medication!, "Medicatie");
         SelectFromSearch(By.Id("referral-allergies"), request.Allergies!, "Allergieën");

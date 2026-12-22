@@ -1,3 +1,4 @@
+import { chooseOption } from '@/components/forms/__tests__/chooseOption'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -80,7 +81,7 @@ describe('Open verwijzingen', () => {
     await wrapper.get('[data-testid="open-referrals-search"]').setValue(' KNO ')
     vi.advanceTimersByTime(300)
     await flushPromises()
-    await wrapper.get('[data-testid="open-referrals-urgency"]').setValue('Spoed')
+    await chooseOption(wrapper, '[data-testid="open-referrals-urgency"]', 'Spoed')
     await flushPromises()
     await wrapper.get('[data-testid="open-referrals-sort-Bsn"]').trigger('click')
     await flushPromises()

@@ -10,7 +10,7 @@ import PaginationControls from '@/components/elements/PaginationControls.vue'
 import SearchField from '@/components/elements/SearchField.vue'
 import SortableColumnHeader from '@/components/elements/SortableColumnHeader.vue'
 import FormMessage from '@/components/forms/FormMessage.vue'
-import SearchableSelect from '@/components/forms/SearchableSelect.vue'
+import SelectField from '@/components/forms/SelectField.vue'
 import { useFormMessage } from '@/composables/forms/useFormMessage'
 import { usePageShortcuts } from '@/composables/general/usePageShortcuts'
 import { Feature, isFeatureEnabled } from '@/features'
@@ -39,8 +39,6 @@ const canSeePlanning = computed(
 const searchInput = ref('')
 /** Only referrals with this urgency; '' shows all. */
 const urgencyFilter = ref<ReferralUrgency | ''>('')
-/** The text in the urgency select; the filter only changes when it is exactly one option. */
-const urgencyText = ref('')
 const search = ref('')
 // No sort column: the server shows the oldest referral first.
 const sortBy = ref<OpenReferralSortField | null>(null)
@@ -118,10 +116,7 @@ function toggleSort(field: OpenReferralSortField) {
   }
 }
 
-const urgencyOptions = referralUrgencies.map((value) => ({ key: value, value }))
-watch(urgencyText, (text) => {
-  urgencyFilter.value = referralUrgencies.find((urgency) => urgency === text) ?? ''
-})
+const urgencyOptions = referralUrgencies.map((value) => ({ value, label: value }))
 
 // ----- Reset search, urgency filter and sort -----
 const hasFilters = computed(
@@ -132,7 +127,6 @@ function resetFilters() {
   clearTimeout(searchTimer)
   searchInput.value = ''
   search.value = ''
-  urgencyText.value = ''
   urgencyFilter.value = ''
   sortBy.value = null
   sortDescending.value = false
@@ -180,14 +174,12 @@ const FALLBACK_BADGE = 'bg-gray-100 text-gray-800 border-gray-200'
         data-testid="open-referrals-search"
       />
       <div class="min-w-36 flex-1 sm:w-56 sm:flex-none">
-        <SearchableSelect
+        <SelectField
           id="open-referrals-urgency"
-          v-model="urgencyText"
+          v-model="urgencyFilter"
           label="Urgentie"
           :options="urgencyOptions"
-          placeholder="Alle urgenties"
-          allow-free-text
-          class="h-10 rounded-xl! border-gray-300!"
+          empty-label="Alle urgenties"
           data-testid="open-referrals-urgency"
         />
       </div>

@@ -1,6 +1,5 @@
 using OpenQA.Selenium;
 using Server.Tests.Utils;
-using OpenQA.Selenium.Support.UI;
 
 namespace Server.Tests.PageModels
 {
@@ -55,15 +54,24 @@ namespace Server.Tests.PageModels
             element.SendKeys(text);
         }
 
-        /// <summary>Selects an option in a dropdown by its value.</summary>
+        /// <summary>
+        /// Chooses an option in a dropdown (SelectField): opens it and clicks the option with this value.
+        /// An empty value is the "all" option.
+        /// </summary>
         protected void Select(By by, string value, string? description = null)
         {
             TestLog.Step($"Select '{value}' in {description ?? by.ToString()}");
 
-            var element = Driver.WaitForElement(by);
-            var dropdown = new SelectElement(element);
+            var button = Driver.WaitForElement(by);
+            var listId = button.GetDomAttribute("aria-controls")
+                ?? throw new InvalidOperationException($"{description ?? by.ToString()} is not a dropdown.");
 
-            dropdown.SelectByValue(value);
+            button.Click();
+            new QuickWait(Driver, TimeSpan.FromSeconds(10))
+            {
+                Message = $"'{value}' did not appear in the options of {description ?? by.ToString()}."
+            }.Until(d => d.FindElements(By.CssSelector($"#{listId} [role='option']"))
+                          .FirstOrDefault(o => o.Displayed && o.GetDomAttribute("data-value") == value))!.Click();
         }
 
         /// <summary>

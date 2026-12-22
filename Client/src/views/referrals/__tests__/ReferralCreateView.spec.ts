@@ -1,3 +1,4 @@
+import { chooseOption } from '@/components/forms/__tests__/chooseOption'
 import { afterEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
@@ -450,15 +451,13 @@ it('toont een fout bij behandelingen ophalen en herstelt na opnieuw proberen', a
   wrapper.unmount()
 })
 
-it('verstuurt de gekozen urgentie en weigert een urgentie die geen optie is', async () => {
+it('verstuurt de gekozen urgentie', async () => {
   const { wrapper, post } = await setup()
-  const urgency = wrapper.get<HTMLInputElement>('#referral-urgency')
-  expect(urgency.element.value).toBe('Regulier')
+  const urgency = wrapper.get('#referral-urgency')
+  expect(urgency.text()).toBe('Regulier')
 
-  await urgency.setValue('Urg')
-  expect(urgency.element.checkValidity()).toBe(false)
-
-  await urgency.setValue('Urgent')
+  await chooseOption(wrapper, '#referral-urgency', 'Urgent')
+  expect(urgency.text()).toBe('Urgent')
   await wrapper.get('form').trigger('submit')
   await flushPromises()
   expect(post).toHaveBeenCalledOnce()
