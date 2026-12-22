@@ -481,11 +481,11 @@ public class ReferralSchedulingTests : DatabaseTestBase
         await using var api = await ReferralTestApi.StartAsync();
         using var administration = api.CreateClient(UserRole.Ziekenhuismedewerker);
         using var gp = api.CreateClient(UserRole.Huisarts);
-        var administrationRows = await administration.GetFromJsonAsync<ReferralListItemDTO[]>("/api/referrals/open");
-        var gpRows = await gp.GetFromJsonAsync<ReferralListItemDTO[]>("/api/referrals/open");
+        var administrationRows = await administration.GetFromJsonAsync<PagedResult<ReferralListItemDTO>>("/api/referrals/open");
+        var gpRows = await gp.GetFromJsonAsync<PagedResult<ReferralListItemDTO>>("/api/referrals/open");
         Assert.AreEqual("ExternalCalendarUnavailable",
-            administrationRows!.Single(r => r.Id == referral.Id).SchedulingIssue);
-        Assert.IsNull(gpRows!.Single(r => r.Id == referral.Id).SchedulingIssue);
+            administrationRows!.Items.Single(r => r.Id == referral.Id).SchedulingIssue);
+        Assert.IsNull(gpRows!.Items.Single(r => r.Id == referral.Id).SchedulingIssue);
     }
 
     [TestMethod]

@@ -2,13 +2,14 @@
 // Formulierbasis voor AFS-01a. Invoer bestaat alleen zolang deze pagina geopend is.
 // Catalogus en opslaan gebruiken afzonderlijke API-services.
 import { computed, reactive, ref, watch, onMounted, onUnmounted } from 'vue'
+import { useLookup } from '@/composables/forms/useLookup'
 import { getSpecialisms, getTreatments } from '@/services/treatmentCatalog'
 import { createReferral, findReferralPatients, getReferralOptions } from '@/services/referrals'
 import { referralFieldLabels, type ReferralPatient, type TreatmentCodeDTO } from '@/types/referrals'
 import { RouterLink, useRouter } from 'vue-router'
 import BaseButton from '@/components/elements/BaseButton.vue'
 import BaseInput from '@/components/elements/BaseInput.vue'
-import SelectField from '@/components/forms/SelectField.vue'
+import SearchableSelect from '@/components/forms/SearchableSelect.vue'
 import TextAreaField from '@/components/forms/TextAreaField.vue'
 import SearchableMultiSelect from '@/components/forms/SearchableMultiSelect.vue'
 
@@ -35,21 +36,26 @@ const lookingUpPatient = ref(false)
 const lookupMessage = ref('')
 const lookupFailed = ref(false)
 const lookupAttempt = ref(0)
-const nameQuery = ref('')
 const patients = ref<ReferralPatient[]>([])
-const patientOptions = computed(() =>
-  patients.value.map((patient) => ({
-    value: patient.bsn,
-    label: [
-      patient.patientFirstName,
-      patient.patientNamePrefix,
-      patient.patientLastName,
-      patient.patientPostalCode,
-      patient.patientHouseNumber,
-    ]
-      .filter(Boolean)
-      .join(' '),
-  })),
+
+const patientName = (patient: ReferralPatient) =>
+  [patient.patientFirstName, patient.patientNamePrefix, patient.patientLastName]
+    .filter(Boolean)
+    .join(' ')
+// Patients with the same name get their BSN added, so the text in the field points to one patient.
+const patientLabel = (patient: ReferralPatient) =>
+  patients.value.filter((other) => patientName(other) === patientName(patient)).length > 1
+    ? `${patientName(patient)} (BSN ${patient.bsn})`
+    : patientName(patient)
+const {
+  text: nameQuery,
+  options: patientOptions,
+  selected: chosenPatient,
+} = useLookup(
+  patients,
+  (patient) => patient.bsn,
+  patientLabel,
+  (patient) => `${patient.patientPostalCode} ${patient.patientHouseNumber}`,
 )
 const bsnError = ref('')
 const saveMessage = ref('')
@@ -59,6 +65,11 @@ let matchedBsn: string | undefined
 watch(
   [nameQuery, lookupAttempt],
   ([value], _, onCleanup) => {
+    // Choosing a suggestion puts its name in the field; that is not a new search.
+    if (chosenPatient.value) {
+      selectPatient(chosenPatient.value.bsn)
+      return
+    }
     const query = value.trim()
     lookingUpPatient.value = false
     lookupMessage.value = ''
@@ -137,7 +148,6 @@ function selectPatient(bsn: string) {
   draft.patientHouseNumber = patient.patientHouseNumber
   draft.patientPhoneNumber = patient.patientPhoneNumber ?? ''
   draft.patientEmailAddress = patient.patientEmailAddress
-  nameQuery.value = ''
   lookupMessage.value = 'Patiënt gekozen. Controleer de ingevulde gegevens.'
   validateBsn()
 }
@@ -229,6 +239,23 @@ async function saveReferral() {
 }
 
 const specialties = ref<string[]>([])
+// The text in the searchable selects; the draft only gets a value when the text is exactly one option.
+const specialismText = ref('')
+const urgencyText = ref(draft.urgency)
+const urgencyOptions = ['Regulier', 'Urgent'].map((value) => ({ key: value, value }))
+watch(urgencyText, (text) => {
+  draft.urgency = urgencyOptions.some((option) => option.value === text) ? text : ''
+})
+const treatmentText = ref('')
+const specialismOptions = computed(() =>
+  specialties.value.map((name) => ({ key: name, value: name })),
+)
+watch(specialismText, (text) => {
+  draft.specialism = specialties.value.includes(text) ? text : ''
+})
+watch(treatmentText, (text) => {
+  draft.treatmentCode = treatments.value.some((treatment) => treatment.code === text) ? text : ''
+})
 const loadingSpecialties = ref(false)
 const specialtyError = ref('')
 const controller = new AbortController()
@@ -266,6 +293,13 @@ onMounted(() => {
   void loadOptions()
 })
 const treatments = ref<TreatmentCodeDTO[]>([])
+const treatmentOptions = computed(() =>
+  treatments.value.map((treatment) => ({
+    key: treatment.code,
+    value: treatment.code,
+    description: treatment.description,
+  })),
+)
 const loadingTreatments = ref(false)
 const treatmentError = ref('')
 let treatmentController: AbortController | undefined
@@ -274,6 +308,7 @@ let treatmentController: AbortController | undefined
 async function loadTreatments() {
   treatmentController?.abort()
   draft.treatmentCode = ''
+  treatmentText.value = ''
   treatments.value = []
   treatmentError.value = ''
   loadingTreatments.value = false
@@ -350,22 +385,27 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
 
         <fieldset :class="fieldsetClasses">
           <legend class="px-2 text-lg font-semibold">Patiëntgegevens</legend>
-          <SearchableMultiSelect
-            id="patient-name"
-            v-model:search="nameQuery"
-            label="Eigen patiënt zoeken op voor- of achternaam"
-            :options="patientOptions"
-            :search-message="lookupMessage"
-            :maxlength="200"
-            remote-single
-            @select="selectPatient"
-          >
-            <template #after-results>
-              <BaseButton v-if="lookupFailed" variant="secondary" @click="lookupAttempt++">
-                Opnieuw zoeken
-              </BaseButton>
-            </template>
-          </SearchableMultiSelect>
+          <div class="mb-5">
+            <SearchableSelect
+              id="patient-name"
+              v-model="nameQuery"
+              label="Eigen patiënt zoeken op voor- of achternaam"
+              :options="patientOptions"
+              :maxlength="200"
+              allow-free-text
+            />
+            <p v-if="lookupMessage" role="status" class="mt-1 text-sm text-gray-700">
+              {{ lookupMessage }}
+            </p>
+            <BaseButton
+              v-if="lookupFailed"
+              class="mt-2"
+              variant="secondary"
+              @click="lookupAttempt++"
+            >
+              Opnieuw zoeken
+            </BaseButton>
+          </div>
           <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <BaseInput
               id="patient-first-name"
@@ -450,27 +490,22 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
           <legend class="px-2 text-lg font-semibold">Verwijzing</legend>
           <div class="space-y-5">
             <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
-              <SelectField
+              <SearchableSelect
                 id="referral-specialty"
-                v-model="draft.specialism"
+                v-model="specialismText"
                 label="Specialisme"
-                placeholder="Specialisme kiezen"
-                :options="specialties.map((name) => ({ value: name, label: name }))"
+                placeholder="Zoek of kies een specialisme"
+                :options="specialismOptions"
                 :disabled="loadingSpecialties || specialties.length === 0"
                 :error="fieldError('specialism')"
                 required
               />
-              <SelectField
+              <SearchableSelect
                 id="referral-treatment"
-                v-model="draft.treatmentCode"
+                v-model="treatmentText"
                 label="Behandeling en behandelcode"
-                placeholder="Behandeling kiezen"
-                :options="
-                  treatments.map((treatment) => ({
-                    value: treatment.code,
-                    label: `${treatment.description} — ${treatment.code}`,
-                  }))
-                "
+                placeholder="Zoek op behandeling of code"
+                :options="treatmentOptions"
                 :disabled="loadingTreatments || treatments.length === 0"
                 :error="fieldError('treatmentCode')"
                 required
@@ -514,14 +549,11 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
                   required
                 />
               </div>
-              <SelectField
+              <SearchableSelect
                 id="referral-urgency"
-                v-model="draft.urgency"
+                v-model="urgencyText"
                 label="Urgentie"
-                :options="[
-                  { value: 'Regulier', label: 'Regulier' },
-                  { value: 'Urgent', label: 'Urgent' },
-                ]"
+                :options="urgencyOptions"
                 :error="fieldError('urgency')"
                 required
               />

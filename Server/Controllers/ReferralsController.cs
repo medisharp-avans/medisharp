@@ -58,20 +58,25 @@ public class ReferralsController(IReferralIntakeService service) : ControllerBas
         return CreateResponse(await service.CreateWithAttachmentsAsync(request, userId, attachments, cancellationToken));
     }
 
-    /// <summary>Returns a page of open referrals. GPs see their own referrals.</summary>
+    /// <summary>
+    /// Returns a page of open referrals, oldest first unless a sort column is given. GPs see their own referrals.
+    /// <see cref="PagedQuery.SortBy"/> accepts Specialism, TreatmentCode, Patient, Bsn, Urgency and CreatedAt.
+    /// </summary>
+    /// <param name="query">Search, sort and page.</param>
+    /// <param name="urgency">Only referrals with this urgency.</param>
     [HttpGet("open")]
     [Authorize(Roles = nameof(UserRole.Huisarts) + "," + nameof(UserRole.Ziekenhuismedewerker))]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    [ProducesResponseType<IReadOnlyList<ReferralListItemDTO>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<PagedResult<ReferralListItemDTO>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult<IReadOnlyList<ReferralListItemDTO>>> GetOpen(
-        CancellationToken cancellationToken, [FromQuery, Range(1, int.MaxValue / 25)] int page = 1)
+    public async Task<ActionResult<PagedResult<ReferralListItemDTO>>> GetOpen(
+        [FromQuery] PagedQuery query, CancellationToken cancellationToken, [FromQuery] ReferralUrgency? urgency = null)
     {
         var ownerUserId = User.IsInRole(nameof(UserRole.Ziekenhuismedewerker)) ? null : UserId;
         if (!User.IsInRole(nameof(UserRole.Ziekenhuismedewerker)) && ownerUserId is null) return Forbid();
-        return Ok(await service.GetOpenReferralsAsync(page, ownerUserId, cancellationToken));
+        return Ok(await service.GetOpenReferralsAsync(query, urgency, ownerUserId, cancellationToken));
     }
 
     /// <summary>Finds up to five patients of the signed-in GP by name.</summary>

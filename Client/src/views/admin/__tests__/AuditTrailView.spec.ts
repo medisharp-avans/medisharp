@@ -13,7 +13,7 @@ import AuditTrailView from '@/views/admin/AuditTrailView.vue'
 const getLogs = vi.mocked(auditService.getLogs)
 
 /** The query of the n-th request. */
-const queryOfCall = (n: number) => getLogs.mock.calls[n]![0] as Record<string, unknown>
+const queryOfCall = (n: number) => getLogs.mock.calls[n]![0] as unknown as Record<string, unknown>
 
 const entry = (id: number, overrides: Partial<AuditLogEntry> = {}): AuditLogEntry => ({
   id,

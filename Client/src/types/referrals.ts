@@ -21,12 +21,37 @@ export type ReferralDraft = Record<
 export type ReferralSaveResult =
   { saved: true; planned: boolean } | { saved: false; message: string; fields: string[] }
 
+export type ReferralUrgency = 'Regulier' | 'Urgent' | 'Spoed'
+
+export const referralUrgencies: ReferralUrgency[] = ['Regulier', 'Urgent', 'Spoed']
+
+/** Tailwind classes for the urgency badge, so every view shows an urgency in the same colour. */
+export const referralUrgencyClasses: Record<ReferralUrgency, string> = {
+  Regulier: 'bg-gray-100 text-gray-800 border-gray-200',
+  Urgent: 'bg-amber-100 text-amber-900 border-amber-300',
+  Spoed: 'bg-red-100 text-red-900 border-red-200',
+}
+
+/** Columns the server can sort GET api/referrals/open on (PagedQuery.SortBy, case-insensitive text). */
+export type OpenReferralSortField = 'Specialism' | 'TreatmentCode' | 'Patient' | 'Bsn' | 'Urgency'
+
+/** Query string of GET api/referrals/open (PagedQuery plus the urgency filter). */
+export interface OpenReferralQuery {
+  search?: string
+  urgency?: ReferralUrgency
+  sortBy?: OpenReferralSortField
+  sortDescending?: boolean
+  page: number
+  pageSize: number
+}
+
 export interface OpenReferral {
   id: number
   specialism: string
   treatmentCode: string
   patientName: string
   bsn: string
+  urgency: ReferralUrgency
   schedulingIssue?: 'ExternalCalendarUnavailable'
 }
 

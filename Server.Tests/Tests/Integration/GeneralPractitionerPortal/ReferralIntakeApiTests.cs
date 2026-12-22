@@ -239,16 +239,33 @@ public class ReferralIntakeApiTests : DatabaseTestBase
 
         using var gpReply = await gp.GetAsync(OpenUrl);
         Assert.IsTrue(gpReply.Headers.CacheControl?.NoStore == true);
-        var own = await gpReply.Content.ReadFromJsonAsync<ReferralListItemDTO[]>();
+        var own = await gpReply.Content.ReadFromJsonAsync<PagedResult<ReferralListItemDTO>>();
         Assert.IsNotNull(own);
-        Assert.AreEqual(Afs01ReferralTestData.Bsn, own.Single().Bsn);
-        var otherRows = await originalGp.GetFromJsonAsync<ReferralListItemDTO[]>(OpenUrl);
+        Assert.AreEqual(Afs01ReferralTestData.Bsn, own.Items.Single().Bsn);
+        Assert.AreEqual(1, own.TotalCount);
+        var otherRows = await originalGp.GetFromJsonAsync<PagedResult<ReferralListItemDTO>>(OpenUrl);
         Assert.IsNotNull(otherRows);
-        Assert.AreEqual(2, otherRows.Length);
-        Assert.IsTrue(otherRows.All(row => row.Bsn != Afs01ReferralTestData.Bsn));
-        var all = await staff.GetFromJsonAsync<ReferralListItemDTO[]>(OpenUrl);
+        Assert.HasCount(2, otherRows.Items);
+        Assert.IsTrue(otherRows.Items.All(row => row.Bsn != Afs01ReferralTestData.Bsn));
+        var all = await staff.GetFromJsonAsync<PagedResult<ReferralListItemDTO>>(OpenUrl);
         Assert.IsNotNull(all);
-        Assert.AreEqual(3, all.Length);
+        Assert.HasCount(3, all.Items);
+        Assert.AreEqual(3, all.TotalCount);
+
+        // Search, sort and the urgency filter work on top of the role rule
+        var searched = await staff.GetFromJsonAsync<PagedResult<ReferralListItemDTO>>(OpenUrl + "?search=" + Afs01ReferralTestData.Bsn);
+        var searchedBySpecialism = await staff.GetFromJsonAsync<PagedResult<ReferralListItemDTO>>(OpenUrl + "?search=oogheel");
+        var sortedByBsn = await staff.GetFromJsonAsync<PagedResult<ReferralListItemDTO>>(OpenUrl + "?sortBy=Bsn&sortDescending=true");
+        var firstPage = await staff.GetFromJsonAsync<PagedResult<ReferralListItemDTO>>(OpenUrl + "?pageSize=2");
+        var spoedOnly = await staff.GetFromJsonAsync<PagedResult<ReferralListItemDTO>>(OpenUrl + "?urgency=Spoed");
+        Assert.AreEqual(Afs01ReferralTestData.Bsn, searched!.Items.Single().Bsn);
+        Assert.AreEqual("Oogheelkunde", searchedBySpecialism!.Items.Single().Specialism.ToString());
+        CollectionAssert.AreEqual(
+            all.Items.Select(row => row.Bsn).OrderByDescending(bsn => bsn, StringComparer.Ordinal).ToList(),
+            sortedByBsn!.Items.Select(row => row.Bsn).ToList());
+        Assert.HasCount(2, firstPage!.Items);
+        Assert.AreEqual(2, firstPage.TotalPages);
+        Assert.IsTrue(spoedOnly!.Items.All(row => row.Urgency == "Spoed"));
         using var denied = await patient.GetAsync(OpenUrl);
         using var notLoggedIn = await anonymous.GetAsync(OpenUrl);
         using var invalidPage = await staff.GetAsync(OpenUrl + "?page=0");

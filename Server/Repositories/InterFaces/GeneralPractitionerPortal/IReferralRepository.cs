@@ -6,8 +6,8 @@ namespace Server.Repositories.InterFaces.GeneralPractitionerPortal
         Task<int?> FindGeneralPractitionerIdAsync(int userId, CancellationToken cancellationToken);
         Task AddIntakeAsync(Patient submittedPatient, Referral referral, CancellationToken cancellationToken);
         Task<ReferralPatientSearchDTO> FindPatientsByNameAsync(string name, int gpUserId, CancellationToken cancellationToken);
-        Task<IReadOnlyList<ReferralListItemDTO>> GetOpenPageAsync(
-            int page, int? ownerUserId, CancellationToken cancellationToken);
+        Task<(IReadOnlyList<ReferralListItemDTO> Items, int TotalCount)> GetOpenPageAsync(
+            PagedQuery query, ReferralUrgency? urgency, int? ownerUserId, CancellationToken cancellationToken);
         Task<ReferralOptionsDTO> GetOptionsAsync(CancellationToken cancellationToken);
 
     /// <summary>True when another patient (with a different BSN) already uses this contact email.</summary>

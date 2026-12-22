@@ -18,6 +18,10 @@ const props = defineProps<{
   error?: string
   optional?: boolean
   required?: boolean
+  /** The text does not have to be one of the options, e.g. a search box where the user may type anything. */
+  allowFreeText?: boolean
+  /** Shown by the browser when the text is not an option, so the form cannot be submitted. */
+  invalidMessage?: string
 }>()
 
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
@@ -49,7 +53,9 @@ watchEffect(
     const text = props.modelValue
     const isOption = props.options.some((option) => option.value === text)
     inputRef.value?.setCustomValidity(
-      text !== '' && !isOption ? 'Kies een optie uit de lijst.' : '',
+      text !== '' && !isOption && !props.allowFreeText
+        ? (props.invalidMessage ?? 'Kies een optie uit de lijst.')
+        : '',
     )
   },
   { flush: 'post' },

@@ -4,7 +4,10 @@ using Server.Tests.Utils;
 
 namespace Server.Tests.PageModels.GeneralPractitionerPortal;
 
-/// <summary>Controls the referral form and opens the queue through normal portal navigation.</summary>
+/// <summary>
+/// Controls the referral form and opens the queue through normal portal navigation. Specialism, treatment code,
+/// medication and allergies are searchable selects (type, then click the suggestion); urgency is a plain select.
+/// </summary>
 public class ReferralPage(IWebDriver driver) : BasePage(driver)
 {
     public void OpenForm() => Click(By.LinkText("Nieuwe verwijzing"));
@@ -19,14 +22,14 @@ public class ReferralPage(IWebDriver driver) : BasePage(driver)
         TypeIfPresent("patient-house-number", request.PatientHouseNumber);
         TypeIfPresent("patient-email", request.PatientEmailAddress);
         TypeIfPresent("patient-phone", request.PatientPhoneNumber);
-        if (request.Specialism is not null) SelectWhenAvailable("referral-specialty", request.Specialism);
+        if (request.Specialism is not null) ChooseWhenAvailable("referral-specialty", request.Specialism);
         if (request.Specialism is not null && request.TreatmentCode is not null)
-            SelectWhenAvailable("referral-treatment", request.TreatmentCode);
+            ChooseWhenAvailable("referral-treatment", request.TreatmentCode);
         TypeIfPresent("referral-reason", request.ReasonForReferral);
-        SelectWhenAvailable("referral-urgency", request.Urgency?.ToString());
+        ChooseWhenAvailable("referral-urgency", request.Urgency?.ToString());
         TypeIfPresent("referral-medical-information", request.MedicalInformation);
-        new SelectElement(Driver.WaitForElement(By.Id("referral-medication"))).SelectByText(request.Medication!);
-        new SelectElement(Driver.WaitForElement(By.Id("referral-allergies"))).SelectByText(request.Allergies!);
+        SelectFromSearch(By.Id("referral-medication"), request.Medication!, "Medicatie");
+        SelectFromSearch(By.Id("referral-allergies"), request.Allergies!, "Allergieën");
     }
 
     public void Attach(string path) => Driver.WaitForElement(By.Id("referral-attachments")).SendKeys(path);
@@ -71,19 +74,12 @@ public class ReferralPage(IWebDriver driver) : BasePage(driver)
         if (!string.IsNullOrEmpty(value)) Type(By.Id(id), value);
     }
 
-    private void SelectWhenAvailable(string id, string? value)
+    /// <summary>Types in a searchable select (specialism, treatment code) once it is enabled and clicks the suggestion.</summary>
+    private void ChooseWhenAvailable(string id, string? value)
     {
         if (value is null) return;
-        var control = By.Id(id);
-        var select = new QuickWait(Driver, TestSettings.Timeout).Until(browser =>
-        {
-            var element = browser.FindElements(control).FirstOrDefault();
-            if (element is null || !element.Enabled) return null;
-            var options = new SelectElement(element);
-            return options.Options.Any(option => option.Enabled && option.GetDomProperty("value") == value)
-                ? options
-                : null;
-        });
-        select.SelectByValue(value);
+        new QuickWait(Driver, TestSettings.Timeout).Until(browser =>
+            browser.FindElements(By.Id(id)).FirstOrDefault() is { Enabled: true } ? true : (bool?)null);
+        SelectFromSearch(By.Id(id), value, id);
     }
 }

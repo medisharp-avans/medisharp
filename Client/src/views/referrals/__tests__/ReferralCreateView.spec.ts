@@ -73,9 +73,7 @@ async function setup(status = 201, delayed = false) {
   await wrapper.get('#referral-specialty').setValue('KNO')
   await flushPromises()
   await wrapper.get('#referral-treatment').setValue('Z0005')
-  for (const input of wrapper.findAll(
-    'input:not([type=file]):not([type=search]):not([data-pending-entry]), textarea',
-  )) {
+  for (const input of wrapper.findAll('input:not([type=file]):not([role=combobox]), textarea')) {
     const values: Record<string, string> = {
       'patient-bsn': '000000000',
       'patient-name-prefix': '',
@@ -111,7 +109,7 @@ it('zoekt tijdens het typen op naam en vult de gekozen patiënt in', async () =>
     ),
   )
 
-  const search = wrapper.get('#patient-name-search')
+  const search = wrapper.get('#patient-name')
   await search.setValue('Sam')
   await search.setValue('Sam Dal')
 
@@ -126,8 +124,8 @@ it('zoekt tijdens het typen op naam en vult de gekozen patiënt in', async () =>
   ).toHaveLength(1)
   const value = (id: string) => wrapper.get<HTMLInputElement>(id).element.value
   const matches = wrapper
-    .findAll('button')
-    .filter((button) => button.text().includes('Sam van Dalen'))
+    .findAll('[role="option"]')
+    .filter((option) => option.text().includes('Sam van Dalen'))
   expect(matches).toHaveLength(2)
   await matches[1]!.trigger('click')
   expect(value('#patient-bsn')).toBe('022345678')
@@ -151,10 +149,8 @@ it('laat een huisarts zonder zoekresultaten handmatig doorgaan', async () => {
     new Response(JSON.stringify({ patients: [], hasMore: false })),
   )
 
-  await wrapper.get('#patient-name-search').setValue('Onbekend')
-  await vi.waitFor(() =>
-    expect(wrapper.get('[role="status"]').text()).toContain('Geen patiënt gevonden'),
-  )
+  await wrapper.get('#patient-name').setValue('Onbekend')
+  await vi.waitFor(() => expect(wrapper.text()).toContain('Geen patiënt gevonden'))
 
   await wrapper.get('#patient-last-name').setValue('Nieuwe testpatiënt')
   await wrapper.get('form').trigger('submit')
@@ -195,11 +191,11 @@ it('toont vijf patiënten en vraagt om gerichter te zoeken als er meer zijn', as
     ),
   )
 
-  const search = wrapper.get('#patient-name-search')
+  const search = wrapper.get('#patient-name')
   await search.setValue('Dalen')
   await vi.waitFor(() => expect(wrapper.text()).toContain('De eerste 5 resultaten'))
   expect(
-    wrapper.findAll('button').filter((button) => button.text().includes('Sam Dalen')),
+    wrapper.findAll('[role="option"]').filter((option) => option.text().includes('Sam Dalen')),
   ).toHaveLength(5)
 
   await search.setValue('Noor Dalen')
@@ -286,19 +282,19 @@ it('verstuurt meerdere medicijnen en een zelf toegevoegd allergeen met één ver
   const { wrapper } = await setup()
   const fetchMock = vi.mocked(fetch)
   const medication = wrapper.get('#referral-medication')
-  const allergyChoices = wrapper
-    .get('#referral-allergies')
-    .findAll('option')
-    .map((option) => option.text())
-  expect(allergyChoices).toContain('Geen bekende allergieën')
-  expect(allergyChoices).not.toContain('Onbekend')
-  expect(medication.findAll('option').map((option) => option.text())).toContain('Onbekend')
-  await wrapper.get('#referral-medication-search').setValue('para')
-  const result = wrapper.findAll('button').find((button) => button.text() === 'Paracetamol')
+  const choices = (id: string) =>
+    wrapper.findAll(`#${id}-listbox [role="option"]`).map((option) => option.text())
+  // 'Geen bekende allergieën' is already chosen by the setup, so it is no longer offered
+  expect(choices('referral-allergies')).toContain('Pinda')
+  expect(choices('referral-allergies')).not.toContain('Onbekend')
+  expect(choices('referral-medication')).toContain('Onbekend')
+  const result = wrapper
+    .findAll('#referral-medication-listbox [role="option"]')
+    .find((option) => option.text() === 'Paracetamol')
   expect(result).toBeDefined()
   await result!.trigger('click')
   await medication.setValue('Metformine')
-  const custom = wrapper.get('#referral-allergies-custom')
+  const custom = wrapper.get('#referral-allergies')
   await custom.setValue('Fictieve stof')
   expect((custom.element as HTMLInputElement).checkValidity()).toBe(false)
   await custom.trigger('keydown', { key: 'Enter' })
@@ -334,7 +330,7 @@ it('weigert witruimte en wist de behandeling bij een ander specialisme', async (
   expect(wrapper.get('[role="alert"]').text()).toContain('Voornaam')
   await wrapper.get('#referral-specialty').setValue('Oogheelkunde')
   await flushPromises()
-  expect((wrapper.get('#referral-treatment').element as HTMLSelectElement).value).toBe('')
+  expect((wrapper.get('#referral-treatment').element as HTMLInputElement).value).toBe('')
   wrapper.unmount()
 })
 
@@ -367,10 +363,10 @@ it('annuleert een zoekopdracht bij een gewijzigde naam en laat een oude respons 
       }),
   )
 
-  await wrapper.get('#patient-name-search').setValue('Dalen')
+  await wrapper.get('#patient-name').setValue('Dalen')
   await vi.waitFor(() => expect(wrapper.text()).toContain('Patiëntgegevens ophalen'))
   const options = requests.mock.lastCall?.[1]
-  await wrapper.get('#patient-name-search').setValue('Bos')
+  await wrapper.get('#patient-name').setValue('Bos')
   expect(options?.signal?.aborted).toBe(true)
   complete?.(
     new Response(
@@ -400,7 +396,7 @@ it('annuleert een zoekopdracht bij een gewijzigde naam en laat een oude respons 
 it('meldt een mislukte zoekactie en biedt opnieuw zoeken aan', async () => {
   const { wrapper } = await setup()
   vi.mocked(fetch).mockRejectedValueOnce(new Error('interne netwerkdetails'))
-  await wrapper.get('#patient-name-search').setValue('Dalen')
+  await wrapper.get('#patient-name').setValue('Dalen')
   await vi.waitFor(() =>
     expect(wrapper.text()).toContain('De patiëntgegevens konden niet worden opgehaald.'),
   )
@@ -450,6 +446,23 @@ it('toont een fout bij behandelingen ophalen en herstelt na opnieuw proberen', a
   )
   await wrapper.get('#treatment-choice-hint button').trigger('click')
   await flushPromises()
-  expect(wrapper.get<HTMLSelectElement>('#referral-treatment').element.disabled).toBe(false)
+  expect(wrapper.get<HTMLInputElement>('#referral-treatment').element.disabled).toBe(false)
+  wrapper.unmount()
+})
+
+it('verstuurt de gekozen urgentie en weigert een urgentie die geen optie is', async () => {
+  const { wrapper, post } = await setup()
+  const urgency = wrapper.get<HTMLInputElement>('#referral-urgency')
+  expect(urgency.element.value).toBe('Regulier')
+
+  await urgency.setValue('Urg')
+  expect(urgency.element.checkValidity()).toBe(false)
+
+  await urgency.setValue('Urgent')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(post).toHaveBeenCalledOnce()
+  const request = vi.mocked(fetch).mock.calls.find(([, options]) => options?.method === 'POST')?.[1]
+  expect(JSON.parse(String(request?.body))).toMatchObject({ urgency: 'Urgent' })
   wrapper.unmount()
 })

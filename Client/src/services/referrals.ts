@@ -1,7 +1,9 @@
-import { isAxiosError } from 'axios'
+import { isAxiosError, isCancel } from 'axios'
 import api from './api'
+import type { PagedResult } from '@/types/pagination'
 import type {
   OpenReferral,
+  OpenReferralQuery,
   ReferralDraft,
   ReferralOptions,
   ReferralPatientSearch,
@@ -80,15 +82,20 @@ export async function createReferral(
 }
 
 /** Haalt een pagina op van de open verwijzingen die de ingelogde rol mag zien. */
-export async function getOpenReferrals(page: number): Promise<OpenReferral[]> {
+export async function getOpenReferrals(
+  query: OpenReferralQuery,
+  signal?: AbortSignal,
+): Promise<PagedResult<OpenReferral>> {
   try {
     return (
-      await api.get<OpenReferral[]>('/referrals/open', {
+      await api.get<PagedResult<OpenReferral>>('/referrals/open', {
         ...requestOptions,
-        params: { page },
+        params: query,
+        signal,
       })
     ).data
   } catch (error) {
+    if (isCancel(error)) throw error
     if (statusOf(error) === 401 || statusOf(error) === 403) {
       throw new Error('Je hebt geen toegang tot de open verwijzingen.')
     }

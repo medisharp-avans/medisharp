@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Server.Exceptions;
 using Server.Data;
@@ -48,24 +49,80 @@ namespace Server.Repositories.GeneralPractitionerPortal
             return new ReferralPatientSearchDTO(matches.Take(limit).ToArray(), matches.Count > limit);
         }
 
-        /// <summary>Returns open referrals, optionally restricted to their creating GP.</summary>
-        public async Task<IReadOnlyList<ReferralListItemDTO>> GetOpenPageAsync(
-            int page, int? ownerUserId, CancellationToken cancellationToken)
+        /// <summary>
+        /// One page of the open referrals, with the number on all pages together. Optionally restricted to their
+        /// creating GP and to one urgency. Without a sort column the oldest referral comes first.
+        /// </summary>
+        public async Task<(IReadOnlyList<ReferralListItemDTO> Items, int TotalCount)> GetOpenPageAsync(
+            PagedQuery query, ReferralUrgency? urgency, int? ownerUserId, CancellationToken cancellationToken)
         {
-            const int pageSize = 25;
-            var query = _context.Referrals.AsNoTracking().Where(referral => referral.Status == ReferralStatus.Open);
+            var referrals = _context.Referrals.AsNoTracking().Where(referral => referral.Status == ReferralStatus.Open);
             if (ownerUserId.HasValue)
-                query = query.Where(referral => referral.GeneralPractitioner.UserId == ownerUserId);
+                referrals = referrals.Where(referral => referral.GeneralPractitioner.UserId == ownerUserId);
+            if (urgency is { } wanted)
+                referrals = referrals.Where(referral => referral.Urgency == wanted);
+            referrals = ApplySearch(referrals, query.Search);
 
-            return await query.OrderBy(referral => referral.CreatedAt).ThenBy(referral => referral.Id)
-                .Skip((page - 1) * pageSize).Take(pageSize)
+            var totalCount = await referrals.CountAsync(cancellationToken);
+            var items = await ApplySort(referrals, query.SortBy, query.SortDescending)
+                .Skip((query.Page - 1) * query.PageSize).Take(query.PageSize)
                 .Select(referral => new ReferralListItemDTO(referral.Id,
                     Patient.FormatDisplayName(referral.Patient.FirstName, referral.Patient.NamePrefix, referral.Patient.LastName,
                         referral.Patient.User!.FirstName, referral.Patient.User!.NamePrefix, referral.Patient.User!.LastName) ?? "",
                     referral.Specialism, referral.Urgency.ToString(), referral.Status.ToString(), referral.TreatmentCode,
                     referral.Patient.Bsn, ownerUserId.HasValue ? null : referral.SchedulingIssue))
                 .ToListAsync(cancellationToken);
+
+            return (items, totalCount);
         }
+
+        /// <summary>Free text: the patient (name or BSN), the specialism or the treatment code.</summary>
+        private static IQueryable<Referral> ApplySearch(IQueryable<Referral> referrals, string? search)
+        {
+            if (string.IsNullOrWhiteSpace(search)) return referrals;
+
+            var term = search.Trim();
+            // The specialism is an enum stored as text; match the names in code and let SQL compare the values.
+            var specialisms = Enum.GetValues<Specialism>()
+                .Where(s => s.ToString().Contains(term, StringComparison.OrdinalIgnoreCase)).ToList();
+            return referrals.Where(r =>
+                r.TreatmentCode.Contains(term) ||
+                r.Patient.Bsn.Contains(term) ||
+                specialisms.Contains(r.Specialism) ||
+                (r.Patient.FirstName + " " + r.Patient.LastName).Contains(term) ||
+                (r.Patient.FirstName + " " + r.Patient.NamePrefix + " " + r.Patient.LastName).Contains(term) ||
+                (r.Patient.User != null &&
+                    ((r.Patient.User.FirstName + " " + r.Patient.User.LastName).Contains(term) ||
+                     (r.Patient.User.FirstName + " " + r.Patient.User.NamePrefix + " " + r.Patient.User.LastName).Contains(term))));
+        }
+
+        /// <summary>
+        /// Sorts on the chosen column (case-insensitive). Without a known column: oldest first.
+        /// The id is always the last tie-breaker, so paging is stable.
+        /// </summary>
+        private static IQueryable<Referral> ApplySort(IQueryable<Referral> referrals, string? sortBy, bool descending)
+        {
+            IOrderedQueryable<Referral> sorted = sortBy?.ToLowerInvariant() switch
+            {
+                "specialism" => Order(referrals, r => r.Specialism, descending),
+                "treatmentcode" => Order(referrals, r => r.TreatmentCode, descending),
+                "patient" => Order(referrals, r => r.Patient.LastName ?? r.Patient.User!.LastName, descending),
+                "bsn" => Order(referrals, r => r.Patient.Bsn, descending),
+                // The urgency is stored as text, so sort on how urgent it is instead of the alphabet.
+                "urgency" => Order(referrals, r =>
+                    r.Urgency == ReferralUrgency.Regulier ? 0 :
+                    r.Urgency == ReferralUrgency.Urgent ? 1 : 2, descending),
+                "createdat" => Order(referrals, r => r.CreatedAt, descending),
+                _ => referrals.OrderBy(r => r.CreatedAt)
+            };
+            return sorted.ThenBy(r => r.Id);
+        }
+
+        private static IOrderedQueryable<Referral> Order<TKey>(
+            IQueryable<Referral> referrals,
+            Expression<Func<Referral, TKey>> key,
+            bool descending) =>
+            descending ? referrals.OrderByDescending(key) : referrals.OrderBy(key);
 
         /// <summary>Loads the two selectable lists from the reference data table.</summary>
         public async Task<ReferralOptionsDTO> GetOptionsAsync(CancellationToken cancellationToken)
