@@ -70,6 +70,7 @@ namespace Server.Services
             services.AddScoped<ICalculateService, CalculateService>();
             services.AddScoped<IAgendaService, CalendarSyncService>();
             services.AddScoped<IAppointmentService, AppointmentService>();
+            services.AddScoped<IAppointmentNotificationService, AppointmentNotificationService>();
             services.AddScoped<IPlanningService, PlanningService>();
 
             services.AddMemoryCache();

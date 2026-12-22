@@ -8,7 +8,7 @@ import { toStorageEntries } from '../src/stores/authSession.ts'
 import type { LoginChallenge, LoginResponse, UserRole } from '../src/types/authentication.ts'
 import { baseUrl } from './routes.ts'
 
-// Seed users of Server/Data/DevelepmontDataSeeder.cs (development only, all fictitious).
+// Seed users of Server/Data/DevelopmentDataSeeder.cs (development only, all fictitious).
 const seedPassword = 'DevWachtwoord123!'
 const seedUsers: Partial<Record<UserRole, string>> = {
   Huisarts: 'dev-huisarts@example.test',

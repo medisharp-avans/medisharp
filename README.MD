@@ -118,7 +118,7 @@ The API runs at <https://localhost:7004> (and <http://localhost:5174>). The clie
 What happens on startup:
 
 - **Migrations:** pending EF Core migrations are applied to the database, so a fresh database gets all tables automatically.
-- **Test data (Development only):** `DevelopmentDataSeeder` (`Server/Data/DevelepmontDataSeeder.cs`) creates fictitious users, patients, referrals and an appointment, including a temporary patient without an account (Noor, BSN `999993653`). Demo accounts and data are kept when a submitted referral depends on them. You can log in as `dev-huisarts@example.test` with the `DevPassword` from that file.
+- **Test data (Development only):** `DevelopmentDataSeeder` (`Server/Data/DevelopmentDataSeeder.cs`) creates a large set of fictitious data (users of every role, about 110 referrals, 250 appointments, 100 claims in every status, invoices, prescriptions and more), including a temporary patient without an account (Noor, BSN `999993653`). You can log in as `dev-huisarts@example.test` with the `DevPassword` from that file.
 - For referral demos, search for Emma Testpersoon (`999994396`) or Daan Testpersoon (`999994931`). Both use [official RvIG test numbers](https://www.rvig.nl/aansluiting-testen-toetsen-bsn). The development seeder updates retained demo patients that still have their original demo BSNs on startup.
 
 Referral intake uses the structured name on `Patient` and falls back to the account name for older patient records without those fields. For patients without an account, `Patient.Email` is the contact and invitation address. PAT-06 should link the verified account to the existing patient record. After linking, referral intake uses `User.Email` so account email changes take effect without synchronising two columns.
@@ -143,7 +143,7 @@ You can also open `Server/Server.slnx` in Visual Studio, pick the `https` profil
 
 #### Logging in during development (verification code)
 
-Logging in takes two steps: the password, then a 6-digit code that is emailed to the user. The seeded test users (`dev-huisarts@example.test`, `dev-specialist-1@example.test`, `dev-patient-1@example.test`, …, all with password `DevWachtwoord123!`, see `Server/Data/DevelepmontDataSeeder.cs`) cannot receive real email. To read the code locally, have the server save every email as a file instead of sending it. Set `SMTP:PickupDirectory` once in `Server/`:
+Logging in takes two steps: the password, then a 6-digit code that is emailed to the user. The seeded test users (`dev-huisarts@example.test`, `dev-specialist-1@example.test`, `dev-patient-1@example.test`, …, all with password `DevWachtwoord123!`, see `Server/Data/DevelopmentDataSeeder.cs`) cannot receive real email. To read the code locally, have the server save every email as a file instead of sending it. Set `SMTP:PickupDirectory` once in `Server/`:
 
 ```sh
 dotnet user-secrets set "SMTP:PickupDirectory" "bin/test-mails"
@@ -160,7 +160,9 @@ SMTP__PickupDirectory=bin/test-mails dotnet run --launch-profile https
 
 After a login, open the newest `.eml` file in `Server/bin/test-mails/` (any text editor works) and look for `Uw verificatiecode is: ######`. The code is valid for 10 minutes. The path is relative to `Server/`, and the folder is created automatically. The `Tests` launch profile already sets it.
 
-When `PickupDirectory` is set, it takes priority over the real SMTP settings. Without it and without SMTP credentials, Development writes the code to the server console log instead (look for `SMTP not configured`).
+When `PickupDirectory` is set, it takes priority over the real SMTP settings. Without it and without SMTP credentials, Development logs only the email subject; it does not log the recipient, message, or verification code.
+
+New appointments send a confirmation email with their date, time, specialist, and the shared location configured as `AppointmentNotifications:Location` in `Server/appsettings.json`. Override it per environment with `AppointmentNotifications__Location` when needed.
 
 ### 1.6 Run the client (frontend)
 
@@ -512,10 +514,9 @@ Apart from `ASPNETCORE_ENVIRONMENT`, you do not set these in `.env`. `docker-com
 | `SMTP__Password`                       | `${SMTP_PASSWORD}`                                                                                               |
 | `PasswordReset__ClientUrl`             | `${CLIENT_URL}` (start of the link in the password reset email)                                                  |
 | `Attachments__StoragePath`             | `/app/attachments` (the `referral_attachments` volume)                                                             |
+| `AppointmentNotifications__Location`   | `Onderwijsboulevard 215, 5223 DE 's-Hertogenbosch`                                                              |
 
 Locally: `dotnet user-secrets set "SMTP:Username" "..."` and `dotnet user-secrets set "SMTP:Password" "..."` in `Server/`. Without them, Development logs the login code to the console instead of mailing it.
-
-Set `Attachments:StoragePath` in server configuration or use `Attachments__StoragePath` as an environment variable to override the attachment directory. The local default is `MediSharp/attachments` under the server user's local application data directory. Use a private directory writable by the server user.
 
 In code you read the connection string with `builder.Configuration.GetConnectionString("DefaultConnection")` and the JWT settings through `JwtOptions` (section `Jwt`).
 
