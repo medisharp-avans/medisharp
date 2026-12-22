@@ -37,6 +37,12 @@ namespace Server.Repositories.PatientPortal
                 .AsNoTracking()
                 .Where(r => r.PatientId == patientId);
 
+            if (!string.IsNullOrWhiteSpace(query.Status) &&
+                Enum.TryParse<ResearchResultStatus>(query.Status.Trim(), ignoreCase: true, out var parsedStatus))
+            {
+                baseQuery = baseQuery.Where(r => r.Status == parsedStatus);
+            }
+
             if (!string.IsNullOrWhiteSpace(query.Search))
             {
                 var term = query.Search.Trim();

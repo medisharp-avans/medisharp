@@ -13,6 +13,7 @@ import type {
   ResearchResultQuery,
   ResearchResultSortField,
   ResearchResultStatus,
+  StatusFilter,
 } from '@/types/patient'
 import { formatDate, formatSize } from '@/utils/formatters'
 
@@ -29,10 +30,13 @@ const result = ref<PagedResult<ResearchResultItem> | null>(null)
 const loading = ref(false)
 const error = ref<string | null>(null)
 
+const statusFilter = ref<StatusFilter>('')
+
 const { isExpanded, toggle } = useExpandable()
 
 const query = computed<ResearchResultQuery>(() => ({
   search: search.value || undefined,
+  status: statusFilter.value || undefined,
   sortBy: sortBy.value,
   sortDescending: sortDescending.value,
   page: page.value,
@@ -109,10 +113,6 @@ watch(searchInput, (value) => {
   }, SEARCH_DELAY_MS)
 })
 
-watch([search, sortBy, sortDescending], () => {
-  page.value = 1
-})
-
 function toggleSort(field: ResearchResultSortField) {
   if (sortBy.value === field) {
     sortDescending.value = !sortDescending.value
@@ -122,10 +122,15 @@ function toggleSort(field: ResearchResultSortField) {
   }
 }
 
+watch([search, statusFilter, sortBy, sortDescending], () => {
+  page.value = 1
+})
+
 function resetFilters() {
   clearTimeout(searchTimer)
   searchInput.value = ''
   search.value = ''
+  statusFilter.value = ''
   sortBy.value = 'released_at'
   sortDescending.value = false
 }
@@ -182,6 +187,22 @@ function formatStatus(status: ResearchResultStatus): string {
         />
       </div>
 
+      <div class="w-full sm:w-44">
+        <label for="research-results-status" class="mb-1 block text-xs font-semibold text-gray-700">
+          Status
+        </label>
+        <select
+          id="research-results-status"
+          v-model="statusFilter"
+          data-testid="research-results-status"
+          class="min-h-11 w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-xs focus:border-blue-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+        >
+          <option value="">Alle statussen</option>
+          <option value="Definitief">Definitief</option>
+          <option value="Concept">Concept</option>
+        </select>
+      </div>
+
       <div class="w-full sm:w-48">
         <label for="research-results-sort" class="mb-1 block text-xs font-semibold text-gray-700">
           Sorteren op
@@ -212,7 +233,7 @@ function formatStatus(status: ResearchResultStatus): string {
       </button>
 
       <button
-        v-if="searchInput || search || sortBy !== 'released_at' || sortDescending"
+        v-if="searchInput || search || statusFilter || sortBy !== 'released_at' || sortDescending"
         type="button"
         data-testid="research-results-reset"
         class="inline-flex min-h-11 items-center rounded-xl border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-gray-700 shadow-xs hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
@@ -245,8 +266,8 @@ function formatStatus(status: ResearchResultStatus): string {
       class="rounded-xl border border-gray-300 bg-white p-6 text-center text-gray-800"
     >
       {{
-        search
-          ? 'Geen onderzoeksuitslagen gevonden voor deze zoekterm.'
+        search || statusFilter
+          ? 'Geen onderzoeksuitslagen gevonden voor de gekozen filters.'
           : 'Er zijn nog geen onderzoeksuitslagen beschikbaar in je dossier.'
       }}
     </div>

@@ -10,6 +10,7 @@ export const dossierService = {
     const response = await api.get<PagedResult<ResearchResultItem>>('dossier/researchresults', {
       params: {
         search: query.search || undefined,
+        status: query.status || undefined,
         sortBy: query.sortBy,
         sortDescending: query.sortDescending,
         page: query.page ?? 1,
