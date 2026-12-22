@@ -1,8 +1,9 @@
 using System.Globalization;
-using Server.Models;
-using Server.Services.InterFaces;
 using Microsoft.Extensions.Options;
 using Server.Extensions;
+using Server.Models;
+using Server.Services.InterFaces;
+using Server.Utils;
 
 namespace Server.Services
 {
@@ -23,26 +24,28 @@ namespace Server.Services
 
         /// <summary>Sends the patient a confirmation with the appointment details.</summary>
         public Task SendCreatedAsync(Appointment appointment) =>
-        SendAppointmentEmailAsync(
-            appointment,
-            "Bevestiging van uw afspraak van Heelmeesters.",
-            "Uw afspraak is ingepland.");
+            SendAppointmentEmailAsync(
+                appointment,
+                "Bevestiging van uw afspraak van Heelmeesters.",
+                "Uw afspraak is ingepland.");
 
         public Task SendRescheduledAsync(Appointment appointment, DateTime oldStartTime)
         {
             var dutch = CultureInfo.GetCultureInfo("nl-NL");
+            var oldStartDutch = ConvertDateTimeTo.DutchTime(oldStartTime);
+
             return SendAppointmentEmailAsync(
                 appointment,
                 "Uw afspraak bij Heelmeesters is verplaatst.",
-                $"Uw afspraak van {oldStartTime.ToString("dddd d MMMM yyyy 'om' HH:mm", dutch)} " +
+                $"Uw afspraak van {oldStartDutch.ToString("dddd d MMMM yyyy 'om' HH:mm", dutch)} " +
                 "is verplaatst. Dit zijn de nieuwe gegevens:");
         }
 
         public Task SendCancelledAsync(Appointment appointment) =>
-        SendAppointmentEmailAsync(
-            appointment,
-            "Uw afspraak van Heelmeesters is geannuleerd.",
-            "De onderstaande afspraak is geannuleerd.");
+            SendAppointmentEmailAsync(
+                appointment,
+                "Uw afspraak van Heelmeesters is geannuleerd.",
+                "De onderstaande afspraak is geannuleerd.");
 
         private Task SendAppointmentEmailAsync(Appointment appointment, string subject, string message)
         {
@@ -61,12 +64,15 @@ namespace Server.Services
             var name = Patient.FormatDisplayName(patient.FirstName, patient.NamePrefix, patient.LastName,
                 patient.User?.FirstName, patient.User?.LastName);
 
+            var startDutch = ConvertDateTimeTo.DutchTime(appointment.StartTime);
+            var endDutch = ConvertDateTimeTo.DutchTime(appointment.EndTime);
+
             var culture = CultureInfo.GetCultureInfo("nl-NL");
-            var date = appointment.StartTime.ToString("dddd d MMMM yyyy", culture);
+            var date = startDutch.ToString("dddd d MMMM yyyy", culture);
             var body = $"Beste {name},\n\n" +
                 $"{message}\n" +
                 $"Datum: {date}\n" +
-                $"Tijd: {appointment.StartTime:HH:mm} - {appointment.EndTime:HH:mm}\n" +
+                $"Tijd: {startDutch:HH:mm} - {endDutch:HH:mm}\n" +
                 $"Specialist: {specialist.FullName}\n" +
                 $"Locatie: {_options.Location}\n\n" +
                 "MediSharp";
