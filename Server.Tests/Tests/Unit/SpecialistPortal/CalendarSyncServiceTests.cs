@@ -1,7 +1,7 @@
 ﻿using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Hosting;
 using Moq;
-using Server.Repositories.InterFaces;
+using Server.Repositories.Interfaces;
 using Server.Services;
 using System.Globalization;
 using System.Net;

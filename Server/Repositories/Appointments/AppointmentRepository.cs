@@ -3,7 +3,7 @@ using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Server.Data;
 using Server.Exceptions;
-using Server.Repositories.InterFaces;
+using Server.Repositories.Interfaces;
 
 namespace Server.Repositories.Appointments
 {
@@ -128,13 +128,22 @@ namespace Server.Repositories.Appointments
                 throw new SlotUnavailableException("Dit tijdslot is niet meer beschikbaar.", ex);
             }
 
-            return appointment;
+            return await _context.Appointments
+                .Include(a => a.Patient)
+                    .ThenInclude(p => p.User)
+                .Include(a => a.Specialist)
+                    .ThenInclude(s => s.User)
+                .SingleAsync(a => a.Id == appointment.Id);
         }
 
         /// <inheritdoc />
         public Task<Appointment?> GetForChangeAsync(int id) =>
             _context.Appointments
                 .Include(a => a.TreatmentCodeDetails)
+                .Include(a => a.Patient)
+                    .ThenInclude(p => p!.User)
+                .Include(a => a.Specialist)
+                    .ThenInclude(s => s!.User)
                 .FirstOrDefaultAsync(a => a.Id == id);
 
         /// <inheritdoc />

@@ -1,7 +1,7 @@
 ﻿
 using Server.Exceptions;
-using Server.Repositories.InterFaces;
-using Server.Services.InterFaces;
+using Server.Repositories.Interfaces;
+using Server.Services.Interfaces;
 
 namespace Server.Services.Appointments
 {
@@ -13,12 +13,14 @@ namespace Server.Services.Appointments
     /// <param name="planningService">The service responsible for finding an available specialist and time slot.</param>
     /// <param name="planningRepository">The repository used to retrieve patients and check specialist availability.</param>
     /// <param name="calculateService">The service used to calculate appointment end times.</param>
+    /// <param name="notificationService">The service used to email patients when appointments are created.</param>
     /// <param name="timeProvider">The clock; <see cref="TimeProvider.System"/> when omitted. Tests pass a fixed clock.</param>
     public class AppointmentService(
         IAppointmentRepository repository,
         IPlanningService planningService,
         IPlanningRepository planningRepository,
         ICalculateService calculateService,
+        IAppointmentNotificationService notificationService,
         TimeProvider? timeProvider = null) : IAppointmentService
     {
         private const int MaxScheduleAttempts = 3;
@@ -109,6 +111,7 @@ namespace Server.Services.Appointments
             appointment.CancelledAt = _timeProvider.GetUtcNow().UtcDateTime;
 
             await repository.SaveChangesAsync();
+            await notificationService.SendCancelledAsync(appointment);
 
             return new CancelAppointmentResultDTO(appointment.Id, appointment.Status.ToString(), isLate);
         }
@@ -132,6 +135,7 @@ namespace Server.Services.Appointments
         public async Task<RescheduleAppointmentResultDTO> RescheduleAppointmentAsync(int appointmentId, int userId, UserRole role, DateTime newStart)
         {
             var (appointment, now) = await GetAppointmentToRescheduleAsync(appointmentId, userId, role);
+            var oldStartTime = appointment.StartTime;
 
             newStart = ToDutchTime(newStart);
             var duration = appointment.EndTime - appointment.StartTime;
@@ -157,6 +161,7 @@ namespace Server.Services.Appointments
                 appointment.StartTime = newStart;
                 appointment.EndTime = newEnd;
                 await repository.SaveChangesAsync();
+                await notificationService.SendRescheduledAsync(appointment, oldStartTime);
 
                 return new RescheduleAppointmentResultDTO(appointment.Id, appointment.StartTime, appointment.EndTime);
             });
@@ -283,17 +288,22 @@ namespace Server.Services.Appointments
                 }
                 if (slot is null) return null;
 
+                Appointment appointment;
                 try
                 {
-                    return await repository.CreateForReferralAsync(referral, slot, cancellationToken);
+                    appointment = await repository.CreateForReferralAsync(referral, slot, cancellationToken);
                 }
                 catch (SlotUnavailableException) when (attempt < MaxScheduleAttempts)
                 {
+                    continue;
                 }
                 catch (SlotUnavailableException)
                 {
                     return null;
                 }
+
+                await notificationService.SendCreatedAsync(appointment);
+                return appointment;
             }
         }
 
@@ -308,7 +318,7 @@ namespace Server.Services.Appointments
             var startTime = DateTime.SpecifyKind(dto.StartTime, DateTimeKind.Unspecified);
             var endTime = await calculateService.CalculateAppointmentEndTime(startTime, dto.TreatmentCode);
 
-            return await repository.InSerializableTransactionAsync(async () =>
+            var appointment = await repository.InSerializableTransactionAsync(async () =>
             {
                 var reason = await planningService.GetSlotUnavailableReasonAsync(specialist.Id, startTime, endTime);
                 if (reason is not null)
@@ -323,6 +333,10 @@ namespace Server.Services.Appointments
                     TreatmentCode = dto.TreatmentCode
                 });
             });
+
+            // Mailed after the commit, so no mail goes out for an appointment that is rolled back.
+            await notificationService.SendCreatedAsync(appointment);
+            return appointment;
         }
 
         /// <inheritdoc />

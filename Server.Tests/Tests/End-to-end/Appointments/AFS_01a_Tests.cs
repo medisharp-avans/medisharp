@@ -4,7 +4,7 @@ using Server.Tests.TestDb;
 using Server.Tests.TestDb.DataInitializers;
 using Server.Tests.Utils;
 
-namespace Server.Tests.Tests.EndToEnd.GeneralPractitionerPortal;
+namespace Server.Tests.Tests.EndToEnd.Appointments;
 
 [TestClass]
 public class AFS_01a_Tests : EndToEndTestBase

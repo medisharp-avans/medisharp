@@ -1,9 +1,9 @@
 
 using Moq;
 using Server.Exceptions;
-using Server.Repositories.InterFaces;
+using Server.Repositories.Interfaces;
 using Server.Services;
-using Server.Services.InterFaces;
+using Server.Services.Interfaces;
 
 namespace Server.Tests.Tests.Unit.Appointments
 {
@@ -19,6 +19,7 @@ namespace Server.Tests.Tests.Unit.Appointments
         private Mock<IPlanningService> _planningServiceMock = null!;
         private Mock<IPlanningRepository> _planningRepositoryMock = null!;
         private Mock<ICalculateService> _calculateServiceMock = null!;
+        private Mock<IAppointmentNotificationService> _notificationServiceMock = null!;
 
         private AppointmentService _sut = null!;
 
@@ -32,9 +33,11 @@ namespace Server.Tests.Tests.Unit.Appointments
             _planningServiceMock = new Mock<IPlanningService>();
             _planningRepositoryMock = new Mock<IPlanningRepository>();
             _calculateServiceMock = new Mock<ICalculateService>();
+            _notificationServiceMock = new Mock<IAppointmentNotificationService>();
 
             _sut = new AppointmentService(_repositoryMock.Object, _planningServiceMock.Object,
-                _planningRepositoryMock.Object, _calculateServiceMock.Object);
+                _planningRepositoryMock.Object, _calculateServiceMock.Object,
+                _notificationServiceMock.Object);
 
             _planningServiceMock.Setup(p => p.FindSlotForReferralAsync(It.IsAny<Referral>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new SpecialistAppointmentDTO { SpecialistId = 2, StartTime = Start, EndTime = End });
@@ -77,6 +80,14 @@ namespace Server.Tests.Tests.Unit.Appointments
                 a.TreatmentCode == "KNO002")), Times.Once);
             _repositoryMock.Verify(r => r.CreateForReferralAsync(It.IsAny<Referral>(),
                 It.IsAny<SpecialistAppointmentDTO>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [TestMethod]
+        public async Task CreateManualAppointmentAsSpecialist_ValidDto_SendsAppointmentNotification()
+        {
+            var result = await _sut.CreateManualAppointmentAsSpecialistAsync(20, CreateValidManualDto());
+
+            _notificationServiceMock.Verify(n => n.SendCreatedAsync(result), Times.Once);
         }
 
         [TestMethod]
@@ -133,6 +144,20 @@ namespace Server.Tests.Tests.Unit.Appointments
             _repositoryMock.Verify(r => r.CreateForReferralAsync(referral, It.Is<SpecialistAppointmentDTO>(slot =>
                 slot.SpecialistId == 2 && slot.StartTime == Start && slot.EndTime == End), CancellationToken.None), Times.Once);
             VerifyNoFollowUpCreated();
+        }
+
+        [TestMethod]
+        public async Task ScheduleReferral_FreeSlot_SendsAppointmentNotification()
+        {
+            var referral = CreateSavedReferral();
+            var appointment = new Appointment { Id = 9 };
+            _repositoryMock
+                .Setup(r => r.CreateForReferralAsync(referral, It.IsAny<SpecialistAppointmentDTO>(), CancellationToken.None))
+                .ReturnsAsync(appointment);
+
+            await _sut.ScheduleReferralAsync(referral);
+
+            _notificationServiceMock.Verify(n => n.SendCreatedAsync(appointment), Times.Once);
         }
 
         [TestMethod]

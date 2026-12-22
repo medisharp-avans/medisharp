@@ -1,6 +1,6 @@
 ﻿
 
-namespace Server.Repositories.InterFaces.GeneralPractitionerPortal
+namespace Server.Repositories.Interfaces.GeneralPractitionerPortal
 {
     /// <summary>
     /// Provides data access operations specific to <see cref="TreatmentCode"/> entities.

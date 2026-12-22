@@ -1,4 +1,4 @@
-﻿namespace Server.Services.InterFaces.Appointments
+﻿namespace Server.Services.Interfaces.Appointments
 {
     /// <summary>
     /// Provides calculation operations related to appointments and treatment timelines.

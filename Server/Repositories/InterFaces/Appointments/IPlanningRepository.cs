@@ -1,5 +1,5 @@
 ﻿
-namespace Server.Repositories.InterFaces.Appointments
+namespace Server.Repositories.Interfaces.Appointments
 {
     /// <summary>
     /// Defines data access operations for appointment scheduling, specialist lookups, and availability checks.

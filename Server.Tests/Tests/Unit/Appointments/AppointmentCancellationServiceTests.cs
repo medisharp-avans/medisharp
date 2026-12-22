@@ -1,8 +1,8 @@
 using Moq;
 using Server.Exceptions;
-using Server.Repositories.InterFaces;
+using Server.Repositories.Interfaces;
 using Server.Services;
-using Server.Services.InterFaces;
+using Server.Services.Interfaces;
 using Server.Tests.Utils;
 
 namespace Server.Tests.Tests.Unit.Appointments
@@ -46,6 +46,7 @@ namespace Server.Tests.Tests.Unit.Appointments
                 new Mock<IPlanningService>().Object,
                 _planningRepositoryMock.Object,
                 new Mock<ICalculateService>().Object,
+                new Mock<IAppointmentNotificationService>().Object,
                 FixedTimeProvider.AtDutchTime(Now));
 
             _repositoryMock.Setup(r => r.GetPatientIdByUserIdAsync(PatientUserId)).ReturnsAsync(PatientId);

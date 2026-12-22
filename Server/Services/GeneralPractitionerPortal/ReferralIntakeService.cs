@@ -2,8 +2,8 @@ using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using Server.Exceptions;
 using Server.Extensions;
-using Server.Repositories.InterFaces;
-using Server.Services.InterFaces;
+using Server.Repositories.Interfaces;
+using Server.Services.Interfaces;
 
 namespace Server.Services.GeneralPractitionerPortal;
 

@@ -1,5 +1,5 @@
 ﻿
-namespace Server.Services.InterFaces.PatientPortal
+namespace Server.Services.Interfaces.PatientPortal
 {
     public interface IPrescriptionService
     {

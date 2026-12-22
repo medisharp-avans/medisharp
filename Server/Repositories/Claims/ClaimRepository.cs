@@ -1,8 +1,8 @@
 ﻿using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Server.Data;
-using Server.Repositories.InterFaces;
-using Server.Repositories.InterFaces.Claims;
+using Server.Repositories.Interfaces;
+using Server.Repositories.Interfaces.Claims;
 
 namespace Server.Repositories.Claims
 {

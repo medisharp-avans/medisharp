@@ -1,6 +1,6 @@
 ﻿
 
-namespace Server.Repositories.InterFaces.SpecialistPortal
+namespace Server.Repositories.Interfaces.SpecialistPortal
 {
     /// <summary>
     /// Defines data access operations for managing a specialist's external iCal/ICS calendar connection.

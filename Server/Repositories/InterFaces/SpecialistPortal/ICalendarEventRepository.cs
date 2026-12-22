@@ -1,6 +1,6 @@
 ﻿
 
-namespace Server.Repositories.InterFaces.SpecialistPortal
+namespace Server.Repositories.Interfaces.SpecialistPortal
 {
     /// <summary>
     /// Defines data access operations for persisting and synchronizing external calendar events

@@ -1,6 +1,6 @@
 ﻿
 
-namespace Server.Services.InterFaces.Appointments
+namespace Server.Services.Interfaces.Appointments
 {
     /// <summary>
     /// Defines business logic operations for planning appointments,

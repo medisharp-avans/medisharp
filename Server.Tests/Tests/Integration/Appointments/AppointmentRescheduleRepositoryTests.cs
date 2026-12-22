@@ -3,9 +3,9 @@ using Microsoft.EntityFrameworkCore;
 using Server.Exceptions;
 using Moq;
 using Server.Repositories;
-using Server.Repositories.InterFaces;
+using Server.Repositories.Interfaces;
 using Server.Services;
-using Server.Services.InterFaces;
+using Server.Services.Interfaces;
 using Server.Tests.Utils;
 using Server.Tests.TestDb;
 using Server.Tests.TestDb.DataInitializers;
@@ -139,6 +139,7 @@ namespace Server.Tests.Tests.Integration.Appointments
                 new Mock<IPlanningService>().Object,
                 planningMock.Object,
                 new Mock<ICalculateService>().Object,
+                new Mock<IAppointmentNotificationService>().Object,
                 FixedTimeProvider.AtDutchTime(new DateTime(2027, 1, 11, 12, 0, 0)));
 
             try

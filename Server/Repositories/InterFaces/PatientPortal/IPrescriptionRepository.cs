@@ -1,5 +1,5 @@
 ﻿
-namespace Server.Repositories.InterFaces.PatientPortal
+namespace Server.Repositories.Interfaces.PatientPortal
 {
     public interface IPrescriptionRepository : IRepository<Prescription>
     {
