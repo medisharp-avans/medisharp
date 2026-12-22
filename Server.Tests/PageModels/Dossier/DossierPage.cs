@@ -1,11 +1,10 @@
 ﻿using OpenQA.Selenium;
-using Server.Tests.PageModels.AppointmentPages;
 using Server.Tests.Utils;
 using System;
 using System.Collections.Generic;
 using System.Text;
 
-namespace Server.Tests.PageModels.DossierPages
+namespace Server.Tests.PageModels.Dossier
 {
     public class DossierPage(IWebDriver driver) : BasePage(driver)
     {

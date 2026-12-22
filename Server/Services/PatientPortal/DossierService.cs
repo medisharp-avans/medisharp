@@ -1,9 +1,9 @@
 ﻿using Server.Models.DTO.Common;
 using Server.Models.DTO.Responses;
-using Server.Repositories.InterFaces;
-using Server.Services.InterFaces;
+using Server.Repositories.InterFaces.PatientPortal;
+using Server.Services.InterFaces.PatientPortal;
 
-namespace Server.Services
+namespace Server.Services.PatientPortal
 {
     public class DossierService(IPatientRepository repository, IConfiguration configuration) : IDossierService
     {

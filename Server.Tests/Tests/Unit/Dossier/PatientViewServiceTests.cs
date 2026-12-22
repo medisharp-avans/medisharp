@@ -3,8 +3,8 @@ using Server.Models;
 using Server.Models.DTO.Common;
 using Server.Models.DTO.Responses;
 using Server.Models.Enums;
-using Server.Repositories.InterFaces;
-using Server.Services;
+using Server.Repositories.InterFaces.PatientPortal;
+using Server.Services.PatientPortal;
 
 namespace Server.Tests.Tests.Unit.Dossier
 {

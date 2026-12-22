@@ -1,12 +1,9 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Server.Data;
-using Server.Models;
-using Server.Models.DTO.Common;
 using Server.Models.DTO.Responses;
-using Server.Repositories.InterFaces;
 using Server.Utils;
 
-namespace Server.Repositories
+namespace Server.Repositories.PatientPortal
 {
     /// <summary>
     /// Entity Framework Core repository implementation for <see cref="Patient"/> data and patient research results.

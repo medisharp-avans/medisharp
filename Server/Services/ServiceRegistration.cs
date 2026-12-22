@@ -72,8 +72,8 @@ namespace Server.Services
             services.AddScoped<ICurrentUserService, CurrentUserService>();
             services.AddScoped<AuditSaveChangesInterceptor>();
             services.AddScoped<IAuditService, AuditService>();
-            services.AddScoped<IReferralIntakeService, ReferralIntakeService>();
 
+            // PAT: patient protal
             services.AddScoped<IDossierService, DossierService>();
 
             // PRI: login with email code and password

@@ -1,6 +1,7 @@
 using Server.Repositories.Claims;
 using Server.Repositories.Interfaces;
 using Server.Repositories.Interfaces.Claims;
+using Server.Repositories.PatientPortal;
 
 namespace Server.Repositories
 {

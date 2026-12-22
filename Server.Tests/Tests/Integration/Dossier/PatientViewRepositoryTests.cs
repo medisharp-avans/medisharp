@@ -2,10 +2,10 @@
 using Server.Models;
 using Server.Models.DTO.Common;
 using Server.Models.Enums;
-using Server.Repositories;
 using Server.Tests.TestDb;
 using Server.Utils;
 using Server.Tests.TestDb.DataInitializers;
+using Server.Repositories.PatientPortal;
 
 namespace Server.Tests.Tests.Integration.Dossier
 {

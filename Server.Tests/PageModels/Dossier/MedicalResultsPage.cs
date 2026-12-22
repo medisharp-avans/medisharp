@@ -2,7 +2,7 @@
 using OpenQA.Selenium.Support.UI;
 using Server.Tests.Utils;
 
-namespace Server.Tests.PageModels.DossierPages
+namespace Server.Tests.PageModels.Dossier
 {
     /// <summary>
     /// Page object voor het onderzoeksresultaten-overzicht van de patiënt,

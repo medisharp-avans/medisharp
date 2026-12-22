@@ -4,7 +4,7 @@ using Server.Extensions;
 using Server.Models.DTO.Common;
 using Server.Models.DTO.Responses;
 using Server.Models.Enums;
-using Server.Services.InterFaces;
+using Server.Services.InterFaces.PatientPortal;
 
 namespace Server.Controllers
 {

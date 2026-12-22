@@ -1,6 +1,4 @@
-﻿using Server.Models.Enums;
-
-namespace Server.Models
+﻿namespace Server.Models
 {
     public class ResearchResult
     {
