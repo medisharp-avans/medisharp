@@ -1,8 +1,8 @@
 ﻿using System.Net;
-using Server.Repositories.InterFaces;
-using Server.Repositories.InterFaces.Claims;
-using Server.Services.InterFaces;
-using Server.Services.InterFaces.Claims;
+using Server.Repositories.Interfaces;
+using Server.Repositories.Interfaces.Claims;
+using Server.Services.Interfaces;
+using Server.Services.Interfaces.Claims;
 
 namespace Server.Services.Claims
 {

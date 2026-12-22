@@ -1,5 +1,5 @@
 ﻿using Moq;
-using Server.Repositories.InterFaces;
+using Server.Repositories.Interfaces;
 using Server.Services;
 
 namespace Server.Tests.Tests.Unit.Appointments

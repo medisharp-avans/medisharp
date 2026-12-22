@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Moq;
 using Server.Repositories;
 using Server.Services;
-using Server.Services.InterFaces;
+using Server.Services.Interfaces;
 using Server.Tests.TestDb;
 using Server.Tests.TestDb.DataInitializers;
 using Server.Tests.Utils;

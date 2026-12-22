@@ -1,5 +1,5 @@
 
-namespace Server.Repositories.InterFaces.GeneralPractitionerPortal
+namespace Server.Repositories.Interfaces.GeneralPractitionerPortal
 {
     public interface IReferralRepository : IRepository<Referral>
     {

@@ -1,6 +1,6 @@
 using Server.Models;
 
-namespace Server.Services.InterFaces
+namespace Server.Services.Interfaces
 {
     public interface IAppointmentNotificationService
     {

@@ -1,8 +1,8 @@
 ﻿using System.Net;
 using Server.Services;
 using Server.Services.Claims;
-using Server.Services.InterFaces;
-using Server.Services.InterFaces.Claims;
+using Server.Services.Interfaces;
+using Server.Services.Interfaces.Claims;
 
 namespace Server.Tests.Tests.Unit.Claims
 {

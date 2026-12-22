@@ -1,5 +1,5 @@
 
-namespace Server.Repositories.InterFaces.Users
+namespace Server.Repositories.Interfaces.Users
 {
     public interface IUserRepository : IRepository<User>
     {

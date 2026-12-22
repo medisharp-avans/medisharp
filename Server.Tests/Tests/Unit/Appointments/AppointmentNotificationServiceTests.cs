@@ -4,7 +4,7 @@ using Moq;
 using Server.Extensions;
 using Server.Models;
 using Server.Services;
-using Server.Services.InterFaces;
+using Server.Services.Interfaces;
 
 namespace Server.Tests.Tests.Unit.Appointments
 {

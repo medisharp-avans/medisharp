@@ -1,5 +1,5 @@
 
-namespace Server.Repositories.InterFaces.Privacy
+namespace Server.Repositories.Interfaces.Privacy
 {
     public interface IAuditLogRepository
     {

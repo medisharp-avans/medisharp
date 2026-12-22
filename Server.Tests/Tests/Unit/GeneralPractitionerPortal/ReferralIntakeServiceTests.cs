@@ -1,9 +1,9 @@
 using Microsoft.Extensions.Configuration;
 using Moq;
 using Server.Extensions;
-using Server.Repositories.InterFaces;
+using Server.Repositories.Interfaces;
 using Server.Services;
-using Server.Services.InterFaces;
+using Server.Services.Interfaces;
 using Server.Tests.TestDb;
 using Server.Tests.TestDb.DataInitializers;
 

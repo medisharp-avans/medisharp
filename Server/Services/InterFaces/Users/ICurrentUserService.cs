@@ -1,5 +1,5 @@
 
-namespace Server.Services.InterFaces.Users
+namespace Server.Services.Interfaces.Users
 {
     public record CurrentUser(int UserId, string Email, UserRole Role);
 

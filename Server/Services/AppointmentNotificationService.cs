@@ -1,6 +1,6 @@
 using System.Globalization;
 using Server.Models;
-using Server.Services.InterFaces;
+using Server.Services.Interfaces;
 using Microsoft.Extensions.Options;
 using Server.Extensions;
 

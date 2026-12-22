@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Server.Exceptions;
 using Server.Data;
-using Server.Repositories.InterFaces;
+using Server.Repositories.Interfaces;
 
 namespace Server.Repositories.GeneralPractitionerPortal
 {
