@@ -3,7 +3,7 @@ using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Server.Data;
 using Server.Exceptions;
-using Server.Repositories.InterFaces;
+using Server.Repositories.Interfaces;
 
 namespace Server.Repositories.Appointments
 {

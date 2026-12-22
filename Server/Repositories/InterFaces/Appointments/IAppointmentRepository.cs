@@ -1,5 +1,5 @@
 ﻿
-namespace Server.Repositories.InterFaces.Appointments
+namespace Server.Repositories.Interfaces.Appointments
 {
     public interface IAppointmentRepository : IRepository<Appointment>
     {

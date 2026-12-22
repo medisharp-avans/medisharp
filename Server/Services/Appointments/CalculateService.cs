@@ -1,6 +1,6 @@
 ﻿
-using Server.Repositories.InterFaces;
-using Server.Services.InterFaces;
+using Server.Repositories.Interfaces;
+using Server.Services.Interfaces;
 
 namespace Server.Services.Appointments
 {

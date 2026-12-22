@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Server.Exceptions;
 using Server.Extensions;
-using Server.Services.InterFaces;
+using Server.Services.Interfaces;
 using System.Security.Claims;
 
 namespace Server.Controllers

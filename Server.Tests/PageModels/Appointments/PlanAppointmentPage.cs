@@ -1,4 +1,5 @@
 ﻿using OpenQA.Selenium;
+using Server.Tests.PageModels.Components;
 using Server.Tests.Utils;
 
 namespace Server.Tests.PageModels.Appointments

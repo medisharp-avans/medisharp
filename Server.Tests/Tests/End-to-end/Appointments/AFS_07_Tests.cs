@@ -4,7 +4,7 @@ using Server.Tests.PageModels;
 using Server.Tests.TestDb.DataInitializers;
 using Server.Tests.Utils;
 
-namespace Server.Tests.Tests.EndToEnd.SpecialistPortal
+namespace Server.Tests.Tests.EndToEnd.Appointments
 {
     [TestClass]
     public class AFS_07_Tests : EndToEndTestBase

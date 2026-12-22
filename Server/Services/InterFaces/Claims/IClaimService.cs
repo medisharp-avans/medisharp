@@ -1,5 +1,5 @@
 ﻿
-namespace Server.Services.InterFaces.Claims
+namespace Server.Services.Interfaces.Claims
 {
     /// <summary>
     /// Business logic for claims (declaraties) that are sent to the insurer.

@@ -1,5 +1,5 @@
 
-namespace Server.Services.InterFaces.GeneralPractitionerPortal;
+namespace Server.Services.Interfaces.GeneralPractitionerPortal;
 
 /// <summary>Provides the referral workflow and the reference data for the form.</summary>
 public interface IReferralIntakeService

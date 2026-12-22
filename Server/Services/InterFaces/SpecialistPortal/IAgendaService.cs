@@ -1,6 +1,6 @@
 ﻿
 
-namespace Server.Services.InterFaces.SpecialistPortal
+namespace Server.Services.Interfaces.SpecialistPortal
 {
     /// <summary>
     /// Defines operations for connecting, synchronizing, checking, and disconnecting

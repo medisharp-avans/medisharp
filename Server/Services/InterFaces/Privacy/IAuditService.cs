@@ -1,5 +1,5 @@
 
-namespace Server.Services.InterFaces.Privacy
+namespace Server.Services.Interfaces.Privacy
 {
     /// <summary>
     /// The audit trail (PRI-02). Adding, changing and deleting is logged automatically when it is saved

@@ -27,7 +27,7 @@ The data model follows the EER diagram of the project: when code and EER differ,
 
 | Where                    | Grouped per epic                                                                                     |
 | ------------------------ | ---------------------------------------------------------------------------------------------------- |
-| `Server/`                | `Models`, `Models/Enums`, `Models/DTO`, `Data/Configurations`, `Repositories`, `Services` (the interfaces in `InterFaces/`) |
+| `Server/`                | `Models`, `Models/Enums`, `Models/DTO`, `Data/Configurations`, `Repositories`, `Services` (the interfaces in `Interfaces/`) |
 | `Server.Tests/`          | `PageModels`, `TestDb/DataInitializers`, `Tests/Unit`, `Tests/Integration`, `Tests/End-to-end`       |
 
 The namespace equals the folder. Shared base classes stay in the root of their folder, and `Server/Controllers` is not split. You rarely need a `using` for these folders: they are global usings in `Server/GlobalUsings.cs` and `Server.Tests/GlobalUsings.Models.cs`. Add a new folder there as well.

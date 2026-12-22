@@ -1,7 +1,7 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Server.Data;
-using Server.Repositories.InterFaces;
+using Server.Repositories.Interfaces;
 
 namespace Server.Repositories.Privacy
 {

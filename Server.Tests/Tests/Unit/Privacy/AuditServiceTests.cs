@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Moq;
 using Server.Controllers;
-using Server.Repositories.InterFaces;
+using Server.Repositories.Interfaces;
 using Server.Services;
-using Server.Services.InterFaces;
+using Server.Services.Interfaces;
 
 namespace Server.Tests.Tests.Unit.Privacy
 {

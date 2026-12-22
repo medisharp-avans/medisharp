@@ -1,5 +1,5 @@
 ﻿
-namespace Server.Repositories.InterFaces.Claims
+namespace Server.Repositories.Interfaces.Claims
 {
     /// <summary>
     /// Provides data access operations specific to <see cref="Claim"/> entities.

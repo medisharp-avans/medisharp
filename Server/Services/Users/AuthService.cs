@@ -9,10 +9,10 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Server.Options;
 using Server.Exceptions;
-using Server.Repositories.InterFaces;
+using Server.Repositories.Interfaces;
 // Server.Models also has a Claim (an insurance claim); the JWT needs the security claim.
 using Claim = System.Security.Claims.Claim;
-using Server.Services.InterFaces;
+using Server.Services.Interfaces;
 
 namespace Server.Services.Users
 {

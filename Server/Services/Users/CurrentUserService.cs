@@ -1,6 +1,6 @@
 using System.Security.Claims;
 using Server.Extensions;
-using Server.Services.InterFaces;
+using Server.Services.Interfaces;
 
 namespace Server.Services.Users
 {
