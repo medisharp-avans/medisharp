@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Server.Models;
-using Server.Models.Enums;
+using Server.Data.Utils;
 
 namespace Server.Data;
 
@@ -74,7 +73,7 @@ public sealed class AcceptanceAccountSeeder(
         user.FirstName = "Acceptatie";
         user.LastName = lastName;
         user.Role = role;
-        user.IsActive = true;
+        user.DeactivatedAt = null;
         user.IsLockedOut = false;
 
         // Only hash again when the configured password changed.
@@ -101,10 +100,8 @@ public sealed class AcceptanceAccountSeeder(
             Bsn = "000000009", // fictitious
             Email = patientUser.Email,
             PhoneNumber = "0600000000",
-            Address = "Acceptatiestraat 1",
-            City = "Breda",
             GeneralPractitioner = gp,
-            HasInsurance = true
+            PolicyNumber = "ACC-0001"
         };
     }
 }

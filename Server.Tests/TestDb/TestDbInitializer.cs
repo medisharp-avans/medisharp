@@ -1,8 +1,6 @@
 ﻿
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Server.Models;
-using Server.Models.Enums;
 
 namespace Server.Tests.TestDb
 {
@@ -16,7 +14,9 @@ namespace Server.Tests.TestDb
         public const string GpEmail = "visser@test.nl";
         public const string StaffEmail = "medewerker.a@test.nl";
 
-        private static readonly PasswordHasher<User> PasswordHasher = new();
+        // Hashing is slow on purpose and every test seeds about ten users with the same password,
+        // so it is hashed once per test run. The API checks it the same way as any other hash.
+        private static readonly string PasswordHash = new PasswordHasher<User>().HashPassword(new User(), Password);
 
         /// <summary>
         /// Creates an active test user with the shared test password.
@@ -33,14 +33,10 @@ namespace Server.Tests.TestDb
                 LastName = lastName,
                 Email = email,
                 Role = role,
-                IsActive = true,
                 IsLockedOut = false
             };
 
-            user.PasswordHash = PasswordHasher.HashPassword(
-                user,
-                Password
-            );
+            user.PasswordHash = PasswordHash;
 
             return user;
         }

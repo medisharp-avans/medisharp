@@ -1,14 +1,7 @@
-﻿using Server.Models;
-using Server.Models.Claims;
-using Server.Models.DTO.Common;
-using Server.Models.DTO.Responses;
-using Server.Models.DTO.Responses.Claims;
-using Server.Models.Enums;
-using Server.Models.Enums.Claims;
-using Server.Repositories.InterFaces;
-using Server.Repositories.InterFaces.Claims;
-using Server.Services.InterFaces;
-using Server.Services.InterFaces.Claims;
+﻿using Server.Repositories.Interfaces;
+using Server.Repositories.Interfaces.Claims;
+using Server.Services.Interfaces;
+using Server.Services.Interfaces.Claims;
 
 namespace Server.Services.Claims
 {
@@ -63,7 +56,6 @@ namespace Server.Services.Claims
                 claim.Batch = batch;
                 // AC-DEC-01_6: "Ingediend" until the insurer answered all lines (ClaimProcessingService).
                 claim.Status = ClaimStatus.Submitted;
-                claim.SubmittedAt = now;
                 claim.LastModifiedAt = now;
 
                 foreach (var line in claim.ClaimLines)
@@ -87,7 +79,7 @@ namespace Server.Services.Claims
         private static void EnsureCanBeSubmitted(Claim claim)
         {
             var block = ClaimSubmissionRules.BlockOf(
-                isSubmitted: claim.BatchId != null || claim.SubmittedAt != null,
+                isSubmitted: claim.BatchId != null,
                 claim.Status,
                 claim.ClaimLines.Count,
                 hasTreatmentWithoutCode: claim.ClaimLines.Any(l => l.Appointment.TreatmentCodeDetails == null));

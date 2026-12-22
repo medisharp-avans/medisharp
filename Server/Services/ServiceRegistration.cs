@@ -4,10 +4,9 @@ using Microsoft.Extensions.Options;
 using Server.Options;
 using Server.Data;
 using Server.Data.Interceptors;
-using Server.Models;
 using Server.Services.Claims;
-using Server.Services.InterFaces;
-using Server.Services.InterFaces.Claims;
+using Server.Services.Interfaces;
+using Server.Services.Interfaces.Claims;
 
 namespace Server.Services
 {
@@ -71,6 +70,7 @@ namespace Server.Services
             services.AddScoped<ICalculateService, CalculateService>();
             services.AddScoped<IAgendaService, CalendarSyncService>();
             services.AddScoped<IAppointmentService, AppointmentService>();
+            services.AddScoped<IAppointmentNotificationService, AppointmentNotificationService>();
             services.AddScoped<IPlanningService, PlanningService>();
 
             services.AddMemoryCache();

@@ -3,7 +3,7 @@ using System.Net.Mail;
 using System.Text;
 using Microsoft.Extensions.Options;
 using Server.Options;
-using Server.Services.InterFaces;
+using Server.Services.Interfaces;
 
 namespace Server.Services
 {
@@ -25,7 +25,7 @@ namespace Server.Services
                 if (!env.IsDevelopment())
                     throw new InvalidOperationException("SMTP is not configured. Set SMTP:Username and SMTP:Password.");
 
-                logger.LogWarning("SMTP not configured, email to {To} not sent. {Subject}: {Body}", to, subject, body);
+                logger.LogWarning("SMTP not configured, email not sent. {Subject}: {Body}", subject, body);
                 return;
             }
 
@@ -52,7 +52,7 @@ namespace Server.Services
             };
             await client.SendMailAsync(message);
             if (logger.IsEnabled(LogLevel.Information))
-                logger.LogInformation("Email to {To} written to {Directory}", to, directory);
+                logger.LogInformation("Email written to {Directory}", directory);
         }
 
         // Quoted-printable keeps the text (and the login code) readable in the .eml file.

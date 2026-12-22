@@ -19,6 +19,30 @@ There are two compose files:
 
 ---
 
+## Project structure and data model
+
+The data model follows the EER diagram of the project: when code and EER differ, the EER wins. The code is grouped per epic:
+
+`Appointments`, `Claims`, `GeneralPractitionerPortal`, `SpecialistPortal`, `PatientPortal`, `Users`, `Privacy` and `Management`.
+
+| Where                    | Grouped per epic                                                                                     |
+| ------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `Server/`                | `Models`, `Models/Enums`, `Models/DTO`, `Data/Configurations`, `Repositories`, `Services` (the interfaces in `Interfaces/`) |
+| `Server.Tests/`          | `PageModels`, `TestDb/DataInitializers`, `Tests/Unit`, `Tests/Integration`, `Tests/End-to-end`       |
+
+The namespace equals the folder. Shared base classes stay in the root of their folder, and `Server/Controllers` is not split. You rarely need a `using` for these folders: they are global usings in `Server/GlobalUsings.cs` and `Server.Tests/GlobalUsings.Models.cs`. Add a new folder there as well.
+
+Rules of the data model that are easy to miss:
+
+- **Patients:** a temporary patient (`IsTemporaryPatient`) needs no account. Every other patient needs an account and an email address. An email address belongs to one patient only. A patient has a postcode (`1234AB`) and house number, no street or city.
+- **Insurance:** a patient is insured when there is a policy number. `HasInsurance` is computed, not stored.
+- **Appointments:** every appointment has its own care code (`care_code`), also without a referral. Claims are billed with that code.
+- **Referrals:** the status is the enum `ReferralStatus` (`Open`, `Ingepland`, `Afgerond`).
+
+The database also holds tables for functionality that is not built yet, such as prescriptions, research results, permissions, invitations and consultation requests.
+
+---
+
 ## 1. Development environment
 
 ### 1.1 What you need
@@ -94,11 +118,20 @@ The API runs at <https://localhost:7004> (and <http://localhost:5174>). The clie
 What happens on startup:
 
 - **Migrations:** pending EF Core migrations are applied to the database, so a fresh database gets all tables automatically.
-- **Test data (Development only):** `DevelopmentDataSeeder` (`Server/Data/DevelepmontDataSeeder.cs`) creates fictitious users, patients, referrals and an appointment. Demo accounts and data are kept when a submitted referral depends on them. You can log in as `dev-huisarts@example.test` with the `DevPassword` from that file.
-- For referral demos, search for Emma Testpersoon (`999994396`) or Daan Testpersoon (`999994931)). Both use [official RvIG test numbers](https://www.rvig.nl/aansluiting-testen-toetsen-bsn). The development seeder updates retained demo patients that still have their original demo BSNs on startup.
+- **Test data (Development only):** `DevelopmentDataSeeder` (`Server/Data/DevelopmentDataSeeder.cs`) creates a large set of fictitious data (users of every role, about 110 referrals, 250 appointments, 100 claims in every status, invoices, prescriptions and more), including a temporary patient without an account (Noor, BSN `999993653`). You can log in as `dev-huisarts@example.test` with the `DevPassword` from that file.
+- For referral demos, search for Emma Testpersoon (`999994396`) or Daan Testpersoon (`999994931`). Both use [official RvIG test numbers](https://www.rvig.nl/aansluiting-testen-toetsen-bsn). The development seeder updates retained demo patients that still have their original demo BSNs on startup.
 
 Referral intake uses the structured name on `Patient` and falls back to the account name for older patient records without those fields. For patients without an account, `Patient.Email` is the contact and invitation address. PAT-06 should link the verified account to the existing patient record. After linking, referral intake uses `User.Email` so account email changes take effect without synchronising two columns.
 - **JWT:** in Development the signing key comes from `appsettings.Development.json`. That key is for local use only.
+
+**Database from an older version:** the migrations of the EER change (December 2026) were reordered by a merge. If your development database already had `AlignModelsWithEer` before that merge, delete it once and let the server create it again:
+
+```sh
+cd Server
+dotnet ef database drop
+```
+
+This deletes all data in your development database.
 
 New migration after changing a model (needs the `dotnet-ef` tool: `dotnet tool install --global dotnet-ef`):
 
@@ -110,7 +143,7 @@ You can also open `Server/Server.slnx` in Visual Studio, pick the `https` profil
 
 #### Logging in during development (verification code)
 
-Logging in takes two steps: the password, then a 6-digit code that is emailed to the user. The seeded test users (`dev-huisarts@example.test`, `dev-specialist-1@example.test`, `dev-patient-1@example.test`, …, all with password `DevWachtwoord123!`, see `Server/Data/DevelepmontDataSeeder.cs`) cannot receive real email. To read the code locally, have the server save every email as a file instead of sending it. Set `SMTP:PickupDirectory` once in `Server/`:
+Logging in takes two steps: the password, then a 6-digit code that is emailed to the user. The seeded test users (`dev-huisarts@example.test`, `dev-specialist-1@example.test`, `dev-patient-1@example.test`, …, all with password `DevWachtwoord123!`, see `Server/Data/DevelopmentDataSeeder.cs`) cannot receive real email. To read the code locally, have the server save every email as a file instead of sending it. Set `SMTP:PickupDirectory` once in `Server/`:
 
 ```sh
 dotnet user-secrets set "SMTP:PickupDirectory" "bin/test-mails"
@@ -127,7 +160,9 @@ SMTP__PickupDirectory=bin/test-mails dotnet run --launch-profile https
 
 After a login, open the newest `.eml` file in `Server/bin/test-mails/` (any text editor works) and look for `Uw verificatiecode is: ######`. The code is valid for 10 minutes. The path is relative to `Server/`, and the folder is created automatically. The `Tests` launch profile already sets it.
 
-When `PickupDirectory` is set, it takes priority over the real SMTP settings. Without it and without SMTP credentials, Development writes the code to the server console log instead (look for `SMTP not configured`).
+When `PickupDirectory` is set, it takes priority over the real SMTP settings. Without it and without SMTP credentials, Development logs only the email subject; it does not log the recipient, message, or verification code.
+
+New appointments send a confirmation email with their date, time, specialist, and the shared location configured as `AppointmentNotifications:Location` in `Server/appsettings.json`. Override it per environment with `AppointmentNotifications__Location` when needed.
 
 ### 1.6 Run the client (frontend)
 
@@ -180,7 +215,7 @@ Both checks use your installed Google Chrome. The Lighthouse thresholds live in 
 
 ### 1.7 Run the server tests
 
-`Server.Tests` holds three kinds of tests: `Tests/Unit`, `Tests/Integration` (against a real database) and `Tests/End-to-end` (Selenium in Chrome).
+`Server.Tests` holds three kinds of tests: `Tests/Unit`, `Tests/Integration` (against a real database) and `Tests/End-to-end` (Selenium in Chrome). Run `npm install` in `Client/` once before the end-to-end tests.
 
 The tests read their database from `Server.Tests/appsettings.test.json`: SQL Server LocalDB on Windows. Without LocalDB, point them at the Docker database with an environment variable. The database name must end with `Test`, because the tests wipe it.
 
@@ -189,13 +224,15 @@ The tests read their database from `Server.Tests/appsettings.test.json`: SQL Ser
 $env:ConnectionStrings__DefaultConnection = "Server=localhost,1433;Database=Medisharp_Test;User Id=sa;Password=Medisharp@123;TrustServerCertificate=True;"
 
 # Unit and integration tests (the same as the server job in CI)
-dotnet test Server/Server.slnx --filter "FullyQualifiedName!~Server.Tests.EndToEnd"
+dotnet test Server/Server.slnx --filter "FullyQualifiedName!~.EndToEnd."
 
 # End-to-end tests
-dotnet test Server/Server.slnx --filter "FullyQualifiedName~Server.Tests.EndToEnd"
+dotnet test Server/Server.slnx --filter "FullyQualifiedName~.EndToEnd."
 ```
 
-The end-to-end tests use the API on <https://localhost:5071> (launch profile `Tests`) and the client on <http://localhost:5173>. They start both themselves when they are not running yet. If you start the client yourself, start it with `API_URL=https://localhost:5071`. Set `Headless` to `true` in `appsettings.test.json` to run Chrome without a window.
+The end-to-end tests use the API on <https://localhost:5071> (launch profile `Tests`) and the client on <http://localhost:5173>. They start both themselves when they are not running yet: the client is built and served with `vite preview`. A client that already runs is used as it is, so stop `npm run dev` first, or give the tests another port with `$env:ClientUrl = "http://localhost:5199"`. If you start the client yourself, start it with `API_URL=https://localhost:5071`.
+
+The `Tests` launch profile has its own LocalDB connection string, which wins over the environment variable above. Without LocalDB, start the API yourself before the end-to-end tests, with `--no-launch-profile` and the variables of the `e2e` job in `.github/workflows/ci.yml`. Set `Headless` to `true` in `appsettings.test.json` to run Chrome without a window.
 
 ### 1.8 Optional: test the production setup locally
 
@@ -477,10 +514,9 @@ Apart from `ASPNETCORE_ENVIRONMENT`, you do not set these in `.env`. `docker-com
 | `SMTP__Password`                       | `${SMTP_PASSWORD}`                                                                                               |
 | `PasswordReset__ClientUrl`             | `${CLIENT_URL}` (start of the link in the password reset email)                                                  |
 | `Attachments__StoragePath`             | `/app/attachments` (the `referral_attachments` volume)                                                             |
+| `AppointmentNotifications__Location`   | `Onderwijsboulevard 215, 5223 DE 's-Hertogenbosch`                                                              |
 
 Locally: `dotnet user-secrets set "SMTP:Username" "..."` and `dotnet user-secrets set "SMTP:Password" "..."` in `Server/`. Without them, Development logs the login code to the console instead of mailing it.
-
-Set `Attachments:StoragePath` in server configuration or use `Attachments__StoragePath` as an environment variable to override the attachment directory. The local default is `MediSharp/attachments` under the server user's local application data directory. Use a private directory writable by the server user.
 
 In code you read the connection string with `builder.Configuration.GetConnectionString("DefaultConnection")` and the JWT settings through `JwtOptions` (section `Jwt`).
 

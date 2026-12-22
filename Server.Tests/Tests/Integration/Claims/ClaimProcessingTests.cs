@@ -1,9 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Server.Models.Claims;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
-using Server.Models;
-using Server.Models.Claims;
-using Server.Models.Enums;
-using Server.Models.Enums.Claims;
 using Server.Repositories;
 using Server.Repositories.Claims;
 using Server.Services;

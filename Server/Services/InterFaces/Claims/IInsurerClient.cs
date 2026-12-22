@@ -1,7 +1,6 @@
 ﻿using System.Net;
-using Server.Models.DTO.Claims;
 
-namespace Server.Services.InterFaces.Claims
+namespace Server.Services.Interfaces.Claims
 {
     /// <summary>
     /// Sends claim lines to the insurer (Zorgverzekeraar Declaratie API, POST /declaraties).

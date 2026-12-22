@@ -1,6 +1,4 @@
 ﻿using System.Text.Json.Serialization;
-using Server.Models.Enums;
-using Server.Models.Enums.Claims;
 
 namespace Server.Models.DTO.Claims
 {

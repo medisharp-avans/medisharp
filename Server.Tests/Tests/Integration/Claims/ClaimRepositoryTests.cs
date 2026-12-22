@@ -1,9 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
-using Server.Models;
-using Server.Models.Claims;
-using Server.Models.DTO.Common;
-using Server.Models.Enums;
-using Server.Models.Enums.Claims;
+﻿using Server.Models.Claims;
+using Microsoft.EntityFrameworkCore;
 using Server.Repositories;
 using Server.Repositories.Claims;
 using Server.Tests.TestDb;
@@ -62,10 +58,8 @@ namespace Server.Tests.Tests.Integration.Claims
                 FirstName = "Klaas",
                 NamePrefix = "van der",
                 LastName = "Berg",
-                Bsn = "100000004",
                 IsTemporaryPatient = true,
-                Address = "Teststraat 2",
-                City = "Breda",
+                Bsn = "100000004",
                 GeneralPractitionerId = existing.GeneralPractitionerId
             };
             DbContext.Set<Patient>().Add(patient);
@@ -78,7 +72,8 @@ namespace Server.Tests.Tests.Integration.Claims
                 SpecialistId = specialistId,
                 StartTime = DecOverviewTestDataInitializer.Now.Date.AddDays(-6).AddHours(9),
                 EndTime = DecOverviewTestDataInitializer.Now.Date.AddDays(-6).AddHours(10),
-                Status = AppointmentStatus.Voltooid
+                Status = AppointmentStatus.Voltooid,
+                TreatmentCode = "OVZ001"
             };
             DbContext.Set<Appointment>().Add(appointment);
             await DbContext.SaveChangesAsync();
@@ -159,8 +154,8 @@ namespace Server.Tests.Tests.Integration.Claims
 
             Assert.AreEqual(ClaimSubmitBlock.AlreadySubmitted, blocks["POLIS-AAA"]);
             Assert.AreEqual(ClaimSubmitBlock.AlreadySubmitted, blocks["POLIS-BBB"]);
-            // Ready to send, but the test appointments have no referral and so no treatment code.
-            Assert.AreEqual(ClaimSubmitBlock.TreatmentWithoutCode, blocks["POLIS-CCC"]);
+            // Ready to send: every appointment has its own care code, also without a referral.
+            Assert.IsNull(blocks["POLIS-CCC"]);
             Assert.AreEqual(ClaimSubmitBlock.NotReadyToSend, blocks["POLIS-DDD"]);
         }
 
