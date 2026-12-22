@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace Server.Data.DevelopmentSeed;
 
 // Research results and allergies of patients.
@@ -11,13 +13,15 @@ internal sealed partial class DevelopmentSeedBuilder
     private void AddResearchResults()
     {
         var completed = _appointments.Where(a => a.Status == AppointmentStatus.Voltooid).ToList();
+        var storageRoot = ResolveAttachmentStorageRoot(null); // vervang null door _configuration als dat veld bestaat
+        Directory.CreateDirectory(storageRoot);
 
         // Research results: drafts, final but not released, and released to the patient.
         for (var i = 1; i < completed.Count; i += 5)
         {
             var appointment = completed[i];
             var status = i % 3 == 0 ? ResearchResultStatus.Concept : ResearchResultStatus.Definitief;
-            db.ResearchResults.Add(new ResearchResult
+            var researchResult = new ResearchResult
             {
                 Patient = appointment.Patient,
                 EnteredBy = appointment.Specialist.User,
@@ -26,7 +30,35 @@ internal sealed partial class DevelopmentSeedBuilder
                 Value = Pick(ResearchValues, i),
                 Note = i % 2 == 0 ? "Zie ook de notitie bij de afspraak." : null,
                 ReleasedAt = status == ResearchResultStatus.Definitief && i % 4 != 0 ? appointment.EndTime.AddDays(2) : null
-            });
+            };
+
+            if (i % 2 == 0)
+            {
+                var fileName = $"uitslag-{i}.pdf";
+                var storageKey = $"seed/research-results/uitslag-{i}-{Guid.NewGuid():N}.pdf";
+                var fullPath = Path.GetFullPath(Path.Combine(storageRoot, storageKey));
+
+                Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+                var pdfBytes = CreateMinimalPdfBytes(
+                    $"{researchResult.Type} - {researchResult.Value}",
+                    $"Patient: {appointment.Patient.User?.Email ?? "onbekend"} | Status: {status}");
+                File.WriteAllBytes(fullPath, pdfBytes);
+
+                researchResult.Attachments =
+                [
+                    new Attachment
+                    {
+                        FileName = fileName,
+                        ContentType = "application/pdf",
+                        StorageKey = storageKey,
+                        SizeInBytes = pdfBytes.Length,
+                        UploadedAt = (researchResult.ReleasedAt ?? appointment.EndTime).AddMinutes(15),
+                        UploadedBy = appointment.Specialist.User
+                    }
+                ];
+            }
+
+            db.ResearchResults.Add(researchResult);
         }
     }
 

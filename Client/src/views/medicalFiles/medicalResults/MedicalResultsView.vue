@@ -14,6 +14,7 @@ import type {
   ResearchResultSortField,
   ResearchResultStatus,
 } from '@/types/patient'
+import { formatDate, formatSize } from '@/utils/formatters'
 
 const PAGE_SIZE = 10
 const SEARCH_DELAY_MS = 300
@@ -80,10 +81,22 @@ async function downloadAttachment(attachmentId: string, fileName: string) {
     URL.revokeObjectURL(objectUrl)
   } catch (err) {
     if (axios.isCancel(err)) return
-    downloadError.value = messageOf(err)
+    downloadError.value = await formatDownloadError(err)
   } finally {
     downloadingId.value = null
   }
+}
+
+async function formatDownloadError(err: unknown): Promise<string> {
+  if (axios.isAxiosError(err) && err.response?.data instanceof Blob) {
+    try {
+      const text = await err.response.data.text()
+      const parsed = JSON.parse(text) as { message?: string; title?: string }
+      if (parsed.message) return parsed.message
+      if (parsed.title) return parsed.title
+    } catch {}
+  }
+  return messageOf(err)
 }
 
 watch(query, () => void loadResults(), { immediate: true })
@@ -129,20 +142,6 @@ function formatStatus(status: ResearchResultStatus): string {
   if (status === 0) return 'Concept'
   if (status === 1) return 'Definitief'
   return status
-}
-
-function formatDate(isoString: string) {
-  return new Intl.DateTimeFormat('nl-NL', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(isoString))
-}
-
-function formatSize(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`
-  const kb = bytes / 1024
-  if (kb < 1024) return `${Math.round(kb)} KB`
-  return `${(kb / 1024).toFixed(1)} MB`
 }
 </script>
 

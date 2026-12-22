@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using System.Text;
 
 namespace Server.Data.DevelopmentSeed;
 
@@ -67,5 +68,60 @@ internal sealed partial class DevelopmentSeedBuilder(AppDbContext db)
             var j = _random.Next(i + 1);
             (items[i], items[j]) = (items[j], items[i]);
         }
+    }
+
+    /// <summary>
+    /// Resolves and normalizes the root directory used to store seeded attachment files on disk.
+    /// </summary>
+    /// <param name="configuration">
+    /// Optional application configuration used to read <c>Attachments:StoragePath</c>.
+    /// When <see langword="null"/> or unset, falls back to <c>%LocalApplicationData%/MediSharp/attachments</c>.
+    /// </param>
+    /// <returns>The normalized full path to the attachment storage root directory.</returns>
+    private static string ResolveAttachmentStorageRoot(IConfiguration? configuration) =>
+        Path.GetFullPath(
+            configuration?["Attachments:StoragePath"]
+            ?? Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "MediSharp",
+                "attachments"));
+
+    /// <summary>
+    /// Builds a minimal, single-page PDF 1.4 document in memory containing a title and a detail line.
+    /// Intended for local development seeding without external PDF dependencies.
+    /// </summary>
+    /// <param name="title">Heading text rendered near the top of the page (16pt Helvetica).</param>
+    /// <param name="detail">Secondary text rendered below the title (12pt Helvetica).</param>
+    /// <returns>ASCII-encoded byte array representing a minimal PDF file.</returns>
+    private static byte[] CreateMinimalPdfBytes(string title, string detail)
+    {
+        // Escape backslashes and parentheses so literal PDF strings in `Tj` remain valid.
+        static string EscapePdfText(string input) =>
+            input.Replace("\\", "\\\\").Replace("(", "\\(").Replace(")", "\\)");
+
+        // Build a PDF content stream using Helvetica (/F1) and two positioned text lines.
+        var streamContent =
+            $"BT\n/F1 16 Tf\n50 750 Td\n({EscapePdfText(title)}) Tj\n" +
+            $"0 -28 Td\n/F1 12 Tf\n({EscapePdfText(detail)}) Tj\nET\n";
+
+        // Assemble the core PDF 1.4 objects (catalog, pages, letter-sized page, font, and content stream)
+        // along with a static cross-reference table and trailer.
+        var pdf =
+            "%PDF-1.4\n" +
+            "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n" +
+            "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n" +
+            "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] " +
+            "/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >> endobj\n" +
+            "4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n" +
+            $"5 0 obj << /Length {Encoding.ASCII.GetByteCount(streamContent)} >>\nstream\n" +
+            streamContent +
+            "endstream\nendobj\n" +
+            "xref\n0 6\n0000000000 65535 f \n" +
+            "0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \n" +
+            "0000000241 00000 n \n" +
+            "0000000311 00000 n \n" +
+            "trailer << /Size 6 /Root 1 0 R >>\nstartxref\n450\n%%EOF\n";
+
+        return Encoding.ASCII.GetBytes(pdf);
     }
 }
