@@ -18,7 +18,7 @@ namespace Server.Controllers
         /// <summary>
         /// Retrieves one page of the claims overview, with optional search, status filter and sort.
         /// SortBy: Id, Patient, PolicyNumber, Status, LineCount, TotalAmount, ReviewedBy, CreatedAt or LastModifiedAt.
-        /// Without a sort column, claims with status ToReview come first.
+        /// Without a sort column, claims with status ToReview come first, then ReadyToSend.
         /// </summary>
         /// <param name="query">Search term, sort column and direction, page and page size.</param>
         /// <param name="status">Only claims with this status; all claims when empty.</param>

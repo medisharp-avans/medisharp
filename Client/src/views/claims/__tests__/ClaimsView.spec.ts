@@ -148,6 +148,7 @@ describe('ClaimsView', () => {
         claim(1, ClaimStatus.ReadyToSend),
         claim(2, ClaimStatus.Processed),
         claim(3, ClaimStatus.ToReview),
+        claim(4, ClaimStatus.HandledManually),
       ]),
     )
     const wrapper = await mountView()
@@ -161,9 +162,10 @@ describe('ClaimsView', () => {
     expect(count()).toBe('Selecteer declaraties met de vakjes in de tabel')
 
     await wrapper.find('[data-testid="claims-select-page"]').trigger('change')
-    // Processed and to-review claims have no checkbox, so "select all" skips them.
+    // Processed, to-review and manually handled claims have no checkbox, so "select all" skips them.
     expect(wrapper.find('[data-testid="claim-select-2"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="claim-select-3"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="claim-select-4"]').exists()).toBe(false)
     expect(count()).toContain('1 declaratie geselecteerd')
     expect(wrapper.find('[data-testid="selection-badge"]').text()).toBe('1')
 
@@ -187,8 +189,6 @@ describe('ClaimsView', () => {
     getOverview.mockResolvedValue(
       pageOf([
         claim(1, ClaimStatus.ReadyToSend),
-        claim(2, ClaimStatus.HandledManually, { submitBlock: 'NotReadyToSend' }),
-        claim(3, ClaimStatus.HandledManually, { submitBlock: 'NotReadyToSend' }),
         claim(4, ClaimStatus.ReadyToSend, {
           submittedAt: '2026-12-08T10:00:00Z',
           submitBlock: 'AlreadySubmitted',
@@ -198,20 +198,17 @@ describe('ClaimsView', () => {
     )
     const wrapper = await mountView()
 
-    for (const id of [1, 2, 3, 4, 5])
+    for (const id of [1, 4, 5])
       await wrapper.find(`[data-testid="claim-select-${id}"]`).trigger('change')
 
     expect(wrapper.find('[data-testid="claims-submit-batch"]').attributes('disabled')).toBeDefined()
     expect(wrapper.find('[data-testid="tooltip"]').text()).toBe(
-      'Declaratie 4 is al ingediend. Declaraties 2 en 3 zijn nog niet klaar om te versturen. ' +
-        'Declaratie 5 heeft een behandeling zonder behandelcode.',
+      'Declaratie 4 is al ingediend. Declaratie 5 heeft een behandeling zonder behandelcode.',
     )
     expect(
       wrapper.find('[data-testid="claims-clear-selection"]').attributes('disabled'),
     ).toBeUndefined()
 
-    await wrapper.find('[data-testid="claim-select-2"]').trigger('change')
-    await wrapper.find('[data-testid="claim-select-3"]').trigger('change')
     await wrapper.find('[data-testid="claim-select-4"]').trigger('change')
     await wrapper.find('[data-testid="claim-select-5"]').trigger('change')
     expect(

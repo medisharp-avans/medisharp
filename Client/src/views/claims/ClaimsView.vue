@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Overview of all claims (DEC-01). Search, sort and paging happen on the server.
-// Without a sort column the server puts the claims to review first.
+// Without a sort column the server puts the claims to review first, then the claims ready to send.
 import { computed, onMounted, ref, watch } from 'vue'
 import axios from 'axios'
 import { HugeiconsIcon } from '@hugeicons/vue'
@@ -174,12 +174,9 @@ function resetFilters() {
 // Keyed by id, with the row itself, so the status of a selection on another page is still known.
 const selectedClaims = ref<Map<number, ClaimOverview>>(new Map())
 
-// Claims that still have to be reviewed, or that are already submitted or processed, can never be
-// added to a batch, so they get no checkbox.
-const isSelectable = (claim: ClaimOverview) =>
-  claim.status !== ClaimStatus.ToReview &&
-  claim.status !== ClaimStatus.Submitted &&
-  claim.status !== ClaimStatus.Processed
+// Only claims that are ready to send can be added to a batch. Claims to review, submitted, processed
+// or handled manually get no checkbox.
+const isSelectable = (claim: ClaimOverview) => claim.status === ClaimStatus.ReadyToSend
 
 const selectableOnPage = computed(() => claims.value.filter(isSelectable))
 
