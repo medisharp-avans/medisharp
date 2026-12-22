@@ -1,10 +1,6 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
-using Server.Models.Enums;
-using Server.Tests.PageModels;
-using Server.Tests.PageModels.AppointmentPages;
 using Server.Tests.TestDb.DataInitializers;
-using Server.Tests.TestDb.QueryHelpers;
 using Server.Tests.Utils;
 
 namespace Server.Tests.Tests.EndToEnd
