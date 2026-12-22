@@ -41,15 +41,47 @@ namespace Server.Tests.Utils
             await StartAsync("API", TestSettings.ApiUrl, Path.Combine(root, "Server"),
                 "dotnet", ["run", "--no-build", "-c", Configuration, "--launch-profile", "Tests"]);
 
-            // Vite is started with node directly (like 'npm run dev'), because npm.cmd cannot be started reliably
-            // without a shell on Windows. Run 'npm install' in Client once before the first test run.
+            // The client is built once and served with 'vite preview', like in production. The dev server compiles
+            // a page when a test first opens it, which is slow and can make that first test time out.
+            // Vite is started with node directly, because npm.cmd cannot be started reliably without a shell on Windows.
+            // Run 'npm install' in Client once before the first test run.
+            var client = Path.Combine(root, "Client");
+            var vite = Path.Combine("node_modules", "vite", "bin", "vite.js");
+            // Its own folder, so the build of the tests does not overwrite Client/dist
+            string[] viteArguments = ["--mode", "test", "--outDir", Path.Combine("node_modules", ".e2e-dist")];
+
+            // An already running client (for example 'npm run dev') is used as it is, so then nothing is built
+            if (!await IsRunningAsync(TestSettings.ClientUrl))
+                await BuildAsync(client, [vite, "build", .. viteArguments]);
+
             var port = new Uri(TestSettings.ClientUrl).Port.ToString();
-            // API_URL is read by the dev proxy in vite.config.ts, so /api goes to the API started above.
-            await StartAsync("Client", TestSettings.ClientUrl, Path.Combine(root, "Client"),
-                "node", [Path.Combine("node_modules", "vite", "bin", "vite.js"), "--mode", "test", "--port", port, "--strictPort"],
+            // API_URL is read by the proxy in vite.config.ts, so /api goes to the API started above.
+            await StartAsync("Client", TestSettings.ClientUrl, client,
+                "node", [vite, "preview", .. viteArguments, "--port", port, "--strictPort"],
                 new() { ["API_URL"] = TestSettings.ApiUrl });
 
             _isStarted = true;
+        }
+
+        /// <summary>Builds the client and fails with the output of the build when it does not succeed.</summary>
+        private static async Task BuildAsync(string workingDirectory, string[] arguments)
+        {
+            TestLog.Logger.Information("Building the client...");
+            using var process = Process.Start(new ProcessStartInfo("node", arguments)
+            {
+                WorkingDirectory = workingDirectory,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            })!;
+            var output = process.StandardOutput.ReadToEndAsync();
+            var errors = process.StandardError.ReadToEndAsync();
+            await process.WaitForExitAsync();
+            if (process.ExitCode != 0)
+            {
+                Stop();
+                throw new InvalidOperationException(
+                    $"Building the client failed:{Environment.NewLine}{await output}{await errors}");
+            }
         }
 
         /// <summary>Stops only the apps that this class started.</summary>

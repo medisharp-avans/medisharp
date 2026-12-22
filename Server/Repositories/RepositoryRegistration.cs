@@ -1,6 +1,6 @@
 using Server.Repositories.Claims;
-using Server.Repositories.InterFaces;
-using Server.Repositories.InterFaces.Claims;
+using Server.Repositories.Interfaces;
+using Server.Repositories.Interfaces.Claims;
 
 namespace Server.Repositories
 {

@@ -5,18 +5,16 @@ import { useLookup } from './useLookup'
 /**
  * The searchable details of a patient: everything stored about them besides the name.
  * Shown under the name in the suggestion list, so typing a BSN, email address, phone number,
- * postal code, street or city also finds the patient (feedback AFS-03).
+ * postal code or house number also finds the patient (feedback AFS-03).
  */
 export function patientDescription(patient: Patient): string | undefined {
-  const street =
-    patient.address?.trim() || (patient.houseNumber ? `nr. ${patient.houseNumber}` : '')
-  const location = [patient.postalCode, patient.city].filter(Boolean).join(' ')
+  const street = patient.houseNumber ? `nr. ${patient.houseNumber}` : ''
 
   const parts = [
     patient.bsn ? `BSN ${patient.bsn}` : '',
     patient.email ?? '',
     patient.phoneNumber ?? '',
-    [street, location].filter(Boolean).join(', '),
+    [street, patient.postalCode].filter(Boolean).join(', '),
   ].filter(Boolean)
 
   return parts.length ? parts.join(' · ') : undefined

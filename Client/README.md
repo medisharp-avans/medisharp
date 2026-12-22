@@ -64,10 +64,11 @@ Most pages need a login, so both checks log in first, per page, with a seed user
 | `src/views/`           | One component per page, grouped by feature              |
 | `src/components/`      | Reusable components (layout, form elements, icons)      |
 | `src/composables/`     | Reusable logic, such as the API helpers and `useForm`   |
-| `src/services/`        | The axios instance (`api.ts`)                           |
+| `src/services/`        | The axios instance (`api.ts`) and the API calls per part |
 | `src/stores/`          | Pinia stores                                            |
 | `src/router/`          | The routes of the app                                   |
 | `src/types/`           | Shared TypeScript types                                 |
+| `src/utils/`           | Small helpers without state                             |
 | `e2e/`                 | Scripts for the Lighthouse and accessibility checks     |
 
 Unit tests live next to the code in `__tests__` folders.

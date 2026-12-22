@@ -1,15 +1,8 @@
 ﻿using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Server.Data;
-using Server.Models;
-using Server.Models.Claims;
-using Server.Models.DTO.Common;
-using Server.Models.DTO.Responses;
-using Server.Models.DTO.Responses.Claims;
-using Server.Models.Enums;
-using Server.Models.Enums.Claims;
-using Server.Repositories.InterFaces;
-using Server.Repositories.InterFaces.Claims;
+using Server.Repositories.Interfaces;
+using Server.Repositories.Interfaces.Claims;
 
 namespace Server.Repositories.Claims
 {
@@ -81,17 +74,17 @@ namespace Server.Repositories.Claims
                 // on the patient comes first and the account name is the fallback, like in ReferralRepository.
                 PatientName = c.Patient.FirstName != null && c.Patient.LastName != null
                     ? c.Patient.FirstName + " " + (c.Patient.NamePrefix == null ? "" : c.Patient.NamePrefix + " ") + c.Patient.LastName
-                    : c.Patient.User == null ? "" : c.Patient.User.FirstName + " " + c.Patient.User.LastName,
+                    : c.Patient.User == null ? "" : c.Patient.User.FirstName + " " + (c.Patient.User.NamePrefix == null ? "" : c.Patient.User.NamePrefix + " ") + c.Patient.User.LastName,
                 PolicyNumber = c.PolicyNumber,
                 Status = c.Status,
                 LineCount = c.ClaimLines.Count,
                 TotalAmount = c.ClaimLines.Sum(l => l.SubmittedAmount),
-                ReviewedByName = c.ReviewedBy != null ? c.ReviewedBy.User.FirstName + " " + c.ReviewedBy.User.LastName : null,
+                ReviewedByName = c.ReviewedBy != null ? c.ReviewedBy.User.FirstName + " " + (c.ReviewedBy.User.NamePrefix == null ? "" : c.ReviewedBy.User.NamePrefix + " ") + c.ReviewedBy.User.LastName : null,
                 CreatedAt = c.CreatedAt,
-                SubmittedAt = c.SubmittedAt,
+                SubmittedAt = c.Batch != null ? c.Batch.SubmittedAt : (DateTime?)null,
                 LastModifiedAt = c.LastModifiedAt,
-                IsSubmitted = c.BatchId != null || c.SubmittedAt != null,
-                HasTreatmentWithoutCode = c.ClaimLines.Any(l => l.Appointment.TreatmentCode == null)
+                IsSubmitted = c.BatchId != null,
+                HasTreatmentWithoutCode = c.ClaimLines.Any(l => l.Appointment.TreatmentCode == "")
             });
 
         /// <summary>Keeps the rows whose claim number, patient, policy number or reviewer matches the search term.</summary>

@@ -29,12 +29,13 @@ Gebruik deze lijst als reviewer bij **elke pull request**. Het is een naslagdocu
 
 - **2.1** Lagen worden gerespecteerd: Controller → Service → Repository / DbContext. Controllers blijven dun en bevatten geen businesslogica.
 - **2.2** Requests en responses gebruiken DTO's; entiteiten worden nooit naar buiten gegeven. Invoer wordt gevalideerd voordat die de businesslogica bereikt.
-- **2.3** Dependencies worden via de constructor geïnjecteerd (interfaces geregistreerd in `Program.cs`).
+- **2.3** Dependencies worden via de constructor geïnjecteerd (registratie in `ServiceRegistration` of `RepositoryRegistration`, aangeroepen vanuit `Program.cs`).
 - **2.4** Alle I/O gebruikt `async`/`await` (geen `.Result` of `.Wait()`).
 - **2.5** Juiste HTTP-verbs en statuscodes; fouten worden centraal afgehandeld (`ProblemDetails`).
 - **2.6** EF Core-wijzigingen gaan via migraties en queries zijn geparametriseerd.
 - **2.7** Er zijn geen secrets gecommit; beschermde endpoints hebben `[Authorize]`.
 - **2.8** C#-naamgeving: `PascalCase` (klassen, methoden, properties), `camelCase` (parameters, lokale variabelen), `_camelCase` (private velden), `IName` (interfaces).
+- **2.9** Nieuwe bestanden staan in de map van hun epic en de namespace volgt de map (zie [README](README.MD#project-structure-and-data-model)).
 
 ## 3. Vue
 

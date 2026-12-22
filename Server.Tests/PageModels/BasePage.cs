@@ -82,7 +82,7 @@ namespace Server.Tests.PageModels
             var listId = element.GetDomAttribute("list")
                 ?? throw new InvalidOperationException($"{description ?? by.ToString()} has no datalist.");
 
-            new WebDriverWait(Driver, TimeSpan.FromSeconds(10))
+            new QuickWait(Driver, TimeSpan.FromSeconds(10))
             {
                 Message = $"'{text}' did not appear in the options of {description ?? by.ToString()}."
             }.Until(d => d.FindElements(By.CssSelector($"#{listId} option"))
@@ -107,7 +107,7 @@ namespace Server.Tests.PageModels
             element.SendKeys(value);
             element.SendKeys(Keys.Enter);
 
-            new WebDriverWait(Driver, TimeSpan.FromSeconds(5))
+            new QuickWait(Driver, TimeSpan.FromSeconds(5))
             {
                 Message = $"The date picker did not accept '{value}' in {description ?? by.ToString()}."
             }.Until(_ => element.GetDomProperty("value") == value);

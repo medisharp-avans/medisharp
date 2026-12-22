@@ -1,8 +1,5 @@
 ﻿using Microsoft.Data.SqlClient;
 using OpenQA.Selenium;
-using OpenQA.Selenium.Chrome;
-using Server.Models.Enums;
-using Server.Tests.TestDb;
 using Server.Tests.Utils;
 
 namespace Server.Tests.TestDb.QueryHelpers
@@ -34,14 +31,14 @@ namespace Server.Tests.TestDb.QueryHelpers
             var t = await TestDatabase.QueryAsync(@"
                 DECLARE @ref TABLE (Id int);
 
-                INSERT INTO Referrals (PatientId, GeneralPractitionerId, Specialism, Reason, Questionnaire, Urgency, TreatmentCode, Status, CreatedAt)
+                INSERT INTO Referrals (PatientId, GeneralPractitionerId, Specialism, Reason, Urgency, TreatmentCode, Status, CreatedAt)
                 OUTPUT INSERTED.Id INTO @ref
-                SELECT p.Id, p.GeneralPractitionerId, @spec, 'Testverwijzing', '', 'Regulier', 'KNO002', 'Ingepland', SYSUTCDATETIME()
+                SELECT p.Id, p.GeneralPractitionerId, @spec, 'Testverwijzing', 'Regulier', 'KNO002', 'Ingepland', SYSUTCDATETIME()
                 FROM Patients p WHERE p.Id = @p;
 
-                INSERT INTO Appointments (PatientId, SpecialistId, ReferralId, StartTime, EndTime, Status, care_code)
+                INSERT INTO Appointments (PatientId, SpecialistId, ReferralId, StartTime, EndTime, Status, care_code, Type, IsLateCancellation)
                 OUTPUT INSERTED.Id
-                SELECT @p, @s, r.Id, @st, DATEADD(MINUTE, tc.DurationInQuarters * 15, @st), @status, tc.Code
+                SELECT @p, @s, r.Id, @st, DATEADD(MINUTE, tc.DurationInQuarters * 15, @st), @status, tc.Code, 'Consult', 0
                 FROM @ref r CROSS JOIN TreatmentCodes tc
                 WHERE tc.Code = 'KNO002';",
                 new SqlParameter("@p", await PatientIdAsync(patient)),

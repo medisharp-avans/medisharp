@@ -1,3 +1,4 @@
+
 namespace Server.Models
 {
     /// <summary>
@@ -10,6 +11,11 @@ namespace Server.Models
         public Referral? Referral { get; set; }
         public int? ResearchResultId { get; set; }
         public ResearchResult? ResearchResult { get; set; }
+
+        public int UploadedById { get; set; }
+        public User UploadedBy { get; set; } = null!;
+        public DateTime UploadedAt { get; set; } = DateTime.UtcNow;
+
         public required string FileName { get; set; }
         public required string ContentType { get; set; }
 

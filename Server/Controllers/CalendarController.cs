@@ -1,9 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Server.Extensions;
-using Server.Models.DTO.Requests;
-using Server.Models.Enums;
-using Server.Services.InterFaces;
+using Server.Services.Interfaces;
 
 namespace Server.Controllers
 {
