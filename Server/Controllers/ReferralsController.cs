@@ -1,11 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Server.Extensions;
-using Server.Models.DTO.Requests;
-using Server.Models.DTO.Responses;
-using Server.Models.Enums;
 using Server.Services;
-using Server.Services.InterFaces;
+using Server.Services.Interfaces;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using System.Text.Json;

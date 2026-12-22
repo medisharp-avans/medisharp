@@ -42,4 +42,9 @@
     </None>
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Tests\End-to-end\GeneralPractitionerPortal\" />
+    <Folder Include="Tests\End-to-end\SpecialistPortal\" />
+  </ItemGroup>
+
 </Project>

@@ -1,6 +1,6 @@
 using System.Globalization;
 using Server.Models;
-using Server.Services.InterFaces;
+using Server.Services.Interfaces;
 using Microsoft.Extensions.Options;
 using Server.Extensions;
 
@@ -59,7 +59,7 @@ namespace Server.Services
             if (string.IsNullOrWhiteSpace(email))
                 return Task.CompletedTask;
             var name = Patient.FormatDisplayName(patient.FirstName, patient.NamePrefix, patient.LastName,
-                patient.User?.FirstName, patient.User?.LastName);
+                patient.User?.FirstName, patient.User?.NamePrefix, patient.User?.LastName);
 
             var culture = CultureInfo.GetCultureInfo("nl-NL");
             var date = appointment.StartTime.ToString("dddd d MMMM yyyy", culture);
