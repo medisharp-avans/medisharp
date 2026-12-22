@@ -4,7 +4,7 @@ using Server.Models.DTO.Responses;
 namespace Server.Services.InterFaces
 {
     /// <summary>
-    /// Service contract for retrieving patient medical dossier data, such as research results.
+    /// Service contract for retrieving patient medical dossier data, such as research results and attachments.
     /// </summary>
     public interface IDossierService
     {
@@ -20,9 +20,18 @@ namespace Server.Services.InterFaces
         /// Thrown when no patient profile is found for <paramref name="userId"/>.
         /// </exception>
         Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResultPatient(PagedQuery query, int userId);
-        //Task<(Stream Content, string ContentType, string FileName)?> DownloadAttachmentAsync(
-        //    Guid attachmentId,
-        //    int userId,
-        //    CancellationToken cancellationToken);
+
+        /// <summary>
+        /// Opens a readable file stream for a research result attachment owned by the specified user.
+        /// </summary>
+        /// <param name="attachmentId">The unique identifier of the <see cref="Models.Attachment"/> to download.</param>
+        /// <param name="userId">The unique identifier of the authenticated user requesting the file.</param>
+        /// <param name="cancellationToken">Token used to cancel the operation.</param>
+        /// <returns>
+        /// A tuple containing the file <see cref="Stream"/>, <c>ContentType</c>, and <c>FileName</c>,
+        /// or <see langword="null"/> when the attachment is not found, does not belong to the user, or the file is missing on disk.
+        /// </returns>
+        Task<(Stream Content, string ContentType, string FileName)?> GetAttachmentDownloadAsync(
+            Guid attachmentId, int userId, CancellationToken cancellationToken);
     }
 }

@@ -92,6 +92,16 @@ namespace Server.Repositories
             };
         }
 
+        /// <inheritdoc />
+        public async Task<Attachment?> GetResearchResultAttachmentAsync(Guid attachmentId, CancellationToken cancellationToken)
+        {
+            return await _context.Set<Attachment>()
+                .AsNoTracking()
+                .Include(a => a.ResearchResult)
+                    .ThenInclude(r => r!.Patient)
+                .FirstOrDefaultAsync(a => a.Id == attachmentId && a.ResearchResultId != null, cancellationToken);
+        }
+
         /// <summary>
         /// Applies sorting to a <see cref="ResearchResult"/> query based on <paramref name="sortBy"/> and <paramref name="sortDescending"/>.
         /// </summary>

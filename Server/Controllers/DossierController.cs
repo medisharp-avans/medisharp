@@ -52,20 +52,19 @@ namespace Server.Controllers
         /// <response code="401">The user is not authenticated or the user ID claim could not be resolved.</response>
         /// <response code="403">The user is not authorized or the attachment does not belong to the patient.</response>
         /// <response code="404">The attachment or underlying file was not found.</response>
-        // GET: api/dossier/attachments/{attachmentId}/download
-        //[HttpGet("attachments/{attachmentId:guid}/download")]
-        //[Authorize(Roles = nameof(UserRole.Patient))]
-        //[RequiresFeature(Feature.MedicalResults)]
-        //public async Task<IActionResult> DownloadAttachment(Guid attachmentId, CancellationToken cancellationToken)
-        //{
-        //    if (!User.TryGetUserId(out var userId))
-        //        return Unauthorized();
+        [HttpGet("attachments/{attachmentId:guid}/download")]
+        [Authorize(Roles = nameof(UserRole.Patient))]
+        [RequiresFeature(Feature.MedicalResults)]
+        public async Task<IActionResult> DownloadAttachment(Guid attachmentId, CancellationToken cancellationToken)
+        {
+            if (!User.TryGetUserId(out var userId))
+                return Unauthorized();
 
-        //    var download = await service.DownloadAttachmentAsync(attachmentId, userId, cancellationToken);
-        //    if (download is null)
-        //        return NotFound();
+            var download = await service.GetAttachmentDownloadAsync(attachmentId, userId, cancellationToken);
+            if (download is null)
+                return NotFound();
 
-        //    return File(download.Value.Content, download.Value.ContentType, download.Value.FileName);
-        //}
+            return File(download.Value.Content, download.Value.ContentType, download.Value.FileName);
+        }
     }
 }

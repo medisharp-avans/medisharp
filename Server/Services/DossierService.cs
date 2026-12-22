@@ -1,12 +1,11 @@
-﻿using Microsoft.EntityFrameworkCore;
-using Server.Models.DTO.Common;
+﻿using Server.Models.DTO.Common;
 using Server.Models.DTO.Responses;
 using Server.Repositories.InterFaces;
 using Server.Services.InterFaces;
 
 namespace Server.Services
 {
-    public class DossierService(IPatientRepository repository) : IDossierService
+    public class DossierService(IPatientRepository repository, IConfiguration configuration) : IDossierService
     {
         /// <inheritdoc />
         public async Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResultPatient(
@@ -21,29 +20,25 @@ namespace Server.Services
             return await repository.GetResearchResultsPagedAsync(patient.Id, query);
         }
 
-        //public async Task<(Stream Content, string ContentType, string FileName)?> DownloadAttachmentAsync(
-        //    Guid attachmentId,
-        //    int userId,
-        //    CancellationToken cancellationToken)
-        //{
-        //    var attachment = await context.Attachments
-        //        .AsNoTracking()
-        //        .Include(a => a.ResearchResult)
-        //            .ThenInclude(r => r!.Patient) // of de koppeling via dossier/patiënt op jouw model
-        //        .FirstOrDefaultAsync(a => a.Id == attachmentId && a.ResearchResultId != null, cancellationToken);
+        /// <inheritdoc />
+        public async Task<(Stream Content, string ContentType, string FileName)?> GetAttachmentDownloadAsync(
+            Guid attachmentId, int userId, CancellationToken cancellationToken)
+        {
+            var attachment = await repository.GetResearchResultAttachmentAsync(attachmentId, cancellationToken);
 
-        //    if (attachment is null || attachment.ResearchResult?.Patient?.UserId != userId)
-        //        return null;
+            if (attachment is null || attachment.ResearchResult?.Patient?.UserId != userId)
+                return null;
 
-        //    var stream = await fileStorageService.OpenReadAsync(attachment.StorageKey, cancellationToken);
-        //    if (stream is null)
-        //        return null;
+            var root = Path.GetFullPath(configuration["Attachments:StoragePath"] ?? Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MediSharp", "attachments"));
 
-        //    var contentType = string.IsNullOrWhiteSpace(attachment.ContentType)
-        //        ? "application/octet-stream"
-        //        : attachment.ContentType;
+            var fullPath = Path.GetFullPath(Path.Combine(root, attachment.StorageKey));
+            var relative = Path.GetRelativePath(root, fullPath);
+            if (relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative) || !File.Exists(fullPath))
+                return null;
 
-        //    return (stream, contentType, attachment.FileName);
-        //}
+            var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, useAsync: true);
+            return (stream, attachment.ContentType, attachment.FileName);
+        }
     }
 }

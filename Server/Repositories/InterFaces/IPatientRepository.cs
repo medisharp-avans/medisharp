@@ -5,7 +5,7 @@ using Server.Models.DTO.Responses;
 namespace Server.Repositories.InterFaces
 {
     /// <summary>
-    /// Repository contract for querying <see cref="Patient"/> entities and patient-scoped research results.
+    /// Repository contract for querying <see cref="Patient"/> entities, patient-scoped research results, and their attachments.
     /// </summary>
     public interface IPatientRepository : IRepository<Patient>
     {
@@ -28,5 +28,15 @@ namespace Server.Repositories.InterFaces
         /// normalized page number and page size, and total matching item count.
         /// </returns>
         Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResultsPagedAsync(int patientId, PagedQuery query);
+
+        /// <summary>
+        /// Retrieves a research result attachment by ID together with its parent research result and patient ownership data.
+        /// </summary>
+        /// <param name="attachmentId">The unique identifier of the <see cref="Attachment"/>.</param>
+        /// <param name="cancellationToken">Token used to cancel the database query.</param>
+        /// <returns>
+        /// The matching <see cref="Attachment"/> entity, or <see langword="null"/> if no matching research result attachment exists.
+        /// </returns>
+        Task<Attachment?> GetResearchResultAttachmentAsync(Guid attachmentId, CancellationToken cancellationToken);
     }
 }
