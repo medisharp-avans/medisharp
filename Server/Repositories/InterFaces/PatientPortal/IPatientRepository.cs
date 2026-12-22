@@ -2,7 +2,7 @@
 using Server.Models.DTO.Common;
 using Server.Models.DTO.Responses;
 
-namespace Server.Repositories.InterFaces.PatientPortal
+namespace Server.Repositories.Interfaces.PatientPortal
 {
     /// <summary>
     /// Repository contract for querying <see cref="Patient"/> entities, patient-scoped research results, and their attachments.

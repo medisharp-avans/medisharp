@@ -7,9 +7,9 @@ namespace Server.Models.DTO.Responses
         public int Id { get; init; }
         public ResearchResultStatus Status { get; init; }
         public string Type { get; init; } = string.Empty;
-        public string Value { get; init; } = string.Empty;
-        public string Note { get; init; } = string.Empty;
-        public DateTime ReleasedAt { get; init; }
+        public string? Value { get; init; } = string.Empty;
+        public string? Note { get; init; } = string.Empty;
+        public DateTime? ReleasedAt { get; init; }
         public string EnteredByName { get; init; } = string.Empty;
         public IReadOnlyList<ResearchResultAttachmentResponseDTO> Attachments { get; init; } = [];
     }

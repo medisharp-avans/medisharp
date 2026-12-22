@@ -1,6 +1,6 @@
 ﻿using Server.Models.DTO.Responses;
 
-namespace Server.Services.InterFaces.PatientPortal
+namespace Server.Services.Interfaces.PatientPortal
 {
     /// <summary>
     /// Service contract for retrieving patient medical dossier data, such as research results and attachments.

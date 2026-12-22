@@ -190,7 +190,8 @@ namespace Server.Tests.Tests.Integration.Dossier
                         ContentType = "application/pdf",
                         StorageKey = "secret-blob-key-123",
                         SizeInBytes = 102400,
-                        UploadedAt = uploadedAt
+                        UploadedAt = uploadedAt,
+                        UploadedById = enteredById
                     }
                 ]);
 

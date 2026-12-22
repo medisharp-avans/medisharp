@@ -57,9 +57,6 @@ namespace Server.Models.Users
         public ICollection<Appointment> Appointments { get; set; }
             = new List<Appointment>();
 
-        public ICollection<ResearchResult> ResearchResults { get; set; }
-            = new List<ResearchResult>();
-
         internal static string? FormatDisplayName(string? firstName, string? namePrefix, string? lastName,
             string? accountFirstName, string? accountNamePrefix, string? accountLastName)
         {

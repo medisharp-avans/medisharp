@@ -2,7 +2,6 @@
 using Microsoft.EntityFrameworkCore;
 using OpenQA.Selenium;
 using Server.Tests.PageModels;
-using Server.Tests.PageModels.AuthPages;
 using Server.Tests.TestDb.DataInitializers;
 using Server.Tests.Utils;
 

@@ -23,10 +23,10 @@ namespace Server.Data
         public DbSet<Attachment> Attachments { get; set; }
         public DbSet<ResearchResult> ResearchResults { get; set; }
         public DbSet<Prescription> Prescriptions { get; set; }
+
         // Keys that encrypt the calendar links; required by IDataProtectionKeyContext
         public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
         public DbSet<AuditLog> AuditLogs { get; set; }
-        public DbSet<ResearchResult> ResearchResults { get; set; }
 
         // DEC: claims and invoices
         public DbSet<Claim> Claims { get; set; }

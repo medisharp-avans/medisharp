@@ -70,7 +70,8 @@ namespace Server.Tests.TestDb.DataInitializers
                             ContentType = "application/pdf",
                             StorageKey = "pat-01-uitslag-001",
                             SizeInBytes = 184320,
-                            UploadedAt = releasedAt.AddMinutes(10)
+                            UploadedAt = releasedAt.AddMinutes(10),
+                            UploadedBy = enteredBy
                         }
                     ];
                 }

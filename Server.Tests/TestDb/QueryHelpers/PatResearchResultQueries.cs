@@ -28,7 +28,7 @@ namespace Server.Tests.TestDb.QueryHelpers
         {
             var table = await TestDatabase.QueryAsync(
                 @"SELECT TOP 1 r.id
-                  FROM ResearchResults r
+                  FROM research_results r
                   JOIN Patients p ON p.Id = r.patient_id
                   JOIN Users u ON u.Id = p.UserId
                   WHERE CONCAT(u.FirstName, ' ', u.LastName) = @u
@@ -43,7 +43,7 @@ namespace Server.Tests.TestDb.QueryHelpers
         {
             var table = await TestDatabase.QueryAsync(
                 @"SELECT TOP 1 r.id
-                  FROM ResearchResults r
+                  FROM research_results r
                   JOIN Patients p ON p.Id = r.patient_id
                   JOIN Users u ON u.Id = p.UserId
                   WHERE u.Email = @email
@@ -57,7 +57,7 @@ namespace Server.Tests.TestDb.QueryHelpers
         public static async Task<int> CountResearchResultsOfPatientAsync(string patientFullName) =>
             Convert.ToInt32((await TestDatabase.QueryAsync(
                 @"SELECT COUNT(*)
-                  FROM ResearchResults r
+                  FROM research_results r
                   JOIN Patients p ON p.Id = r.patient_id
                   JOIN Users u ON u.Id = p.UserId
                   WHERE CONCAT(u.FirstName, ' ', u.LastName) = @u",
@@ -66,7 +66,7 @@ namespace Server.Tests.TestDb.QueryHelpers
         /// <summary>Telt het aantal onderzoeksuitslagen in totaal.</summary>
         public static async Task<int> CountResearchResultsAsync() =>
             Convert.ToInt32((await TestDatabase.QueryAsync(
-                "SELECT COUNT(*) FROM ResearchResults")).Rows[0][0]);
+                "SELECT COUNT(*) FROM research_results")).Rows[0][0]);
 
         /// <summary>
         /// Maakt een onderzoeksuitslag aan voor een patiënt en specialist (met lokale tijd omgerekend naar UTC)
@@ -86,7 +86,7 @@ namespace Server.Tests.TestDb.QueryHelpers
                 DutchTimeZone);
 
             var table = await TestDatabase.QueryAsync(
-                @"INSERT INTO ResearchResults (patient_id, entered_by_id, type, value, note, status, released_at)
+                @"INSERT INTO research_results (patient_id, entered_by_id, type, value, note, status, released_at)
                   OUTPUT INSERTED.id
                   VALUES (@p, @by, @type, @val, @note, @status, @released);",
                 new SqlParameter("@p", await PatientIdAsync(patientFullName)),
@@ -108,10 +108,10 @@ namespace Server.Tests.TestDb.QueryHelpers
             await TestDatabase.ExecuteAsync(
                 @"DELETE a
                   FROM Attachments a
-                  JOIN ResearchResults r ON r.id = a.ResearchResultId
+                  JOIN research_results r ON r.id = a.ResearchResultId
                   WHERE r.patient_id = @p;
 
-                  DELETE FROM ResearchResults
+                  DELETE FROM research_results
                   WHERE patient_id = @p;",
                 new SqlParameter("@p", patientId));
         }

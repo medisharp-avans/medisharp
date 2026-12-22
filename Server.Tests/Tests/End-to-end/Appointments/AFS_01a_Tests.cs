@@ -1,7 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Server.Tests.PageModels;
-using Server.Tests.PageModels.AuthPages;
-using Server.Tests.PageModels.GpPages;
 using Server.Tests.TestDb;
 using Server.Tests.TestDb.DataInitializers;
 using Server.Tests.Utils;

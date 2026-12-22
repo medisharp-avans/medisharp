@@ -1,6 +1,7 @@
 ﻿// Models, enums and DTOs are grouped per epic; this keeps them usable everywhere.
 global using Server.Models;
 global using Server.Models.Appointments;
+global using Server.Models.Claims;
 global using Server.Models.GeneralPractitionerPortal;
 global using Server.Models.Management;
 global using Server.Models.PatientPortal;
@@ -28,29 +29,44 @@ global using Server.Models.DTO.Responses.Claims;
 global using Server.Models.DTO.Responses.GeneralPractitionerPortal;
 global using Server.Models.DTO.Responses.Privacy;
 global using Server.Models.DTO.Responses.Users;
+
+// Older migrations use AuditLogConfiguration.
+global using Server.Data.Configurations.Privacy;
+
 // Repositories and services, grouped the same way.
-global using Server.Repositories.Appointments;
-global using Server.Repositories.GeneralPractitionerPortal;
+global using Server.Repositories;
+global using Server.Repositories.Interfaces;
 global using Server.Repositories.Interfaces.Appointments;
 global using Server.Repositories.Interfaces.GeneralPractitionerPortal;
 global using Server.Repositories.Interfaces.Privacy;
 global using Server.Repositories.Interfaces.SpecialistPortal;
 global using Server.Repositories.Interfaces.Users;
+global using Server.Repositories.Interfaces.PatientPortal;
+global using Server.Repositories.Appointments;
+global using Server.Repositories.GeneralPractitionerPortal;
 global using Server.Repositories.Privacy;
 global using Server.Repositories.SpecialistPortal;
 global using Server.Repositories.Users;
-global using Server.Services.Appointments;
-global using Server.Services.GeneralPractitionerPortal;
+global using Server.Repositories.PatientPortal;
+
+global using Server.Services.Interfaces;
 global using Server.Services.Interfaces.Appointments;
 global using Server.Services.Interfaces.GeneralPractitionerPortal;
 global using Server.Services.Interfaces.Privacy;
 global using Server.Services.Interfaces.SpecialistPortal;
 global using Server.Services.Interfaces.Users;
+global using Server.Services.Interfaces.PatientPortal;
+global using Server.Services.PatientPortal;
 global using Server.Services.Privacy;
 global using Server.Services.SpecialistPortal;
 global using Server.Services.Users;
+global using Server.Services.Appointments;
+global using Server.Services.GeneralPractitionerPortal;
+
 // Page models and test data, grouped per epic as well.
+global using Server.Tests.PageModels;
 global using Server.Tests.PageModels.Appointments;
+global using Server.Tests.PageModels.Dossier;
 global using Server.Tests.PageModels.Claims;
 global using Server.Tests.PageModels.GeneralPractitionerPortal;
 global using Server.Tests.PageModels.Privacy;

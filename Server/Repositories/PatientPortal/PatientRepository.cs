@@ -42,8 +42,8 @@ namespace Server.Repositories.PatientPortal
                 var term = query.Search.Trim();
                 baseQuery = baseQuery.Where(r =>
                     EF.Functions.Like(r.Type, $"%{term}%") ||
-                    EF.Functions.Like(r.Value, $"%{term}%") ||
-                    EF.Functions.Like(r.Note, $"%{term}%") ||
+                    EF.Functions.Like(r.Value ?? string.Empty, $"%{term}%") ||
+                    EF.Functions.Like(r.Note ?? string.Empty, $"%{term}%") ||
                     EF.Functions.Like(r.EnteredBy.FirstName, $"%{term}%") ||
                     EF.Functions.Like(r.EnteredBy.LastName, $"%{term}%"));
             }
@@ -62,21 +62,21 @@ namespace Server.Repositories.PatientPortal
                     Type = r.Type,
                     Value = r.Value,
                     Note = r.Note,
-                    ReleasedAt = ConvertDateTimeTo.DutchTime(r.ReleasedAt),
+                    ReleasedAt = r.ReleasedAt.HasValue
+                        ? ConvertDateTimeTo.DutchTime(r.ReleasedAt.Value)
+                        : null,
                     EnteredByName = (r.EnteredBy.FirstName + " " + r.EnteredBy.LastName).Trim(),
-                    Attachments = r.Attachments != null
-                        ? r.Attachments
-                            .OrderByDescending(a => a.UploadedAt)
-                            .Select(a => new ResearchResultAttachmentResponseDTO
-                            {
-                                Id = a.Id,
-                                FileName = a.FileName,
-                                ContentType = a.ContentType,
-                                SizeInBytes = a.SizeInBytes,
-                                UploadedAt = ConvertDateTimeTo.DutchTime(a.UploadedAt)
-                            })
-                            .ToList()
-                        : new List<ResearchResultAttachmentResponseDTO>()
+                    Attachments = r.Attachments
+                        .OrderByDescending(a => a.UploadedAt)
+                        .Select(a => new ResearchResultAttachmentResponseDTO
+                        {
+                            Id = a.Id,
+                            FileName = a.FileName,
+                            ContentType = a.ContentType,
+                            SizeInBytes = a.SizeInBytes,
+                            UploadedAt = ConvertDateTimeTo.DutchTime(a.UploadedAt)
+                        })
+                        .ToList()
                 })
                 .ToListAsync();
 
@@ -103,7 +103,7 @@ namespace Server.Repositories.PatientPortal
         /// Applies sorting to a <see cref="ResearchResult"/> query based on <paramref name="sortBy"/> and <paramref name="sortDescending"/>.
         /// </summary>
         /// <param name="source">The filtered research result query to sort.</param>
-        /// <param name="sortBy">Optional sort column name (<c>type</c>, <c>status</c>, or <c>releasedat</c>, case-insensitive).</param>
+        /// <param name="sortBy">Optional sort column name (<c>type</c>, <c>status</c>, or <c>released_at</c>, case-insensitive).</param>
         /// <param name="sortDescending">When <see langword="true"/>, reverses the primary sort direction; defaults to descending by <c>ReleasedAt</c> when <paramref name="sortBy"/> is unrecognized or omitted.</param>
         /// <returns>An ordered queryable sequence of <see cref="ResearchResult"/> items.</returns>
         private static IOrderedQueryable<ResearchResult> ApplyOrdering(

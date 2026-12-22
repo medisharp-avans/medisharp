@@ -30,10 +30,6 @@ namespace Server.Data.Configurations
                 .HasForeignKey(attachment => attachment.UploadedById).OnDelete(DeleteBehavior.NoAction);
             builder.HasOne(attachment => attachment.ResearchResult).WithMany(result => result.Attachments)
                 .HasForeignKey(attachment => attachment.ResearchResultId).OnDelete(DeleteBehavior.NoAction);
-
-            // An attachment belongs to a referral or a research result, never to both.
-            builder.ToTable(table => table.HasCheckConstraint(
-                "CK_Attachments_SingleParent", "[ReferralId] IS NULL OR [ResearchResultId] IS NULL"));
         }
     }
 }

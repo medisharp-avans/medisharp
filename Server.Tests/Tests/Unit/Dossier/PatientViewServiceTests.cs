@@ -1,10 +1,6 @@
-﻿using Moq;
-using Server.Models;
-using Server.Models.DTO.Common;
+﻿using Microsoft.Extensions.Configuration;
+using Moq;
 using Server.Models.DTO.Responses;
-using Server.Models.Enums;
-using Server.Repositories.InterFaces.PatientPortal;
-using Server.Services.PatientPortal;
 
 namespace Server.Tests.Tests.Unit.Dossier
 {
@@ -16,13 +12,15 @@ namespace Server.Tests.Tests.Unit.Dossier
     public class PatientViewServiceTests
     {
         private Mock<IPatientRepository> _repositoryMock = null!;
+        private IConfiguration _configuration = null!;
         private DossierService _sut = null!;
 
         [TestInitialize]
         public void Setup()
         {
             _repositoryMock = new Mock<IPatientRepository>();
-            _sut = new DossierService(_repositoryMock.Object);
+            _configuration = new ConfigurationBuilder().Build();
+            _sut = new DossierService(_repositoryMock.Object, _configuration);
         }
 
         [TestMethod]
@@ -66,7 +64,7 @@ namespace Server.Tests.Tests.Unit.Dossier
             Assert.AreEqual(2, result.Page);
             Assert.AreEqual(10, result.PageSize);
             Assert.AreEqual(12, result.TotalCount);
-            Assert.HasCount(1, result.Items);
+            Assert.AreEqual(1, result.Items.Count);
             Assert.AreEqual(104, result.Items[0].Id);
             Assert.AreEqual("Bloedonderzoek", result.Items[0].Type);
             Assert.AreEqual("Dr. De Vries", result.Items[0].EnteredByName);
@@ -106,7 +104,7 @@ namespace Server.Tests.Tests.Unit.Dossier
             var exception = await Assert.ThrowsAsync<KeyNotFoundException>(
                 () => _sut.GetResearchResultPatient(query, unknownUserId));
 
-            Assert.Contains(unknownUserId.ToString(), exception.Message);
+            StringAssert.Contains(exception.Message, unknownUserId.ToString());
             _repositoryMock.Verify(
                 r => r.GetResearchResultsPagedAsync(It.IsAny<int>(), It.IsAny<PagedQuery>()),
                 Times.Never);

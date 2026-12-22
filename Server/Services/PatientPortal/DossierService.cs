@@ -1,7 +1,4 @@
-﻿using Server.Models.DTO.Common;
-using Server.Models.DTO.Responses;
-using Server.Repositories.InterFaces.PatientPortal;
-using Server.Services.InterFaces.PatientPortal;
+﻿using Server.Models.DTO.Responses;
 
 namespace Server.Services.PatientPortal
 {
