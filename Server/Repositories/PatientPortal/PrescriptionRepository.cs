@@ -48,18 +48,22 @@ namespace Server.Repositories.PatientPortal
 
         /// <summary>
         /// Sorts on the chosen column. Without a known column: newest first (AC-PAT-02a_1).
+        /// On a name, the running prescriptions come before the ended ones.
         /// The id is always the last tie-breaker, so paging is stable.
         /// </summary>
         private static IQueryable<Prescription> Sort(IQueryable<Prescription> prescriptions, string? sortBy, bool descending)
         {
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            var runningFirst = prescriptions.OrderBy(p => p.EndDate == null || p.EndDate >= today ? 0 : 1);
+
             IOrderedQueryable<Prescription> sorted = sortBy?.ToLowerInvariant() switch
             {
                 "medication" => descending
-                    ? prescriptions.OrderByDescending(p => p.Medication.Name)
-                    : prescriptions.OrderBy(p => p.Medication.Name),
+                    ? runningFirst.ThenByDescending(p => p.Medication.Name)
+                    : runningFirst.ThenBy(p => p.Medication.Name),
                 "specialist" => descending
-                    ? prescriptions.OrderByDescending(p => p.Specialist.User.LastName)
-                    : prescriptions.OrderBy(p => p.Specialist.User.LastName),
+                    ? runningFirst.ThenByDescending(p => p.Specialist.User.LastName)
+                    : runningFirst.ThenBy(p => p.Specialist.User.LastName),
                 "startdate" when !descending => prescriptions.OrderBy(p => p.StartDate).ThenBy(p => p.CreatedAt),
                 _ => prescriptions.OrderByDescending(p => p.StartDate).ThenByDescending(p => p.CreatedAt)
             };
