@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// Zijnavigatie met de hoofdpagina's; een item verschijnt alleen als de rol van de gebruiker de route mag openen.
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'

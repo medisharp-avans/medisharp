@@ -7,6 +7,15 @@ namespace Server.Services.Interfaces.Appointments
     /// </summary>
     public interface IAppointmentService
     {
+        /// <summary>
+        /// Retrieves all appointments belonging to the specialist associated with the specified user on a given date.
+        /// </summary>
+        /// <param name="userId">The ID of the authenticated user.</param>
+        /// <param name="date">The date on which the appointments must start.</param>
+        /// <returns>A list of the specialist's appointments on the specified date.</returns>
+        /// <exception cref="KeyNotFoundException">Thrown when the user is not associated with a specialist.</exception>
+        Task<List<Appointment>> GetAppointmentsForSpecialistAsync(int userId, DateOnly date);
+
         /// <summary>Gets one page of appointments that need a scheduling target notice.</summary>
         Task<PagedResult<OverdueReferralAppointmentDTO>> GetOverdueReferralAppointmentsAsync(PagedQuery query,
             CancellationToken cancellationToken);
@@ -19,6 +28,16 @@ namespace Server.Services.Interfaces.Appointments
         /// <param name="cancellationToken">Cancels the search and save.</param>
         /// <returns>The planned <see cref="Appointment"/>, or <see langword="null"/> if no appointment can be made.</returns>
         Task<Appointment?> ScheduleReferralAsync(Referral referral, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Updates the status of an existing appointment.
+        /// </summary>
+        /// <param name="dto">The request containing the appointment ID and the new status.</param>
+        /// /// <param name="userId">The logged in user attempting to update the status</param>
+        /// <exception cref="KeyNotFoundException">Thrown when the specified appointment does not exist.</exception>
+        /// <exception cref="InvalidOperationException">Thrown when the requested status change is not allowed.</exception>
+        /// <exception cref="AppointmentAlreadyClaimedException">Thrown when the appointment has already been claimed.</exception>
+        Task UpdateAppointmentStatus(int userId, AppointmentUpdateStatusRequestDTO dto);
 
         /// <summary>
         /// Creates a follow-up appointment for the logged-in specialist (AFS-03).

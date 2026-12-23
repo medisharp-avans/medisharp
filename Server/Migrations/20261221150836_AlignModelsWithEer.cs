@@ -36,6 +36,12 @@ namespace Server.Migrations
                 name: "City",
                 table: "Patients");
 
+            // The check on the policy number reads HasInsurance, so it has to go first (the merge migration at the end handles the rest).
+            migrationBuilder.Sql("""
+                IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = 'CK_Patients_PolicyNumber' AND parent_object_id = OBJECT_ID('Patients'))
+                    ALTER TABLE [Patients] DROP CONSTRAINT [CK_Patients_PolicyNumber];
+                """);
+
             migrationBuilder.DropColumn(
                 name: "HasInsurance",
                 table: "Patients");

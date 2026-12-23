@@ -1,37 +1,61 @@
 ﻿using Server.Models.Claims;
 using Microsoft.EntityFrameworkCore;
+using Server.Data;
 using Server.Repositories;
 using Server.Repositories.Claims;
 using Server.Tests.TestDb;
 using Server.Tests.TestDb.DataInitializers;
+using Server.Tests.Utils;
 
 namespace Server.Tests.Tests.Integration.Claims
 {
     /// <summary>
     /// Covers the search, sort and paging of the claims overview (DEC-01) against the test database,
-    /// with the four claims of DecOverviewTestDataInitializer (identified by their policy number).
+    /// with the four claims of TestDECDataInitializer (identified by their policy number).
     /// </summary>
     [TestClass]
     [TestCategory("DEC-01")]
     public class ClaimRepositoryTests : DatabaseTestBase
     {
         private ClaimRepository _sut = null!;
+        private const string _purpose = "ClaimPolicyNumbers";
 
         protected override Func<DbContext, Task>? GetTestDataInitializer()
         {
-            return DecOverviewTestDataInitializer.SeedAsync;
+            return TestDECDataInitializer.SeedAsync;
         }
 
         [TestInitialize]
         public void CreateSut()
         {
-            _sut = new ClaimRepository(DbContext);
+            _sut = new ClaimRepository(DbContext, TestEncryptionService.Instance);
         }
+
+        private string DecryptPolicyNumber(string encryptedPolicyNumber) =>
+            TestEncryptionService.Decrypt(
+                DbContext,
+                encryptedPolicyNumber,
+                _purpose);
 
         private async Task<string[]> PolicyNumbersAsync(PagedQuery query, ClaimStatus? status = null)
         {
             var (items, _) = await _sut.GetOverviewPageAsync(query, status);
-            return [.. items.Select(i => i.PolicyNumber)];
+            return [.. items.Select(i => DecryptPolicyNumber(i.PolicyNumber))];
+        }
+
+        private async Task<int> GetHospitalEmployeeIdAsync()
+        {
+            return await DbContext.AdministrationEmployee
+                .Select(e => e.Id)
+                .SingleAsync(TestContext.CancellationToken);
+        }
+
+        private async Task<int> GetClaimIdAsync(string patientEmail, ClaimStatus status)
+        {
+            return await DbContext.Claims
+                .Where(c => c.Patient.User.Email == patientEmail && c.Status == status)
+                .Select(c => c.Id)
+                .SingleAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -39,13 +63,15 @@ namespace Server.Tests.Tests.Integration.Claims
         {
             // TC-DEC-01_2_2: 300 + 120 = 420.
             var (items, _) = await _sut.GetOverviewPageAsync(new PagedQuery());
-            var row = items.Single(i => i.PolicyNumber == "POLIS-BBB");
+            var row = items.Single(i => DecryptPolicyNumber(i.PolicyNumber) == "POLIS-BBB");
 
             Assert.AreEqual(2, row.LineCount);
             Assert.AreEqual(420m, row.TotalAmount);
             Assert.AreEqual("Emma de Vries", row.PatientName);
             Assert.IsNull(row.ReviewedByName);
-            Assert.AreEqual("Sanne Medewerker", items.Single(i => i.PolicyNumber == "POLIS-AAA").ReviewedByName);
+            Assert.AreEqual(
+                "Sanne Medewerker",
+                items.Single(i => DecryptPolicyNumber(i.PolicyNumber) == "POLIS-AAA").ReviewedByName);
         }
 
         [TestMethod]
@@ -70,10 +96,10 @@ namespace Server.Tests.Tests.Integration.Claims
             {
                 PatientId = patient.Id,
                 SpecialistId = specialistId,
-                StartTime = DecOverviewTestDataInitializer.Now.Date.AddDays(-6).AddHours(9),
-                EndTime = DecOverviewTestDataInitializer.Now.Date.AddDays(-6).AddHours(10),
+                StartTime = TestDECDataInitializer.Now.Date.AddDays(-6).AddHours(9),
+                EndTime = TestDECDataInitializer.Now.Date.AddDays(-6).AddHours(10),
                 Status = AppointmentStatus.Voltooid,
-                TreatmentCode = "OVZ001"
+                TreatmentCode = "DEC-SEED"
             };
             DbContext.Set<Appointment>().Add(appointment);
             await DbContext.SaveChangesAsync();
@@ -81,10 +107,10 @@ namespace Server.Tests.Tests.Integration.Claims
             DbContext.Set<Claim>().Add(new Claim
             {
                 PatientId = patient.Id,
-                PolicyNumber = "POLIS-EEE",
+                EncryptedPolicyNumber = TestEncryptionService.Encrypt((AppDbContext)DbContext, "POLIS-EEE", _purpose),
                 Status = ClaimStatus.ReadyToSend,
-                CreatedAt = DecOverviewTestDataInitializer.Now,
-                LastModifiedAt = DecOverviewTestDataInitializer.Now,
+                CreatedAt = TestDECDataInitializer.Now,
+                LastModifiedAt = TestDECDataInitializer.Now,
                 ClaimLines = [new ClaimLine { AppointmentId = appointment.Id, SubmittedAmount = 50m }]
             });
             await DbContext.SaveChangesAsync();
@@ -92,7 +118,7 @@ namespace Server.Tests.Tests.Integration.Claims
             var (items, totalCount) = await _sut.GetOverviewPageAsync(new PagedQuery { Search = "van der Berg" });
 
             Assert.AreEqual(1, totalCount);
-            Assert.AreEqual("POLIS-EEE", items.Single().PolicyNumber);
+            Assert.AreEqual("POLIS-EEE", DecryptPolicyNumber(items.Single().PolicyNumber));
             Assert.AreEqual("Klaas van der Berg", items.Single().PatientName);
         }
 
@@ -107,7 +133,9 @@ namespace Server.Tests.Tests.Integration.Claims
         [DataRow(ClaimStatus.ToReview, new[] { "POLIS-DDD", "POLIS-BBB" })]
         [DataRow(ClaimStatus.ReadyToSend, new[] { "POLIS-CCC" })]
         [DataRow(ClaimStatus.Processed, new[] { "POLIS-AAA" })]
-        public async Task GetOverviewPageAsync_StatusFilter_ReturnsOnlyClaimsWithThatStatus(ClaimStatus status, string[] expected)
+        public async Task GetOverviewPageAsync_StatusFilter_ReturnsOnlyClaimsWithThatStatus(
+            ClaimStatus status,
+            string[] expected)
         {
             CollectionAssert.AreEqual(expected, await PolicyNumbersAsync(new PagedQuery(), status));
         }
@@ -115,10 +143,12 @@ namespace Server.Tests.Tests.Integration.Claims
         [TestMethod]
         public async Task GetOverviewPageAsync_StatusFilterAndSearch_CountsOnlyRowsMatchingBoth()
         {
-            var (items, totalCount) = await _sut.GetOverviewPageAsync(new PagedQuery { Search = "jansen" }, ClaimStatus.Processed);
+            var (items, totalCount) = await _sut.GetOverviewPageAsync(
+                new PagedQuery { Search = "jansen" },
+                ClaimStatus.Processed);
 
             Assert.AreEqual(1, totalCount);
-            Assert.AreEqual("POLIS-AAA", items.Single().PolicyNumber);
+            Assert.AreEqual("POLIS-AAA", DecryptPolicyNumber(items.Single().PolicyNumber));
         }
 
         [TestMethod]
@@ -150,7 +180,7 @@ namespace Server.Tests.Tests.Integration.Claims
         public async Task GetOverviewPageAsync_TellsPerClaimWhetherItMayBeSubmitted()
         {
             var (items, _) = await _sut.GetOverviewPageAsync(new PagedQuery());
-            var blocks = items.ToDictionary(i => i.PolicyNumber, i => i.SubmitBlock);
+            var blocks = items.ToDictionary(i => DecryptPolicyNumber(i.PolicyNumber), i => i.SubmitBlock);
 
             Assert.AreEqual(ClaimSubmitBlock.AlreadySubmitted, blocks["POLIS-AAA"]);
             Assert.AreEqual(ClaimSubmitBlock.AlreadySubmitted, blocks["POLIS-BBB"]);
@@ -173,34 +203,41 @@ namespace Server.Tests.Tests.Integration.Claims
 
         [TestMethod]
         [DataRow("jansen", new[] { "POLIS-DDD", "POLIS-AAA" })]
-        [DataRow("POLIS-CCC", new[] { "POLIS-CCC" })]
         [DataRow("sanne", new[] { "POLIS-CCC", "POLIS-AAA" })]
         [DataRow("   ", new[] { "POLIS-DDD", "POLIS-BBB", "POLIS-CCC", "POLIS-AAA" })]
         [DataRow("bestaat niet", new string[0])]
-        public async Task GetOverviewPageAsync_SearchesPatientPolicyAndReviewer_CaseInsensitive(string search, string[] expected)
+        public async Task GetOverviewPageAsync_SearchesPatientAndReviewer_CaseInsensitive(
+            string search,
+            string[] expected)
         {
-            CollectionAssert.AreEqual(expected, await PolicyNumbersAsync(new PagedQuery { Search = search }));
+            CollectionAssert.AreEqual(
+                expected,
+                await PolicyNumbersAsync(new PagedQuery { Search = search }));
         }
 
         [TestMethod]
         public async Task GetOverviewPageAsync_SearchOnClaimNumber_FindsThatClaim()
         {
             var claimId = await DbContext.Claims
-                .Where(c => c.PolicyNumber == "POLIS-BBB")
+                .Where(c => c.Patient.User.Email == "emma.devries@test.nl")
                 .Select(c => c.Id)
                 .SingleAsync(TestContext.CancellationToken);
 
             string[] expected = ["POLIS-BBB"];
-            CollectionAssert.AreEqual(expected, await PolicyNumbersAsync(new PagedQuery { Search = $"#{claimId}" }));
+
+            CollectionAssert.AreEqual(
+                expected,
+                await PolicyNumbersAsync(new PagedQuery { Search = claimId.ToString() }));
         }
 
         [TestMethod]
         public async Task GetOverviewPageAsync_ReturnsTheRequestedPageAndTheCounts()
         {
-            var (items, totalCount) = await _sut.GetOverviewPageAsync(new PagedQuery { Page = 2, PageSize = 3 });
+            var (items, totalCount) = await _sut.GetOverviewPageAsync(
+                new PagedQuery { Page = 2, PageSize = 3 });
 
             Assert.HasCount(1, items);
-            Assert.AreEqual("POLIS-AAA", items[0].PolicyNumber);
+            Assert.AreEqual("POLIS-AAA", DecryptPolicyNumber(items[0].PolicyNumber));
             Assert.AreEqual(4, totalCount);
         }
 
@@ -216,13 +253,181 @@ namespace Server.Tests.Tests.Integration.Claims
         public async Task GetOverviewPageAsync_UnknownSortColumn_UsesTheDefaultOrder()
         {
             string[] expected = ["POLIS-DDD", "POLIS-BBB", "POLIS-CCC", "POLIS-AAA"];
-            CollectionAssert.AreEqual(expected, await PolicyNumbersAsync(new PagedQuery { SortBy = "bestaat-niet" }));
+            CollectionAssert.AreEqual(
+                expected,
+                await PolicyNumbersAsync(new PagedQuery { SortBy = "bestaat-niet" }));
         }
 
         [TestMethod]
         public async Task CountToReviewAsync_CountsAllClaimsToReview()
         {
             Assert.AreEqual(2, await _sut.CountToReviewAsync());
+        }
+
+        [TestMethod]
+        public async Task GetHospitalEmployeeIdByUserIdAsync_ExistingUser_ReturnsHospitalEmployeeId()
+        {
+            var employee = await DbContext.AdministrationEmployee
+                .SingleAsync(TestContext.CancellationToken);
+
+            var result = await _sut.GetAdministrationEmployeeByUserIdAsync(employee.UserId);
+
+            Assert.AreEqual(employee.Id, result.Id);
+        }
+
+        [TestMethod]
+        public async Task GetHospitalEmployeeIdByUserIdAsync_NonExistingUser_ReturnsNull()
+        {
+            var result = await _sut.GetAdministrationEmployeeByUserIdAsync(int.MaxValue);
+
+            Assert.IsNull(result);
+        }
+
+        [TestMethod]
+        public async Task UpdateStatus_ToReadyToSend_UpdatesStatusAndReviewer()
+        {
+            var claimId = await GetClaimIdAsync("emma.devries@test.nl", ClaimStatus.ToReview);
+            var employeeId = await GetHospitalEmployeeIdAsync();
+
+            var originalLastModifiedAt = await DbContext.Claims
+                .Where(c => c.Id == claimId)
+                .Select(c => c.LastModifiedAt)
+                .SingleAsync(TestContext.CancellationToken);
+
+            await _sut.UpdateStatus(claimId, employeeId, ClaimStatus.ReadyToSend);
+
+            var updatedClaim = await DbContext.Claims
+                .AsNoTracking()
+                .SingleAsync(c => c.Id == claimId, TestContext.CancellationToken);
+
+            Assert.AreEqual(ClaimStatus.ReadyToSend, updatedClaim.Status);
+            Assert.AreEqual(employeeId, updatedClaim.ReviewedById);
+            Assert.IsTrue(updatedClaim.LastModifiedAt >= originalLastModifiedAt);
+        }
+
+        [TestMethod]
+        public async Task UpdateStatus_ToReview_UpdatesStatusAndClearsReviewer()
+        {
+            var claimId = await GetClaimIdAsync("piet.bakker@test.nl", ClaimStatus.ReadyToSend);
+            var employeeId = await GetHospitalEmployeeIdAsync();
+
+            await _sut.UpdateStatus(claimId, employeeId, ClaimStatus.ToReview);
+
+            var updatedClaim = await DbContext.Claims
+                .AsNoTracking()
+                .SingleAsync(c => c.Id == claimId, TestContext.CancellationToken);
+
+            Assert.AreEqual(ClaimStatus.ToReview, updatedClaim.Status);
+            Assert.IsNull(updatedClaim.ReviewedById);
+        }
+
+        [TestMethod]
+        public async Task UpdateStatus_NonExistingClaim_ThrowsKeyNotFoundException()
+        {
+            var employeeId = await GetHospitalEmployeeIdAsync();
+
+            await Assert.ThrowsExactlyAsync<KeyNotFoundException>(
+                () => _sut.UpdateStatus(int.MaxValue, employeeId, ClaimStatus.ReadyToSend));
+        }
+
+        [TestMethod]
+        public async Task UpdateStatus_ProcessedClaim_ThrowsInvalidOperationException()
+        {
+            var claimId = await GetClaimIdAsync("jan.jansen@test.nl", ClaimStatus.Processed);
+            var employeeId = await GetHospitalEmployeeIdAsync();
+
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(
+                () => _sut.UpdateStatus(claimId, employeeId, ClaimStatus.ToReview));
+        }
+
+        [TestMethod]
+        public async Task UpdateStatus_SameStatus_ThrowsInvalidOperationException()
+        {
+            var claimId = await GetClaimIdAsync("emma.devries@test.nl", ClaimStatus.ToReview);
+            var employeeId = await GetHospitalEmployeeIdAsync();
+
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(
+                () => _sut.UpdateStatus(claimId, employeeId, ClaimStatus.ToReview));
+        }
+
+        [TestMethod]
+        public async Task UpdateStatus_SubmittedClaim_ThrowsInvalidOperationException()
+        {
+            var claim = await DbContext.Claims
+                .SingleAsync(c => c.Patient.User.Email == "emma.devries@test.nl", TestContext.CancellationToken);
+            claim.Status = ClaimStatus.Submitted;
+            await DbContext.SaveChangesAsync(TestContext.CancellationToken);
+
+            var employeeId = await GetHospitalEmployeeIdAsync();
+
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(
+                () => _sut.UpdateStatus(claim.Id, employeeId, ClaimStatus.ReadyToSend));
+        }
+
+        [TestMethod]
+        public async Task UpdateAmount_ToReviewClaimLine_UpdatesSubmittedAmountAndLastModifiedAt()
+        {
+            var claimId = await GetClaimIdAsync("emma.devries@test.nl", ClaimStatus.ToReview);
+            var claimLineId = await DbContext.ClaimLines
+                .Where(l => l.ClaimId == claimId)
+                .Select(l => l.Id)
+                .FirstAsync(TestContext.CancellationToken);
+            var employeeId = await GetHospitalEmployeeIdAsync();
+
+            var originalLastModifiedAt = await DbContext.Claims
+                .Where(c => c.Id == claimId)
+                .Select(c => c.LastModifiedAt)
+                .SingleAsync(TestContext.CancellationToken);
+
+            await _sut.UpdateAmount(claimLineId, 195.50m);
+
+            var updatedLine = await DbContext.ClaimLines
+                .AsNoTracking()
+                .SingleAsync(l => l.Id == claimLineId, TestContext.CancellationToken);
+
+            var updatedClaim = await DbContext.Claims
+                .AsNoTracking()
+                .SingleAsync(c => c.Id == claimId, TestContext.CancellationToken);
+
+            Assert.AreEqual(195.50m, updatedLine.SubmittedAmount);
+            Assert.IsTrue(updatedClaim.LastModifiedAt >= originalLastModifiedAt);
+        }
+
+        [TestMethod]
+        public async Task UpdateAmount_NonExistingClaimLine_ThrowsKeyNotFoundException()
+        {
+            var employeeId = await GetHospitalEmployeeIdAsync();
+
+            await Assert.ThrowsExactlyAsync<KeyNotFoundException>(
+                () => _sut.UpdateAmount(int.MaxValue, 100m));
+        }
+
+        [TestMethod]
+        public async Task UpdateAmount_ProcessedClaim_ThrowsInvalidOperationException()
+        {
+            var claimId = await GetClaimIdAsync("jan.jansen@test.nl", ClaimStatus.Processed);
+            var claimLineId = await DbContext.ClaimLines
+                .Where(l => l.ClaimId == claimId)
+                .Select(l => l.Id)
+                .FirstAsync(TestContext.CancellationToken);
+            var employeeId = await GetHospitalEmployeeIdAsync();
+
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(
+                () => _sut.UpdateAmount(claimLineId, 100m));
+        }
+
+        [TestMethod]
+        public async Task UpdateAmount_ReadyToSendClaim_ThrowsInvalidOperationException()
+        {
+            var claimId = await GetClaimIdAsync("piet.bakker@test.nl", ClaimStatus.ReadyToSend);
+            var claimLineId = await DbContext.ClaimLines
+                .Where(l => l.ClaimId == claimId)
+                .Select(l => l.Id)
+                .FirstAsync(TestContext.CancellationToken);
+            var employeeId = await GetHospitalEmployeeIdAsync();
+
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(
+                () => _sut.UpdateAmount(claimLineId, 100m));
         }
     }
 }

@@ -52,3 +52,5 @@ global using Server.Services.Interfaces.Users;
 global using Server.Services.Privacy;
 global using Server.Services.SpecialistPortal;
 global using Server.Services.Users;
+
+global using Server.Utils;

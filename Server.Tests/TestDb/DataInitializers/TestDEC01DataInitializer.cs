@@ -1,4 +1,5 @@
-﻿using Server.Models.Claims;
+﻿using Server.Services.Interfaces;
+using Server.Models.Claims;
 using Microsoft.EntityFrameworkCore;
 
 namespace Server.Tests.TestDb.DataInitializers.Claims
@@ -8,12 +9,15 @@ namespace Server.Tests.TestDb.DataInitializers.Claims
     /// (Sanne Medewerker) and three claims of Jan Jansen, each with one consult cardiology (ABC123):
     /// POLIS-EEN and POLIS-TWEE are ready to send, POLIS-DRIE still has to be reviewed.
     /// </summary>
-    public class DecTestDataInitializer : BaseTestDataInitializer
+    public class TestDEC01DataInitializer : BaseTestDataInitializer
     {
         public const string StaffEmail = "sanne.medewerker@test.nl";
         public const string ReadyPolicy1 = "POLIS-EEN";
         public const string ReadyPolicy2 = "POLIS-TWEE";
         public const string ToReviewPolicy = "POLIS-DRIE";
+
+        public static readonly IEncryptionService EncryptionService =
+            TestEncryptionService.Instance;
 
         private static readonly DateTime FirstTreatment = new(2026, 10, 1, 9, 0, 0);
 
@@ -25,9 +29,9 @@ namespace Server.Tests.TestDb.DataInitializers.Claims
             context.Add(staff);
 
             context.AddRange(
-                CreateClaim(data, ReadyPolicy1, ClaimStatus.ReadyToSend, staff, 0),
-                CreateClaim(data, ReadyPolicy2, ClaimStatus.ReadyToSend, staff, 1),
-                CreateClaim(data, ToReviewPolicy, ClaimStatus.ToReview, null, 2));
+                CreateClaim(context, data, ReadyPolicy1, ClaimStatus.ReadyToSend, staff, 0),
+                CreateClaim(context, data, ReadyPolicy2, ClaimStatus.ReadyToSend, staff, 1),
+                CreateClaim(context, data, ToReviewPolicy, ClaimStatus.ToReview, null, 2));
 
             await context.SaveChangesAsync();
         }
@@ -35,7 +39,7 @@ namespace Server.Tests.TestDb.DataInitializers.Claims
         /// <summary>
         /// A claim with one line: a completed consult with a treatment code, because an appointment is claimed at most once.
         /// </summary>
-        private static Claim CreateClaim(TestSeedData data, string policyNumber, ClaimStatus status,
+        private static Claim CreateClaim(DbContext context, TestSeedData data, string policyNumber, ClaimStatus status,
             AdministrationEmployee? reviewedBy, int number)
         {
             var code = data.CardiologyCode;
@@ -54,7 +58,8 @@ namespace Server.Tests.TestDb.DataInitializers.Claims
             return new Claim
             {
                 Patient = data.Patient1,
-                PolicyNumber = policyNumber,
+                // The API reads these claims in the end-to-end tests, so use the key ring of the test database.
+                EncryptedPolicyNumber = TestEncryptionService.Encrypt((AppDbContext)context, policyNumber, "ClaimPolicyNumbers"),
                 Status = status,
                 ReviewedBy = reviewedBy,
                 CreatedAt = start.AddDays(1),

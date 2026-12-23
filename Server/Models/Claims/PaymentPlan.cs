@@ -1,4 +1,4 @@
-﻿namespace Server.Models.Claims
+namespace Server.Models.Claims
 {
     /// <summary>Installment arrangement for an invoice (table payment_plans). At most one per invoice.</summary>
     public class PaymentPlan

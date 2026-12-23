@@ -12,6 +12,7 @@ import SearchField from '@/components/elements/SearchField.vue'
 import SelectionBar from '@/components/elements/SelectionBar.vue'
 import SortableColumnHeader from '@/components/elements/SortableColumnHeader.vue'
 import ClaimStatusBadge from '@/components/claims/ClaimStatusBadge.vue'
+import ClaimDetailsDialog from '@/components/claims/ClaimDetailsDialog.vue'
 import FormMessage from '@/components/forms/FormMessage.vue'
 import SelectField from '@/components/forms/SelectField.vue'
 import { messageOf } from '@/composables/api/types'
@@ -30,6 +31,8 @@ import {
   type ClaimSubmitBlock,
 } from '@/types/claim'
 import type { PagedResult } from '@/types/pagination'
+import { formatDate } from '@/utils/dateFormat'
+import { formatAmount } from '@/utils/numberformat'
 
 // DEC-01 (submitting a batch) has its own flag; the overview itself is behind the 'claims' flag.
 const canSubmit = isFeatureEnabled(Feature.ClaimsSubmit)
@@ -46,6 +49,49 @@ const search = ref('')
 const sortBy = ref<ClaimSortField | null>(null)
 const sortDescending = ref(false)
 const page = ref(1)
+const selectedClaimId = ref<number | null>(null)
+
+function openClaim(claim: ClaimOverview) {
+  selectedClaimId.value = claim.id
+}
+
+function closeClaimDetails() {
+  selectedClaimId.value = null
+}
+
+function updateClaimStatus(claimId: number, status: ClaimStatus, reviewedByName = '') {
+  if (!result.value) return
+
+  result.value = {
+    ...result.value,
+    items: result.value.items.map((claim) =>
+      claim.id === claimId
+        ? {
+            ...claim,
+            status,
+            reviewedByName,
+            lastModifiedAt: new Date().toISOString(),
+          }
+        : claim,
+    ),
+  }
+}
+
+function updateClaimAmount(claimId: number, difference: number) {
+  if (!result.value) return
+
+  result.value = {
+    ...result.value,
+    items: result.value.items.map((claim) =>
+      claim.id === claimId
+        ? {
+            ...claim,
+            totalAmount: Number((claim.totalAmount + difference).toFixed(2)),
+          }
+        : claim,
+    ),
+  }
+}
 
 // ----- Loading the overview -----
 const result = ref<PagedResult<ClaimOverview> | null>(null)
@@ -311,16 +357,7 @@ usePolling(() => {
   return Promise.all([loadClaims(true), loadToReviewCount()])
 }, REFRESH_INTERVAL_MS)
 
-function openClaim(claim: ClaimOverview) {
-  // TODO: open the claim details page once it exists.
-  void claim
-}
-
 // ----- Formatting -----
-const currency = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' })
-const formatAmount = (amount: number) => currency.format(amount)
-const formatDate = (value: string) =>
-  new Date(value).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' })
 // Weekday, date and time, e.g. "do 3 dec 2026, 11:15".
 const formatDateTime = (value: string) =>
   new Date(value).toLocaleString('nl-NL', {
@@ -533,5 +570,13 @@ const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToRevi
         label="Paginering declaraties"
       />
     </template>
+
+    <ClaimDetailsDialog
+      v-if="selectedClaimId !== null"
+      :claim-id="selectedClaimId"
+      @close="closeClaimDetails"
+      @update:status="updateClaimStatus"
+      @update:amount="updateClaimAmount"
+    />
   </section>
 </template>
