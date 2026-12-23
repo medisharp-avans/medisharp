@@ -33,7 +33,7 @@ namespace Server.Tests.Tests.Integration.PatientPortal
             await DbContext.Set<Medication>().FirstOrDefaultAsync(m => m.Name == name)
             ?? new Medication { Name = name, Strength = "500 mg" };
 
-        private async Task AddPrescriptionAsync(Patient patient, string medication, DateTime startDate)
+        private async Task AddPrescriptionAsync(Patient patient, string medication, DateTime startDate, DateOnly? endDate = null)
         {
             var specialist = await DbContext.Set<Specialist>().FirstAsync();
             DbContext.Set<Prescription>().Add(new Prescription
@@ -45,6 +45,7 @@ namespace Server.Tests.Tests.Integration.PatientPortal
                 Frequency = "3x per dag",
                 NumberOfDoses = 21,
                 StartDate = DateOnly.FromDateTime(startDate),
+                EndDate = endDate,
                 CreatedAt = startDate
             });
             await DbContext.SaveChangesAsync();
@@ -165,6 +166,22 @@ namespace Server.Tests.Tests.Integration.PatientPortal
 
             CollectionAssert.AreEqual(
                 new[] { "Ibuprofen", "Omeprazol", "Paracetamol" },
+                result.Items.Select(p => p.Medication).ToArray());
+        }
+
+        [TestMethod]
+        public async Task GetPage_SortOnMedication_RunningOnesFirst()
+        {
+            var jan = await PatientAsync("jan.jansen@test.nl");
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            await AddPrescriptionAsync(jan, "Amoxicilline", DateTime.Today.AddDays(-20), today.AddDays(-1));
+            await AddPrescriptionAsync(jan, "Paracetamol", DateTime.Today.AddDays(-20));
+            await AddPrescriptionAsync(jan, "Omeprazol", DateTime.Today.AddDays(-20), today);
+
+            var result = await PageAsync(jan, new PagedQuery { SortBy = "medication" });
+
+            CollectionAssert.AreEqual(
+                new[] { "Omeprazol", "Paracetamol", "Amoxicilline" },
                 result.Items.Select(p => p.Medication).ToArray());
         }
     }
