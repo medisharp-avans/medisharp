@@ -1,3 +1,4 @@
+using Server.Services.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
 using Server.Data.DevelopmentSeed;
@@ -43,7 +44,8 @@ public sealed class DevelopmentDataSeeder(
         // Also removes leftovers from a previous run that did not shut down cleanly.
         await RemoveSeedDataAsync(db, cancellationToken);
 
-        var summary = await new DevelopmentSeedBuilder(db).BuildAsync(cancellationToken);
+        var encryption = scope.ServiceProvider.GetRequiredService<IEncryptionService>();
+        var summary = await new DevelopmentSeedBuilder(db, encryption).BuildAsync(cancellationToken);
         logger.LogInformation("Development data created: {Summary}", summary);
     }
 

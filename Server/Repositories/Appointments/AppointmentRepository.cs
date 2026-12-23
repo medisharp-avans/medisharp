@@ -16,6 +16,35 @@ namespace Server.Repositories.Appointments
         private const int Deadlock = 1205;
 
         /// <inheritdoc />
+        public async Task<List<Appointment>> GetAppointmentsForSpecialistAsync(int specialistId, DateOnly date)
+        {
+            var startOfDay = ConvertDateTimeTo.UtcTime(
+                date.ToDateTime(TimeOnly.MinValue));
+
+            var startOfNextDay = ConvertDateTimeTo.UtcTime(
+                date.AddDays(1).ToDateTime(TimeOnly.MinValue));
+
+            var appointments = await _dbSet
+                .AsNoTracking()
+                .Include(a => a.Patient)
+                    .ThenInclude(p => p.User)
+                .Where(a =>
+                    a.SpecialistId == specialistId &&
+                    a.StartTime >= startOfDay &&
+                    a.StartTime < startOfNextDay)
+                .OrderBy(a => a.StartTime)
+                .ToListAsync();
+
+            foreach (var appointment in appointments)
+            {
+                appointment.StartTime = ConvertDateTimeTo.DutchTime(appointment.StartTime);
+                appointment.EndTime = ConvertDateTimeTo.DutchTime(appointment.EndTime);
+            }
+
+            return appointments;
+        }
+
+        /// <inheritdoc />
         public async Task RecordExternalCalendarUnavailableAsync(int referralId, CancellationToken cancellationToken)
         {
             await _context.Referrals.Where(r => r.Id == referralId && r.Status == ReferralStatus.Open)
@@ -27,24 +56,27 @@ namespace Server.Repositories.Appointments
         public async Task<PagedResult<OverdueReferralAppointmentDTO>> GetOverdueReferralAppointmentsAsync(PagedQuery query,
             CancellationToken cancellationToken)
         {
-            // Referral timestamps are UTC, while appointment times and the target are Dutch wall-clock times.
+            // Referral timestamps and appointment times are UTC, while the target is in Dutch wall-clock time.
             var overdue = _context.Appointments.AsNoTracking()
                 .Where(a => a.IsAutoScheduled && a.Status == AppointmentStatus.Ingepland && a.ReferralId != null)
                 .Select(a => new
                 {
                     Appointment = a,
                     ReceivedAt = EF.Functions.AtTimeZone(EF.Functions.AtTimeZone(a.Referral!.CreatedAt, "UTC"),
+                        "W. Europe Standard Time"),
+                    StartsAt = EF.Functions.AtTimeZone(EF.Functions.AtTimeZone(a.StartTime, "UTC"),
                         "W. Europe Standard Time")
                 })
                 .Select(row => new
                 {
                     row.Appointment,
+                    row.StartsAt,
                     DeadlineDate = row.ReceivedAt.Date.AddDays(Referral.SchedulingTargetDays),
                     DeadlineTime = row.ReceivedAt.TimeOfDay
                 })
-                .Where(row => row.Appointment.StartTime.Date > row.DeadlineDate ||
-                    (row.Appointment.StartTime.Date == row.DeadlineDate &&
-                        row.Appointment.StartTime.TimeOfDay > row.DeadlineTime));
+                .Where(row => row.StartsAt.Date > row.DeadlineDate ||
+                    (row.StartsAt.Date == row.DeadlineDate &&
+                        row.StartsAt.TimeOfDay > row.DeadlineTime));
 
             var page = new PagedResult<OverdueReferralAppointmentDTO>
             {
@@ -65,6 +97,8 @@ namespace Server.Repositories.Appointments
                         row.Appointment.Patient.User!.FirstName, row.Appointment.Patient.User!.NamePrefix, row.Appointment.Patient.User!.LastName) ?? "",
                     row.Appointment.Referral!.Specialism, row.Appointment.StartTime))
                 .ToListAsync(cancellationToken);
+
+            page.Items = [.. page.Items.Select(item => item with { StartTime = ConvertDateTimeTo.DutchTime(item.StartTime) })];
 
             return page;
         }
@@ -137,6 +171,32 @@ namespace Server.Repositories.Appointments
         }
 
         /// <inheritdoc />
+        public async Task<Appointment?> GetByIdWithReferralAsync(int id)
+        {
+            return await _dbSet
+                .Include(a => a.Referral)
+                .Include(a => a.Patient.User)
+                .FirstOrDefaultAsync(a => a.Id == id);
+        }
+
+        /// <inheritdoc />
+        public async Task<Appointment> UpdateStatus(Appointment appointment, AppointmentStatus status)
+        {
+
+            appointment.Status = status;
+
+            if(appointment.ReferralId != null)
+            {
+                appointment.Referral!.Status = ReferralStatus.Afgerond;
+            }
+
+            await _context.SaveChangesAsync();
+
+            return appointment;
+        }
+
+        private static bool IsUniqueViolation(DbUpdateException ex) =>
+            ex.InnerException is SqlException { Number: UniqueIndexViolation or UniqueConstraintViolation };
         public Task<Appointment?> GetForChangeAsync(int id) =>
             _context.Appointments
                 .Include(a => a.TreatmentCodeDetails)

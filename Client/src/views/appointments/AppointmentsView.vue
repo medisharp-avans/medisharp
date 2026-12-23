@@ -1,75 +1,76 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import ContentCard from '@/components/Layout/ContentCard.vue'
 import FormMessage from '@/components/forms/FormMessage.vue'
 import ConfirmDialog from '@/components/elements/ConfirmDialog.vue'
 import BaseButton from '@/components/elements/BaseButton.vue'
+import BaseInput from '@/components/elements/BaseInput.vue'
+import SelectField from '@/components/forms/SelectField.vue'
+import PeriodAppointmentsTable from '@/components/appointments/PeriodAppointmentsTable.vue'
+import DayAppointmentsTable from '@/components/appointments/DayAppointmentsTable.vue'
 import PaginationControls from '@/components/elements/PaginationControls.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useFormMessage } from '@/composables/forms/useFormMessage'
-import SelectField from '@/components/forms/SelectField.vue'
 import { useCancelAppointment } from '@/composables/appointments/useCancelAppointment'
 import { useRescheduleAppointment } from '@/composables/appointments/useRescheduleAppointment'
-import { Feature, isFeatureEnabled } from '@/features'
+import { useDateNavigation } from '@/composables/general/useDateNavigation'
 import { appointmentService } from '@/services/appointmentService'
 import { messageOf } from '@/composables/api/types'
-import {
-  appointmentDescription,
-  counterpartColumns,
-  formatAppointmentDate,
-  formatAppointmentTime,
-  slotLabel,
-  statusBadgeClass,
-  statusLabel,
-} from '@/utils/appointmentFormat'
+import { AppointmentStatus, type Appointment } from '@/types/appointment'
 import type { OverdueReferralAppointment } from '@/types/appointment'
 import type { PagedResult } from '@/types/pagination'
+import { Feature, isFeatureEnabled } from '@/features'
 import type {
   AppointmentOverviewItem,
   CancelAppointmentResult,
   RescheduleAppointmentResult,
 } from '@/types/appointmentOverview'
+import { appointmentDescription, slotLabel } from '@/utils/appointmentFormat'
+import { formatDate } from '@/utils/dateFormat'
 
-// Afsprakenoverzicht (AFS-04a): patiënt en specialist zien hun eigen afspraken, een
-// ziekenhuismedewerker ziet alle afspraken. Geplande afspraken in de toekomst kunnen hier worden geannuleerd.
-
-// Cancelling (AFS-04a) and rescheduling (AFS-04b) each have their own flag.
-const cancelEnabled = isFeatureEnabled(Feature.AppointmentCancel)
-const rescheduleEnabled = isFeatureEnabled(Feature.AppointmentReschedule)
+type ViewMode = 'period' | 'day'
 
 const authStore = useAuthStore()
 const role = computed(() => authStore.user?.role)
-const columns = computed(() => counterpartColumns(role.value))
 const canSeeOverdueNotices = computed(
   () =>
     role.value === 'Ziekenhuismedewerker' && isFeatureEnabled(Feature.AppointmentAutoScheduling),
 )
 
-/**
- * On small screens every row is shown as a card: the cells are stacked and each one gets its
- * column name in front of it (from data-label), because the table headers are hidden there.
- * From md up it is a normal table again.
- */
-const cellClass =
-  'flex gap-3 py-1 before:w-28 before:shrink-0 before:font-semibold before:content-[attr(data-label)] md:table-cell md:py-3 md:pr-4 md:before:content-none'
-
-const description = computed(() =>
-  role.value === 'Ziekenhuismedewerker'
-    ? 'Alle afspraken van de afgelopen 30 en de komende 90 dagen.'
-    : 'Uw afspraken van de afgelopen 30 en de komende 90 dagen.',
-)
-
-const appointments = ref<AppointmentOverviewItem[]>([])
+const viewMode = ref<ViewMode>('period')
+const periodAppointments = ref<AppointmentOverviewItem[]>([])
+const dayAppointments = ref<Appointment[]>([])
 const loading = ref(false)
 const loadError = ref<string | null>(null)
 
-const { message, success } = useFormMessage()
+const { message, clear: clearMessage, error: showError, success, fail } = useFormMessage()
+const { selectedDate, isValidDate, changeDay } = useDateNavigation()
+
+const description = computed(() => {
+  if (viewMode.value === 'day') {
+    return 'Bekijk de afspraken van een geselecteerde dag.'
+  }
+  return role.value === 'Ziekenhuismedewerker'
+    ? 'Alle afspraken van de afgelopen 30 en de komende 90 dagen.'
+    : 'Uw afspraken van de afgelopen 30 en de komende 90 dagen.'
+})
 
 async function loadAppointments() {
   loading.value = true
   loadError.value = null
+
   try {
-    appointments.value = await appointmentService.getAppointments()
+    if (viewMode.value === 'period') {
+      periodAppointments.value = await appointmentService.getAppointments()
+    } else {
+      clearMessage()
+      if (!isValidDate(selectedDate.value)) {
+        showError('Vul een geldige datum in.')
+        dayAppointments.value = []
+        return
+      }
+      dayAppointments.value = await appointmentService.getAppointmentsToday(selectedDate.value)
+    }
   } catch (err) {
     loadError.value = messageOf(err)
   } finally {
@@ -93,8 +94,30 @@ async function onRescheduled(result: RescheduleAppointmentResult) {
   await reloadAppointmentData()
 }
 
-// AFS-04b: een ziekenhuismedewerker (alle afspraken) of specialist (eigen afspraken) verzet een afspraak.
 const reschedule = useRescheduleAppointment(onRescheduled)
+
+async function completeAppointment(appointmentId: number): Promise<void> {
+  clearMessage()
+  try {
+    const response = await appointmentService.updateAppointmentStatus(
+      appointmentId,
+      AppointmentStatus.Voltooid,
+    )
+    await reloadAppointmentData()
+    success(response)
+  } catch (err) {
+    fail(err, 'Er is iets misgegaan bij het afronden van de afspraak.')
+  }
+}
+
+async function changeSelectedDay(delta: number) {
+  changeDay(delta)
+  await loadAppointments()
+}
+
+watch(viewMode, () => {
+  loadAppointments()
+})
 
 const overdue = ref<PagedResult<OverdueReferralAppointment> | null>(null)
 const noticePage = ref(1)
@@ -129,15 +152,82 @@ onMounted(reloadAppointmentData)
 </script>
 
 <template>
-  <ContentCard max-width="4xl">
+  <ContentCard max-width="7xl">
     <template #title>Afspraken</template>
     <template #description>{{ description }}</template>
 
     <div class="space-y-4">
       <FormMessage :message="message" testid="appointments-message" />
 
+      <!-- Filter op volledige periode-tabel of dagtabel -->
+      <div class="inline-flex rounded-lg border border-gray-200 p-1">
+        <button
+          type="button"
+          data-testid="appointments-mode-period"
+          class="rounded-md px-3 py-1.5 text-sm font-medium"
+          :class="viewMode === 'period' ? 'bg-blue-600 text-white' : 'text-gray-700'"
+          @click="viewMode = 'period'"
+        >
+          Volledige tabel (-30 / +90 dagen)
+        </button>
+        <button
+          type="button"
+          data-testid="appointments-mode-day"
+          class="rounded-md px-3 py-1.5 text-sm font-medium"
+          :class="viewMode === 'day' ? 'bg-blue-600 text-white' : 'text-gray-700'"
+          @click="viewMode = 'day'"
+        >
+          Dagtabel
+        </button>
+      </div>
+
+      <!-- Dagnavigatie alleen bij dagtabel -->
+      <div v-if="viewMode === 'day'" class="space-y-3">
+        <div class="mx-auto grid max-w-xl grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-3">
+          <BaseButton
+            variant="secondary"
+            aria-label="Vorige dag"
+            class="min-h-11 min-w-11 px-3"
+            data-testid="appointments-previous-day"
+            @click="changeSelectedDay(-1)"
+          >
+            &larr;
+          </BaseButton>
+
+          <BaseInput
+            v-model="selectedDate"
+            label="Datum"
+            type="date"
+            data-testid="appointments-date"
+            required
+            @change="loadAppointments"
+          />
+
+          <BaseButton
+            variant="secondary"
+            aria-label="Volgende dag"
+            class="min-h-11 min-w-11 px-3"
+            data-testid="appointments-next-day"
+            @click="changeSelectedDay(1)"
+          >
+            &rarr;
+          </BaseButton>
+        </div>
+
+        <p class="text-sm text-gray-700">
+          Afspraken op
+          <time :datetime="selectedDate" data-testid="appointments-selected-date">
+            {{ formatDate(selectedDate) }}
+          </time>
+        </p>
+      </div>
+
       <p
-        v-if="loading && appointments.length === 0"
+        v-if="
+          loading &&
+          ((viewMode === 'period' && periodAppointments.length === 0) ||
+            (viewMode === 'day' && dayAppointments.length === 0))
+        "
         role="status"
         data-testid="appointments-loading"
       >
@@ -153,97 +243,19 @@ onMounted(reloadAppointmentData)
         De afspraken konden niet worden geladen. {{ loadError }}
       </p>
 
-      <p v-else-if="appointments.length === 0" data-testid="appointments-empty">
-        Er zijn geen afspraken in deze periode.
-      </p>
+      <PeriodAppointmentsTable
+        v-else-if="viewMode === 'period'"
+        :appointments="periodAppointments"
+        :role="role"
+        @cancel="cancellation.start($event)"
+        @reschedule="reschedule.start($event)"
+      />
 
-      <div v-else class="md:overflow-x-auto">
-        <table
-          class="block w-full border-collapse text-left text-sm md:table md:min-w-xl"
-          data-testid="appointments-table"
-        >
-          <caption class="sr-only">
-            Afspraken, gesorteerd op datum
-          </caption>
-          <thead class="hidden md:table-header-group">
-            <tr class="border-b border-gray-300">
-              <th scope="col" class="py-2 pr-4 font-semibold">Datum</th>
-              <th scope="col" class="py-2 pr-4 font-semibold">Tijd</th>
-              <th v-if="columns.includes('patient')" scope="col" class="py-2 pr-4 font-semibold">
-                Patiënt
-              </th>
-              <th v-if="columns.includes('specialist')" scope="col" class="py-2 pr-4 font-semibold">
-                Specialist
-              </th>
-              <th scope="col" class="py-2 pr-4 font-semibold">Specialisme</th>
-              <th scope="col" class="py-2 pr-4 font-semibold">Status</th>
-              <th scope="col" class="py-2 font-semibold">Acties</th>
-            </tr>
-          </thead>
-          <tbody class="block space-y-3 md:table-row-group">
-            <tr
-              v-for="item in appointments"
-              :key="item.id"
-              :data-testid="`appointment-row-${item.id}`"
-              class="block rounded-lg border border-gray-200 p-3 align-middle md:table-row md:rounded-none md:border-0 md:border-b md:p-0"
-            >
-              <td :class="cellClass" data-label="Datum">
-                {{ formatAppointmentDate(item.startTime) }}
-              </td>
-              <td :class="cellClass" class="whitespace-nowrap" data-label="Tijd">
-                {{ formatAppointmentTime(item.startTime, item.endTime) }}
-              </td>
-              <td v-if="columns.includes('patient')" :class="cellClass" data-label="Patiënt">
-                {{ item.patientName }}
-              </td>
-              <td v-if="columns.includes('specialist')" :class="cellClass" data-label="Specialist">
-                {{ item.specialistName }}
-              </td>
-              <td :class="cellClass" data-label="Specialisme">{{ item.specialism }}</td>
-              <td :class="cellClass" data-label="Status">
-                <span
-                  :data-testid="`appointment-status-${item.id}`"
-                  class="inline-block rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap"
-                  :class="statusBadgeClass(item.status)"
-                >
-                  {{ statusLabel(item.status) }}
-                </span>
-              </td>
-              <td class="block pt-3 md:table-cell md:py-3">
-                <div class="flex flex-wrap gap-2">
-                  <BaseButton
-                    v-if="cancelEnabled && item.canCancel"
-                    variant="danger"
-                    :data-testid="`appointment-cancel-${item.id}`"
-                    :aria-label="`Afspraak op ${appointmentDescription(item)} annuleren`"
-                    @click="cancellation.start(item)"
-                  >
-                    Annuleren
-                  </BaseButton>
-                  <BaseButton
-                    v-if="rescheduleEnabled && item.canReschedule"
-                    variant="secondary"
-                    :data-testid="`appointment-reschedule-${item.id}`"
-                    :aria-label="`Afspraak op ${appointmentDescription(item)} verzetten`"
-                    @click="reschedule.start(item)"
-                  >
-                    Verzetten
-                  </BaseButton>
-                  <span
-                    v-if="
-                      !(cancelEnabled && item.canCancel) &&
-                      !(rescheduleEnabled && item.canReschedule)
-                    "
-                    class="sr-only"
-                  >
-                    Geen acties mogelijk
-                  </span>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <DayAppointmentsTable
+        v-else
+        :appointments="dayAppointments"
+        @complete="completeAppointment($event)"
+      />
     </div>
     <section
       v-if="canSeeOverdueNotices"

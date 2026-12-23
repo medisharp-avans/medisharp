@@ -19,9 +19,10 @@ namespace Server.Data.Configurations.Claims
             builder.Property(c => c.BatchId).HasColumnName("batch_id");
             builder.Property(c => c.ReviewedById).HasColumnName("reviewed_by_id");
             builder.Property(c => c.Status).HasColumnName("status").HasMaxLength(30).HasConversion<string>();
-            builder.Property(c => c.PolicyNumber).HasColumnName("policy_number").HasMaxLength(30);
+            builder.Property(c => c.EncryptedPolicyNumber).IsRequired().HasMaxLength(500);
             builder.Property(c => c.CreatedAt).HasColumnName("created_at");
             builder.Property(c => c.LastModifiedAt).HasColumnName("last_modified_at");
+            builder.Property(c => c.RowVersion).HasColumnName("row_version").IsRowVersion();
 
             // Restrict-style deletes everywhere, like the rest of the model: SQL Server refuses multiple cascade paths.
             builder.HasOne(c => c.Patient).WithMany().HasForeignKey(c => c.PatientId).OnDelete(DeleteBehavior.NoAction);

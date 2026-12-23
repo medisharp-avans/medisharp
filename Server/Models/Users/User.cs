@@ -48,7 +48,6 @@ namespace Server.Models.Users
         public Specialist? SpecialistDetails { get; set; }
 
         public GeneralPractitioner? GeneralPractitionerDetails { get; set; }
-
         public AdministrationEmployee? AdministrationEmployeeDetails { get; set; }
     }
 }

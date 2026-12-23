@@ -1,4 +1,4 @@
-﻿namespace Server.Models.Claims
+namespace Server.Models.Claims
 {
     /// <summary>One invoiced appointment within an invoice (table invoice_lines). An appointment is invoiced at most once.</summary>
     public class InvoiceLine

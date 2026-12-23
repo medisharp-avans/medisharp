@@ -1,3 +1,4 @@
+using Server.Utils;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Server.Exceptions;
@@ -50,8 +51,8 @@ namespace Server.Tests.Tests.Integration.Appointments
         {
             PatientId = patientId,
             SpecialistId = specialistId,
-            StartTime = Start,
-            EndTime = Start.AddHours(1),
+            StartTime = ConvertDateTimeTo.UtcTime(Start),
+            EndTime = ConvertDateTimeTo.UtcTime(Start.AddHours(1)),
             TreatmentCode = "KNO002"
         };
 

@@ -1,4 +1,4 @@
-﻿namespace Server.Models.Enums.Claims
+namespace Server.Models.Enums.Claims
 {
     /// <summary>Why the patient receives an invoice.</summary>
     public enum InvoiceReason

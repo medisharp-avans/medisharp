@@ -22,6 +22,17 @@ namespace Server.Tests.PageModels.Claims
             return this;
         }
 
+        /// <summary>Opens the details of a claim by clicking its row.</summary>
+        public ClaimDetailsPage OpenClaim(int claimId)
+        {
+            Click(TestId($"claim-row-{claimId}"), $"declaratie {claimId} openen");
+
+            Driver.WaitForElement(TestId("claim-details-dialog"));
+            Driver.WaitForElement(TestId("claim-details-patient-name"));
+
+            return new ClaimDetailsPage(Driver);
+        }
+
         /// <summary>Ticks the checkbox of the claim.</summary>
         public ClaimsPage Select(int claimId)
         {

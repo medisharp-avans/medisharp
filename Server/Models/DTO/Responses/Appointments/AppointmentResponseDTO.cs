@@ -8,6 +8,7 @@ namespace Server.Models.DTO.Responses.Appointments
     public record AppointmentResponseDTO(
         int Id,
         int PatientId,
+        string? PatientFullName,
         int SpecialistId,
         int? ReferralId,
         DateTime StartTime,

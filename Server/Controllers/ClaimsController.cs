@@ -1,5 +1,7 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using System.Security.Cryptography;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Server.Extensions;
 using Server.Services.Interfaces;
 using Server.Services.Interfaces.Claims;
@@ -32,6 +34,28 @@ namespace Server.Controllers
             [FromQuery] ClaimStatus? status = null)
         {
             return Ok(await _service.GetOverviewPageAsync(query, status));
+        }
+
+        /// <summary>
+        /// Retrieves one claim with all its claim lines.
+        /// </summary>
+        /// <param name="id">The claim number.</param>
+        /// <response code="200">Returns the claim details.</response>
+        /// <response code="404">The claim does not exist.</response>
+        [HttpGet("{id:int}")]
+        [ProducesResponseType(typeof(ClaimDetailsDTO), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<ClaimDetailsDTO>> GetDetails(int id)
+        {
+            if (!User.TryGetUserId(out var userId))
+                return Unauthorized();
+
+            var claim = await _service.GetDetailsAsync(id);
+
+            if (claim is null)
+                return NotFound();
+
+            return Ok(claim);
         }
 
         /// <summary>Counts all claims that still need to be reviewed, for the notice above the overview.</summary>
@@ -80,6 +104,102 @@ namespace Server.Controllers
 
             // ArgumentException (400), KeyNotFoundException (404) and InvalidOperationException (409) are handled by ApiExceptionHandler.
             return Ok(await _service.SubmitBatchAsync(request.ClaimIds, userId));
+        }
+
+        /// <summary>
+        /// Updates the submitted amount for a specific claim line.
+        /// </summary>
+        /// <param name="claimLineId">The ID of the claim line to update.</param>
+        /// <param name="amount">The new submitted amount in the request body.</param>
+        /// <returns>
+        /// <c>204 No Content</c> when updated; <c>400 Bad Request</c> for invalid input;
+        /// <c>401 Unauthorized</c> when the user ID cannot be resolved; <c>403 Forbidden</c> when the user is not authorized;
+        /// <c>404 Not Found</c> when the claim line does not exist; or <c>409 Conflict</c> when the claim state does not allow the change.
+        /// </returns>
+        [HttpPut("lines/{claimLineId:int}/update-amount")]
+        public async Task<ActionResult> UpdateSubmittedAmount(int claimLineId, [FromBody] decimal amount)
+        {
+            if (!User.TryGetUserId(out var userId))
+                return Unauthorized();
+
+            if (!ModelState.IsValid) return BadRequest();
+
+            try
+            {
+                await _service.UpdateClaimLineAmount(claimLineId, userId, amount);
+                return NoContent();
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(ex.Message);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Forbid();
+            }
+        }
+
+        /// <summary>
+        /// Updates the status of a claim when the requested status is allowed in the review workflow.
+        /// </summary>
+        /// <param name="claimId">The ID of the claim to update.</param>
+        /// <param name="status">The requested claim status.</param>
+        /// <returns>
+        /// No content when the status is successfully updated; otherwise, an appropriate HTTP error response.
+        /// </returns>
+        /// <response code="204">The claim status was successfully updated.</response>
+        /// <response code="400">The request contains invalid data or an unsupported claim status.</response>
+        /// <response code="401">The user is not authenticated.</response>
+        /// <response code="403">The user is not associated with a hospital employee.</response>
+        /// <response code="404">The claim does not exist.</response>
+        /// <response code="409">The claim cannot be updated in its current state, or already has the requested status.</response>
+        [HttpPut("{claimId:int}/status")]
+        public async Task<ActionResult> UpdateClaimStatus(int claimId, [FromBody] UpdateClaimStatusRequestDTO status)
+        {
+            if (!User.TryGetUserId(out var userId))
+                return Unauthorized();
+
+            if (!ModelState.IsValid) return BadRequest();
+
+            try
+            {
+                var user = await _service.UpdateClaimStatus(claimId, userId, status);
+                return Ok(user);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(ex.Message);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Forbid();
+            }
+            catch (CryptographicException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (DbUpdateException)
+            {
+                return StatusCode(
+                    StatusCodes.Status500InternalServerError,
+                    "De wijziging kon niet worden opgeslagen in de database.");
+            }
         }
     }
 }
