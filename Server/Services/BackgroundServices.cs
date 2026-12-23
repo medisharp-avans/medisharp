@@ -1,7 +1,7 @@
 ﻿
 using Microsoft.EntityFrameworkCore;
 using Server.Data;
-using Server.Services.InterFaces;
+using Server.Services.Interfaces;
 
 namespace Server.Services
 {

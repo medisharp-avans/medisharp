@@ -1,7 +1,5 @@
 ﻿
 using Microsoft.EntityFrameworkCore;
-using Server.Models;
-using Server.Models.Enums;
 
 namespace Server.Tests.TestDb.DataInitializers
 {
@@ -123,10 +121,8 @@ namespace Server.Tests.TestDb.DataInitializers
                 Email = patientUser1.Email,
                 Bsn = "111222333",
                 PhoneNumber = "0612345678",
-                Address = "Teststraat 1",
-                City = "Utrecht",
                 GeneralPractitioner = generalPractitioner,
-                HasInsurance = true
+                PolicyNumber = "TEST-0001"
             };
 
             var patient2 = new Patient
@@ -135,10 +131,8 @@ namespace Server.Tests.TestDb.DataInitializers
                 Email = patientUser2.Email,
                 Bsn = "111222334",
                 PhoneNumber = "0612345679",
-                Address = "Teststraat 2",
-                City = "Utrecht",
                 GeneralPractitioner = generalPractitioner,
-                HasInsurance = true
+                PolicyNumber = "TEST-0001"
             };
 
             var patient3 = new Patient
@@ -147,10 +141,8 @@ namespace Server.Tests.TestDb.DataInitializers
                 Email = patientUser3.Email,
                 Bsn = "111222335",
                 PhoneNumber = "0612345680",
-                Address = "Teststraat 3",
-                City = "Utrecht",
                 GeneralPractitioner = generalPractitioner,
-                HasInsurance = true
+                PolicyNumber = "TEST-0001"
             };
 
             context.Set<Patient>().AddRange(
@@ -203,7 +195,6 @@ namespace Server.Tests.TestDb.DataInitializers
                 GeneralPractitioner = generalPractitioner,
                 Specialism = Specialism.Cardiologie,
                 Reason = "Pijn op de borst",
-                Questionnaire = string.Empty,
                 Urgency = ReferralUrgency.Regulier,
                 TreatmentCode = cardiologyCode.Code,
                 TreatmentCodeDetails = cardiologyCode,
@@ -217,7 +208,6 @@ namespace Server.Tests.TestDb.DataInitializers
                 GeneralPractitioner = generalPractitioner,
                 Specialism = Specialism.Dermatologie,
                 Reason = "Huiduitslag",
-                Questionnaire = string.Empty,
                 Urgency = ReferralUrgency.Regulier,
                 TreatmentCode = dermatologyCode.Code,
                 TreatmentCodeDetails = dermatologyCode,

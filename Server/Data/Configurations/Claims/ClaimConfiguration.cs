@@ -1,9 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Server.Models;
-using Server.Models.Claims;
-using Server.Models.Enums;
-using Server.Models.Enums.Claims;
+using Server.Data.Utils;
 
 namespace Server.Data.Configurations.Claims
 {
@@ -14,7 +11,6 @@ namespace Server.Data.Configurations.Claims
             builder.ToTable("claims", table =>
             {
                 table.HasCheckConstraint("CK_claims_status", DbEnum<ClaimStatus>.CheckSql("status"));
-                table.HasCheckConstraint("CK_claims_submitted_at", "[submitted_at] IS NULL OR [submitted_at] >= [created_at]");
             });
 
             builder.HasKey(c => c.Id);
@@ -25,7 +21,6 @@ namespace Server.Data.Configurations.Claims
             builder.Property(c => c.Status).HasColumnName("status").HasMaxLength(30).HasConversion<string>();
             builder.Property(c => c.PolicyNumber).HasColumnName("policy_number").HasMaxLength(30);
             builder.Property(c => c.CreatedAt).HasColumnName("created_at");
-            builder.Property(c => c.SubmittedAt).HasColumnName("submitted_at");
             builder.Property(c => c.LastModifiedAt).HasColumnName("last_modified_at");
 
             // Restrict-style deletes everywhere, like the rest of the model: SQL Server refuses multiple cascade paths.

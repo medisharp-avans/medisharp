@@ -1,6 +1,5 @@
 using System.Security.Claims;
-using Server.Models.DTO.Responses;
-using Server.Services.InterFaces;
+using Server.Services.Interfaces;
 
 namespace Server.Middleware
 {

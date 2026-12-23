@@ -1,8 +1,7 @@
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Server.Models;
-using Server.Models.Enums;
+using Server.Data.Utils;
 
 namespace Server.Data;
 
@@ -98,11 +97,9 @@ public static class CreateAccountsCommand
                     {
                         Bsn = "000000009", // fictitious, fails the BSN check so it never matches a real person
                         Email = user.Email,
-                        Address = "Onbekend",
-                        City = "Onbekend",
                         // A role mismatch on the GP address leaves the patient without a GP instead of linking a wrong one.
                         GeneralPractitioner = users[UserRole.Huisarts].GeneralPractitionerDetails,
-                        HasInsurance = true
+                        PolicyNumber = "TEST-0001"
                     };
                     break;
             }

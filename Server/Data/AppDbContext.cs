@@ -1,7 +1,5 @@
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
-using Server.Models;
-using Server.Models.Claims;
 
 namespace Server.Data
 {
@@ -24,7 +22,8 @@ namespace Server.Data
         public DbSet<CallNotice> CallNotices { get; set; }
         public DbSet<ExternalCalendarEvent> ExternalCalendarEvents { get; set; }
         public DbSet<Attachment> Attachments { get; set; }
-        public DbSet<ReferralOption> ReferralOptions { get; set; }
+        public DbSet<ResearchResult> ResearchResults { get; set; }
+        public DbSet<Prescription> Prescriptions { get; set; }
         // Keys that encrypt the calendar links; required by IDataProtectionKeyContext
         public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
         public DbSet<AuditLog> AuditLogs { get; set; }
@@ -43,6 +42,18 @@ namespace Server.Data
 
         // PRI: login sessions
         public DbSet<RefreshToken> RefreshTokens { get; set; }
+
+        public DbSet<Note> Notes { get; set; }
+        public DbSet<EmailMessage> EmailMessages { get; set; }
+        public DbSet<Allergy> Allergies { get; set; }
+        public DbSet<Medication> Medications { get; set; }
+        public DbSet<Invitation> Invitations { get; set; }
+        public DbSet<Permission> Permissions { get; set; }
+        public DbSet<RolePermission> RolePermissions { get; set; }
+        public DbSet<UserPermission> UserPermissions { get; set; }
+        public DbSet<SystemNotification> SystemNotifications { get; set; }
+        public DbSet<ConsultationRequest> ConsultationRequests { get; set; }
+        public DbSet<Backup> Backups { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

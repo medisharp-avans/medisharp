@@ -1,7 +1,7 @@
 ﻿using OpenQA.Selenium;
 using Server.Tests.Utils;
 
-namespace Server.Tests.PageModels
+namespace Server.Tests.PageModels.Components
 {
     /// <summary>
     /// Page model for the StepForm component (wizard with progress bar).
