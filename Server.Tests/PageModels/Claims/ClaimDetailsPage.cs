@@ -65,12 +65,11 @@ namespace Server.Tests.PageModels.Claims
                 .GetDomProperty("value") ?? "";
         }
 
-        /// <summary>Saves the edited submitted amount and waits for the result.</summary>
+        /// <summary>Saves the edited submitted amount with Enter and waits for the result.</summary>
         public void SaveAmount(int claimLineId)
         {
-            Click(
-                TestId($"claim-details-amount-save-{claimLineId}"),
-                "bedrag opslaan");
+            TestLog.Step("Press Enter to save the amount");
+            Driver.WaitForElement(TestId($"claim-details-amount-input-{claimLineId}")).SendKeys(Keys.Enter);
 
             var editButton = TestId($"claim-details-amount-edit-{claimLineId}");
             var errorPageTitle = TestId("error-page-title");
@@ -81,12 +80,11 @@ namespace Server.Tests.PageModels.Claims
                 || Driver.FindElements(errorPageTitle).Any(element => element.Displayed));
         }
 
-        /// <summary>Cancels editing the submitted amount.</summary>
+        /// <summary>Cancels editing the submitted amount with Escape.</summary>
         public void CancelAmount(int claimLineId)
         {
-            Click(
-                TestId($"claim-details-amount-cancel-{claimLineId}"),
-                "correctie annuleren");
+            TestLog.Step("Press Escape to cancel the amount");
+            Driver.WaitForElement(TestId($"claim-details-amount-input-{claimLineId}")).SendKeys(Keys.Escape);
 
             Driver.WaitForElement(
                 TestId($"claim-details-amount-edit-{claimLineId}"));
