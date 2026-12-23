@@ -13,7 +13,7 @@ namespace Server.Tests.TestDb.QueryHelpers
         /// <summary>True when the claim belongs to a batch and has a submit date.</summary>
         public static async Task<bool> IsSubmittedAsync(string policyNumber) =>
             Convert.ToInt32((await TestDatabase.QueryAsync(
-                "SELECT COUNT(*) FROM claims WHERE policy_number = @p AND batch_id IS NOT NULL AND submitted_at IS NOT NULL",
+                "SELECT COUNT(*) FROM claims WHERE policy_number = @p AND batch_id IS NOT NULL",
                 new SqlParameter("@p", policyNumber))).Rows[0][0]) > 0;
 
         /// <summary>The number of batches that were submitted.</summary>

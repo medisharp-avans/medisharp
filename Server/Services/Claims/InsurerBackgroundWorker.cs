@@ -1,7 +1,7 @@
 ﻿using Microsoft.Extensions.Options;
 using Server.Options;
-using Server.Services.InterFaces;
-using Server.Services.InterFaces.Claims;
+using Server.Services.Interfaces;
+using Server.Services.Interfaces.Claims;
 
 namespace Server.Services.Claims
 {

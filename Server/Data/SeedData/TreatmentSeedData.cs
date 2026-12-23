@@ -1,5 +1,3 @@
-using Server.Models;
-using Server.Models.Enums;
 using System.Text.Json;
 
 namespace Server.Data.SeedData

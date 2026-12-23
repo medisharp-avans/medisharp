@@ -2,11 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Server.Exceptions;
 using Server.Extensions;
-using Server.Models.DTO.Common;
-using Server.Models.DTO.Requests;
-using Server.Models.DTO.Responses;
-using Server.Models.Enums;
-using Server.Services.InterFaces;
+using Server.Services.Interfaces;
 using System.Security.Claims;
 
 namespace Server.Controllers

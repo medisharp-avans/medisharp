@@ -1,8 +1,6 @@
 using System.Reflection;
 using Microsoft.AspNetCore.Authorization;
 using Server.Controllers;
-using Server.Controllers.Claims;
-using Server.Models.Enums;
 
 namespace Server.Tests.Tests.Unit.Claims
 {
