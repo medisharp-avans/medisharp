@@ -149,8 +149,8 @@ function formatStatus(status: ResearchResultStatus): string {
   return status
 }
 
-const isGeneralPractitionerView = computed(
-  () => results.value.some((item) => Boolean(item.patient)),
+const isGeneralPractitionerView = computed(() =>
+  results.value.some((item) => Boolean(item.patient)),
 )
 
 const searchPlaceholder = computed(() =>
@@ -382,7 +382,8 @@ const searchPlaceholder = computed(() =>
                       :data-testid="`research-result-patient-contact-${item.id}`"
                       class="mt-0.5 text-gray-900"
                     >
-                      {{ item.patient.bsn || 'Geen BSN' }} • {{ item.patient.email || 'Geen e-mail' }}
+                      {{ item.patient.bsn || 'Geen BSN' }} •
+                      {{ item.patient.email || 'Geen e-mail' }}
                     </dd>
                   </div>
                 </template>
