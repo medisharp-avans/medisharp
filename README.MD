@@ -378,7 +378,7 @@ A rollback does not undo database migrations.
 ### 2.7 Maintenance
 
 - **Logs:** the **Logs** tab, pick `db`, `server` or `client`.
-- **Backups:** the database lives in the `mssql_data` volume. Use the **Backups** or **Volume Backups** tab in Dokploy, or make a backup by hand: open the `db` container in the **Containers** tab (or `docker exec` into it on the server) and run
+- **Backups:** the server makes a daily backup of all data itself, see [section 2.11](#211-data-backups-beh-05). For an extra backup of only the database, which lives in the `mssql_data` volume, use the **Backups** or **Volume Backups** tab in Dokploy, or make a backup by hand: open the `db` container in the **Containers** tab (or `docker exec` into it on the server) and run
 
   ```sh
   /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C \
@@ -386,7 +386,7 @@ A rollback does not undo database migrations.
   ```
 
 - **Changing the SA password:** the password is saved inside the database the first time the volume is created. Changing `MSSQL_SA_PASSWORD` later does **not** change the real password. Change it in SQL Server first (`ALTER LOGIN sa WITH PASSWORD = '...'`), then update the variable in Dokploy and redeploy.
-- **Referral attachment backups:** back up `referral_attachments` together with the SQL database. Restore both from the same backup point so database records still reference the right files. Use encrypted storage and encrypted backups for both volumes when they contain medical data. If a running deployment predates the attachment volume, copy its existing attachment directory into the volume, keeping the relative paths, before replacing the old server container.
+- **Referral attachment backups:** the daily backup of section 2.11 already contains the attachments. When you make a backup by hand, back up `referral_attachments` together with the SQL database. Restore both from the same backup point so database records still reference the right files. Use encrypted storage and encrypted backups for both volumes when they contain medical data. If a running deployment predates the attachment volume, copy its existing attachment directory into the volume, keeping the relative paths, before replacing the old server container.
 - **Changing the JWT key:** update `JWT_KEY` in Dokploy and redeploy. Every token signed with the old key stops working, so all users have to log in again.
 - **Database migrations:** the server applies new EF Core migrations every time it starts, so a deploy updates the schema automatically. Check a migration carefully before it reaches `development` (test data), `main` (staging data) and `master` (production data).
 - **Swagger** is enabled on test and staging (`ASPNETCORE_ENVIRONMENT=Test` / `Staging`) and disabled on production.
@@ -446,6 +446,57 @@ Production has no seeded accounts. Create one login per role once, after the fir
 
 The command uses the container's own database settings and stops when it is done; the running site is not affected. An email address that already exists is skipped and never changed, so running it a second time does no harm. It also means a lost password cannot be recovered this way: a new template creates new accounts, or someone with database access sets a new password. The patient account gets the fictitious BSN `000000009` and the new GP; the specialist gets the specialism `Algemeen`.
 
+### 2.11 Data backups (BEH-05)
+
+`BackupBackgroundWorker` makes one backup of all data per day, after 03:00 Dutch time, and then deletes the expired ones. It checks every 15 minutes, so a backup that was missed or failed is made as soon as possible. A backup is one zip file with only data, not the application:
+
+- `database-1.bak`: a full SQL Server backup, checked with `RESTORE VERIFYONLY`. A database above 1 GB is split over several files (`database-2.bak`, ...).
+- `attachments/`: the uploaded referral attachments.
+
+| Type    | Which backup              | Kept for  | Setting                          |
+| ------- | ------------------------- | --------- | -------------------------------- |
+| Yearly  | the first one of a year   | 10 years  | `Backup__YearlyRetentionYears`   |
+| Monthly | the first one of a month  | 10 months | `Backup__MonthlyRetentionMonths` |
+| Daily   | all others                | 10 days   | `Backup__DailyRetentionDays`     |
+
+The schedule is the client's proposal and still has to be confirmed, also for the legal side. The backups are not the archive: medical records must be kept for at least 20 years after the last change (WGBO), and that happens in the live database. The settings are in the `Backup` section of `appsettings.json`, with `Backup__Time` for the time of day. The newest backup is never deleted, even when it is expired. The table `backups` lists every backup; `deleted_at` is filled in when the file is gone.
+
+**Turning it on.** Backups run when the feature flag `backups` is on (section 3.6) and `Backup__Directory` is set. `docker-compose.prod.yml` sets the folder. In production the flag is still off, like every feature that is not accepted yet. In local development no folder is set, so nothing happens until you run `dotnet user-secrets set "Backup:Directory" "<folder>"`.
+
+**Where the files are.** By default in the Docker volume `data_backups`, on the same disk as the database. That does not protect against losing the disk or the server. Set `BACKUP_STORAGE` to a folder on hardware of the system administrator, for example a mounted NAS, and give the server's account access to it once:
+
+```sh
+sudo install -d -m 0700 -o 1654 /srv/medisharp-backups   # then set BACKUP_STORAGE=/srv/medisharp-backups
+```
+
+Use a separate folder per environment: every environment deletes expired backups in its own folder.
+
+**Security.** A backup contains medical data and also the keys that decrypt the encrypted columns, and the zip itself is not encrypted. Store it on an encrypted disk that only the system administrator can read.
+
+**Checking.** Look for `Backup ... is made` or `The backup failed` in the log of `server`.
+
+**Restoring.** This replaces all current data. Take the container names from `docker ps`, and run on the server that hosts Dokploy:
+
+```sh
+docker stop <server container>
+unzip medisharp-<time>-<type>.zip -d restore
+
+# Database. With several .bak files: copy them all and list them all, separated by commas: DISK = N'...', DISK = N'...'
+docker cp restore/database-1.bak <db container>:/var/opt/mssql/data/
+docker exec <db container> sh -c '/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b \
+  -Q "RESTORE DATABASE [Medisharp] FROM DISK = N'"'"'/var/opt/mssql/data/database-1.bak'"'"' WITH REPLACE"'
+docker exec -u root <db container> rm /var/opt/mssql/data/database-1.bak
+
+# Attachments. Skip this when the zip has no attachments folder.
+docker cp restore/attachments/. <server container>:/app/attachments/
+docker start <server container>
+docker exec -u root <server container> chown -R app /app/attachments
+
+rm -r restore
+```
+
+The server applies newer migrations when it starts, so an older backup works with the current version. Data that was deleted after the backup was made is back after restoring. Delete it again, for example when a patient asked for it (GDPR).
+
 ---
 
 ## 3. Environment variables (`.env`)
@@ -488,6 +539,7 @@ Used for test, staging and production on Dokploy, and locally to test the produc
 | `SMTP_USERNAME`          | **Yes**  | none, the deploy stops if it is missing      | Full email address of the mailbox that sends the login codes (also the sender).                       |
 | `SMTP_PASSWORD`          | **Yes**  | none, the deploy stops if it is missing      | Password of that mailbox.                                                                             |
 | `CLIENT_URL`             | **Yes**  | none, the deploy stops if it is missing      | Public address of the website, e.g. `https://medisharp.nl`. Used for the link in the password reset email. `http://localhost:8080` locally. |
+| `BACKUP_STORAGE`         | No       | the Docker volume `data_backups`             | Folder on the host for the daily data backups, as an absolute path (section 2.11).                    |
 
 For running locally, copy `.env.prod.example` to `.env.prod` and fill in the values. It runs as `Staging`, so the acceptance accounts are created and you can log in (see 1.8).
 
@@ -514,6 +566,7 @@ Apart from `ASPNETCORE_ENVIRONMENT`, you do not set these in `.env`. `docker-com
 | `SMTP__Password`                       | `${SMTP_PASSWORD}`                                                                                               |
 | `PasswordReset__ClientUrl`             | `${CLIENT_URL}` (start of the link in the password reset email)                                                  |
 | `Attachments__StoragePath`             | `/app/attachments` (the `referral_attachments` volume)                                                             |
+| `Backup__Directory`                    | `/app/backups` (`BACKUP_STORAGE`, or the `data_backups` volume)                                                    |
 | `AppointmentNotifications__Location`   | `Onderwijsboulevard 215, 5223 DE 's-Hertogenbosch`                                                              |
 
 Locally: `dotnet user-secrets set "SMTP:Username" "..."` and `dotnet user-secrets set "SMTP:Password" "..."` in `Server/`. Without them, Development logs the login code to the console instead of mailing it.
@@ -556,6 +609,7 @@ Feature flags decide per environment which parts of the application are live, so
 | `auditTrail`            | `AuditLogsController`                                                 | Audit trail page                       | on                         | off        | PRI-02                       |
 | `claims`                | `ClaimsController`                                                    | Claims page (Declaraties)              | on                         | off        | DEC-03 (and the claims page) |
 | `claimsSubmit`          | `ClaimsController`: `claims/batches`                                  | Selection and submit button (DEC-01)   | on                         | off        | DEC-01                       |
+| `backups`               | `BackupBackgroundWorker` (daily data backups)                         |                                        | on                         | off        | BEH-05                       |
 
 `login` and `twoFactor` belong together: login only works when both are on.
 
