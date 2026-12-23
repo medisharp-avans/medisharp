@@ -3,13 +3,18 @@
  * (medium date format and short time format, e.g., "22 dec 2026, 23:52").
  *
  * @param isoString - An ISO 8601 date-time string parseable by `Date`.
- * @returns The formatted date and time string in `nl-NL` locale.
+ * @returns The formatted date and time string in `nl-NL` locale, or `null` when missing or invalid.
  */
-export function formatDate(isoString: string) {
+export function formatDate(isoString?: string | null): string | null {
+  if (!isoString) return null
+
+  const date = new Date(isoString)
+  if (Number.isNaN(date.getTime())) return null
+
   return new Intl.DateTimeFormat('nl-NL', {
     dateStyle: 'medium',
     timeStyle: 'short',
-  }).format(new Date(isoString))
+  }).format(date)
 }
 
 /**

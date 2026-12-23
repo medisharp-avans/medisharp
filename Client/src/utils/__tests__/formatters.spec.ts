@@ -27,6 +27,17 @@ describe('formatDate', () => {
 
     expect(result).toBe('5 jan 2026, 09:03')
   })
+
+  it('returns null when input is null, undefined, or empty', () => {
+    expect(formatDate(null)).toBeNull()
+    expect(formatDate(undefined)).toBeNull()
+    expect(formatDate('')).toBeNull()
+  })
+
+  it('returns null for an invalid date string', () => {
+    expect(formatDate('niet-een-datum')).toBeNull()
+    expect(formatDate('2026-99-99T99:99:99Z')).toBeNull()
+  })
 })
 
 describe('formatSize', () => {

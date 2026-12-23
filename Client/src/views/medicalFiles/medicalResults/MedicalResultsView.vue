@@ -302,7 +302,7 @@ function formatStatus(status: ResearchResultStatus): string {
                 class="mt-1 flex flex-col gap-0.5 text-sm text-gray-700 sm:flex-row sm:items-center sm:gap-3"
               >
                 <span :data-testid="`research-result-released-at-${item.id}`">
-                  Vrijgegeven: {{ formatDate(item.releasedAt) }}
+                  Vrijgegeven: {{ formatDate(item.releasedAt) ?? 'Nog niet vrijgegeven' }}
                 </span>
                 <span class="hidden sm:inline" aria-hidden="true">•</span>
                 <span
@@ -352,7 +352,9 @@ function formatStatus(status: ResearchResultStatus): string {
                 </div>
                 <div>
                   <dt class="font-semibold text-gray-700">Vrijgegeven op</dt>
-                  <dd class="mt-0.5 text-gray-900">{{ formatDate(item.releasedAt) }}</dd>
+                  <dd class="mt-0.5 text-gray-900">
+                    {{ formatDate(item.releasedAt) ?? 'Nog niet vrijgegeven' }}
+                  </dd>
                 </div>
                 <div class="sm:col-span-2">
                   <dt class="font-semibold text-gray-700">Waarde / uitkomst</dt>
