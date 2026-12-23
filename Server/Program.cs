@@ -91,6 +91,12 @@ namespace Server
             builder.Services.AddOptions<InsurerOptions>()
                 .Bind(builder.Configuration.GetSection(InsurerOptions.SectionName));
 
+            // Schedule and retention periods of the data backups (BEH-05).
+            builder.Services.AddOptions<BackupOptions>()
+                .Bind(builder.Configuration.GetSection(BackupOptions.SectionName))
+                .ValidateDataAnnotations()
+                .ValidateOnStart();
+
             builder.Services.AddOptions<PasswordResetOptions>()
                 .Bind(builder.Configuration.GetSection(PasswordResetOptions.SectionName))
                 .ValidateDataAnnotations()
