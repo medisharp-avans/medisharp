@@ -9,17 +9,16 @@ namespace Server.Migrations
     {
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropCheckConstraint(
-                name: "CK_Patients_PolicyNumber",
-                table: "Patients");
-
-            migrationBuilder.DropColumn(
-                name: "PolicyNumber",
-                table: "Patients");
-
-            migrationBuilder.DropColumn(
-                name: "policy_number",
-                table: "claims");
+            // Guarded: the EER migrations (which run before this one) may already have removed the check on HasInsurance
+            // or the plain policy number columns, depending on which branch the database came from.
+            migrationBuilder.Sql("""
+                IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = 'CK_Patients_PolicyNumber' AND parent_object_id = OBJECT_ID('Patients'))
+                    ALTER TABLE [Patients] DROP CONSTRAINT [CK_Patients_PolicyNumber];
+                IF COL_LENGTH('Patients', 'PolicyNumber') IS NOT NULL
+                    ALTER TABLE [Patients] DROP COLUMN [PolicyNumber];
+                IF COL_LENGTH('claims', 'policy_number') IS NOT NULL
+                    ALTER TABLE [claims] DROP COLUMN [policy_number];
+                """);
         }
 
         protected override void Down(MigrationBuilder migrationBuilder)

@@ -40,7 +40,6 @@ namespace Server.Tests.TestDb
                 Specialism = Specialism.Cardiologie,
                 PreferredSpecialistId = specialist.Id,
                 Reason = "Controle voor DEC-05-test",
-                Questionnaire = "Testvragenlijst",
                 Urgency = ReferralUrgency.Regulier,
                 TreatmentCode = treatmentCode.Code,
                 Status = ReferralStatus.Ingepland,

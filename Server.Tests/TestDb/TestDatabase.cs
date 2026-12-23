@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Server.Data;
-using Server.Models;
 using Server.Tests.Utils;
 using System.Data;
 using System.Text;
@@ -50,7 +49,7 @@ namespace Server.Tests.TestDb
                 await EmptyAllTablesAsync(context);
                 var model = context.GetService<IDesignTimeModel>().Model;
                 await RestoreReferenceDataAsync<TreatmentCode>(context, model);
-                await RestoreReferenceDataAsync<ReferralOption>(context, model);
+                await RestoreReferenceDataAsync<Medication>(context, model);
                 await context.SaveChangesAsync();
             }
             else
@@ -73,8 +72,12 @@ namespace Server.Tests.TestDb
         {
             var seedRows = model.FindEntityType(typeof(TEntity))!.GetSeedData();
             foreach (var row in seedRows)
-                await context.Set<TEntity>().AddAsync(System.Text.Json.JsonSerializer.Deserialize<TEntity>(
-                    System.Text.Json.JsonSerializer.Serialize(row))!);
+            {
+                var entity = System.Text.Json.JsonSerializer.Deserialize<TEntity>(System.Text.Json.JsonSerializer.Serialize(row))!;
+                // The identity column hands out the same ids again after the reset; SQL Server refuses an explicit one.
+                if (entity is Medication medication) medication.Id = 0;
+                await context.Set<TEntity>().AddAsync(entity);
+            }
         }
 
         /// <summary>

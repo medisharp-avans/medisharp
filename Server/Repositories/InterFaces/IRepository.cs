@@ -1,4 +1,4 @@
-﻿namespace Server.Repositories.InterFaces
+﻿namespace Server.Repositories.Interfaces
 {
     /// <summary>
     /// Defines a generic repository interface for standard CRUD operations on entity type <typeparamref name="T"/>.

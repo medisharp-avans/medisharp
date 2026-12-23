@@ -1,11 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using Server.Models;
 using Server.Models.Claims;
-using Server.Models.DTO.Common;
-using Server.Models.DTO.Responses;
-using Server.Models.DTO.Responses.Claims;
-using Server.Models.Enums;
-using Server.Models.Enums.Claims;
 using Server.Repositories;
 using Server.Repositories.Claims;
 using Server.Services;
@@ -75,7 +69,19 @@ namespace Server.Tests.Tests.Integration.Claims
                 StartTime = start,
                 EndTime = start.AddMinutes(code.DurationInQuarters * 15),
                 Status = AppointmentStatus.Voltooid,
-                TreatmentCode = code.Code
+                TreatmentCode = code.Code,
+                Referral = new Referral
+                {
+                    Patient = _patient,
+                    GeneralPractitionerId = _patient.GeneralPractitionerId!.Value,
+                    Specialism = code.Specialism,
+                    Reason = "Pijn op de borst",
+                    ClinicalQuestion = "Rookt, vader had hartinfarct",
+                    Urgency = ReferralUrgency.Regulier,
+                    TreatmentCode = code.Code,
+                    Status = ReferralStatus.Ingepland,
+                    CreatedAt = new DateTime(2026, 9, 1, 9, 0, 0)
+                }
             };
 
             DbContext.Add(appointment);
@@ -156,7 +162,6 @@ namespace Server.Tests.Tests.Integration.Claims
             {
                 var claim = await StoredClaimAsync(id);
                 Assert.IsNull(claim.BatchId, $"Claim {claim.EncryptedPolicyNumber} may not be in a batch.");
-                Assert.IsNull(claim.SubmittedAt, $"Claim {claim.EncryptedPolicyNumber} may not be submitted.");
                 Assert.IsTrue(claim.ClaimLines.All(l => l.SubmissionCount == 0), $"No line of {claim.EncryptedPolicyNumber} may be sent.");
             }
         }
@@ -388,7 +393,6 @@ namespace Server.Tests.Tests.Integration.Claims
                 var claim = await StoredClaimAsync(id);
                 Assert.AreEqual(result.BatchId, claim.BatchId, $"{claim.EncryptedPolicyNumber} is not in the batch.");
                 Assert.AreEqual(ClaimStatus.Submitted, claim.Status, $"{claim.EncryptedPolicyNumber} is not marked as submitted.");
-                Assert.IsNotNull(claim.SubmittedAt, $"{claim.EncryptedPolicyNumber} has no submit date.");
                 foreach (var line in claim.ClaimLines)
                 {
                     Assert.AreEqual(ClaimLineStatus.Pending, line.Status);
@@ -414,7 +418,6 @@ namespace Server.Tests.Tests.Integration.Claims
                 var claim = await StoredClaimAsync(id);
                 Assert.AreEqual(ClaimStatus.ReadyToSend, claim.Status, $"{claim.EncryptedPolicyNumber} changed status.");
                 Assert.IsNull(claim.BatchId, $"{claim.EncryptedPolicyNumber} is in a batch.");
-                Assert.IsNull(claim.SubmittedAt, $"{claim.EncryptedPolicyNumber} has a submit date.");
             }
         }
 

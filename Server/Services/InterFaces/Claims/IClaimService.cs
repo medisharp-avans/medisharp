@@ -1,12 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
-using Server.Exceptions;
-using Server.Models.Claims;
-using Server.Models.DTO.Common;
-using Server.Models.DTO.Requests;
-using Server.Models.DTO.Responses.Claims;
-using Server.Models.Enums.Claims;
-
-namespace Server.Services.InterFaces.Claims
+﻿
+namespace Server.Services.Interfaces.Claims
 {
     /// <summary>
     /// Business logic for claims (declaraties) that are sent to the insurer.

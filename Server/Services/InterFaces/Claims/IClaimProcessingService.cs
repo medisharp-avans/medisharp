@@ -1,4 +1,4 @@
-﻿namespace Server.Services.InterFaces.Claims
+﻿namespace Server.Services.Interfaces.Claims
 {
     /// <summary>
     /// Sends the submitted claim lines to the insurer and stores its answers (DEC-01).

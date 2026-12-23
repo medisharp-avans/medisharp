@@ -1,8 +1,8 @@
+using Server.Services.Interfaces;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Server.Models;
-using Server.Models.Enums;
+using Server.Data.Utils;
 
 namespace Server.Data;
 
@@ -69,7 +69,7 @@ public static class CreateAccountsCommand
             return 0;
         }
 
-        AddDetails(created.Select(c => c.User), users);
+        AddDetails(created.Select(c => c.User), users, scope.ServiceProvider.GetRequiredService<IEncryptionService>());
         await db.SaveChangesAsync();
 
         Console.WriteLine();
@@ -81,7 +81,7 @@ public static class CreateAccountsCommand
     }
 
     /// <summary>A new GP, specialist or patient also needs its own record, linked to the user.</summary>
-    private static void AddDetails(IEnumerable<User> newUsers, Dictionary<UserRole, User> users)
+    private static void AddDetails(IEnumerable<User> newUsers, Dictionary<UserRole, User> users, IEncryptionService encryption)
     {
         foreach (var user in newUsers)
         {
@@ -98,11 +98,9 @@ public static class CreateAccountsCommand
                     {
                         Bsn = "000000009", // fictitious, fails the BSN check so it never matches a real person
                         Email = user.Email,
-                        Address = "Onbekend",
-                        City = "Onbekend",
                         // A role mismatch on the GP address leaves the patient without a GP instead of linking a wrong one.
                         GeneralPractitioner = users[UserRole.Huisarts].GeneralPractitionerDetails,
-                        HasInsurance = true
+                        EncryptedPolicyNumber = encryption.Encrypt("TEST-0001", "PatientPolicyNumbers")
                     };
                     break;
             }

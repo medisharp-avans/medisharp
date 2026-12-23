@@ -1,7 +1,7 @@
 ﻿using System.Security.Cryptography;
 using Microsoft.AspNetCore.DataProtection;
 using Server.Exceptions;
-using Server.Services.InterFaces;
+using Server.Services.Interfaces;
 
 namespace Server.Services
 {

@@ -1,10 +1,8 @@
 using Microsoft.AspNetCore.Http;
 using System.Net.Http.Json;
 using System.Text;
-using Server.Models.DTO.Requests;
-using Server.Models.Enums;
 
-namespace Server.Tests.TestDb.QueryHelpers;
+namespace Server.Tests.TestDb.DataInitializers.GeneralPractitionerPortal;
 
 /// <summary>Synthetic patient and attachment data shared by the referral tests.</summary>
 public static class AfsHelper

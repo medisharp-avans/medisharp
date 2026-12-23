@@ -1,5 +1,4 @@
-using Server.Models.Enums.Claims;
-
+﻿
 namespace Server.Models.Claims
 {
     /// <summary>One claimed appointment within a claim (table claim_lines). An appointment is claimed at most once.</summary>

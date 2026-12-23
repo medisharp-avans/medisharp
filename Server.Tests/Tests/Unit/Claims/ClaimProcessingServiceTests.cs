@@ -1,18 +1,13 @@
-﻿using System.Net;
+﻿using Server.Models.Claims;
+using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
-using Server.Models;
-using Server.Models.Claims;
-using Server.Models.DTO.Claims;
-using Server.Models.Enums;
-using Server.Models.Enums.Claims;
-using Server.Repositories.InterFaces;
-using Server.Repositories.InterFaces.Claims;
+using Server.Repositories.Interfaces;
+using Server.Repositories.Interfaces.Claims;
 using Server.Services;
 using Server.Services.Claims;
-using Server.Services.InterFaces;
-using Server.Services.InterFaces.Claims;
-using Server.Tests.Utils;
+using Server.Services.Interfaces;
+using Server.Services.Interfaces.Claims;
 
 namespace Server.Tests.Tests.Unit.Claims
 {

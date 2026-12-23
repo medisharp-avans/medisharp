@@ -6,7 +6,7 @@ namespace Server.Tests.TestDb.QueryHelpers
     public static class PriQueries
     {
         public static Task SetActiveAsync(string email, bool isActive) =>
-            TestDatabase.ExecuteAsync("UPDATE Users SET IsActive = @a WHERE Email = @e",
+            TestDatabase.ExecuteAsync("UPDATE Users SET DeactivatedAt = CASE WHEN @a = 1 THEN NULL ELSE SYSUTCDATETIME() END WHERE Email = @e",
                 new SqlParameter("@a", isActive), new SqlParameter("@e", email));
 
         public static async Task<DateTime?> LastLoginAtAsync(string email)
@@ -25,7 +25,7 @@ namespace Server.Tests.TestDb.QueryHelpers
 
         public static Task SetLockedOutAsync(string email, bool isLockedOut) =>
             TestDatabase.ExecuteAsync("UPDATE Users SET IsLockedOut = @l, FailedLoginAttempts = @n WHERE Email = @e",
-                new SqlParameter("@l", isLockedOut), new SqlParameter("@n", isLockedOut ? Server.Services.AuthService.MaxFailedLogins : 0), new SqlParameter("@e", email));
+                new SqlParameter("@l", isLockedOut), new SqlParameter("@n", isLockedOut ? AuthService.MaxFailedLogins : 0), new SqlParameter("@e", email));
 
         /// <summary>True when the account is blocked.</summary>
         public static async Task<bool> IsLockedOutAsync(string email) =>

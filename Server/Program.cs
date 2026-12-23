@@ -11,7 +11,7 @@ using Server.Middleware;
 using Server.Options;
 using Server.Repositories;
 using Server.Services;
-using Server.Services.InterFaces;
+using Server.Services.Interfaces;
 using System.Reflection;
 using System.Security.Claims;
 using System.Text;

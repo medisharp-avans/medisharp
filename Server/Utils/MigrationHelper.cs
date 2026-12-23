@@ -1,5 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using Server.Services.InterFaces;
+using Server.Services.Interfaces;
 using Server.Utils;
 
 namespace Server.Data;

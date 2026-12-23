@@ -25,7 +25,7 @@ namespace Server.Tests.TestDb.QueryHelpers
         public static async Task<bool> IsSubmittedAsync(string policyNumber)
         {
             var claim = await FindAsync(policyNumber);
-            return claim.BatchId != null && claim.SubmittedAt != null;
+            return claim.BatchId != null;
         }
 
         /// <summary>The number of batches that were submitted.</summary>

@@ -1,7 +1,7 @@
+using Server.Services.Interfaces;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Server.Models;
-using Server.Models.Enums;
+using Server.Data.Utils;
 
 namespace Server.Data;
 
@@ -47,7 +47,7 @@ public sealed class AcceptanceAccountSeeder(
             users[role] = await EnsureUserAsync(db, email, role, lastName, password, cancellationToken);
         }
 
-        EnsureDetails(users);
+        EnsureDetails(users, scope.ServiceProvider.GetRequiredService<IEncryptionService>());
         await db.SaveChangesAsync(cancellationToken);
 
         logger.LogInformation("Acceptance accounts are up to date.");
@@ -74,7 +74,7 @@ public sealed class AcceptanceAccountSeeder(
         user.FirstName = "Acceptatie";
         user.LastName = lastName;
         user.Role = role;
-        user.IsActive = true;
+        user.DeactivatedAt = null;
         user.IsLockedOut = false;
 
         // Only hash again when the configured password changed.
@@ -88,7 +88,7 @@ public sealed class AcceptanceAccountSeeder(
     }
 
     /// <summary>A GP, specialist and patient also need their own record, linked to their user.</summary>
-    private static void EnsureDetails(Dictionary<UserRole, User> users)
+    private static void EnsureDetails(Dictionary<UserRole, User> users, IEncryptionService encryption)
     {
         var gp = users[UserRole.Huisarts].GeneralPractitionerDetails ??= new GeneralPractitioner();
 
@@ -101,10 +101,8 @@ public sealed class AcceptanceAccountSeeder(
             Bsn = "000000009", // fictitious
             Email = patientUser.Email,
             PhoneNumber = "0600000000",
-            Address = "Acceptatiestraat 1",
-            City = "Breda",
             GeneralPractitioner = gp,
-            HasInsurance = true
+            EncryptedPolicyNumber = encryption.Encrypt("ACC-0001", "PatientPolicyNumbers")
         };
     }
 }

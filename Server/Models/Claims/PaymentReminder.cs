@@ -1,6 +1,4 @@
-using Server.Models.Enums;
-using Server.Models.Enums.Claims;
-
+﻿
 namespace Server.Models.Claims
 {
     /// <summary>A payment reminder for an unpaid invoice (table payment_reminders).</summary>

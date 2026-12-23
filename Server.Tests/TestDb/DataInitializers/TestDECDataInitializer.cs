@@ -1,7 +1,7 @@
 ﻿using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Server.Models;
-using Server.Services.InterFaces;
+using Server.Services.Interfaces;
 using Server.Tests.Utils;
 using Server.Models.Claims;
 using Server.Models.Enums;
@@ -72,7 +72,6 @@ namespace Server.Tests.TestDb.DataInitializers
                     GeneralPractitionerId = gp.Id,
                     Specialism = Specialism.Cardiologie,
                     Reason = "Seed",
-                    Questionnaire = string.Empty,
                     TreatmentCode = seedTreatment.Code
                 })
                 .ToList();
@@ -96,14 +95,20 @@ namespace Server.Tests.TestDb.DataInitializers
             context.Set<Appointment>().AddRange(appointments);
             await context.SaveChangesAsync();
 
-            // Claims
-            context.Set<Claim>().AddRange(
-                Submitted(CreateClaim(db, "POLIS-AAA", jan, ClaimStatus.Processed, lastModifiedDaysAgo: 0, staff, (appointments[0], 75m)), daysAgo: 8),
+            // Claims, saved one by one: the claim id is the claim number, so the order of inserting matters.
+            Claim[] claims =
+            [
+                Submitted(staff, CreateClaim(db, "POLIS-AAA", jan, ClaimStatus.Processed, lastModifiedDaysAgo: 0, staff, (appointments[0], 75m)), daysAgo: 8),
                 // Submitted before, then rejected by the insurer and back to review.
-                Submitted(CreateClaim(db, "POLIS-BBB", emma, ClaimStatus.ToReview, lastModifiedDaysAgo: 5, null, (appointments[1], 300m), (appointments[2], 120m)), daysAgo: 3),
+                Submitted(staff, CreateClaim(db, "POLIS-BBB", emma, ClaimStatus.ToReview, lastModifiedDaysAgo: 5, null, (appointments[1], 300m), (appointments[2], 120m)), daysAgo: 3),
                 CreateClaim(db, "POLIS-CCC", piet, ClaimStatus.ReadyToSend, lastModifiedDaysAgo: 1, staff, (appointments[3], 45m)),
-                CreateClaim(db, "POLIS-DDD", jan, ClaimStatus.ToReview, lastModifiedDaysAgo: 1, null, (appointments[4], 35m)));
-            await context.SaveChangesAsync();
+                CreateClaim(db, "POLIS-DDD", jan, ClaimStatus.ToReview, lastModifiedDaysAgo: 1, null, (appointments[4], 35m))
+            ];
+            foreach (var claim in claims)
+            {
+                context.Set<Claim>().Add(claim);
+                await context.SaveChangesAsync();
+            }
         }
 
         private static User CreateUser(
@@ -127,10 +132,7 @@ namespace Server.Tests.TestDb.DataInitializers
             Email = user.Email,
             Bsn = bsn,
             PhoneNumber = "0612345678",
-            Address = "Teststraat 1",
-            City = "Breda",
             GeneralPractitionerId = gp.Id,
-            HasInsurance = true,
             EncryptedPolicyNumber = TestEncryptionService.Encrypt(db, policyNumber,"PatientPolicyNumbers")
         };
 
@@ -158,9 +160,9 @@ namespace Server.Tests.TestDb.DataInitializers
             SubmittedAmount = l.Amount
         })]
         };
-        private static Claim Submitted(Claim claim, int daysAgo)
+        private static Claim Submitted(AdministrationEmployee sender, Claim claim, int daysAgo)
         {
-            claim.SubmittedAt = Now.AddDays(-daysAgo);
+            claim.Batch = new ClaimBatch { SentById = sender.Id, SubmittedAt = Now.AddDays(-daysAgo) };
             return claim;
         }
     }

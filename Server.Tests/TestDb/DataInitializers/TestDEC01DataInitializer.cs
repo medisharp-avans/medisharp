@@ -1,13 +1,8 @@
-﻿using Microsoft.EntityFrameworkCore;
-using Server.Data;
-using Server.Models;
+﻿using Server.Services.Interfaces;
 using Server.Models.Claims;
-using Server.Models.Enums;
-using Server.Models.Enums.Claims;
-using Server.Services.InterFaces;
-using Server.Tests.Utils;
+using Microsoft.EntityFrameworkCore;
 
-namespace Server.Tests.TestDb.DataInitializers
+namespace Server.Tests.TestDb.DataInitializers.Claims
 {
     /// <summary>
     /// Test data for the end-to-end tests of DEC-01: the shared base data plus an administration employee who can log in

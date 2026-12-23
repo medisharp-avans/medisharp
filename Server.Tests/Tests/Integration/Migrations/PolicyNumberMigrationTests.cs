@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Server.Data;
 using Server.Models.Enums;
 using Server.Services;
-using Server.Services.InterFaces;
+using Server.Services.Interfaces;
 using Server.Tests.TestDb;
 using Server.Tests.TestDb.DataInitializers;
 using Server.Tests.Utils;
@@ -54,9 +54,13 @@ public class PolicyNumberMigrationTests : DatabaseTestBase
             // 1. Start vóór de encryptie- en kolomwijziging
             await db.GetService<IMigrator>().MigrateAsync("20261208151125_AddRejectionReasonEnum");
 
-            var user = TestDbInitializer.CreateUser("Sanne", "Bakker", "sanne@example.test", UserRole.Patient);
-            db.Add(user);
-            await db.SaveChangesAsync();
+            // The user is written with SQL: the current model has columns this older schema does not have yet.
+            await db.Database.ExecuteSqlRawAsync("""
+                INSERT INTO Users (FirstName, LastName, Email, PasswordHash, Role, FailedLoginAttempts)
+                VALUES (N'Sanne', N'Bakker', N'sanne@example.test', N'x', N'Patient', 0);
+                """);
+            var userId = await db.Database.SqlQueryRaw<int>(
+                "SELECT Id AS [Value] FROM Users WHERE Email = N'sanne@example.test'").SingleAsync();
 
             const string originalPolicyNumber = "POL-987654321";
             var nowUtc = DateTime.UtcNow;
@@ -64,7 +68,7 @@ public class PolicyNumberMigrationTests : DatabaseTestBase
             // 2. Schrijf oude waarden terwijl PolicyNumber en policy_number nog bestaan
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO Patients (UserId, Bsn, PhoneNumber, Address, City, PolicyNumber)
-                VALUES ({user.Id}, {"222333444"}, {"0611223344"}, {"Dorpsstraat 12"}, {"Leerdam"}, {originalPolicyNumber});
+                VALUES ({userId}, {"222333444"}, {"0611223344"}, {"Dorpsstraat 12"}, {"Leerdam"}, {originalPolicyNumber});
 
                 DECLARE @PatientId int = CONVERT(int, SCOPE_IDENTITY());
 
@@ -87,7 +91,7 @@ public class PolicyNumberMigrationTests : DatabaseTestBase
 
             // 6. Verifieer in een verse DbContext
             await using var verifyDb = new AppDbContext(options);
-            var patient = await verifyDb.Patients.AsNoTracking().SingleAsync(p => p.UserId == user.Id);
+            var patient = await verifyDb.Patients.AsNoTracking().SingleAsync(p => p.UserId == userId);
 
             Assert.IsTrue(patient.HasInsurance);
             Assert.IsFalse(string.IsNullOrWhiteSpace(patient.EncryptedPolicyNumber));

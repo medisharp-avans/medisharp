@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Server.Data;
 using Server.Services;
-using Server.Services.InterFaces;
+using Server.Services.Interfaces;
 
 namespace Server.Tests.Utils
 {

@@ -1,10 +1,6 @@
+﻿using Server.Models.Claims;
 using Microsoft.EntityFrameworkCore;
 using Server.Data;
-using Server.Models;
-using Server.Models.Claims;
-using Server.Models.DTO.Common;
-using Server.Models.Enums;
-using Server.Models.Enums.Claims;
 using Server.Repositories;
 using Server.Repositories.Claims;
 using Server.Tests.TestDb;
@@ -88,10 +84,8 @@ namespace Server.Tests.Tests.Integration.Claims
                 FirstName = "Klaas",
                 NamePrefix = "van der",
                 LastName = "Berg",
-                Bsn = "100000004",
                 IsTemporaryPatient = true,
-                Address = "Teststraat 2",
-                City = "Breda",
+                Bsn = "100000004",
                 GeneralPractitionerId = existing.GeneralPractitionerId
             };
             DbContext.Set<Patient>().Add(patient);
@@ -104,7 +98,8 @@ namespace Server.Tests.Tests.Integration.Claims
                 SpecialistId = specialistId,
                 StartTime = TestDECDataInitializer.Now.Date.AddDays(-6).AddHours(9),
                 EndTime = TestDECDataInitializer.Now.Date.AddDays(-6).AddHours(10),
-                Status = AppointmentStatus.Voltooid
+                Status = AppointmentStatus.Voltooid,
+                TreatmentCode = "DEC-SEED"
             };
             DbContext.Set<Appointment>().Add(appointment);
             await DbContext.SaveChangesAsync();
@@ -184,19 +179,13 @@ namespace Server.Tests.Tests.Integration.Claims
         [TestMethod]
         public async Task GetOverviewPageAsync_TellsPerClaimWhetherItMayBeSubmitted()
         {
-            // The shared test data gives every appointment a treatment code, so take it away from the line of POLIS-CCC.
-            var claims = await DbContext.Set<Claim>().Include(c => c.ClaimLines).ThenInclude(l => l.Appointment).ToListAsync();
-            foreach (var line in claims.Single(c => DecryptPolicyNumber(c.EncryptedPolicyNumber) == "POLIS-CCC").ClaimLines)
-                line.Appointment.TreatmentCode = null;
-            await DbContext.SaveChangesAsync();
-
             var (items, _) = await _sut.GetOverviewPageAsync(new PagedQuery());
             var blocks = items.ToDictionary(i => DecryptPolicyNumber(i.PolicyNumber), i => i.SubmitBlock);
 
             Assert.AreEqual(ClaimSubmitBlock.AlreadySubmitted, blocks["POLIS-AAA"]);
             Assert.AreEqual(ClaimSubmitBlock.AlreadySubmitted, blocks["POLIS-BBB"]);
-            // Ready to send, but the test appointments have no treatment code.
-            Assert.AreEqual(ClaimSubmitBlock.TreatmentWithoutCode, blocks["POLIS-CCC"]);
+            // Ready to send: every appointment has its own care code, also without a referral.
+            Assert.IsNull(blocks["POLIS-CCC"]);
             Assert.AreEqual(ClaimSubmitBlock.NotReadyToSend, blocks["POLIS-DDD"]);
         }
 

@@ -9,29 +9,27 @@ const jan: Patient = {
   bsn: '111222333',
   email: 'jan@example.nl',
   phoneNumber: '0612345678',
-  address: 'Teststraat 1',
-  postalCode: '1234 AB',
-  city: 'Utrecht',
+  postalCode: '1234AB',
+  houseNumber: '1',
 }
 
 describe('patientDescription', () => {
   it('contains all searchable patient details', () => {
     expect(patientDescription(jan)).toBe(
-      'BSN 111222333 · jan@example.nl · 0612345678 · Teststraat 1, 1234 AB Utrecht',
+      'BSN 111222333 · jan@example.nl · 0612345678 · nr. 1, 1234AB',
     )
   })
 
-  it('uses the house number when no street address is stored', () => {
+  it('shows the house number with the postcode', () => {
     const patient: Patient = {
       patientId: 2,
       patientFullName: 'Emma de Vries',
       bsn: '999888777',
-      address: '',
-      postalCode: '1230 OO',
+      postalCode: '1230OO',
       houseNumber: '12',
     }
 
-    expect(patientDescription(patient)).toBe('BSN 999888777 · nr. 12, 1230 OO')
+    expect(patientDescription(patient)).toBe('BSN 999888777 · nr. 12, 1230OO')
   })
 
   it('returns undefined when there are no details', () => {

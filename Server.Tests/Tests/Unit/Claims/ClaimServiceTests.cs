@@ -1,16 +1,10 @@
-﻿using Moq;
-using Server.Exceptions;
-using Server.Models;
-using Server.Models.Claims;
-using Server.Models.DTO;
-using Server.Models.DTO.Common;
-using Server.Models.DTO.Requests;
-using Server.Models.DTO.Responses.Claims;
-using Server.Models.Enums;
-using Server.Models.Enums.Claims;
-using Server.Repositories.InterFaces.Claims;
+﻿using Server.Models.Claims;
+using Moq;
+using Server.Repositories.Interfaces;
+using Server.Repositories.Interfaces.Claims;
+using Server.Services;
 using Server.Services.Claims;
-using Server.Services.InterFaces;
+using Server.Services.Interfaces;
 
 namespace Server.Tests.Tests.Unit.Claims
 {

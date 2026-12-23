@@ -1,6 +1,4 @@
-using Server.Models.Enums;
-using Server.Models.Enums.Claims;
-
+﻿
 namespace Server.Models.Claims
 {
     /// <summary>A claim for one patient that is submitted to the insurer (table claims).</summary>
@@ -28,7 +26,6 @@ namespace Server.Models.Claims
         public byte[] RowVersion { get; set; } = null!;
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-        public DateTime? SubmittedAt { get; set; }
         public DateTime LastModifiedAt { get; set; } = DateTime.UtcNow;
 
         public ICollection<ClaimLine> ClaimLines { get; set; } = new List<ClaimLine>();

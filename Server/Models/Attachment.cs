@@ -1,3 +1,4 @@
+
 namespace Server.Models
 {
     /// <summary>
@@ -6,8 +7,14 @@ namespace Server.Models
     public class Attachment
     {
         public Guid Id { get; set; } = Guid.NewGuid();
-        public int ReferralId { get; set; }
-        public Referral Referral { get; set; } = null!;
+        public int? ReferralId { get; set; }
+        public Referral? Referral { get; set; }
+        public int? ResearchResultId { get; set; }
+        public ResearchResult? ResearchResult { get; set; }
+
+        public int UploadedById { get; set; }
+        public User UploadedBy { get; set; } = null!;
+        public DateTime UploadedAt { get; set; } = DateTime.UtcNow;
 
         public required string FileName { get; set; }
         public required string ContentType { get; set; }

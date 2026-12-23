@@ -1,5 +1,4 @@
 ﻿
-using Server.Models;
 
 namespace Server.Tests.TestDb.DataInitializers
 {
