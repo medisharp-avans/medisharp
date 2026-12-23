@@ -14,7 +14,6 @@ import {
   ClipboardIcon,
   Invoice01Icon,
   AuditIcon,
-  Medicine02Icon,
 } from '@hugeicons/core-free-icons'
 
 const router = useRouter()
@@ -29,7 +28,6 @@ const navigationItems = [
   },
   { routeName: 'Appointments', label: 'Afspraken', icon: Calendar03Icon },
   { routeName: 'MedicalFile', label: 'Medisch Dossier', icon: MedicalFileIcon },
-  { routeName: 'Prescriptions', label: 'Voorschrijvingen', icon: Medicine02Icon },
   { routeName: 'Referrals', label: 'Verwijsbrieven', icon: FileExportIcon },
   { routeName: 'Patients', label: 'Patiënten', icon: UserGroupIcon },
   {

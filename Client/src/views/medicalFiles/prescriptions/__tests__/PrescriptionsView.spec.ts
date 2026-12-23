@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import type { Prescription } from '@/types/prescription'
 import type { PagedResult } from '@/types/pagination'
@@ -9,7 +9,7 @@ vi.mock('@/services/prescriptionService', () => ({
 }))
 
 import { prescriptionService } from '@/services/prescriptionService'
-import PrescriptionsView from '@/views/prescriptions/PrescriptionsView.vue'
+import PrescriptionsView from '@/views/medicalFiles/prescriptions/PrescriptionsView.vue'
 
 const getMine = vi.mocked(prescriptionService.getMine)
 
@@ -44,7 +44,7 @@ const pageOf = (
 const params = () => getMine.mock.lastCall![0]
 
 async function mountView() {
-  const wrapper = mount(PrescriptionsView)
+  const wrapper = mount(PrescriptionsView, { global: { stubs: { RouterLink: RouterLinkStub } } })
   await flushPromises()
   return wrapper
 }

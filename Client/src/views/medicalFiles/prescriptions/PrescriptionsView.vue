@@ -122,6 +122,16 @@ function isRunning(prescription: Prescription): boolean {
       >Alle medicijnen die u voorgeschreven heeft gekregen, de nieuwste bovenaan.</template
     >
 
+    <div class="mb-4">
+      <RouterLink
+        :to="{ name: 'MedicalFile' }"
+        data-testid="back-to-medical-file-link"
+        class="inline-flex min-h-11 items-center rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-sky-900 transition-colors hover:border-sky-900 hover:bg-sky-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-800 focus-visible:ring-offset-2"
+      >
+        ← Terug naar medisch dossier
+      </RouterLink>
+    </div>
+
     <div class="mb-4 max-w-md">
       <SearchField
         id="prescriptions-search"

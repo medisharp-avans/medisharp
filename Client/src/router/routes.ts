@@ -85,18 +85,17 @@ const routes: RouteRecordRaw[] = [
           roles: ['Patient', 'Huisarts'],
         },
       },
+      {
+        path: 'voorschrijvingen',
+        name: 'Prescriptions',
+        component: () => import('@/views/medicalFiles/prescriptions/PrescriptionsView.vue'),
+        meta: {
+          feature: 'prescriptions',
+          title: 'Mijn voorschrijvingen',
+          roles: ['Patient'],
+        },
+      },
     ],
-  },
-  {
-    path: '/voorschrijvingen',
-    name: 'Prescriptions',
-    component: () => import('@/views/prescriptions/PrescriptionsView.vue'),
-    meta: {
-      feature: 'prescriptions',
-      title: 'Mijn voorschrijvingen',
-      requiresAuth: true,
-      roles: ['Patient'],
-    },
   },
   {
     path: '/verwijsbrieven',
