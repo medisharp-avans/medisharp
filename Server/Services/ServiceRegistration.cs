@@ -81,6 +81,7 @@ namespace Server.Services
             services.AddScoped<AuditSaveChangesInterceptor>();
             services.AddScoped<IAuditService, AuditService>();
             services.AddScoped<IBackupService, BackupService>();
+            services.AddHostedService<BackupBackgroundWorker>();
 
             return services;
         }
