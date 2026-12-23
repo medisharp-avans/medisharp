@@ -46,11 +46,14 @@ services:
       SMTP__Password: "${SMTP_PASSWORD:?Set SMTP_PASSWORD in .env}"
       PasswordReset__ClientUrl: "${CLIENT_URL:?Set CLIENT_URL in .env}"
       Attachments__StoragePath: /app/attachments
+      Backup__Directory: /app/backups
       # Only used when ASPNETCORE_ENVIRONMENT=Staging (see README 2.8).
       AcceptanceAccounts__EmailTemplate: "${ACCEPTANCE_EMAIL_TEMPLATE:-}"
       AcceptanceAccounts__Password: "${ACCEPTANCE_PASSWORD:-}"
     volumes:
       - referral_attachments:/app/attachments
+      # A Docker volume, or a folder on the host such as /srv/medisharp-backups (see README 2.11).
+      - ${BACKUP_STORAGE:-data_backups}:/app/backups
     networks:
       - backend
       - frontend
@@ -81,3 +84,4 @@ networks:
 volumes:
   mssql_data:
   referral_attachments:
+  data_backups:
