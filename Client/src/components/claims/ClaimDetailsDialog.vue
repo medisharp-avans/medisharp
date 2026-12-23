@@ -5,13 +5,12 @@ import { formatTime, formatDate, formatDateTime } from '@/utils/dateFormat'
 import {
   ClaimStatus,
   ClaimLineStatus,
-  claimStatusLabels,
-  claimStatusClasses,
   claimLineStatusLabels,
   claimLineStatusClasses,
   type ClaimDetails,
 } from '@/types/claim'
 import BaseButton from '../elements/BaseButton.vue'
+import ClaimStatusBadge from '@/components/claims/ClaimStatusBadge.vue'
 import { formatAmount } from '@/utils/numberformat'
 import { HugeiconsIcon } from '@hugeicons/vue'
 import { PencilEdit01Icon } from '@hugeicons/core-free-icons'
@@ -305,13 +304,7 @@ onBeforeUnmount(() => {
             <div>
               <p class="text-sm text-gray-500">Status</p>
               <div class="mt-1 flex flex-wrap items-center gap-3">
-                <span
-                  :class="claimStatusClasses[claim.status]"
-                  class="rounded-full border px-3 py-1 text-sm font-medium"
-                  data-testid="claim-details-status"
-                >
-                  {{ claimStatusLabels[claim.status] }}
-                </span>
+                <ClaimStatusBadge :status="claim.status" data-testid="claim-details-status" />
                 <BaseButton
                   v-if="nextStatus !== null"
                   variant="secondary"

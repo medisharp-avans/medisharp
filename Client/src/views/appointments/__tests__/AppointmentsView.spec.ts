@@ -189,3 +189,33 @@ it('laat het afsprakenoverzicht werken zonder termijnmeldingen als AFS-06 uitsta
   expect(wrapper.text()).not.toContain('Streeftermijn overschreden')
   expect(request.mock.calls.map(([url]) => url)).toEqual(['/api/appointments'])
 })
+
+it('opent de dagtabel op de dag van de eerstvolgende geplande afspraak', async () => {
+  const appointment = (id: number, startTime: string, status: string) => ({
+    id,
+    startTime,
+    endTime: startTime,
+    patientName: 'Emma Testpersoon',
+    specialistName: 'Dr. Jansen',
+    specialism: 'Cardiologie',
+    status,
+  })
+  request.mockResolvedValueOnce(
+    Response.json([
+      appointment(1, '2020-01-01T09:00:00', 'Ingepland'),
+      appointment(2, '2099-03-05T10:00:00', 'Geannuleerd'),
+      appointment(3, '2099-03-07T10:00:00', 'Ingepland'),
+      appointment(4, '2099-03-09T10:00:00', 'Ingepland'),
+    ]),
+  )
+  request.mockResolvedValue(Response.json([]))
+  const wrapper = openAppointments('Specialist')
+  await flushPromises()
+
+  await wrapper.get('[data-testid="appointments-mode-day"]').trigger('click')
+  await flushPromises()
+
+  expect(wrapper.get('[data-testid="appointments-selected-date"]').attributes('datetime')).toBe(
+    '2099-03-07',
+  )
+})

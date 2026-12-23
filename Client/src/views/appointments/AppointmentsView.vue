@@ -121,7 +121,18 @@ async function changeSelectedDay(delta: number) {
   await loadAppointments()
 }
 
-watch(viewMode, () => {
+/** The day of the first planned appointment that has not started yet, or null when there is none. */
+function nextAppointmentDate(): string | null {
+  const now = Date.now()
+  const upcoming = periodAppointments.value
+    .filter((item) => item.status === 'Ingepland' && new Date(item.startTime).getTime() >= now)
+    .sort((a, b) => a.startTime.localeCompare(b.startTime))[0]
+  return upcoming ? upcoming.startTime.slice(0, 10) : null
+}
+
+watch(viewMode, (mode) => {
+  // The day table opens on the day of the next appointment instead of on today.
+  if (mode === 'day') selectedDate.value = nextAppointmentDate() ?? selectedDate.value
   loadAppointments()
 })
 

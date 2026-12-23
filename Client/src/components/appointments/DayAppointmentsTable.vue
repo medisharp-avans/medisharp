@@ -2,6 +2,8 @@
 import BaseButton from '@/components/elements/BaseButton.vue'
 import { AppointmentStatus, type Appointment } from '@/types/appointment'
 import { formatTime } from '@/utils/dateFormat'
+import { statusBadgeClass } from '@/utils/appointmentFormat'
+import type { AppointmentStatus as StatusName } from '@/types/appointmentOverview'
 
 defineProps<{
   appointments: Appointment[]
@@ -11,8 +13,8 @@ const emit = defineEmits<{
   complete: [appointmentId: number]
 }>()
 
-function getDayStatusLabel(status: AppointmentStatus): string {
-  const statuses: Record<AppointmentStatus, string> = {
+function getDayStatusLabel(status: AppointmentStatus): StatusName {
+  const statuses: Record<AppointmentStatus, StatusName> = {
     [AppointmentStatus.Ingepland]: 'Ingepland',
     [AppointmentStatus.Geannuleerd]: 'Geannuleerd',
     [AppointmentStatus.Voltooid]: 'Voltooid',
@@ -71,8 +73,14 @@ function getDayStatusLabel(status: AppointmentStatus): string {
           <td class="whitespace-nowrap px-5 py-4 text-gray-700 tabular-nums">
             {{ formatTime(appointment.endTime) }}
           </td>
-          <td class="whitespace-nowrap px-5 py-4 text-gray-700" data-testid="appointment-status">
-            {{ getDayStatusLabel(appointment.status) }}
+          <td class="whitespace-nowrap px-5 py-4">
+            <span
+              data-testid="appointment-status"
+              class="inline-flex items-center rounded-full border px-2 py-1 text-xs font-semibold whitespace-nowrap"
+              :class="statusBadgeClass(getDayStatusLabel(appointment.status))"
+            >
+              {{ getDayStatusLabel(appointment.status) }}
+            </span>
           </td>
           <td class="whitespace-nowrap px-5 py-3 text-right">
             <BaseButton

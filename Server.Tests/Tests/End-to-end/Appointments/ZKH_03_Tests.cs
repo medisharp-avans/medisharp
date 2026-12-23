@@ -67,7 +67,10 @@ namespace Server.Tests.Tests.EndToEnd.Appointments
         {
             new LoginPage(Driver).LoginAs(DeVriesEmail);
 
-            return new SpecialistAppointmentsPage(Driver).Open();
+            var page = new SpecialistAppointmentsPage(Driver).Open();
+            // The day overview opens on the day of the next appointment; these tests start on today.
+            page.SelectDate(Today);
+            return page;
         }
 
         private static string[] Times(IEnumerable<AppointmentRow> rows) => [.. rows.Select(r => r.Time)];
