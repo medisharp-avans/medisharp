@@ -95,8 +95,7 @@ public class ReferralIntakeService(IReferralRepository repository, ITreatmentCod
 
         // Each request owns this randomly named directory outside the web root.
         var directoryKey = Guid.NewGuid().ToString("N");
-        var root = Path.GetFullPath(configuration["Attachments:StoragePath"] ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MediSharp", "attachments"));
+        var root = AttachmentStorage.GetRoot(configuration);
         var directory = Path.Combine(root, directoryKey);
         var committed = false;
         try
