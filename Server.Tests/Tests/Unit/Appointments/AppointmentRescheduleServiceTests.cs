@@ -1,9 +1,11 @@
+using Server.Services.Interfaces.Claims;
 using Moq;
 using Server.Exceptions;
 using Server.Repositories.Interfaces;
 using Server.Services;
 using Server.Services.Interfaces;
 using Server.Tests.Utils;
+using Server.Utils;
 
 namespace Server.Tests.Tests.Unit.Appointments
 {
@@ -28,6 +30,7 @@ namespace Server.Tests.Tests.Unit.Appointments
 
         private Mock<IAppointmentRepository> _repositoryMock = null!;
         private Mock<IPlanningRepository> _planningRepositoryMock = null!;
+        private Mock<IClaimService> _claimServiceMock = null!;
         private AppointmentService _sut = null!;
         private Appointment _appointment = null!;
         private List<(DateTime Start, DateTime End)> _busy = null!;
@@ -39,12 +42,14 @@ namespace Server.Tests.Tests.Unit.Appointments
         {
             _repositoryMock = new Mock<IAppointmentRepository>();
             _planningRepositoryMock = new Mock<IPlanningRepository>();
+            _claimServiceMock = new Mock<IClaimService>();
 
             _sut = new AppointmentService(
                 _repositoryMock.Object,
                 new Mock<IPlanningService>().Object,
                 _planningRepositoryMock.Object,
                 new Mock<ICalculateService>().Object,
+                _claimServiceMock.Object,
                 new Mock<IAppointmentNotificationService>().Object,
                 FixedTimeProvider.AtDutchTime(Now));
 
@@ -53,8 +58,9 @@ namespace Server.Tests.Tests.Unit.Appointments
                 Id = 7,
                 PatientId = 1,
                 SpecialistId = SpecialistId,
-                StartTime = CurrentStart,
-                EndTime = CurrentStart.AddHours(1),
+                // Stored in UTC; the test times are Dutch times.
+                StartTime = ConvertDateTimeTo.UtcTime(CurrentStart),
+                EndTime = ConvertDateTimeTo.UtcTime(CurrentStart.AddHours(1)),
                 Status = AppointmentStatus.Ingepland
             };
             _repositoryMock.Setup(r => r.GetForChangeAsync(7)).ReturnsAsync(() => _appointment);
@@ -99,8 +105,8 @@ namespace Server.Tests.Tests.Unit.Appointments
 
             Assert.AreEqual(NewStart, result.StartTime);
             Assert.AreEqual(NewStart.AddHours(1), result.EndTime);
-            Assert.AreEqual(NewStart, _appointment.StartTime);
-            Assert.AreEqual(NewStart.AddHours(1), _appointment.EndTime);
+            Assert.AreEqual(ConvertDateTimeTo.UtcTime(NewStart), _appointment.StartTime);
+            Assert.AreEqual(ConvertDateTimeTo.UtcTime(NewStart.AddHours(1)), _appointment.EndTime);
             Assert.AreEqual(AppointmentStatus.Ingepland, _appointment.Status);
             _repositoryMock.Verify(r => r.SaveChangesAsync(), Times.Once);
         }
@@ -172,8 +178,8 @@ namespace Server.Tests.Tests.Unit.Appointments
         [TestCategory("TC-AFS-04b_1_4")]
         public async Task Reschedule_AppointmentInThePast_IsRefused()
         {
-            _appointment.StartTime = Now.AddDays(-1);
-            _appointment.EndTime = Now.AddDays(-1).AddHours(1);
+            _appointment.StartTime = ConvertDateTimeTo.UtcTime(Now.AddDays(-1));
+            _appointment.EndTime = ConvertDateTimeTo.UtcTime(Now.AddDays(-1).AddHours(1));
 
             await Assert.ThrowsExactlyAsync<AppointmentNotChangeableException>(() =>
                 _sut.RescheduleAppointmentAsync(7, EmployeeUserId, UserRole.Ziekenhuismedewerker, NewStart));
@@ -214,7 +220,7 @@ namespace Server.Tests.Tests.Unit.Appointments
             var result = await _sut.RescheduleAppointmentAsync(7, EmployeeUserId, UserRole.Ziekenhuismedewerker, utc);
 
             Assert.AreEqual(new DateTime(2027, 1, 19, 11, 0, 0), result.StartTime);
-            Assert.AreEqual(DateTimeKind.Unspecified, _appointment.StartTime.Kind);
+            Assert.AreEqual(utc, _appointment.StartTime, "Stored in UTC.");
         }
 
         [TestMethod]
@@ -242,7 +248,7 @@ namespace Server.Tests.Tests.Unit.Appointments
                 _sut.RescheduleAppointmentAsync(7, EmployeeUserId, UserRole.Ziekenhuismedewerker, NewStart));
 
             Assert.AreEqual("Dit tijdslot is niet meer beschikbaar.", exception.Message);
-            Assert.AreEqual(CurrentStart, _appointment.StartTime, "De oorspronkelijke afspraak moet ongewijzigd blijven.");
+            Assert.AreEqual(ConvertDateTimeTo.UtcTime(CurrentStart), _appointment.StartTime, "De oorspronkelijke afspraak moet ongewijzigd blijven.");
             VerifyNotSaved();
         }
 

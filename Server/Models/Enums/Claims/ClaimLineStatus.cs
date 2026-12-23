@@ -1,4 +1,4 @@
-﻿namespace Server.Models.Enums.Claims
+namespace Server.Models.Enums.Claims
 {
     /// <summary>Insurer outcome of a single claim line (lookup table claim_line_statuses).</summary>
     public enum ClaimLineStatus

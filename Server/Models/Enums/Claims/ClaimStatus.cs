@@ -1,4 +1,4 @@
-﻿namespace Server.Models.Enums.Claims
+namespace Server.Models.Enums.Claims
 {
     /// <summary>Lifecycle status of a claim (lookup table claim_statuses).</summary>
     public enum ClaimStatus

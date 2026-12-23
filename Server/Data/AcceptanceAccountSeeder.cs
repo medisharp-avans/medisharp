@@ -1,3 +1,4 @@
+using Server.Services.Interfaces;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Server.Data.Utils;
@@ -46,7 +47,7 @@ public sealed class AcceptanceAccountSeeder(
             users[role] = await EnsureUserAsync(db, email, role, lastName, password, cancellationToken);
         }
 
-        EnsureDetails(users);
+        EnsureDetails(users, scope.ServiceProvider.GetRequiredService<IEncryptionService>());
         await db.SaveChangesAsync(cancellationToken);
 
         logger.LogInformation("Acceptance accounts are up to date.");
@@ -87,7 +88,7 @@ public sealed class AcceptanceAccountSeeder(
     }
 
     /// <summary>A GP, specialist and patient also need their own record, linked to their user.</summary>
-    private static void EnsureDetails(Dictionary<UserRole, User> users)
+    private static void EnsureDetails(Dictionary<UserRole, User> users, IEncryptionService encryption)
     {
         var gp = users[UserRole.Huisarts].GeneralPractitionerDetails ??= new GeneralPractitioner();
 
@@ -101,7 +102,7 @@ public sealed class AcceptanceAccountSeeder(
             Email = patientUser.Email,
             PhoneNumber = "0600000000",
             GeneralPractitioner = gp,
-            PolicyNumber = "ACC-0001"
+            EncryptedPolicyNumber = encryption.Encrypt("ACC-0001", "PatientPolicyNumbers")
         };
     }
 }

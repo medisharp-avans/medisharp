@@ -5,8 +5,26 @@ import AppHeader from '@/components/Layout/AppHeader.vue'
 import { useMobileNavigationStore } from '@/stores/mobileNavigation'
 import { usePageShortcuts } from '@/composables/general/usePageShortcuts'
 import { defineComponent, h } from 'vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
-const mountHeader = () => mount(AppHeader, { global: { stubs: { RouterLink: RouterLinkStub } } })
+const createTestRouter = () =>
+  createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', name: 'Home', component: { template: '<div />' } },
+      { path: '/profile', name: 'Profile', component: { template: '<div />' } },
+      { path: '/login', name: 'Login', component: { template: '<div />' } },
+      { path: '/:pathMatch(.*)*', component: { template: '<div />' } },
+    ],
+  })
+
+const mountHeader = (router = createTestRouter()) =>
+  mount(AppHeader, {
+    global: {
+      plugins: [router],
+      stubs: { RouterLink: RouterLinkStub },
+    },
+  })
 
 describe('AppHeader', () => {
   beforeEach(() => {
