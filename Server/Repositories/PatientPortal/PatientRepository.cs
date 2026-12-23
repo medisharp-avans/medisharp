@@ -29,7 +29,6 @@ namespace Server.Repositories.PatientPortal
                 .FirstOrDefaultAsync(p => p.UserId == userId);
         }
 
-        /// <inheritdoc />
         public Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResultsPagedForPatientAsync(
             int patientId,
             PagedQuery query)
@@ -41,7 +40,6 @@ namespace Server.Repositories.PatientPortal
             return BuildPagedResearchResultsAsync(scopedQuery, query);
         }
 
-        /// <inheritdoc />
         public Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResultsPagedForGeneralPractitionerAsync(
             int generalPractitionerId,
             PagedQuery query)
@@ -50,7 +48,7 @@ namespace Server.Repositories.PatientPortal
                 .AsNoTracking()
                 .Where(r => r.Patient != null && r.Patient.GeneralPractitionerId == generalPractitionerId);
 
-            return BuildPagedResearchResultsAsync(scopedQuery, query);
+            return BuildPagedResearchResultsAsync(scopedQuery, query, includePatientInfo: true);
         }
 
         /// <inheritdoc />
@@ -97,7 +95,8 @@ namespace Server.Repositories.PatientPortal
         /// </remarks>
         private async Task<PagedResult<ResearchResultOverviewResponseDTO>> BuildPagedResearchResultsAsync(
             IQueryable<ResearchResult> baseQuery,
-            PagedQuery query)
+            PagedQuery query,
+            bool includePatientInfo = false)
         {
             var page = query.Page < 1 ? 1 : query.Page;
             var pageSize = Math.Clamp(query.PageSize, 1, MaxPageSize);
@@ -116,7 +115,15 @@ namespace Server.Repositories.PatientPortal
                     EF.Functions.Like(r.Value ?? string.Empty, $"%{term}%") ||
                     EF.Functions.Like(r.Note ?? string.Empty, $"%{term}%") ||
                     EF.Functions.Like(r.EnteredBy.FirstName, $"%{term}%") ||
-                    EF.Functions.Like(r.EnteredBy.LastName, $"%{term}%"));
+                    EF.Functions.Like(r.EnteredBy.LastName, $"%{term}%") ||
+                    (r.Patient != null && (
+                        EF.Functions.Like(r.Patient.Bsn ?? string.Empty, $"%{term}%") ||
+                        (r.Patient.User != null && (
+                            EF.Functions.Like(r.Patient.User.FirstName ?? string.Empty, $"%{term}%") ||
+                            EF.Functions.Like(r.Patient.User.LastName ?? string.Empty, $"%{term}%") ||
+                            EF.Functions.Like(r.Patient.User.Email ?? string.Empty, $"%{term}%")
+                        ))
+                    )));
             }
 
             var orderedQuery = ApplyOrdering(baseQuery, query.SortBy, query.SortDescending);
@@ -146,7 +153,18 @@ namespace Server.Repositories.PatientPortal
                             SizeInBytes = a.SizeInBytes,
                             UploadedAt = ConvertDateTimeTo.DutchTime(a.UploadedAt)
                         })
-                        .ToList()
+                        .ToList(),
+                    Patient = includePatientInfo && r.Patient != null
+                        ? new ResearchResultPatientResponseDTO
+                        {
+                            Id = r.Patient.Id,
+                            Name = r.Patient.User != null
+                                  ? ($"{r.Patient.User.FirstName} {r.Patient.User.LastName}").Trim()
+                                  : string.Empty,
+                            Bsn = r.Patient.Bsn,
+                            Email = r.Patient.User!.Email
+                        }
+                        : null,
                 })
                 .ToListAsync();
 

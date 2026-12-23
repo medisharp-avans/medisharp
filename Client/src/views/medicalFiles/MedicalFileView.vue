@@ -5,9 +5,19 @@ import { File02Icon } from '@hugeicons/core-free-icons'
 import AppNavigationItem from '@/components/Layout/AppNavigationItem.vue'
 import ContentCard from '@/components/Layout/ContentCard.vue'
 import { Feature, isFeatureEnabled } from '@/features'
+import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
+const authStore = useAuthStore()
 const isChildActive = computed(() => route.name !== 'MedicalFile')
+
+const descriptionText = computed(() => {
+  if (authStore.user?.role === 'Huisarts') {
+    return 'Overzicht van medische gegevens en onderzoeksuitslagen van je patiënten.'
+  }
+
+  return 'Hier vind je een overzicht van je medische gegevens. Bekijk je onderzoeksuitslagen of controleer je voorschriften.'
+})
 </script>
 
 <template>
@@ -15,8 +25,7 @@ const isChildActive = computed(() => route.name !== 'MedicalFile')
     <ContentCard max-width="4xl">
       <template #title>Medisch dossier</template>
       <template #description>
-        Hier vind je een overzicht van je medische gegevens. Bekijk je onderzoeksuitslagen of
-        controleer je voorschriften.
+        {{ descriptionText }}
       </template>
 
       <nav

@@ -148,13 +148,23 @@ function formatStatus(status: ResearchResultStatus): string {
   if (status === 1) return 'Definitief'
   return status
 }
+
+const isGeneralPractitionerView = computed(
+  () => results.value.some((item) => Boolean(item.patient)),
+)
+
+const searchPlaceholder = computed(() =>
+  isGeneralPractitionerView.value
+    ? 'Zoek op type, uitslag, behandelaar, patiëntnaam, BSN of e-mail'
+    : 'Zoek op type, uitslag, toelichting of behandelaar',
+)
 </script>
 
 <template>
   <ContentCard max-width="7xl">
     <template #title>Onderzoeksresultaten</template>
     <template #description>
-      Overzicht van je onderzoeksuitslagen. Klap een uitslag uit om de details en bijlagen te
+      Overzicht van de onderzoeksuitslagen. Klap een uitslag uit om de details en bijlagen te
       bekijken.
     </template>
 
@@ -181,7 +191,7 @@ function formatStatus(status: ResearchResultStatus): string {
           id="research-results-search"
           v-model="searchInput"
           type="search"
-          placeholder="Zoek op type, uitslag, toelichting of behandelaar"
+          :placeholder="searchPlaceholder"
           data-testid="research-results-search"
           class="min-h-11 w-full rounded-xl border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-900 shadow-xs focus:border-blue-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
         />
@@ -356,6 +366,26 @@ function formatStatus(status: ResearchResultStatus): string {
                     {{ formatDate(item.releasedAt) ?? 'Nog niet vrijgegeven' }}
                   </dd>
                 </div>
+                <template v-if="item.patient">
+                  <div>
+                    <dt class="font-semibold text-gray-700">Patiënt</dt>
+                    <dd
+                      :data-testid="`research-result-patient-name-${item.id}`"
+                      class="mt-0.5 text-gray-900"
+                    >
+                      {{ item.patient.name || 'Niet vermeld' }}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt class="font-semibold text-gray-700">BSN en e-mail</dt>
+                    <dd
+                      :data-testid="`research-result-patient-contact-${item.id}`"
+                      class="mt-0.5 text-gray-900"
+                    >
+                      {{ item.patient.bsn || 'Geen BSN' }} • {{ item.patient.email || 'Geen e-mail' }}
+                    </dd>
+                  </div>
+                </template>
                 <div class="sm:col-span-2">
                   <dt class="font-semibold text-gray-700">Waarde / uitkomst</dt>
                   <dd class="mt-0.5 font-medium text-gray-900">{{ item.value }}</dd>

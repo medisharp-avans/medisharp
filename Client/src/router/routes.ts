@@ -82,7 +82,7 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/medicalFiles/medicalResults/MedicalResultsView.vue'),
         meta: {
           feature: 'medicalResults',
-          roles: ['Patient'],
+          roles: ['Patient', 'Huisarts'],
         },
       },
     ],

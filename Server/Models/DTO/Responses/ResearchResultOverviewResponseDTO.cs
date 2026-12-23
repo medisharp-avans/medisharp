@@ -12,6 +12,7 @@ namespace Server.Models.DTO.Responses
         public DateTime? ReleasedAt { get; init; }
         public string EnteredByName { get; init; } = string.Empty;
         public IReadOnlyList<ResearchResultAttachmentResponseDTO> Attachments { get; init; } = [];
+        public ResearchResultPatientResponseDTO? Patient { get; set; }
     }
 
     public record ResearchResultAttachmentResponseDTO
@@ -21,5 +22,13 @@ namespace Server.Models.DTO.Responses
         public string ContentType { get; init; } = string.Empty;
         public long SizeInBytes { get; init; }
         public DateTime UploadedAt { get; init; }
+    }
+
+    public class ResearchResultPatientResponseDTO
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string? Bsn { get; set; }
+        public string? Email { get; set; }
     }
 }

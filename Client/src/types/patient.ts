@@ -8,6 +8,13 @@ export interface ResearchResultAttachment {
   uploadedAt: string
 }
 
+export interface ResearchResultPatientInfo {
+  id: number
+  name: string
+  bsn?: string | null
+  email?: string | null
+}
+
 export interface ResearchResultItem {
   id: number
   status: ResearchResultStatus
@@ -17,6 +24,7 @@ export interface ResearchResultItem {
   releasedAt: string
   enteredByName: string
   attachments: ResearchResultAttachment[]
+  patient?: ResearchResultPatientInfo | null
 }
 
 export type StatusFilter = '' | 'Concept' | 'Definitief'
