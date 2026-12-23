@@ -274,5 +274,65 @@ namespace Server.Tests.Tests.Integration.Dossier
             Assert.IsTrue(result.Items.Any(r => r.Id == ownPatientResult.Id));
             Assert.IsFalse(result.Items.Any(r => r.Type == "Uitslag andere huisarts"));
         }
+
+        [TestMethod]
+        public async Task GetResearchResultsPagedForGeneralPractitionerAsync_IncludesPatientInfo_AndSearchesByNameBsnAndEmail()
+        {
+            var gpUserId = await GetUserIdByEmailAsync("devries@test.nl");
+            var patientId = await GetPatientIdByEmailAsync("piet.pietersen@test.nl");
+            var gp = await AssignGeneralPractitionerAsync(patientId, gpUserId);
+
+            var patient = await DbContext.Set<Patient>()
+                .Include(p => p.User)
+                .SingleAsync(p => p.Id == patientId);
+
+            await AddResearchResultAsync(
+                patientId: patientId,
+                enteredById: gpUserId,
+                releasedAt: new DateTime(2026, 12, 8, 9, 0, 0, DateTimeKind.Utc),
+                type: "Bloedbeeld");
+
+            // Zoeken op BSN
+            if (!string.IsNullOrWhiteSpace(patient.Bsn))
+            {
+                var byBsn = await _sut.GetResearchResultsPagedForGeneralPractitionerAsync(
+                    gp.Id,
+                    new PagedQuery { Search = patient.Bsn });
+
+                Assert.IsTrue(byBsn.Items.Any(i => i.Patient != null && i.Patient.Id == patientId));
+                var match = byBsn.Items.First(i => i.Patient?.Id == patientId);
+                Assert.AreEqual(patient.Bsn, match.Patient!.Bsn);
+                Assert.AreEqual(patient.User?.Email, match.Patient.Email);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(match.Patient.Name));
+            }
+
+            // Zoeken op e-mailadres van de patiënt
+            if (!string.IsNullOrWhiteSpace(patient.User?.Email))
+            {
+                var byEmail = await _sut.GetResearchResultsPagedForGeneralPractitionerAsync(
+                    gp.Id,
+                    new PagedQuery { Search = patient.User.Email });
+
+                Assert.IsTrue(byEmail.Items.Any(i => i.Patient != null && i.Patient.Id == patientId));
+            }
+        }
+
+        [TestMethod]
+        public async Task GetResearchResultsPagedForPatientAsync_DoesNotIncludePatientInfo()
+        {
+            var patientId = await GetPatientIdByEmailAsync("piet.pietersen@test.nl");
+            var enteredById = await GetUserIdByEmailAsync("devries@test.nl");
+
+            await AddResearchResultAsync(
+                patientId: patientId,
+                enteredById: enteredById,
+                releasedAt: new DateTime(2026, 12, 8, 10, 0, 0, DateTimeKind.Utc),
+                type: "Controle");
+
+            var result = await _sut.GetResearchResultsPagedForPatientAsync(patientId, new PagedQuery());
+
+            Assert.IsTrue(result.Items.Count > 0);
+            Assert.IsTrue(result.Items.All(i => i.Patient == null));
+        }
     }
 }

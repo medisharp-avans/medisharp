@@ -35,40 +35,27 @@ function formatRole(role?: string | null): string {
       >
         <div class="sm:col-span-2">
           <dt class="text-xs font-semibold uppercase tracking-wide text-gray-700">Naam</dt>
-          <dd
-            data-testid="profile-full-name"
-            class="mt-1 text-sm font-medium text-gray-900"
-          >
+          <dd data-testid="profile-full-name" class="mt-1 text-sm font-medium text-gray-900">
             {{ authStore.user.fullName || 'Niet vermeld' }}
           </dd>
         </div>
 
         <div>
           <dt class="text-xs font-semibold uppercase tracking-wide text-gray-700">E-mailadres</dt>
-          <dd
-            data-testid="profile-email"
-            class="mt-1 break-all text-sm text-gray-900"
-          >
+          <dd data-testid="profile-email" class="mt-1 break-all text-sm text-gray-900">
             {{ authStore.user.email || 'Niet vermeld' }}
           </dd>
         </div>
 
         <div>
           <dt class="text-xs font-semibold uppercase tracking-wide text-gray-700">Rol</dt>
-          <dd
-            data-testid="profile-role"
-            class="mt-1 text-sm text-gray-900"
-          >
+          <dd data-testid="profile-role" class="mt-1 text-sm text-gray-900">
             {{ formatRole(authStore.user.role) }}
           </dd>
         </div>
       </dl>
 
-      <p
-        v-else
-        data-testid="profile-no-user"
-        class="text-sm text-gray-700"
-      >
+      <p v-else data-testid="profile-no-user" class="text-sm text-gray-700">
         Geen gebruikersgegevens beschikbaar.
       </p>
     </ContentCard>
