@@ -12,6 +12,7 @@ namespace Server.Tests.PageModels.Privacy
     /// </summary>
     public class AuditTrailPage(IWebDriver driver) : BasePage(driver)
     {
+        private static readonly By Section = TestId("audit-page");
         private static readonly By Table = TestId("audit-table");
         private static readonly By Rows = TestId("audit-row");
         private static readonly By Empty = TestId("audit-empty");
@@ -44,14 +45,8 @@ namespace Server.Tests.PageModels.Privacy
         // (SearchField and SelectField put it on the input and the select themselves)
         private static By InputIn(string testId) => By.CssSelector($"[data-testid='{testId}'] input");
 
-        private string? _countBeforeFiltering;
-
-        /// <summary>Onthoudt het aantal regels van vóór het eerste filter, want de pagina zoekt al kort na het typen.</summary>
-        private void RememberCount() => _countBeforeFiltering ??= CountLabelOrNull;
-
         public AuditTrailPage FilterPatient(string text)
         {
-            RememberCount();
             Type(TestId("audit-filter-patient"), text, "filter Patiënt");
             return this;
         }
@@ -59,7 +54,6 @@ namespace Server.Tests.PageModels.Privacy
         /// <summary>Het vrije zoekveld zoekt ook op gebruiker (naam of e-mailadres).</summary>
         public AuditTrailPage FilterUser(string text)
         {
-            RememberCount();
             Type(TestId("audit-search"), text, "zoekveld");
             return this;
         }
@@ -67,7 +61,6 @@ namespace Server.Tests.PageModels.Privacy
         /// <summary>Kiest een actie (Inzien, Toevoegen, Wijzigen, Verwijderen) of "" voor alle acties.</summary>
         public AuditTrailPage FilterAction(string action)
         {
-            RememberCount();
             Select(TestId("audit-filter-action"), action, "filter Actie");
             return this;
         }
@@ -75,7 +68,6 @@ namespace Server.Tests.PageModels.Privacy
         /// <summary>Vult de datumvelden "Vanaf" en "Tot en met" (een datuminput accepteert geen getypte tekst in elke locale).</summary>
         public AuditTrailPage FilterPeriod(DateTime? from, DateTime? to)
         {
-            RememberCount();
             SetDate(InputIn("audit-filter-from"), from, "filter Vanaf");
             SetDate(InputIn("audit-filter-to"), to, "filter Tot en met");
             return this;
@@ -83,13 +75,12 @@ namespace Server.Tests.PageModels.Privacy
 
         /// <summary>Wacht tot het resultaat van de ingevulde filters er staat (de pagina zoekt zelf, kort na het typen).</summary>
         /// <remarks>
-        /// Vergelijkt met het aantal regels van vóór het eerste filter: van "geen regels" naar opnieuw "geen regels"
-        /// is niet te zien, dus vul de filters in vanuit een getoonde tabel.
+        /// De pagina meldt zelf met aria-busy dat er nog een zoekopdracht klaarstaat of loopt, dus dit werkt ook
+        /// als het resultaat gelijk blijft. Elk filter kan een eigen zoekopdracht starten (en die wordt ook vastgelegd).
         /// </remarks>
         public AuditTrailPage Search()
         {
-            WaitForNewResult(_countBeforeFiltering);
-            _countBeforeFiltering = null;
+            WaitUntilIdle();
             return this;
         }
 
@@ -159,9 +150,6 @@ namespace Server.Tests.PageModels.Privacy
         // Helpers
         // =========================================================
 
-        /// <summary>Bijvoorbeeld "61 regels"; null zolang er geen tabel is.</summary>
-        private string? CountLabelOrNull => Driver.FindElements(CountLabel).FirstOrDefault()?.Text;
-
         private void SetDate(By by, DateTime? date, string description)
         {
             var value = date?.ToString("yyyy-MM-dd") ?? "";
@@ -173,35 +161,32 @@ namespace Server.Tests.PageModels.Privacy
                 element, value);
         }
 
-        /// <summary>
-        /// Wacht tot het resultaat na een zoekactie ververst is. Elke zoekactie legt zelf een regel vast
-        /// (AC-PRI-02_3), dus het aantal regels verandert altijd, of de tabel wordt vervangen door "geen regels".
-        /// </summary>
-        private void WaitForNewResult(string? oldLabel)
-        {
+        /// <summary>Wacht tot er geen zoekopdracht meer klaarstaat of loopt en het resultaat (tabel of "geen regels") er staat.</summary>
+        private void WaitUntilIdle() =>
             new QuickWait(Driver, TestSettings.Timeout) { Message = "Het zoekresultaat van de audit trail werd niet ververst." }
                 .Until(_ =>
                 {
                     try
                     {
-                        if (Exists(Table) && Driver.FindElement(Table).GetDomAttribute("aria-busy") == "true") return false; // nog aan het laden
-                        if (Exists(Empty)) return true;
-                        var label = CountLabelOrNull;
-                        return label != null && label != oldLabel;
+                        if (Driver.FindElement(Section).GetDomAttribute("aria-busy") == "true") return false;
+                        return Exists(Table) || Exists(Empty);
                     }
                     catch (WebDriverException e) when (e.IsElementGone() || e is NoSuchElementException)
                     {
                         return false;
                     }
                 });
-        }
 
-        private void WaitForPage(int page) =>
+        private void WaitForPage(int page)
+        {
             new QuickWait(Driver, TestSettings.Timeout) { Message = $"Pagina {page} van de audit trail werd niet geladen." }
                 .Until(_ =>
                 {
                     try { return Exists(PageStatus) && PageText.StartsWith($"Pagina {page} van"); }
                     catch (WebDriverException e) when (e.IsElementGone()) { return false; }
                 });
+            // The page number changes at once; the lines of that page arrive a moment later
+            WaitUntilIdle();
+        }
     }
 }

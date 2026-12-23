@@ -5,7 +5,7 @@ namespace Server.Tests.PageModels.GeneralPractitionerPortal;
 
 /// <summary>
 /// Controls the referral form and opens the queue through normal portal navigation. Specialism, treatment code,
-/// medication and allergies are searchable selects (type, then click the suggestion); urgency is a plain select.
+/// medication and allergies are lists (type the text of a suggestion and it is added); urgency is a plain select.
 /// </summary>
 public class ReferralPage(IWebDriver driver) : BasePage(driver)
 {
@@ -27,8 +27,8 @@ public class ReferralPage(IWebDriver driver) : BasePage(driver)
         TypeIfPresent("referral-reason", request.ReasonForReferral);
         if (request.Urgency is not null) Select(By.Id("referral-urgency"), request.Urgency.ToString()!, "Urgentie");
         TypeIfPresent("referral-medical-information", request.MedicalInformation);
-        SelectFromSearch(By.Id("referral-medication"), request.Medication!, "Medicatie");
-        SelectFromSearch(By.Id("referral-allergies"), request.Allergies!, "Allergieën");
+        AddToList("referral-medication", request.Medication, "Medicatie");
+        AddToList("referral-allergies", request.Allergies, "Allergieën");
     }
 
     public void Attach(string path) => Driver.WaitForElement(By.Id("referral-attachments")).SendKeys(path);
@@ -73,12 +73,24 @@ public class ReferralPage(IWebDriver driver) : BasePage(driver)
         if (!string.IsNullOrEmpty(value)) Type(By.Id(id), value);
     }
 
+    /// <summary>
+    /// Adds an entry to a list field (medication, allergies). Typing the exact text of a suggestion adds it by itself
+    /// and empties the field, so there is no suggestion left to click: wait until the field is empty again.
+    /// </summary>
+    private void AddToList(string id, string? value, string description)
+    {
+        if (string.IsNullOrEmpty(value)) return;
+        TypeInSearch(By.Id(id), value, description);
+        new QuickWait(Driver, TestSettings.Timeout) { Message = $"'{value}' was not added to {description}." }
+            .Until(d => d.FindElement(By.Id(id)).GetDomProperty("value") == "");
+    }
+
     /// <summary>Types in a searchable select (specialism, treatment code) once it is enabled and clicks the suggestion.</summary>
     private void ChooseWhenAvailable(string id, string? value)
     {
         if (value is null) return;
         new QuickWait(Driver, TestSettings.Timeout).Until(browser =>
-            browser.FindElements(By.Id(id)).FirstOrDefault() is { Enabled: true } ? true : (bool?)null);
+            browser.FindElements(By.Id(id)).FirstOrDefault() is { Enabled: true });
         SelectFromSearch(By.Id(id), value, id);
     }
 }

@@ -92,6 +92,11 @@ const entries = computed(() => result.value?.items ?? [])
 
 // Wait until the user stops typing, so not every key press sends a request (and logs a view).
 let searchTimer: ReturnType<typeof setTimeout> | undefined
+// True while typed text has not been turned into a search yet (or the search is still running).
+const searchPending = computed(
+  () => searchInput.value.trim() !== search.value || patientInput.value.trim() !== patient.value,
+)
+
 watch([searchInput, patientInput], () => {
   clearTimeout(searchTimer)
   searchTimer = setTimeout(() => {
@@ -188,7 +193,12 @@ const hasActiveSearch = computed(
 </script>
 
 <template>
-  <section class="p-2 sm:p-6 text-gray-900" aria-labelledby="audit-title">
+  <section
+    class="p-2 sm:p-6 text-gray-900"
+    aria-labelledby="audit-title"
+    :aria-busy="loading || searchPending"
+    data-testid="audit-page"
+  >
     <header class="mb-6">
       <h1 id="audit-title" class="text-2xl font-bold">Audit trail</h1>
       <p class="mt-2 max-w-3xl text-gray-700">

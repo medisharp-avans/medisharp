@@ -70,7 +70,8 @@ namespace Server.Repositories.Privacy
                 userIds.Contains(a.UserId) ||
                 a.EntityType.Contains(term) ||
                 a.EntityId == term ||
-                (a.Details != null && a.Details.Contains(term)));
+                // Not the lines of the audit trail itself: the search is logged before it runs and would always find itself
+                (a.Details != null && a.EntityType != nameof(AuditLog) && a.Details.Contains(term)));
         }
 
         /// <summary>

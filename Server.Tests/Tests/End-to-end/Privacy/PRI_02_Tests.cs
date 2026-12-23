@@ -25,7 +25,7 @@ namespace Server.Tests.Tests.EndToEnd.Privacy
         private const string Jan = "Jan Jansen";
         private const string Piet = "Piet Pietersen";
 
-        private const string MsgEmpty = "Geen regels gevonden voor deze filters.";
+        private const string MsgEmpty = "Geen regels gevonden voor deze zoekopdracht.";
 
         /// <summary>Vaste momenten midden op de dag (UTC), zodat de lokale datum in elke tijdzone van Europa gelijk blijft.</summary>
         private static readonly DateTime Day1 = new(2026, 11, 2, 11, 0, 0, DateTimeKind.Utc);
@@ -217,8 +217,9 @@ namespace Server.Tests.Tests.EndToEnd.Privacy
 
             // Assert
             var views = await AuditTrailQueries.AuditTrailViewsAsync();
-            Assert.AreEqual(2, views.Count, "Zowel het openen als het zoeken moet zijn vastgelegd.");
-            Assert.AreEqual("Filters: patiënt 'Piet', actie Verwijderen (pagina 1)", views[1].Details);
+            // The page searches by itself while the filters are filled in one by one, so there can be more than one search
+            Assert.IsTrue(views.Count >= 2, "Zowel het openen als het zoeken moet zijn vastgelegd.");
+            Assert.AreEqual("Filters: patiënt 'Piet', actie Verwijderen (pagina 1)", views[^1].Details);
         }
 
         // =========================================================
