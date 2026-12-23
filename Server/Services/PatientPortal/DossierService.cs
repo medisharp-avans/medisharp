@@ -4,7 +4,7 @@ namespace Server.Services.PatientPortal
 {
     public class DossierService(IPatientRepository repository, IConfiguration configuration) : IDossierService
     {
-        public async Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResultPatient(
+        public async Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResult(
             PagedQuery query,
             int userId)
         {
@@ -54,12 +54,8 @@ namespace Server.Services.PatientPortal
             if (attachment == null)
                 return null;
 
-            var root = Path.GetFullPath(configuration["Attachments:StoragePath"] ?? Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MediSharp", "attachments"));
-
-            var fullPath = Path.GetFullPath(Path.Combine(root, attachment.StorageKey));
-            var relative = Path.GetRelativePath(root, fullPath);
-            if (relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative) || !File.Exists(fullPath))
+            var fullPath = AttachmentStorageHelper.TryResolveSafePath(configuration, attachment.StorageKey);
+            if (fullPath is null || !File.Exists(fullPath))
                 return null;
 
             var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, useAsync: true);

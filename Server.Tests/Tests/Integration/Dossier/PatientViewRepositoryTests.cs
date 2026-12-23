@@ -90,7 +90,7 @@ namespace Server.Tests.Tests.Integration.Dossier
         }
 
         [TestMethod]
-        public async Task GetResearchResultsPagedForPatientAsync_DefaultQuery_OrdersByMostRecentAndCapsPageSizeAtTen()
+        public async Task GetResearchResultsPagedForPatientAsync_DefaultQuery_OrdersByMostRecentAndRespectsRequestedPageSize()
         {
             var patientId = await GetPatientIdByEmailAsync("piet.pietersen@test.nl");
             var enteredById = await GetUserIdByEmailAsync("devries@test.nl");
@@ -108,12 +108,18 @@ namespace Server.Tests.Tests.Integration.Dossier
 
             var page1 = await _sut.GetResearchResultsPagedForPatientAsync(
                 patientId,
-                new PagedQuery { Page = 1, PageSize = 50 });
+                new PagedQuery
+                {
+                    Page = 1,
+                    PageSize = 50,
+                    SortBy = "released_at",
+                    SortDescending = true
+                });
 
             Assert.AreEqual(12, page1.TotalCount);
             Assert.AreEqual(1, page1.Page);
-            Assert.AreEqual(10, page1.PageSize);
-            Assert.HasCount(10, page1.Items);
+            Assert.AreEqual(50, page1.PageSize);
+            Assert.HasCount(12, page1.Items);
 
             // Meest recente uitslag (uur +11) moet als eerste staan
             Assert.AreEqual("Onderzoek 12", page1.Items[0].Type);
@@ -121,7 +127,13 @@ namespace Server.Tests.Tests.Integration.Dossier
 
             var page2 = await _sut.GetResearchResultsPagedForPatientAsync(
                 patientId,
-                new PagedQuery { Page = 2, PageSize = 10 });
+                new PagedQuery
+                {
+                    Page = 2,
+                    PageSize = 10,
+                    SortBy = "released_at",
+                    SortDescending = true
+                });
 
             Assert.AreEqual(2, page2.Page);
             Assert.HasCount(2, page2.Items);
@@ -191,7 +203,7 @@ namespace Server.Tests.Tests.Integration.Dossier
                 patientId,
                 new PagedQuery { Search = "HbA1c" });
 
-            Assert.AreEqual(2, searchResult.TotalCount);
+            Assert.AreEqual(1, searchResult.TotalCount);
 
             var filteredResult = await _sut.GetResearchResultsPagedForPatientAsync(
                 patientId,

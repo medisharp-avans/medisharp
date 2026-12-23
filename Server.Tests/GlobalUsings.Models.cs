@@ -78,7 +78,6 @@ global using Server.Tests.TestDb.DataInitializers.GeneralPractitionerPortal;
 global using Server.Tests.TestDb.QueryHelpers;
 global using Server.Data;
 global using Server.Exceptions;
-global using Server.Services.Interfaces;
 global using Server.Services.Interfaces.Claims;
 global using Server.Tests.Utils;
 global using Server.Utils;

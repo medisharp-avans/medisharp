@@ -13,7 +13,7 @@ internal sealed partial class DevelopmentSeedBuilder
     private void AddResearchResults()
     {
         var completed = _appointments.Where(a => a.Status == AppointmentStatus.Voltooid).ToList();
-        var storageRoot = ResolveAttachmentStorageRoot(null); // vervang null door _configuration als dat veld bestaat
+        var storageRoot = AttachmentStorageHelper.GetStorageRoot(configuration);
         Directory.CreateDirectory(storageRoot);
 
         // Research results: drafts, final but not released, and released to the patient.
@@ -36,7 +36,8 @@ internal sealed partial class DevelopmentSeedBuilder
             {
                 var fileName = $"uitslag-{i}.pdf";
                 var storageKey = $"seed/research-results/uitslag-{i}-{Guid.NewGuid():N}.pdf";
-                var fullPath = Path.GetFullPath(Path.Combine(storageRoot, storageKey));
+                var fullPath = AttachmentStorageHelper.TryResolveSafePath(configuration, storageKey)
+                    ?? throw new InvalidOperationException($"Invalid seed attachment storage key '{storageKey}'.");
 
                 Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
                 var pdfBytes = CreateMinimalPdfBytes(

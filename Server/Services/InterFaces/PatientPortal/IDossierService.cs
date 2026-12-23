@@ -18,7 +18,7 @@ namespace Server.Services.Interfaces.PatientPortal
         /// <exception cref="KeyNotFoundException">
         /// Thrown when no patient profile is found for <paramref name="userId"/>.
         /// </exception>
-        Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResultPatient(PagedQuery query, int userId);
+        Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResult(PagedQuery query, int userId);
 
         /// <summary>
         /// Opens a readable file stream for a research result attachment owned by the specified user.

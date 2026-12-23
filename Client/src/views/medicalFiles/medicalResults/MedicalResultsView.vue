@@ -7,6 +7,7 @@ import PaginationControls from '@/components/elements/PaginationControls.vue'
 import { messageOf } from '@/composables/api/types'
 import { useExpandable } from '@/composables/general/useExpandable'
 import { dossierService } from '@/services/dossierService'
+import { useAuthStore } from '@/stores/auth'
 import type { PagedResult } from '@/types/pagination'
 import type {
   ResearchResultItem,
@@ -20,6 +21,8 @@ import { formatDate, formatSize } from '@/utils/formatters'
 const PAGE_SIZE = 10
 const SEARCH_DELAY_MS = 300
 
+const authStore = useAuthStore()
+
 const searchInput = ref('')
 const search = ref('')
 const sortBy = ref<ResearchResultSortField>('released_at')
@@ -32,11 +35,33 @@ const error = ref<string | null>(null)
 
 const statusFilter = ref<StatusFilter>('')
 
+const results = computed(() => result.value?.items ?? [])
+const totalCount = computed(() => result.value?.totalCount ?? 0)
+const totalPages = computed(() => result.value?.totalPages ?? 0)
+
+const isGeneralPractitionerView = computed(
+  () => authStore.user?.role === 'Huisarts' || results.value.some((item) => Boolean(item.patient)),
+)
+
+const canFilterByStatus = computed(() => isGeneralPractitionerView.value)
+
+watch(canFilterByStatus, (allowed) => {
+  if (!allowed) {
+    if (statusFilter.value) {
+      statusFilter.value = ''
+    }
+    if (sortBy.value === 'status') {
+      sortBy.value = 'released_at'
+      sortDescending.value = false
+    }
+  }
+})
+
 const { isExpanded, toggle } = useExpandable()
 
 const query = computed<ResearchResultQuery>(() => ({
   search: search.value || undefined,
-  status: statusFilter.value || undefined,
+  status: canFilterByStatus.value ? statusFilter.value || undefined : undefined,
   sortBy: sortBy.value,
   sortDescending: sortDescending.value,
   page: page.value,
@@ -135,10 +160,6 @@ function resetFilters() {
   sortDescending.value = false
 }
 
-const results = computed(() => result.value?.items ?? [])
-const totalCount = computed(() => result.value?.totalCount ?? 0)
-const totalPages = computed(() => result.value?.totalPages ?? 0)
-
 function isDefinitief(status: ResearchResultStatus): boolean {
   return status === 'Definitief' || status === 1
 }
@@ -148,10 +169,6 @@ function formatStatus(status: ResearchResultStatus): string {
   if (status === 1) return 'Definitief'
   return status
 }
-
-const isGeneralPractitionerView = computed(() =>
-  results.value.some((item) => Boolean(item.patient)),
-)
 
 const searchPlaceholder = computed(() =>
   isGeneralPractitionerView.value
@@ -197,7 +214,7 @@ const searchPlaceholder = computed(() =>
         />
       </div>
 
-      <div class="w-full sm:w-44">
+      <div v-if="canFilterByStatus" class="w-full sm:w-44">
         <label for="research-results-status" class="mb-1 block text-xs font-semibold text-gray-700">
           Status
         </label>
@@ -228,7 +245,7 @@ const searchPlaceholder = computed(() =>
         >
           <option value="released_at">Vrijgegeven op</option>
           <option value="type">Onderzoekstype</option>
-          <option value="status">Status</option>
+          <option v-if="canFilterByStatus" value="status">Status</option>
         </select>
       </div>
 
@@ -243,7 +260,13 @@ const searchPlaceholder = computed(() =>
       </button>
 
       <button
-        v-if="searchInput || search || statusFilter || sortBy !== 'released_at' || sortDescending"
+        v-if="
+          searchInput ||
+          search ||
+          (canFilterByStatus && statusFilter) ||
+          sortBy !== 'released_at' ||
+          sortDescending
+        "
         type="button"
         data-testid="research-results-reset"
         class="inline-flex min-h-11 items-center rounded-xl border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-gray-700 shadow-xs hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
@@ -276,7 +299,7 @@ const searchPlaceholder = computed(() =>
       class="rounded-xl border border-gray-300 bg-white p-6 text-center text-gray-800"
     >
       {{
-        search || statusFilter
+        search || (canFilterByStatus && statusFilter)
           ? 'Geen onderzoeksuitslagen gevonden voor de gekozen filters.'
           : 'Er zijn nog geen onderzoeksuitslagen beschikbaar in je dossier.'
       }}

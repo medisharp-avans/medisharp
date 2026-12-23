@@ -11,8 +11,6 @@ namespace Server.Repositories.PatientPortal
     /// </summary>
     public class PatientRepository(AppDbContext context) : Repository<Patient>(context), IPatientRepository
     {
-        private const int MaxPageSize = 10;
-
         /// <inheritdoc />
         public async Task<Patient?> GetPatientByUserIdAsync(int userId)
         {
@@ -35,7 +33,8 @@ namespace Server.Repositories.PatientPortal
         {
             var scopedQuery = _context.Set<ResearchResult>()
                 .AsNoTracking()
-                .Where(r => r.PatientId == patientId);
+                .Where(r => r.PatientId == patientId &&
+                            r.Status != ResearchResultStatus.Concept);
 
             return BuildPagedResearchResultsAsync(scopedQuery, query);
         }
@@ -89,7 +88,6 @@ namespace Server.Repositories.PatientPortal
         }
 
         /// <remarks>
-        /// Normalizes <c>Page</c> to at least <c>1</c> and clamps <c>PageSize</c> between <c>1</c> and <see cref="MaxPageSize"/>.
         /// Searches across result type, value, note, and the entering user's first or last name when <see cref="PagedQuery.Search"/> is provided.
         /// Converts <c>ReleasedAt</c> and attachment <c>UploadedAt</c> timestamps to Dutch local time.
         /// </remarks>
@@ -98,8 +96,8 @@ namespace Server.Repositories.PatientPortal
             PagedQuery query,
             bool includePatientInfo = false)
         {
-            var page = query.Page < 1 ? 1 : query.Page;
-            var pageSize = Math.Clamp(query.PageSize, 1, MaxPageSize);
+            var page = query.Page;
+            var pageSize = query.PageSize;
 
             if (!string.IsNullOrWhiteSpace(query.Status) &&
                 Enum.TryParse<ResearchResultStatus>(query.Status.Trim(), ignoreCase: true, out var parsedStatus))
@@ -179,10 +177,11 @@ namespace Server.Repositories.PatientPortal
 
         /// <summary>
         /// Applies sorting to a <see cref="ResearchResult"/> query based on <paramref name="sortBy"/> and <paramref name="sortDescending"/>.
+        /// Always appends <c>Id</c> as a final deterministic tiebreaker for stable pagination.
         /// </summary>
         /// <param name="source">The filtered research result query to sort.</param>
         /// <param name="sortBy">Optional sort column name (<c>type</c>, <c>status</c>, or <c>released_at</c>, case-insensitive).</param>
-        /// <param name="sortDescending">When <see langword="true"/>, reverses the primary sort direction; defaults to descending by <c>ReleasedAt</c> when <paramref name="sortBy"/> is unrecognized or omitted.</param>
+        /// <param name="sortDescending">When <see langword="true"/>, reverses the primary sort direction.</param>
         /// <returns>An ordered queryable sequence of <see cref="ResearchResult"/> items.</returns>
         private static IOrderedQueryable<ResearchResult> ApplyOrdering(
             IQueryable<ResearchResult> source,
@@ -192,17 +191,28 @@ namespace Server.Repositories.PatientPortal
             return sortBy?.ToLowerInvariant() switch
             {
                 "type" => sortDescending
-                    ? source.OrderByDescending(r => r.Type).ThenByDescending(r => r.Id)
-                    : source.OrderBy(r => r.Type).ThenByDescending(r => r.Id),
-                "status" => sortDescending
-                    ? source.OrderByDescending(r => r.Status).ThenByDescending(r => r.ReleasedAt)
-                    : source.OrderBy(r => r.Status).ThenByDescending(r => r.ReleasedAt),
+                    ? source.OrderByDescending(r => r.Type)
+                            .ThenByDescending(r => r.ReleasedAt)
+                            .ThenByDescending(r => r.Id)
+                    : source.OrderBy(r => r.Type)
+                            .ThenByDescending(r => r.ReleasedAt)
+                            .ThenByDescending(r => r.Id),
                 "released_at" => sortDescending
-                    ? source.OrderByDescending(r => r.ReleasedAt).ThenByDescending(r => r.Id)
-                    : source.OrderBy(r => r.ReleasedAt).ThenBy(r => r.Id),
+                    ? source.OrderByDescending(r => r.ReleasedAt)
+                            .ThenBy(r => r.Type)
+                            .ThenByDescending(r => r.Id)
+                    : source.OrderBy(r => r.ReleasedAt)
+                            .ThenBy(r => r.Type)
+                            .ThenByDescending(r => r.Id),
                 _ => sortDescending
-                    ? source.OrderBy(r => r.ReleasedAt).ThenBy(r => r.Id)
-                    : source.OrderByDescending(r => r.ReleasedAt).ThenByDescending(r => r.Id)
+                    ? source.OrderByDescending(r => r.Status)
+                            .ThenBy(r => r.Type)
+                            .ThenByDescending(r => r.ReleasedAt)
+                            .ThenByDescending(r => r.Id)
+                    : source.OrderBy(r => r.Status)
+                            .ThenBy(r => r.Type)
+                            .ThenByDescending(r => r.ReleasedAt)
+                            .ThenByDescending(r => r.Id)
             };
         }
     }

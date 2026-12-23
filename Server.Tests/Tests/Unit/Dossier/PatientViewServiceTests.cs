@@ -63,7 +63,7 @@ namespace Server.Tests.Tests.Unit.Dossier
                 .Setup(r => r.GetResearchResultsPagedForPatientAsync(patientId, query))
                 .ReturnsAsync(expectedResult);
 
-            var result = await _sut.GetResearchResultPatient(query, userId);
+            var result = await _sut.GetResearchResult(query, userId);
 
             Assert.AreEqual(2, result.Page);
             Assert.AreEqual(10, result.PageSize);
@@ -119,7 +119,7 @@ namespace Server.Tests.Tests.Unit.Dossier
                 .Setup(r => r.GetResearchResultsPagedForGeneralPractitionerAsync(gpId, query))
                 .ReturnsAsync(expectedResult);
 
-            var result = await _sut.GetResearchResultPatient(query, userId);
+            var result = await _sut.GetResearchResult(query, userId);
 
             Assert.AreEqual(1, result.TotalCount);
             Assert.AreEqual(1, result.Items.Count);
@@ -147,7 +147,7 @@ namespace Server.Tests.Tests.Unit.Dossier
                 .ReturnsAsync((GeneralPractitioner?)null);
 
             var exception = await Assert.ThrowsAsync<KeyNotFoundException>(
-                () => _sut.GetResearchResultPatient(query, unknownUserId));
+                () => _sut.GetResearchResult(query, unknownUserId));
 
             Assert.AreEqual(
                 "De gebruiker die de actie wilde uitvoeren kon niet worden gevonden.",

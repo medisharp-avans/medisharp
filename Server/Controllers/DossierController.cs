@@ -35,7 +35,7 @@ namespace Server.Controllers
             if (!User.TryGetUserId(out var userId))
                 return Unauthorized();
 
-            var result = await service.GetResearchResultPatient(query, userId);
+            var result = await service.GetResearchResult(query, userId);
             return Ok(result);
         }
 

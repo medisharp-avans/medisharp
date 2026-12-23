@@ -11,7 +11,7 @@ namespace Server.Data.DevelopmentSeed;
 /// The random numbers use a fixed seed, so every run creates the same shape of data (dates are relative to now).
 /// Entities are linked with navigation properties instead of ids, so no step has to wait for the database.
 /// </summary>
-internal sealed partial class DevelopmentSeedBuilder(AppDbContext db, IEncryptionService encryption)
+internal sealed partial class DevelopmentSeedBuilder(AppDbContext db, IEncryptionService encryption, IConfiguration? configuration = null)
 {
     private static readonly string PasswordHash = new PasswordHasher<User>().HashPassword(null!, DevelopmentDataSeeder.DevPassword);
 
@@ -75,23 +75,6 @@ internal sealed partial class DevelopmentSeedBuilder(AppDbContext db, IEncryptio
         }
     }
 
-    /// <summary>
-    /// Resolves and normalizes the root directory used to store seeded attachment files on disk.
-    /// </summary>
-    /// <param name="configuration">
-    /// Optional application configuration used to read <c>Attachments:StoragePath</c>.
-    /// When <see langword="null"/> or unset, falls back to <c>%LocalApplicationData%/MediSharp/attachments</c>.
-    /// </param>
-    /// <returns>The normalized full path to the attachment storage root directory.</returns>
-    private static string ResolveAttachmentStorageRoot(IConfiguration? configuration) =>
-        Path.GetFullPath(
-            configuration?["Attachments:StoragePath"]
-            ?? Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "MediSharp",
-                "attachments"));
-
-    /// <summary>
     /// Builds a minimal, single-page PDF 1.4 document in memory containing a title and a detail line.
     /// Intended for local development seeding without external PDF dependencies.
     /// </summary>
