@@ -80,6 +80,7 @@ namespace Server.Services
             services.AddScoped<ICurrentUserService, CurrentUserService>();
             services.AddScoped<AuditSaveChangesInterceptor>();
             services.AddScoped<IAuditService, AuditService>();
+            services.AddScoped<IBackupService, BackupService>();
 
             return services;
         }
