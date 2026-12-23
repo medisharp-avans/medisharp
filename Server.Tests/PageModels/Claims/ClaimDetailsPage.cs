@@ -51,7 +51,8 @@ namespace Server.Tests.PageModels.Claims
         /// <summary>Changes the submitted amount in the edit field.</summary>
         public void EnterAmount(int claimLineId, string amount)
         {
-            Type(
+            // Not Type(): Clear() blurs the field, and leaving the field saves or closes the edit.
+            TypeInSearch(
                 TestId($"claim-details-amount-input-{claimLineId}"),
                 amount,
                 "nieuw ingediend bedrag");
