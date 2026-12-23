@@ -39,46 +39,97 @@ namespace Server.Tests.Tests.Unit.Dossier
         }
 
         [TestMethod]
-        public async Task GetAttachmentDownloadAsync_AttachmentNotFound_ReturnsNull()
+        public async Task GetAttachmentDownloadAsync_UnknownUser_ThrowsKeyNotFoundException()
         {
+            const int unknownUserId = 999;
             var attachmentId = Guid.NewGuid();
+            var query = new PagedQuery();
+            _ = query;
+
             _repositoryMock
-                .Setup(r => r.GetResearchResultAttachmentAsync(attachmentId, It.IsAny<CancellationToken>()))
-                .ReturnsAsync((Attachment?)null);
+                .Setup(r => r.GetPatientByUserIdAsync(unknownUserId))
+                .ReturnsAsync((Patient?)null);
 
-            var result = await _sut.GetAttachmentDownloadAsync(attachmentId, userId: 10, CancellationToken.None);
+            _repositoryMock
+                .Setup(r => r.GetGeneralPractitionerByUserIdAsync(unknownUserId))
+                .ReturnsAsync((GeneralPractitioner?)null);
 
-            Assert.IsNull(result);
+            await Assert.ThrowsAsync<KeyNotFoundException>(
+                () => _sut.GetAttachmentDownloadAsync(attachmentId, unknownUserId, CancellationToken.None));
+
+            _repositoryMock.Verify(
+                r => r.GetResearchResultAttachmentAsyncForPatient(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>()),
+                Times.Never);
+            _repositoryMock.Verify(
+                r => r.GetResearchResultAttachmentAsyncForGeneralPractitionar(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>()),
+                Times.Never);
         }
 
         [TestMethod]
-        public async Task GetAttachmentDownloadAsync_WrongOwner_ReturnsNull()
+        public async Task GetAttachmentDownloadAsync_PatientAttachmentNotFoundOrNotOwned_ReturnsNull()
         {
+            const int userId = 10;
+            const int patientId = 42;
             var attachmentId = Guid.NewGuid();
-            var attachment = new Attachment
-            {
-                Id = attachmentId,
-                FileName = "uitslag.pdf",
-                ContentType = "application/pdf",
-                StorageKey = "dir1/file1",
-                ResearchResult = new ResearchResult
-                {
-                    Patient = new Patient { UserId = 20 }
-                }
-            };
 
             _repositoryMock
-                .Setup(r => r.GetResearchResultAttachmentAsync(attachmentId, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(attachment);
+                .Setup(r => r.GetPatientByUserIdAsync(userId))
+                .ReturnsAsync(new Patient { Id = patientId, UserId = userId });
 
-            var result = await _sut.GetAttachmentDownloadAsync(attachmentId, userId: 10, CancellationToken.None);
+            _repositoryMock
+                .Setup(r => r.GetGeneralPractitionerByUserIdAsync(userId))
+                .ReturnsAsync((GeneralPractitioner?)null);
+
+            _repositoryMock
+                .Setup(r => r.GetResearchResultAttachmentAsyncForPatient(attachmentId, patientId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync((Attachment?)null);
+
+            var result = await _sut.GetAttachmentDownloadAsync(attachmentId, userId, CancellationToken.None);
 
             Assert.IsNull(result);
+            _repositoryMock.Verify(
+                r => r.GetResearchResultAttachmentAsyncForPatient(attachmentId, patientId, It.IsAny<CancellationToken>()),
+                Times.Once);
+            _repositoryMock.Verify(
+                r => r.GetResearchResultAttachmentAsyncForGeneralPractitionar(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>()),
+                Times.Never);
+        }
+
+        [TestMethod]
+        public async Task GetAttachmentDownloadAsync_GeneralPractitionerAttachmentNotFoundOrUnassignedPatient_ReturnsNull()
+        {
+            const int userId = 25;
+            const int gpId = 8;
+            var attachmentId = Guid.NewGuid();
+
+            _repositoryMock
+                .Setup(r => r.GetPatientByUserIdAsync(userId))
+                .ReturnsAsync((Patient?)null);
+
+            _repositoryMock
+                .Setup(r => r.GetGeneralPractitionerByUserIdAsync(userId))
+                .ReturnsAsync(new GeneralPractitioner { Id = gpId, UserId = userId });
+
+            _repositoryMock
+                .Setup(r => r.GetResearchResultAttachmentAsyncForGeneralPractitionar(attachmentId, gpId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync((Attachment?)null);
+
+            var result = await _sut.GetAttachmentDownloadAsync(attachmentId, userId, CancellationToken.None);
+
+            Assert.IsNull(result);
+            _repositoryMock.Verify(
+                r => r.GetResearchResultAttachmentAsyncForGeneralPractitionar(attachmentId, gpId, It.IsAny<CancellationToken>()),
+                Times.Once);
+            _repositoryMock.Verify(
+                r => r.GetResearchResultAttachmentAsyncForPatient(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>()),
+                Times.Never);
         }
 
         [TestMethod]
         public async Task GetAttachmentDownloadAsync_PathTraversalInStorageKey_ReturnsNull()
         {
+            const int userId = 10;
+            const int patientId = 42;
             var outsideFile = Path.Combine(Path.GetTempPath(), $"outside-{Guid.NewGuid():N}.txt");
             await File.WriteAllTextAsync(outsideFile, "geheim");
 
@@ -91,18 +142,22 @@ namespace Server.Tests.Tests.Unit.Dossier
                     Id = attachmentId,
                     FileName = "uitslag.txt",
                     ContentType = "text/plain",
-                    StorageKey = relativeTraversal,
-                    ResearchResult = new ResearchResult
-                    {
-                        Patient = new Patient { UserId = 10 }
-                    }
+                    StorageKey = relativeTraversal
                 };
 
                 _repositoryMock
-                    .Setup(r => r.GetResearchResultAttachmentAsync(attachmentId, It.IsAny<CancellationToken>()))
+                    .Setup(r => r.GetPatientByUserIdAsync(userId))
+                    .ReturnsAsync(new Patient { Id = patientId, UserId = userId });
+
+                _repositoryMock
+                    .Setup(r => r.GetGeneralPractitionerByUserIdAsync(userId))
+                    .ReturnsAsync((GeneralPractitioner?)null);
+
+                _repositoryMock
+                    .Setup(r => r.GetResearchResultAttachmentAsyncForPatient(attachmentId, patientId, It.IsAny<CancellationToken>()))
                     .ReturnsAsync(attachment);
 
-                var result = await _sut.GetAttachmentDownloadAsync(attachmentId, userId: 10, CancellationToken.None);
+                var result = await _sut.GetAttachmentDownloadAsync(attachmentId, userId, CancellationToken.None);
 
                 Assert.IsNull(result);
             }
@@ -116,31 +171,39 @@ namespace Server.Tests.Tests.Unit.Dossier
         [TestMethod]
         public async Task GetAttachmentDownloadAsync_MissingFileOnDisk_ReturnsNull()
         {
+            const int userId = 10;
+            const int patientId = 42;
             var attachmentId = Guid.NewGuid();
             var attachment = new Attachment
             {
                 Id = attachmentId,
                 FileName = "ontbrekend.pdf",
                 ContentType = "application/pdf",
-                StorageKey = Path.Combine("nonexistent-dir", "missing-file"),
-                ResearchResult = new ResearchResult
-                {
-                    Patient = new Patient { UserId = 10 }
-                }
+                StorageKey = Path.Combine("nonexistent-dir", "missing-file")
             };
 
             _repositoryMock
-                .Setup(r => r.GetResearchResultAttachmentAsync(attachmentId, It.IsAny<CancellationToken>()))
+                .Setup(r => r.GetPatientByUserIdAsync(userId))
+                .ReturnsAsync(new Patient { Id = patientId, UserId = userId });
+
+            _repositoryMock
+                .Setup(r => r.GetGeneralPractitionerByUserIdAsync(userId))
+                .ReturnsAsync((GeneralPractitioner?)null);
+
+            _repositoryMock
+                .Setup(r => r.GetResearchResultAttachmentAsyncForPatient(attachmentId, patientId, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(attachment);
 
-            var result = await _sut.GetAttachmentDownloadAsync(attachmentId, userId: 10, CancellationToken.None);
+            var result = await _sut.GetAttachmentDownloadAsync(attachmentId, userId, CancellationToken.None);
 
             Assert.IsNull(result);
         }
 
         [TestMethod]
-        public async Task GetAttachmentDownloadAsync_ValidOwnedAttachment_ReturnsStreamMetadataAndContent()
+        public async Task GetAttachmentDownloadAsync_ValidPatientAttachment_ReturnsStreamMetadataAndContent()
         {
+            const int userId = 10;
+            const int patientId = 42;
             const string expectedContent = "PDF-inhoud-test";
             var dirKey = Guid.NewGuid().ToString("N");
             var fileKey = Guid.NewGuid().ToString("N");
@@ -155,22 +218,72 @@ namespace Server.Tests.Tests.Unit.Dossier
                 Id = attachmentId,
                 FileName = "bloedonderzoek.pdf",
                 ContentType = "application/pdf",
-                StorageKey = Path.Combine(dirKey, fileKey),
-                ResearchResult = new ResearchResult
-                {
-                    Patient = new Patient { UserId = 10 }
-                }
+                StorageKey = Path.Combine(dirKey, fileKey)
             };
 
             _repositoryMock
-                .Setup(r => r.GetResearchResultAttachmentAsync(attachmentId, It.IsAny<CancellationToken>()))
+                .Setup(r => r.GetPatientByUserIdAsync(userId))
+                .ReturnsAsync(new Patient { Id = patientId, UserId = userId });
+
+            _repositoryMock
+                .Setup(r => r.GetGeneralPractitionerByUserIdAsync(userId))
+                .ReturnsAsync((GeneralPractitioner?)null);
+
+            _repositoryMock
+                .Setup(r => r.GetResearchResultAttachmentAsyncForPatient(attachmentId, patientId, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(attachment);
 
-            var result = await _sut.GetAttachmentDownloadAsync(attachmentId, userId: 10, CancellationToken.None);
+            var result = await _sut.GetAttachmentDownloadAsync(attachmentId, userId, CancellationToken.None);
 
             Assert.IsNotNull(result);
             Assert.AreEqual("application/pdf", result.Value.ContentType);
             Assert.AreEqual("bloedonderzoek.pdf", result.Value.FileName);
+
+            using var stream = result.Value.Content;
+            using var reader = new StreamReader(stream, Encoding.UTF8);
+            var actualContent = await reader.ReadToEndAsync();
+            Assert.AreEqual(expectedContent, actualContent);
+        }
+
+        [TestMethod]
+        public async Task GetAttachmentDownloadAsync_ValidGeneralPractitionerAttachment_ReturnsStreamMetadataAndContent()
+        {
+            const int userId = 25;
+            const int gpId = 8;
+            const string expectedContent = "Huisarts-bijlage-test";
+            var dirKey = Guid.NewGuid().ToString("N");
+            var fileKey = Guid.NewGuid().ToString("N");
+            var storageDir = Path.Combine(_tempStorageRoot, dirKey);
+            Directory.CreateDirectory(storageDir);
+            var diskPath = Path.Combine(storageDir, fileKey);
+            await File.WriteAllTextAsync(diskPath, expectedContent, Encoding.UTF8);
+
+            var attachmentId = Guid.NewGuid();
+            var attachment = new Attachment
+            {
+                Id = attachmentId,
+                FileName = "longfunctie.pdf",
+                ContentType = "application/pdf",
+                StorageKey = Path.Combine(dirKey, fileKey)
+            };
+
+            _repositoryMock
+                .Setup(r => r.GetPatientByUserIdAsync(userId))
+                .ReturnsAsync((Patient?)null);
+
+            _repositoryMock
+                .Setup(r => r.GetGeneralPractitionerByUserIdAsync(userId))
+                .ReturnsAsync(new GeneralPractitioner { Id = gpId, UserId = userId });
+
+            _repositoryMock
+                .Setup(r => r.GetResearchResultAttachmentAsyncForGeneralPractitionar(attachmentId, gpId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(attachment);
+
+            var result = await _sut.GetAttachmentDownloadAsync(attachmentId, userId, CancellationToken.None);
+
+            Assert.IsNotNull(result);
+            Assert.AreEqual("application/pdf", result.Value.ContentType);
+            Assert.AreEqual("longfunctie.pdf", result.Value.FileName);
 
             using var stream = result.Value.Content;
             using var reader = new StreamReader(stream, Encoding.UTF8);

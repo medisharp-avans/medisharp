@@ -27,7 +27,7 @@ namespace Server.Controllers
         /// <response code="404">No patient profile was found for the authenticated user.</response>
         // GET: api/dossier/researchresults
         [HttpGet("researchresults")]
-        [Authorize(Roles = nameof(UserRole.Patient))]
+        [Authorize(Roles = nameof(UserRole.Patient) + "," + nameof(UserRole.Huisarts))]
         [RequiresFeature(Feature.MedicalResults)]
         public async Task<ActionResult<PagedResult<ResearchResultOverviewResponseDTO>>> GetResearchResultsForPatient(
             [FromQuery] PagedQuery query)
@@ -50,7 +50,7 @@ namespace Server.Controllers
         /// <response code="403">The user is not authorized or the attachment does not belong to the patient.</response>
         /// <response code="404">The attachment or underlying file was not found.</response>
         [HttpGet("attachments/{attachmentId:guid}/download")]
-        [Authorize(Roles = nameof(UserRole.Patient))]
+        [Authorize(Roles = nameof(UserRole.Patient) + "," + nameof(UserRole.Huisarts))]
         [RequiresFeature(Feature.MedicalResults)]
         public async Task<IActionResult> DownloadAttachment(Guid attachmentId, CancellationToken cancellationToken)
         {

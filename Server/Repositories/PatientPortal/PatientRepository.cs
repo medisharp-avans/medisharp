@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Server.Data;
+using Server.Models.DTO.Common;
 using Server.Models.DTO.Responses;
 using Server.Utils;
 
@@ -21,21 +22,85 @@ namespace Server.Repositories.PatientPortal
         }
 
         /// <inheritdoc />
+        public async Task<GeneralPractitioner?> GetGeneralPractitionerByUserIdAsync(int userId)
+        {
+            return await _context.Set<GeneralPractitioner>()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(p => p.UserId == userId);
+        }
+
+        /// <inheritdoc />
+        public Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResultsPagedForPatientAsync(
+            int patientId,
+            PagedQuery query)
+        {
+            var scopedQuery = _context.Set<ResearchResult>()
+                .AsNoTracking()
+                .Where(r => r.PatientId == patientId);
+
+            return BuildPagedResearchResultsAsync(scopedQuery, query);
+        }
+
+        /// <inheritdoc />
+        public Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResultsPagedForGeneralPractitionerAsync(
+            int generalPractitionerId,
+            PagedQuery query)
+        {
+            var scopedQuery = _context.Set<ResearchResult>()
+                .AsNoTracking()
+                .Where(r => r.Patient != null && r.Patient.GeneralPractitionerId == generalPractitionerId);
+
+            return BuildPagedResearchResultsAsync(scopedQuery, query);
+        }
+
+        /// <inheritdoc />
+        public async Task<Attachment?> GetResearchResultAttachmentAsyncForPatient(
+            Guid attachmentId,
+            int patientId,
+            CancellationToken cancellationToken)
+        {
+            return await _context.Set<Attachment>()
+                .AsNoTracking()
+                .Include(a => a.ResearchResult)
+                    .ThenInclude(r => r!.Patient)
+                .FirstOrDefaultAsync(
+                    a => a.Id == attachmentId &&
+                         a.ResearchResultId != null &&
+                         a.ResearchResult != null &&
+                         a.ResearchResult.PatientId == patientId,
+                    cancellationToken);
+        }
+
+        /// <inheritdoc />
+        public async Task<Attachment?> GetResearchResultAttachmentAsyncForGeneralPractitionar(
+            Guid attachmentId,
+            int generalPractitionerId,
+            CancellationToken cancellationToken)
+        {
+            return await _context.Set<Attachment>()
+                .AsNoTracking()
+                .Include(a => a.ResearchResult)
+                    .ThenInclude(r => r!.Patient)
+                .FirstOrDefaultAsync(
+                    a => a.Id == attachmentId &&
+                         a.ResearchResultId != null &&
+                         a.ResearchResult != null &&
+                         a.ResearchResult.Patient != null &&
+                         a.ResearchResult.Patient.GeneralPractitionerId == generalPractitionerId,
+                    cancellationToken);
+        }
+
         /// <remarks>
         /// Normalizes <c>Page</c> to at least <c>1</c> and clamps <c>PageSize</c> between <c>1</c> and <see cref="MaxPageSize"/>.
         /// Searches across result type, value, note, and the entering user's first or last name when <see cref="PagedQuery.Search"/> is provided.
         /// Converts <c>ReleasedAt</c> and attachment <c>UploadedAt</c> timestamps to Dutch local time.
         /// </remarks>
-        public async Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResultsPagedAsync(
-            int patientId,
+        private async Task<PagedResult<ResearchResultOverviewResponseDTO>> BuildPagedResearchResultsAsync(
+            IQueryable<ResearchResult> baseQuery,
             PagedQuery query)
         {
             var page = query.Page < 1 ? 1 : query.Page;
             var pageSize = Math.Clamp(query.PageSize, 1, MaxPageSize);
-
-            var baseQuery = _context.Set<ResearchResult>()
-                .AsNoTracking()
-                .Where(r => r.PatientId == patientId);
 
             if (!string.IsNullOrWhiteSpace(query.Status) &&
                 Enum.TryParse<ResearchResultStatus>(query.Status.Trim(), ignoreCase: true, out var parsedStatus))
@@ -55,7 +120,6 @@ namespace Server.Repositories.PatientPortal
             }
 
             var orderedQuery = ApplyOrdering(baseQuery, query.SortBy, query.SortDescending);
-
             var totalCount = await orderedQuery.CountAsync();
 
             var items = await orderedQuery
@@ -93,16 +157,6 @@ namespace Server.Repositories.PatientPortal
                 PageSize = pageSize,
                 TotalCount = totalCount
             };
-        }
-
-        /// <inheritdoc />
-        public async Task<Attachment?> GetResearchResultAttachmentAsync(Guid attachmentId, CancellationToken cancellationToken)
-        {
-            return await _context.Set<Attachment>()
-                .AsNoTracking()
-                .Include(a => a.ResearchResult)
-                    .ThenInclude(r => r!.Patient)
-                .FirstOrDefaultAsync(a => a.Id == attachmentId && a.ResearchResultId != null, cancellationToken);
         }
 
         /// <summary>

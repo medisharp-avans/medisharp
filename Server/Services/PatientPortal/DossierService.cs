@@ -4,26 +4,54 @@ namespace Server.Services.PatientPortal
 {
     public class DossierService(IPatientRepository repository, IConfiguration configuration) : IDossierService
     {
-        /// <inheritdoc />
         public async Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResultPatient(
             PagedQuery query,
             int userId)
         {
             var patient = await repository.GetPatientByUserIdAsync(userId);
+            var generalPractitioner = await repository.GetGeneralPractitionerByUserIdAsync(userId);
 
-            if (patient == null)
-                throw new KeyNotFoundException($"Geen patiënt gevonden voor gebruiker {userId}.");
+            if (patient != null && generalPractitioner == null)
+            {
+                return await repository.GetResearchResultsPagedForPatientAsync(patient.Id, query);
+            }
 
-            return await repository.GetResearchResultsPagedAsync(patient.Id, query);
+            if (generalPractitioner != null)
+            {
+                return await repository.GetResearchResultsPagedForGeneralPractitionerAsync(generalPractitioner.Id, query);
+            }
+
+            throw new KeyNotFoundException(message: "De gebruiker die de actie wilde uitvoeren kon niet worden gevonden.");
         }
 
         /// <inheritdoc />
         public async Task<(Stream Content, string ContentType, string FileName)?> GetAttachmentDownloadAsync(
             Guid attachmentId, int userId, CancellationToken cancellationToken)
         {
-            var attachment = await repository.GetResearchResultAttachmentAsync(attachmentId, cancellationToken);
+            var patient = await repository.GetPatientByUserIdAsync(userId);
+            var generalPractitionar = await repository.GetGeneralPractitionerByUserIdAsync(userId);
 
-            if (attachment is null || attachment.ResearchResult?.Patient?.UserId != userId)
+            if (patient == null && generalPractitionar == null)
+                throw new KeyNotFoundException("De gebruiker die de actie wilde uitvoeren kon niet worden gevonden.");
+
+            Attachment? attachment;
+
+            if (patient != null && generalPractitionar == null)
+            {
+                attachment = await repository.GetResearchResultAttachmentAsyncForPatient(
+                    attachmentId, patient.Id, cancellationToken);
+            }
+            else if (generalPractitionar != null)
+            {
+                attachment = await repository.GetResearchResultAttachmentAsyncForGeneralPractitionar(
+                    attachmentId, generalPractitionar.Id, cancellationToken);
+            }
+            else
+            {
+                return null;
+            }
+
+            if (attachment == null)
                 return null;
 
             var root = Path.GetFullPath(configuration["Attachments:StoragePath"] ?? Path.Combine(

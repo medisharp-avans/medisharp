@@ -2,10 +2,10 @@
 using Server.Models;
 using Server.Models.DTO.Common;
 using Server.Models.Enums;
-using Server.Tests.TestDb;
-using Server.Utils;
-using Server.Tests.TestDb.DataInitializers;
 using Server.Repositories.PatientPortal;
+using Server.Tests.TestDb;
+using Server.Tests.TestDb.DataInitializers;
+using Server.Utils;
 
 namespace Server.Tests.Tests.Integration.Dossier
 {
@@ -43,6 +43,25 @@ namespace Server.Tests.Tests.Integration.Dossier
                 .SingleAsync();
         }
 
+        private async Task<GeneralPractitioner> AssignGeneralPractitionerAsync(int patientId, int gpUserId)
+        {
+            var gp = await DbContext.Set<GeneralPractitioner>()
+                .FirstOrDefaultAsync(g => g.UserId == gpUserId);
+
+            if (gp == null)
+            {
+                gp = new GeneralPractitioner { UserId = gpUserId };
+                DbContext.Set<GeneralPractitioner>().Add(gp);
+                await DbContext.SaveChangesAsync();
+            }
+
+            var patient = await DbContext.Set<Patient>().SingleAsync(p => p.Id == patientId);
+            patient.GeneralPractitionerId = gp.Id;
+            await DbContext.SaveChangesAsync();
+
+            return gp;
+        }
+
         private async Task<ResearchResult> AddResearchResultAsync(
             int patientId,
             int enteredById,
@@ -71,7 +90,7 @@ namespace Server.Tests.Tests.Integration.Dossier
         }
 
         [TestMethod]
-        public async Task GetResearchResultsPagedAsync_DefaultQuery_OrdersByMostRecentAndCapsPageSizeAtTen()
+        public async Task GetResearchResultsPagedForPatientAsync_DefaultQuery_OrdersByMostRecentAndCapsPageSizeAtTen()
         {
             var patientId = await GetPatientIdByEmailAsync("piet.pietersen@test.nl");
             var enteredById = await GetUserIdByEmailAsync("devries@test.nl");
@@ -87,7 +106,7 @@ namespace Server.Tests.Tests.Integration.Dossier
                     value: $"Waarde {i + 1}");
             }
 
-            var page1 = await _sut.GetResearchResultsPagedAsync(
+            var page1 = await _sut.GetResearchResultsPagedForPatientAsync(
                 patientId,
                 new PagedQuery { Page = 1, PageSize = 50 });
 
@@ -100,7 +119,7 @@ namespace Server.Tests.Tests.Integration.Dossier
             Assert.AreEqual("Onderzoek 12", page1.Items[0].Type);
             Assert.AreEqual("Onderzoek 3", page1.Items[9].Type);
 
-            var page2 = await _sut.GetResearchResultsPagedAsync(
+            var page2 = await _sut.GetResearchResultsPagedForPatientAsync(
                 patientId,
                 new PagedQuery { Page = 2, PageSize = 10 });
 
@@ -111,7 +130,7 @@ namespace Server.Tests.Tests.Integration.Dossier
         }
 
         [TestMethod]
-        public async Task GetResearchResultsPagedAsync_OnlyReturnsResultsForRequestedPatient()
+        public async Task GetResearchResultsPagedForPatientAsync_OnlyReturnsResultsForRequestedPatient()
         {
             var targetPatientId = await GetPatientIdByEmailAsync("jan.jansen@test.nl");
             var otherPatientId = await GetPatientIdByEmailAsync("anna.deboer@test.nl");
@@ -129,14 +148,14 @@ namespace Server.Tests.Tests.Integration.Dossier
                 releasedAt: new DateTime(2026, 12, 6, 10, 0, 0, DateTimeKind.Utc),
                 type: "Onderzoek Anna de Boer");
 
-            var result = await _sut.GetResearchResultsPagedAsync(targetPatientId, new PagedQuery());
+            var result = await _sut.GetResearchResultsPagedForPatientAsync(targetPatientId, new PagedQuery());
 
             Assert.IsTrue(result.Items.Any(r => r.Id == targetResult.Id));
             Assert.IsFalse(result.Items.Any(r => r.Type == "Onderzoek Anna de Boer"));
         }
 
         [TestMethod]
-        public async Task GetResearchResultsPagedAsync_WithSearchTerm_FiltersMatchingResults()
+        public async Task GetResearchResultsPagedForPatientAsync_WithSearchAndStatusFilter_FiltersMatchingResults()
         {
             var patientId = await GetPatientIdByEmailAsync("piet.pietersen@test.nl");
             var enteredById = await GetUserIdByEmailAsync("devries@test.nl");
@@ -147,28 +166,45 @@ namespace Server.Tests.Tests.Integration.Dossier
                 releasedAt: new DateTime(2026, 12, 2, 9, 0, 0, DateTimeKind.Utc),
                 type: "Bloedonderzoek",
                 value: "HbA1c: 42 mmol/mol",
-                note: "Stabiele waarde");
+                note: "Stabiele waarde",
+                status: ResearchResultStatus.Definitief);
 
             await AddResearchResultAsync(
                 patientId: patientId,
                 enteredById: enteredById,
                 releasedAt: new DateTime(2026, 12, 3, 9, 0, 0, DateTimeKind.Utc),
+                type: "Bloedonderzoek concept",
+                value: "HbA1c: 48 mmol/mol",
+                note: "Nog in concept",
+                status: ResearchResultStatus.Concept);
+
+            await AddResearchResultAsync(
+                patientId: patientId,
+                enteredById: enteredById,
+                releasedAt: new DateTime(2026, 12, 4, 9, 0, 0, DateTimeKind.Utc),
                 type: "Röntgenfoto thorax",
                 value: "Geen afwijkingen",
-                note: "Normaal thoraxbeeld");
+                note: "Normaal thoraxbeeld",
+                status: ResearchResultStatus.Definitief);
 
-            var result = await _sut.GetResearchResultsPagedAsync(
+            var searchResult = await _sut.GetResearchResultsPagedForPatientAsync(
                 patientId,
                 new PagedQuery { Search = "HbA1c" });
 
-            Assert.AreEqual(1, result.TotalCount);
-            Assert.HasCount(1, result.Items);
-            Assert.AreEqual("Bloedonderzoek", result.Items[0].Type);
-            Assert.AreEqual("HbA1c: 42 mmol/mol", result.Items[0].Value);
+            Assert.AreEqual(2, searchResult.TotalCount);
+
+            var filteredResult = await _sut.GetResearchResultsPagedForPatientAsync(
+                patientId,
+                new PagedQuery { Search = "HbA1c", Status = "Definitief" });
+
+            Assert.AreEqual(1, filteredResult.TotalCount);
+            Assert.HasCount(1, filteredResult.Items);
+            Assert.AreEqual("Bloedonderzoek", filteredResult.Items[0].Type);
+            Assert.AreEqual(ResearchResultStatus.Definitief, filteredResult.Items[0].Status);
         }
 
         [TestMethod]
-        public async Task GetResearchResultsPagedAsync_MapsEnteredByNameAndAttachments()
+        public async Task GetResearchResultsPagedForPatientAsync_MapsEnteredByNameAndAttachments()
         {
             var patientId = await GetPatientIdByEmailAsync("anna.deboer@test.nl");
             var enteredById = await GetUserIdByEmailAsync("smit@test.nl");
@@ -195,7 +231,7 @@ namespace Server.Tests.Tests.Integration.Dossier
                     }
                 ]);
 
-            var result = await _sut.GetResearchResultsPagedAsync(
+            var result = await _sut.GetResearchResultsPagedForPatientAsync(
                 patientId,
                 new PagedQuery { Search = "CT-scan" });
 
@@ -206,6 +242,37 @@ namespace Server.Tests.Tests.Integration.Dossier
             Assert.AreEqual("application/pdf", item.Attachments[0].ContentType);
             Assert.AreEqual(102400, item.Attachments[0].SizeInBytes);
             Assert.AreEqual(ConvertDateTimeTo.DutchTime(uploadedAt), item.Attachments[0].UploadedAt);
+        }
+
+        [TestMethod]
+        public async Task GetResearchResultsPagedForGeneralPractitionerAsync_OnlyReturnsResultsForAssignedPatients()
+        {
+            var gp1UserId = await GetUserIdByEmailAsync("devries@test.nl");
+            var gp2UserId = await GetUserIdByEmailAsync("bakker@test.nl");
+            var assignedPatientId = await GetPatientIdByEmailAsync("piet.pietersen@test.nl");
+            var otherPatientId = await GetPatientIdByEmailAsync("jan.jansen@test.nl");
+
+            var gp1 = await AssignGeneralPractitionerAsync(assignedPatientId, gp1UserId);
+            await AssignGeneralPractitionerAsync(otherPatientId, gp2UserId);
+
+            var ownPatientResult = await AddResearchResultAsync(
+                patientId: assignedPatientId,
+                enteredById: gp1UserId,
+                releasedAt: new DateTime(2026, 12, 7, 9, 0, 0, DateTimeKind.Utc),
+                type: "Uitslag eigen patiënt");
+
+            await AddResearchResultAsync(
+                patientId: otherPatientId,
+                enteredById: gp2UserId,
+                releasedAt: new DateTime(2026, 12, 7, 10, 0, 0, DateTimeKind.Utc),
+                type: "Uitslag andere huisarts");
+
+            var result = await _sut.GetResearchResultsPagedForGeneralPractitionerAsync(
+                gp1.Id,
+                new PagedQuery());
+
+            Assert.IsTrue(result.Items.Any(r => r.Id == ownPatientResult.Id));
+            Assert.IsFalse(result.Items.Any(r => r.Type == "Uitslag andere huisarts"));
         }
     }
 }

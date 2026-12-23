@@ -24,7 +24,7 @@ namespace Server.Tests.Tests.Unit.Dossier
         }
 
         [TestMethod]
-        public async Task GetResearchResultPatient_ExistingPatient_ReturnsPagedResultsFromRepository()
+        public async Task GetResearchResultPatient_ExistingPatient_ReturnsPagedResultsFromPatientMethod()
         {
             const int userId = 10;
             const int patientId = 42;
@@ -56,7 +56,11 @@ namespace Server.Tests.Tests.Unit.Dossier
                 .ReturnsAsync(new Patient { Id = patientId, UserId = userId });
 
             _repositoryMock
-                .Setup(r => r.GetResearchResultsPagedAsync(patientId, query))
+                .Setup(r => r.GetGeneralPractitionerByUserIdAsync(userId))
+                .ReturnsAsync((GeneralPractitioner?)null);
+
+            _repositoryMock
+                .Setup(r => r.GetResearchResultsPagedForPatientAsync(patientId, query))
                 .ReturnsAsync(expectedResult);
 
             var result = await _sut.GetResearchResultPatient(query, userId);
@@ -68,27 +72,64 @@ namespace Server.Tests.Tests.Unit.Dossier
             Assert.AreEqual(104, result.Items[0].Id);
             Assert.AreEqual("Bloedonderzoek", result.Items[0].Type);
             Assert.AreEqual("Dr. De Vries", result.Items[0].EnteredByName);
+
+            _repositoryMock.Verify(r => r.GetResearchResultsPagedForPatientAsync(patientId, query), Times.Once);
+            _repositoryMock.Verify(
+                r => r.GetResearchResultsPagedForGeneralPractitionerAsync(It.IsAny<int>(), It.IsAny<PagedQuery>()),
+                Times.Never);
         }
 
         [TestMethod]
-        public async Task GetResearchResultPatient_ExistingPatient_CallsRepositoryWithResolvedPatientIdAndQuery()
+        public async Task GetResearchResultPatient_ExistingGeneralPractitioner_ReturnsPagedResultsFromGpMethod()
         {
-            const int userId = 7;
-            const int patientId = 88;
-            var query = new PagedQuery { Page = 1, PageSize = 10, SortBy = "releasedat", SortDescending = false };
+            const int userId = 25;
+            const int gpId = 8;
+            var query = new PagedQuery { Page = 1, PageSize = 10, Status = "Definitief" };
+
+            var expectedResult = new PagedResult<ResearchResultOverviewResponseDTO>
+            {
+                Page = 1,
+                PageSize = 10,
+                TotalCount = 1,
+                Items =
+                [
+                    new ResearchResultOverviewResponseDTO
+                    {
+                        Id = 10,
+                        Status = ResearchResultStatus.Definitief,
+                        Type = "Longfunctie",
+                        Value = "FEV1 92%",
+                        Note = "Zie ook de notitie bij de afspraak.",
+                        ReleasedAt = new DateTime(2026, 11, 5, 13, 30, 0),
+                        EnteredByName = "Dr. Bos",
+                        Attachments = []
+                    }
+                ]
+            };
 
             _repositoryMock
                 .Setup(r => r.GetPatientByUserIdAsync(userId))
-                .ReturnsAsync(new Patient { Id = patientId, UserId = userId });
+                .ReturnsAsync((Patient?)null);
 
             _repositoryMock
-                .Setup(r => r.GetResearchResultsPagedAsync(patientId, query))
-                .ReturnsAsync(new PagedResult<ResearchResultOverviewResponseDTO>());
+                .Setup(r => r.GetGeneralPractitionerByUserIdAsync(userId))
+                .ReturnsAsync(new GeneralPractitioner { Id = gpId, UserId = userId });
 
-            await _sut.GetResearchResultPatient(query, userId);
+            _repositoryMock
+                .Setup(r => r.GetResearchResultsPagedForGeneralPractitionerAsync(gpId, query))
+                .ReturnsAsync(expectedResult);
 
-            _repositoryMock.Verify(r => r.GetPatientByUserIdAsync(userId), Times.Once);
-            _repositoryMock.Verify(r => r.GetResearchResultsPagedAsync(patientId, query), Times.Once);
+            var result = await _sut.GetResearchResultPatient(query, userId);
+
+            Assert.AreEqual(1, result.TotalCount);
+            Assert.AreEqual(1, result.Items.Count);
+            Assert.AreEqual(10, result.Items[0].Id);
+            Assert.AreEqual("Longfunctie", result.Items[0].Type);
+
+            _repositoryMock.Verify(r => r.GetResearchResultsPagedForGeneralPractitionerAsync(gpId, query), Times.Once);
+            _repositoryMock.Verify(
+                r => r.GetResearchResultsPagedForPatientAsync(It.IsAny<int>(), It.IsAny<PagedQuery>()),
+                Times.Never);
         }
 
         [TestMethod]
@@ -101,12 +142,22 @@ namespace Server.Tests.Tests.Unit.Dossier
                 .Setup(r => r.GetPatientByUserIdAsync(unknownUserId))
                 .ReturnsAsync((Patient?)null);
 
+            _repositoryMock
+                .Setup(r => r.GetGeneralPractitionerByUserIdAsync(unknownUserId))
+                .ReturnsAsync((GeneralPractitioner?)null);
+
             var exception = await Assert.ThrowsAsync<KeyNotFoundException>(
                 () => _sut.GetResearchResultPatient(query, unknownUserId));
 
-            StringAssert.Contains(exception.Message, unknownUserId.ToString());
+            Assert.AreEqual(
+                "De gebruiker die de actie wilde uitvoeren kon niet worden gevonden.",
+                exception.Message);
+
             _repositoryMock.Verify(
-                r => r.GetResearchResultsPagedAsync(It.IsAny<int>(), It.IsAny<PagedQuery>()),
+                r => r.GetResearchResultsPagedForPatientAsync(It.IsAny<int>(), It.IsAny<PagedQuery>()),
+                Times.Never);
+            _repositoryMock.Verify(
+                r => r.GetResearchResultsPagedForGeneralPractitionerAsync(It.IsAny<int>(), It.IsAny<PagedQuery>()),
                 Times.Never);
         }
     }
