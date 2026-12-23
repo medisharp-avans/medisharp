@@ -162,6 +162,8 @@ namespace Server.Tests.Tests.EndToEnd.Appointments
             page.Complete(agenda.Nine);
             page.WaitForStatus(agenda.Nine, Completed);
             page.Refresh();
+            // After a refresh the overview opens on the next appointment's day again, so go back to today
+            page.SelectDate(Today);
             page.WaitForDay(Today, TodayTimes);
 
             // Assert: completed after a refresh, no way back, the others untouched

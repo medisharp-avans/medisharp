@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Server.Authorization;
 using Server.Extensions;
 using Server.Services.Interfaces;
 using Server.Services.Interfaces.Claims;
@@ -14,7 +15,7 @@ namespace Server.Controllers
     [Route("api/[controller]")]
     // Only the hospital administration handles claims (AC-DEC-01_3).
     [RequiresFeature(Feature.Claims)]
-    [Authorize(Roles = nameof(UserRole.Administratiemedewerker))]
+    [AuthorizeRoles(UserRole.Administratiemedewerker)]
     public class ClaimsController(IClaimService _service) : BaseApiController
     {
         /// <summary>

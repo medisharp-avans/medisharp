@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Server.Authorization;
 using Server.Extensions;
 using Server.Services.Interfaces;
 
@@ -14,7 +15,7 @@ namespace Server.Controllers
     [ApiController]
     [RequiresFeature(Feature.AuditTrail)]
     [Route("api/auditlogs")]
-    [Authorize(Roles = nameof(UserRole.Systeembeheerder))]
+    [AuthorizeRoles(UserRole.Systeembeheerder)]
     public class AuditLogsController(IAuditService service) : ControllerBase
     {
         /// <summary>Searches the audit trail, newest first unless a sort column is given. The search itself is logged too (AC-PRI-02_3).</summary>
