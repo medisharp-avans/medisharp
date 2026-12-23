@@ -62,3 +62,5 @@ global using Server.Services.SpecialistPortal;
 global using Server.Services.Users;
 global using Server.Services.Appointments;
 global using Server.Services.GeneralPractitionerPortal;
+
+global using Server.Utils;

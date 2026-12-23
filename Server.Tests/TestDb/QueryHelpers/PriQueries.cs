@@ -2,7 +2,8 @@ using Microsoft.Data.SqlClient;
 
 namespace Server.Tests.TestDb.QueryHelpers
 {
-    public static class LoginQueries
+    /// <summary>Arrange and assert via the database for the login tests (PRI-03 and PRI-04). Users are found by email.</summary>
+    public static class PriQueries
     {
         public static Task SetActiveAsync(string email, bool isActive) =>
             TestDatabase.ExecuteAsync("UPDATE Users SET DeactivatedAt = CASE WHEN @a = 1 THEN NULL ELSE SYSUTCDATETIME() END WHERE Email = @e",

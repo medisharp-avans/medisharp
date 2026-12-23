@@ -34,11 +34,9 @@ namespace Server.Models.Users
         public GeneralPractitioner? GeneralPractitioner { get; set; }
 
         /// <summary>A patient with a policy number is insured.</summary>
-        public bool HasInsurance => !string.IsNullOrWhiteSpace(PolicyNumber);
+        public bool HasInsurance => !string.IsNullOrWhiteSpace(EncryptedPolicyNumber);
 
         public DateOnly? DateOfBirth { get; set; }
-
-        public string? PolicyNumber { get; set; }
 
         /// <summary>Registered in an emergency, without a GP or referral (AFS-05).</summary>
         public bool IsEmergencyRegistration { get; set; }
@@ -50,6 +48,9 @@ namespace Server.Models.Users
         public ICollection<ResearchResult> ResearchResults { get; set; } = new List<ResearchResult>();
 
         public ICollection<Prescription> Prescriptions { get; set; } = new List<Prescription>();
+
+        /// <summary>Policy number at the insurer. Only filled when <see cref="HasInsurance"/> is true.</summary>
+        public string? EncryptedPolicyNumber { get; set; }
 
         public ICollection<Referral> Referrals { get; set; }
             = new List<Referral>();

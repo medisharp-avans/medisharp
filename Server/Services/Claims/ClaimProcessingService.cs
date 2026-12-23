@@ -11,8 +11,13 @@ namespace Server.Services.Claims
         IClaimRepository _repository,
         IInsurerClient _insurer,
         TimeProvider _timeProvider,
-        ILogger<ClaimProcessingService> _logger) : IClaimProcessingService
+        ILogger<ClaimProcessingService> _logger,
+        IEncryptionService _encryptionService) : IClaimProcessingService
     {
+
+        private const string PatientPolicyNumberPurpose = "PatientPolicyNumbers";
+        private const string ClaimPolicyNumberPurpose = "ClaimPolicyNumbers";
+
         /// <inheritdoc />
         public async Task<int> ProcessAwaitingLinesAsync(CancellationToken cancellationToken = default)
         {
@@ -48,7 +53,7 @@ namespace Server.Services.Claims
             try
             {
                 var answer = await _insurer.SubmitAsync(
-                    new InsurerClaimRequestDTO(line.Claim.PolicyNumber, treatmentCode, line.SubmittedAmount), cancellationToken);
+                    new InsurerClaimRequestDTO(_encryptionService.Decrypt(line.Claim.EncryptedPolicyNumber, ClaimPolicyNumberPurpose), treatmentCode, line.SubmittedAmount), cancellationToken);
                 Apply(line, answer.ReimbursedAmount, answer.Reason);
                 return true;
             }

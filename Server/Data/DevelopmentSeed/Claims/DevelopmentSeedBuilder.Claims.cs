@@ -98,7 +98,7 @@ internal sealed partial class DevelopmentSeedBuilder
         var claim = new Claim
         {
             Patient = patient,
-            PolicyNumber = patient.PolicyNumber!,
+            EncryptedPolicyNumber = encryption.Encrypt(_policyNumbers[patient], ClaimPolicyNumberPurpose),
             Status = status,
             CreatedAt = createdAt,
             LastModifiedAt = status == ClaimStatus.ToReview ? createdAt : Min(_now.AddMinutes(-30), createdAt.AddHours(20)),
@@ -111,14 +111,14 @@ internal sealed partial class DevelopmentSeedBuilder
     }
 
     /// <summary>A claim line that the insurer answered, in the same way as ClaimProcessingService stores the answer.</summary>
-    private static ClaimLine AnsweredLine(Patient patient, Appointment appointment, Outcome outcome, int submissionCount = 1)
+    private ClaimLine AnsweredLine(Patient patient, Appointment appointment, Outcome outcome, int submissionCount = 1)
     {
         var cost = Cost(appointment);
 
         // The same rules as the fake insurer: an invalid policy number first, then the maximum amount.
         if (outcome is Outcome.Full or Outcome.Resubmitted or Outcome.Partial or Outcome.Rejected)
         {
-            if (patient.PolicyNumber!.Contains("ONGELDIG", StringComparison.OrdinalIgnoreCase))
+            if (_policyNumbers[patient].Contains("ONGELDIG", StringComparison.OrdinalIgnoreCase))
                 outcome = Outcome.InvalidPolicy;
             else if (cost > InsurerMaximum)
                 return AnsweredLine(appointment, cost, InsurerMaximum, RejectionReason.MaximumReached, submissionCount);

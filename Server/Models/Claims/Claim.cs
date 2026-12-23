@@ -19,7 +19,11 @@ namespace Server.Models.Claims
         public ClaimStatus Status { get; set; } = ClaimStatus.ToReview;
 
         /// <summary>Copied by the server from the patient when the claim is created.</summary>
-        public string PolicyNumber { get; set; } = string.Empty;
+        public string EncryptedPolicyNumber { get; set; } = string.Empty;
+
+        // Claim
+        /// <summary>Concurrency token: stops a line from being added to a claim that was reviewed in the meantime.</summary>
+        public byte[] RowVersion { get; set; } = null!;
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
         public DateTime LastModifiedAt { get; set; } = DateTime.UtcNow;

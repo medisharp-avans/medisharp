@@ -1,8 +1,10 @@
 import api from '@/services/api'
 import type {
   ClaimBatchResult,
+  ClaimDetails,
   ClaimOverview,
   ClaimOverviewQuery,
+  ClaimStatus,
   SubmitClaimBatchRequest,
 } from '@/types/claim'
 import type { PagedResult } from '@/types/pagination'
@@ -43,5 +45,19 @@ export const claimService = {
       skipErrorRedirect: true,
     })
     return data
+  },
+
+  async getClaimDetails(claimId: number): Promise<ClaimDetails> {
+    const response = await api.get(`claims/${claimId}`)
+    return response.data
+  },
+
+  async updateClaimStatus(claimId: number, status: ClaimStatus): Promise<string> {
+    const response = await api.put(`claims/${claimId}/status`, { status })
+    return response.data
+  },
+
+  async updateAmount(claimLineId: number, amount: number): Promise<void> {
+    await api.put(`claims/lines/${claimLineId}/update-amount`, amount)
   },
 }

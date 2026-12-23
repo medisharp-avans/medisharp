@@ -6,6 +6,7 @@ import AppHeader from '@/components/Layout/AppHeader.vue'
 import { useMobileNavigationStore } from '@/stores/mobileNavigation'
 import { usePageShortcuts } from '@/composables/general/usePageShortcuts'
 import { defineComponent, h } from 'vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 const createTestRouter = () =>
   createRouter({

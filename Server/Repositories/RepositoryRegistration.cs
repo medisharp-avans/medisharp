@@ -35,8 +35,13 @@ namespace Server.Repositories
 
             // PRI: login sessions
             repositories.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+
+            // BEH: System controls
             repositories.AddScoped<IAuditLogRepository, AuditLogRepository>();
+
+            // PAT: patient portal
             repositories.AddScoped<IPatientRepository, PatientRepository>();
+            
             return repositories;
         }
     }

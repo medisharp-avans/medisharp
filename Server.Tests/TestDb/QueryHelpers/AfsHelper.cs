@@ -5,7 +5,7 @@ using System.Text;
 namespace Server.Tests.TestDb.DataInitializers.GeneralPractitionerPortal;
 
 /// <summary>Synthetic patient and attachment data shared by the referral tests.</summary>
-public static class Afs01ReferralTestData
+public static class AfsHelper
 {
     public const string Bsn = "000000000";
     public const string FirstName = "Sam";

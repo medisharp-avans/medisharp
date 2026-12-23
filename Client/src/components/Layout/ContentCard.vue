@@ -1,5 +1,5 @@
 <script setup lang="ts">
-withDefaults(
+const props = withDefaults(
   defineProps<{
     maxWidth?: 'md' | 'lg' | 'xl' | '2xl' | '4xl' | '6xl' | '7xl'
   }>(),
@@ -8,7 +8,7 @@ withDefaults(
   },
 )
 
-const widthClasses: Record<string, string> = {
+const widthClasses: Record<NonNullable<typeof props.maxWidth>, string> = {
   md: 'max-w-md',
   lg: 'max-w-lg',
   xl: 'max-w-xl',
@@ -20,7 +20,7 @@ const widthClasses: Record<string, string> = {
 </script>
 
 <template>
-  <div class="mx-auto mt-4 mb-0 w-full px-0 sm:my-8 sm:px-6" :class="widthClasses[maxWidth]">
+  <div class="mx-auto my-6 w-full px-4 sm:my-8 sm:px-6" :class="widthClasses[props.maxWidth]">
     <section
       class="w-full rounded-none border-0 border-gray-200 bg-gray-100 p-4 text-gray-900 shadow-xs sm:rounded-xl sm:border sm:p-8"
     >

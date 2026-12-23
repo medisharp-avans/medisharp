@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using Server.Repositories;
 using Server.Tests.TestDb.DataInitializers;
+using Server.Utils;
 
 namespace Server.Tests.Tests.Integration.Appointments
 {
@@ -40,8 +41,8 @@ namespace Server.Tests.Tests.Integration.Appointments
                 {
                     PatientId = 2,
                     SpecialistId = 1,
-                    StartTime = Start,
-                    EndTime = End,
+                    StartTime = ConvertDateTimeTo.UtcTime(Start),
+                    EndTime = ConvertDateTimeTo.UtcTime(End),
                     TreatmentCode = "KNO002"
                 });
 
