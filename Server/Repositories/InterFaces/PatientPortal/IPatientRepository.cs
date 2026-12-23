@@ -76,7 +76,7 @@ namespace Server.Repositories.Interfaces.PatientPortal
         /// <returns>
         /// The matching <see cref="Attachment"/> entity, or <see langword="null"/> if no matching research result attachment exists.
         /// </returns>
-        Task<Attachment?> GetResearchResultAttachmentAsyncForGeneralPractitionar(
+        Task<Attachment?> GetResearchResultAttachmentAsyncForGeneralPractitioner(
             Guid attachmentId,
             int generalPractitionerId,
             CancellationToken cancellationToken);

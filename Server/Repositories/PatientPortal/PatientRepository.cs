@@ -70,7 +70,7 @@ namespace Server.Repositories.PatientPortal
         }
 
         /// <inheritdoc />
-        public async Task<Attachment?> GetResearchResultAttachmentAsyncForGeneralPractitionar(
+        public async Task<Attachment?> GetResearchResultAttachmentAsyncForGeneralPractitioner(
             Guid attachmentId,
             int generalPractitionerId,
             CancellationToken cancellationToken)

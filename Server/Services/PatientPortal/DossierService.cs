@@ -29,22 +29,22 @@ namespace Server.Services.PatientPortal
             Guid attachmentId, int userId, CancellationToken cancellationToken)
         {
             var patient = await repository.GetPatientByUserIdAsync(userId);
-            var generalPractitionar = await repository.GetGeneralPractitionerByUserIdAsync(userId);
+            var generalPractitioner = await repository.GetGeneralPractitionerByUserIdAsync(userId);
 
-            if (patient == null && generalPractitionar == null)
+            if (patient == null && generalPractitioner == null)
                 throw new KeyNotFoundException("De gebruiker die de actie wilde uitvoeren kon niet worden gevonden.");
 
             Attachment? attachment;
 
-            if (patient != null && generalPractitionar == null)
+            if (patient != null && generalPractitioner == null)
             {
                 attachment = await repository.GetResearchResultAttachmentAsyncForPatient(
                     attachmentId, patient.Id, cancellationToken);
             }
-            else if (generalPractitionar != null)
+            else if (generalPractitioner != null)
             {
-                attachment = await repository.GetResearchResultAttachmentAsyncForGeneralPractitionar(
-                    attachmentId, generalPractitionar.Id, cancellationToken);
+                attachment = await repository.GetResearchResultAttachmentAsyncForGeneralPractitioner(
+                    attachmentId, generalPractitioner.Id, cancellationToken);
             }
             else
             {
