@@ -36,10 +36,12 @@ namespace Server.Tests.Tests.EndToEnd.PatientPortal
         }
 
         [TestMethod, TestCategory("TC-PAT-02a_1_2")]
-        public void TC_PAT_02a_1_2_Patient_ZietViaHetMenu_AlleenEigenVoorschrijvingen()
+        public void TC_PAT_02a_1_2_Patient_ZietViaMedischDossier_AlleenEigenVoorschrijvingen()
         {
             new LoginPage(Driver).LoginAs(JanEmail);
-            new PortalNavigation(Driver).GoToPrescriptions();
+            var navigation = new PortalNavigation(Driver);
+            navigation.GoToMedicalFile();
+            navigation.GoToPrescriptions();
             var page = new PrescriptionsPage(Driver).WaitUntilLoaded();
 
             Assert.AreEqual(3, page.Medications.Count);

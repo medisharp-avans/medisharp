@@ -4,7 +4,7 @@ using Server.Tests.Utils;
 namespace Server.Tests.PageModels.PatientPortal
 {
     /// <summary>
-    /// Page model van /voorschrijvingen (PAT-02a), alleen voor de patiënt.
+    /// Page model van /medisch-dossier/voorschrijvingen (PAT-02a), alleen voor de patiënt.
     /// Testid's uit PrescriptionsView.vue: prescription-row, prescription-medication, prescriptions-empty, prescriptions-error.
     /// </summary>
     public class PrescriptionsPage(IWebDriver driver) : BasePage(driver)
@@ -13,7 +13,7 @@ namespace Server.Tests.PageModels.PatientPortal
 
         public PrescriptionsPage Open()
         {
-            Navigate("voorschrijvingen");
+            Navigate("medisch-dossier/voorschrijvingen");
             return WaitUntilLoaded();
         }
 
