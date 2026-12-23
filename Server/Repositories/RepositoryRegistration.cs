@@ -37,6 +37,7 @@ namespace Server.Repositories
 
             // BEH: System controls
             repositories.AddScoped<IAuditLogRepository, AuditLogRepository>();
+            repositories.AddScoped<IBackupRepository, BackupRepository>();
 
             return repositories;
         }
