@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { File02Icon } from '@hugeicons/core-free-icons'
+import { File02Icon, Medicine02Icon } from '@hugeicons/core-free-icons'
 import AppNavigationItem from '@/components/Layout/AppNavigationItem.vue'
 import ContentCard from '@/components/Layout/ContentCard.vue'
 import { Feature, isFeatureEnabled } from '@/features'
@@ -40,6 +40,15 @@ const descriptionText = computed(() => {
             class="rounded-lg border border-gray-200 bg-gray-50 hover:border-gray-300"
           >
             Onderzoeksresultaten
+          </AppNavigationItem>
+          <!-- Alleen de patiënt mag zijn eigen voorschrijvingen openen -->
+          <AppNavigationItem
+            v-if="isFeatureEnabled(Feature.Prescriptions) && authStore.user?.role === 'Patient'"
+            route-name="Prescriptions"
+            :icon="Medicine02Icon"
+            class="rounded-lg border border-gray-200 bg-gray-50 hover:border-gray-300"
+          >
+            Voorschrijvingen
           </AppNavigationItem>
         </ul>
       </nav>
