@@ -5,11 +5,13 @@ namespace Server.Tests.PageModels.SpecialistPortal
 {
     /// <summary>
     /// Page model van /profiel, onderdeel "Agenda koppeling".
-    /// Testid's: ical-section, ical-url, ical-submit, message en ical-disconnect (nog niet in de client).
+    /// Testid's: ical-section, ical-submit, message en ical-disconnect. The link field is found by its id (ical-url);
+    /// its error is shown under it as ical-url-error.
     /// </summary>
     public class ProfilePage(IWebDriver driver) : BasePage(driver)
     {
-        private static readonly By IcalUrl = TestId("ical-url");
+        private static readonly By IcalUrl = By.Id("ical-url");
+        private const string IcalUrlError = "#ical-url-error";
         private static readonly By ConnectButton = TestId("ical-submit");
 
         public ProfilePage Open()
@@ -28,7 +30,7 @@ namespace Server.Tests.PageModels.SpecialistPortal
         public ProfilePage WaitUntilStatusLoaded()
         {
             Driver.WaitForElement(By.CssSelector(
-                "[data-testid='ical-url'], [data-testid='ical-disconnect']"));
+                "#ical-url, [data-testid='ical-disconnect']"));
             return this;
         }
 
@@ -36,7 +38,7 @@ namespace Server.Tests.PageModels.SpecialistPortal
         // Koppelen
         // =========================================================
 
-        /// <summary>Vult de iCal-link in (data-testid="ical-url").</summary>
+        /// <summary>Vult de iCal-link in (veld met id "ical-url").</summary>
         public ProfilePage TypeIcalUrl(string url)
         {
             Type(IcalUrl, url, "iCal-link");
@@ -56,11 +58,8 @@ namespace Server.Tests.PageModels.SpecialistPortal
         public bool IsConnectButtonEnabled =>
             Driver.FindElement(ConnectButton).Enabled;
 
-        /// <summary>True wanneer de browser de invoer afkeurt omdat het geen URL is (type="url").</summary>
-        public bool IsUrlFormatInvalid() =>
-            ((IJavaScriptExecutor)Driver).ExecuteScript(
-                "return arguments[0].validity.typeMismatch;",
-                Driver.WaitForElement(IcalUrl)) is true;
+        /// <summary>The message under the link field, shown when the link is not a web address.</summary>
+        public string UrlFieldError => Driver.WaitForElement(By.CssSelector(IcalUrlError)).Text;
 
         // =========================================================
         // Ontkoppelen
@@ -92,31 +91,33 @@ namespace Server.Tests.PageModels.SpecialistPortal
         public bool HasConnectForm => Exists(IcalUrl);
 
         // =========================================================
-        // Meldingen (data-testid="message"): een toast (data-type success/error), of bij een mislukte
-        // koppeling de foutmelding bij het iCal-veld zelf (role alert).
+        // Meldingen (data-testid="message"): een toast (data-type success/error), of de foutmelding
+        // bij het iCal-veld zelf (#ical-url-error, role alert): een ongeldige link of een mislukte koppeling.
         // =========================================================
 
-        public void WaitForMessage() => Driver.WaitForElement(TestId("message"));
+        private static readonly By AnyMessage = By.CssSelector($"[data-testid='message'], {IcalUrlError}");
+
+        public void WaitForMessage() => Driver.WaitForElement(AnyMessage);
 
         public void WaitForSuccessMessage() =>
             Driver.WaitForElement(By.CssSelector("[data-testid='message'][data-type='success']"));
 
         public void WaitForErrorMessage() =>
             Driver.WaitForElement(By.CssSelector(
-                "[data-testid='message'][data-type='error'], [data-testid='message'][role='alert']"));
+                "[data-testid='message'][data-type='error'], [data-testid='message'][role='alert'], " + IcalUrlError));
 
-        public bool HasMessage => Exists(TestId("message"));
+        public bool HasMessage => Exists(AnyMessage);
 
-        public string Message => Driver.FindElement(TestId("message")).Text;
+        public string Message => Driver.FindElement(AnyMessage).Text;
 
         public bool HasSuccessMessage =>
-            Driver.FindElement(TestId("message")).GetAttribute("data-type") == "success";
+            Driver.FindElement(AnyMessage).GetAttribute("data-type") == "success";
 
         public bool HasErrorMessage
         {
             get
             {
-                var message = Driver.FindElement(TestId("message"));
+                var message = Driver.FindElement(AnyMessage);
                 return message.GetAttribute("data-type") == "error" || message.GetAttribute("role") == "alert";
             }
         }

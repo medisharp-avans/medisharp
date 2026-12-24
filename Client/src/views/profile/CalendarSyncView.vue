@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useCreate } from '@/composables/api/useCreate'
 import { useDelete } from '@/composables/api/useDelete'
 import { useFetch } from '@/composables/api/useFetch'
 import { useToastOnChange } from '@/composables/general/useToastOnChange'
 import type { ConnectIcalRequest, ConnectIcalResponse, CalendarStatus } from '@/types/calendar'
+import BaseButton from '@/components/elements/BaseButton.vue'
+import BaseInput from '@/components/elements/BaseInput.vue'
 import PrimaryButton from '@/components/elements/PrimaryButton.vue'
+import { HugeiconsIcon } from '@hugeicons/vue'
+import { AlertCircleIcon, CheckmarkCircle02Icon } from '@hugeicons/core-free-icons'
 
 // Bestaat er al een koppeling?
 const { data: status, loading: isLoadingStatus } = useFetch<CalendarStatus>('calendar/status')
@@ -38,19 +42,53 @@ const {
 
 const icalUrl = ref<string>('')
 const successMessage = ref<string>('')
-// A failed connect belongs to the iCal field and stays next to it; the other messages are toasts.
+// A problem with the link belongs to the iCal field and stays next to it; the other messages are toasts.
 useToastOnChange(disconnectError, 'error', { testId: 'message' })
 useToastOnChange(successMessage, 'success', { testId: 'message' })
 
+// The link must be an address the server can fetch: the server also accepts webcal:// and turns it into https://.
+const linkProblem = 'Vul een geldige link in, bijvoorbeeld https://calendar.google.com/…'
+function validateUrl(value: string): string | null {
+  const text = value.trim()
+  if (!text) return 'Vul de iCal-link in.'
+  try {
+    const url = new URL(text)
+    return ['https:', 'http:', 'webcal:'].includes(url.protocol) && url.hostname.includes('.')
+      ? null
+      : linkProblem
+  } catch {
+    return linkProblem
+  }
+}
+
+// What the user sees under the field: a problem with the link itself (found right away), or the answer
+// of the server to the link that was sent. Typing again removes the answer of the server.
+const urlProblem = ref<string | null>(null)
+const serverAnswerShown = ref(false)
+const urlError = computed(
+  () => urlProblem.value ?? (serverAnswerShown.value ? submitError.value : null) ?? undefined,
+)
+
+function checkUrl() {
+  if (icalUrl.value.trim()) urlProblem.value = validateUrl(icalUrl.value)
+}
+
+watch(icalUrl, () => {
+  serverAnswerShown.value = false
+  if (urlProblem.value) urlProblem.value = validateUrl(icalUrl.value)
+})
+
 async function handleConnect(): Promise<void> {
   const trimmedUrl = icalUrl.value.trim()
-  if (!trimmedUrl) return
+  urlProblem.value = validateUrl(trimmedUrl)
+  if (urlProblem.value) return
 
   successMessage.value = ''
 
   const result = await connectIcal({
     icalUrl: trimmedUrl,
   })
+  serverAnswerShown.value = Boolean(result.error)
 
   if (!result.error && result.data) {
     successMessage.value = result.data.message || 'Agenda gekoppeld en gesynchroniseerd.'
@@ -72,74 +110,63 @@ async function handleDisconnect(): Promise<void> {
 </script>
 
 <template>
-  <div class="max-w-xl" data-testid="ical-section">
-    <p class="mt-1 text-sm text-slate-700">
-      Plak de geheime iCal/ICS-link van je Google-, Outlook- of Apple-agenda om je bezette momenten
-      automatisch te synchroniseren.
-    </p>
-    <p class="mt-1 text-sm text-red-700" data-testid="ical-privacy-warning">
-      Let op! Met het delen van deze iCal/ICS-link, geef je het systeem toegang om in je
-      persoonlijke agenda te kijken inclusief mogelijke persoonlijke gegevens. Het is altijd
-      mogelijk om uw agenda weer te ontkoppelen en de verkregen data te verwijderen!
-    </p>
+  <div class="mt-5 max-w-xl space-y-4" data-testid="ical-section">
+    <div
+      class="flex gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-900"
+      data-testid="ical-privacy-warning"
+    >
+      <HugeiconsIcon :icon="AlertCircleIcon" class="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+      <p class="text-sm leading-6">
+        Met het delen van deze iCal/ICS-link geef je het systeem toegang om in je persoonlijke
+        agenda te kijken, inclusief mogelijke persoonlijke gegevens. Je kunt de agenda altijd weer
+        ontkoppelen en de verkregen gegevens laten verwijderen.
+      </p>
+    </div>
 
-    <p v-if="isLoadingStatus" class="mt-4 text-sm text-slate-700">Status ophalen...</p>
+    <p v-if="isLoadingStatus" class="text-gray-700">Status ophalen...</p>
 
     <!-- Gekoppeld -->
-    <div v-else-if="isConnected" class="mt-4">
-      <p class="text-sm font-medium text-slate-900" data-testid="ical-connected">
+    <div v-else-if="isConnected" class="space-y-3">
+      <p class="flex items-center gap-2 font-medium text-gray-900" data-testid="ical-connected">
+        <HugeiconsIcon
+          :icon="CheckmarkCircle02Icon"
+          class="h-5 w-5 text-green-700"
+          aria-hidden="true"
+        />
         Je agenda is gekoppeld.
       </p>
-      <div class="mt-2">
-        <PrimaryButton
-          type="button"
-          data-testid="ical-disconnect"
-          :loading="isDisconnecting"
-          loading-label="Ontkoppelen..."
-          @click="handleDisconnect"
-        >
-          Ontkoppelen
-        </PrimaryButton>
-      </div>
+      <BaseButton
+        variant="secondary"
+        data-testid="ical-disconnect"
+        :disabled="isDisconnecting"
+        @click="handleDisconnect"
+      >
+        {{ isDisconnecting ? 'Ontkoppelen...' : 'Ontkoppelen' }}
+      </BaseButton>
     </div>
 
     <!-- Niet gekoppeld -->
-    <form v-else class="mt-4" @submit.prevent="handleConnect">
-      <label for="ical-url" class="block text-sm font-medium text-slate-900"> iCal-link </label>
-
-      <div class="mt-1.5 flex flex-col gap-2 sm:flex-row">
-        <input
-          id="ical-url"
-          data-testid="ical-url"
-          v-model="icalUrl"
-          type="url"
-          required
-          :disabled="isSubmitting"
-          :aria-invalid="Boolean(submitError)"
-          :aria-describedby="submitError ? 'ical-error' : undefined"
-          placeholder="https://google.com"
-          class="min-h-11 flex-1 rounded-md border border-slate-500 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-500 focus-visible:border-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:bg-slate-100"
-        />
-
-        <PrimaryButton
-          data-testid="ical-submit"
-          :loading="isSubmitting"
-          loading-label="Koppelen..."
-          :disabled="!icalUrl.trim()"
-        >
-          Koppelen
-        </PrimaryButton>
-      </div>
+    <form v-else class="space-y-3" novalidate @submit.prevent="handleConnect">
+      <BaseInput
+        id="ical-url"
+        v-model="icalUrl"
+        label="iCal-link"
+        type="url"
+        required
+        placeholder="https://calendar.google.com/calendar/ical/…"
+        hint="Plak de geheime iCal/ICS-link van je Google-, Outlook- of Apple-agenda."
+        :disabled="isSubmitting"
+        :error="urlError"
+        @focusout="checkUrl"
+      />
+      <PrimaryButton
+        data-testid="ical-submit"
+        :loading="isSubmitting"
+        loading-label="Koppelen..."
+        :disabled="!icalUrl.trim()"
+      >
+        Koppelen
+      </PrimaryButton>
     </form>
-
-    <p
-      v-if="submitError"
-      id="ical-error"
-      data-testid="message"
-      role="alert"
-      class="mt-3 text-sm font-medium text-red-700"
-    >
-      {{ submitError }}
-    </p>
   </div>
 </template>
