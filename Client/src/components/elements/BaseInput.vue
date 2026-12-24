@@ -59,10 +59,10 @@ const describedBy = computed(
       :aria-invalid="props.error ? 'true' : undefined"
       :aria-describedby="describedBy"
       :class="[
-        'w-full px-4 py-3 text-sm rounded-xl border bg-white text-gray-900 placeholder-gray-400 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:bg-gray-100 disabled:text-gray-400',
+        'w-full px-4 py-3 text-sm rounded-xl border bg-white text-gray-900 placeholder-gray-500 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:bg-gray-100 disabled:text-gray-400',
         props.error
           ? 'border-red-500 focus-visible:ring-red-500'
-          : 'border-gray-200 focus-visible:ring-blue-500',
+          : 'border-field focus-visible:ring-blue-500',
       ]"
     />
     <p v-if="props.hint" :id="hintId" class="text-sm text-gray-600">{{ props.hint }}</p>

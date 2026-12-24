@@ -237,14 +237,14 @@ const hasActiveSearch = computed(
         v-model="fromDate"
         label="Vanaf"
         type="date"
-        class="min-w-36 flex-1 gap-1! sm:w-40 sm:flex-none [&_input]:h-10 [&_input]:border-gray-300 [&_input]:py-0"
+        class="min-w-36 flex-1 gap-1! sm:w-40 sm:flex-none [&_input]:h-10 [&_input]:border-field [&_input]:py-0"
         data-testid="audit-filter-from"
       />
       <BaseInput
         v-model="toDate"
         label="Tot en met"
         type="date"
-        class="min-w-36 flex-1 gap-1! sm:w-40 sm:flex-none [&_input]:h-10 [&_input]:border-gray-300 [&_input]:py-0"
+        class="min-w-36 flex-1 gap-1! sm:w-40 sm:flex-none [&_input]:h-10 [&_input]:border-field [&_input]:py-0"
         data-testid="audit-filter-to"
       />
       <ResetFiltersButton

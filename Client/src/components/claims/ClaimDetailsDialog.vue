@@ -482,7 +482,7 @@ onBeforeUnmount(() => {
                           <HugeiconsIcon
                             :icon="PencilEdit01Icon"
                             :size="14"
-                            class="text-gray-400 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+                            class="text-gray-600 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
                             aria-hidden="true"
                           />
                           <span :data-testid="`claim-details-submitted-amount-${line.id}`">{{

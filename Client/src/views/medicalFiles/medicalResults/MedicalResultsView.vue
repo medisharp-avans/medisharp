@@ -21,6 +21,7 @@ import type {
   ResearchResultStatus,
   StatusFilter,
 } from '@/types/patient'
+import { deliverFile, openViewerTab } from '@/utils/fileDownload'
 import { formatDate, formatSize } from '@/utils/formatters'
 
 const PAGE_SIZE = 10
@@ -100,23 +101,17 @@ async function loadResults() {
 const downloadingId = ref<string | null>(null)
 const downloadError = ref<string | null>(null)
 
-async function downloadAttachment(attachmentId: string, fileName: string) {
+async function downloadAttachment(attachmentId: string, fileName: string, contentType: string) {
   downloadError.value = null
   downloadingId.value = attachmentId
+  // A PDF opens in a new tab so the user can choose to save it; the tab is opened right away, from the click.
+  const viewerTab = openViewerTab(contentType)
 
   try {
     const blob = await dossierService.downloadAttachment(attachmentId)
-    const objectUrl = URL.createObjectURL(blob)
-
-    const link = document.createElement('a')
-    link.href = objectUrl
-    link.download = fileName
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-
-    URL.revokeObjectURL(objectUrl)
+    deliverFile(blob, fileName, contentType, viewerTab)
   } catch (err) {
+    viewerTab?.close()
     if (axios.isCancel(err)) return
     downloadError.value = await formatDownloadError(err)
   } finally {
@@ -450,15 +445,15 @@ const searchPlaceholder = computed(() =>
                       </p>
                     </div>
 
-                    <button
-                      type="button"
+                    <BaseButton
+                      variant="secondary"
+                      size="sm"
                       :data-testid="`download-attachment-${file.id}`"
                       :disabled="downloadingId === file.id"
-                      class="inline-flex min-h-9 shrink-0 items-center justify-center rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-sky-900 transition-colors hover:border-sky-900 hover:bg-sky-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-800 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-                      @click="downloadAttachment(file.id, file.fileName)"
+                      @click="downloadAttachment(file.id, file.fileName, file.contentType)"
                     >
                       {{ downloadingId === file.id ? 'Downloaden...' : 'Downloaden' }}
-                    </button>
+                    </BaseButton>
                   </li>
                 </ul>
               </div>

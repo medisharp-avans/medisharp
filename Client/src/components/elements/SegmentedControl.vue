@@ -23,7 +23,11 @@ const model = defineModel<T>({ required: true })
       :aria-pressed="model === option.value"
       :data-testid="option.testid"
       class="min-h-9 cursor-pointer rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1"
-      :class="model === option.value ? 'bg-blue-600 text-white' : 'text-gray-700 hover:bg-gray-100'"
+      :class="
+        model === option.value
+          ? 'bg-blue-100 text-blue-900 ring-1 ring-inset ring-blue-500'
+          : 'text-gray-700 hover:bg-gray-100'
+      "
       @click="model = option.value"
     >
       {{ option.label }}

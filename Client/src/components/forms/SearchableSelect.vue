@@ -132,7 +132,7 @@ function onEscape(event: KeyboardEvent) {
         :aria-controls="listId"
         :aria-activedescendant="active >= 0 ? `${listId}-${active}` : undefined"
         autocomplete="off"
-        class="mt-1 h-10 w-full rounded-xl border border-gray-300 bg-white px-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:bg-gray-100 disabled:text-gray-500 aria-[invalid=true]:border-red-600"
+        class="mt-1 h-10 w-full rounded-xl border border-field bg-white px-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:bg-gray-100 disabled:text-gray-500 aria-[invalid=true]:border-red-600"
         @focus="show"
         @click="show"
         @blur="close"

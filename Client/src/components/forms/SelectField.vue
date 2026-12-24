@@ -169,7 +169,7 @@ function toggle() {
         :aria-describedby="describedBy"
         :aria-invalid="invalid || undefined"
         :aria-required="required || undefined"
-        class="mt-1 flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-gray-300 bg-white px-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500 aria-[invalid=true]:border-red-600"
+        class="mt-1 flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-field bg-white px-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500 aria-[invalid=true]:border-red-600"
         @click="toggle"
         @blur="close"
         @keydown="onKeydown"
