@@ -8,6 +8,7 @@ import SelectField from '@/components/forms/SelectField.vue'
 import DayAppointmentsTable from '@/components/appointments/DayAppointmentsTable.vue'
 import DayNavigator from '@/components/appointments/DayNavigator.vue'
 import PeriodAppointmentsTable from '@/components/appointments/PeriodAppointmentsTable.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { useCancelAppointment } from '@/composables/appointments/useCancelAppointment'
 import { useRescheduleAppointment } from '@/composables/appointments/useRescheduleAppointment'
 import { useDateNavigation } from '@/composables/general/useDateNavigation'
@@ -196,10 +197,12 @@ onMounted(reloadAppointmentData)
     <BackLink v-if="role === 'Specialist'" :to="{ name: 'Appointments' }" class="mb-4">
       Terug naar afspraken
     </BackLink>
-    <header class="mb-6">
-      <h1 id="appointments-title" class="text-2xl font-bold">Afspraken</h1>
-      <p class="mt-2 text-gray-600">{{ description }}</p>
-    </header>
+    <PageHeader
+      class="mb-6"
+      title="Afspraken"
+      title-id="appointments-title"
+      :description="description"
+    />
 
     <div class="space-y-4">
       <!-- Full period table or the table of one day. Only a specialist has a day table (ZKH-03). -->

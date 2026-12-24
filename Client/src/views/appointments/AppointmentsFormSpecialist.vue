@@ -10,6 +10,7 @@ import { usePatientLookup } from '@/composables/forms/usePatientLookup'
 import { getApiErrorMessage, getApiErrorStatus } from '@/utils/apiError'
 import type { Patient, TreatmentCode } from '@/types/appointment'
 import BackLink from '@/components/elements/BackLink.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { useRouter } from 'vue-router'
 import { formatAppointmentDate, formatAppointmentTime } from '@/utils/appointmentFormat'
 import { dismissNotification, notifyError, notifyFail } from '@/utils/notify'
@@ -286,12 +287,11 @@ function showSubmitError(error: unknown) {
   <section class="mx-auto max-w-5xl space-y-6 pb-8" aria-labelledby="follow-up-title">
     <div class="space-y-4">
       <BackLink :to="{ name: 'Appointments' }">Terug naar afspraken</BackLink>
-      <h1 id="follow-up-title" class="text-2xl leading-tight font-semibold sm:text-3xl">
-        Nieuwe vervolgafspraak maken
-      </h1>
-      <p class="max-w-2xl text-base leading-6 text-gray-600">
-        Velden zonder "optioneel" zijn verplicht.
-      </p>
+      <PageHeader
+        title="Nieuwe vervolgafspraak maken"
+        title-id="follow-up-title"
+        description='Velden zonder "optioneel" zijn verplicht.'
+      />
     </div>
 
     <div class="min-w-0 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:p-6">

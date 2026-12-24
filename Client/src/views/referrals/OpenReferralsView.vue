@@ -10,6 +10,7 @@ import StatusBadge from '@/components/elements/StatusBadge.vue'
 import SearchField from '@/components/elements/SearchField.vue'
 import SortableColumnHeader from '@/components/elements/SortableColumnHeader.vue'
 import SelectField from '@/components/forms/SelectField.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { useToastOnChange } from '@/composables/general/useToastOnChange'
 import { usePageShortcuts } from '@/composables/general/usePageShortcuts'
 import { Feature, isFeatureEnabled } from '@/features'
@@ -154,12 +155,12 @@ function goToPage(target: number) {
   <section class="p-2 sm:p-6 text-gray-900" aria-labelledby="open-referrals-title">
     <BackLink :to="{ name: 'Referrals' }">Terug naar verwijsbrieven</BackLink>
 
-    <header class="mt-2 mb-6">
-      <h1 id="open-referrals-title" class="text-2xl font-bold">Open verwijzingen</h1>
-      <p class="mt-2 max-w-3xl text-gray-700">
-        Verwijzingen van huisartsen waarvoor nog geen afspraak is gepland.
-      </p>
-    </header>
+    <PageHeader
+      class="mt-2 mb-6"
+      title="Open verwijzingen"
+      title-id="open-referrals-title"
+      description="Verwijzingen van huisartsen waarvoor nog geen afspraak is gepland."
+    />
 
     <div class="mb-4 flex w-full flex-wrap items-end gap-2 lg:flex-nowrap">
       <SearchField

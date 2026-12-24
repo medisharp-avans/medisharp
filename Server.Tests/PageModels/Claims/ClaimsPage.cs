@@ -69,7 +69,7 @@ namespace Server.Tests.PageModels.Claims
             return this;
         }
 
-        public string Message => Driver.WaitForElement(SubmitMessage).Text;
+        public string Message { get { Driver.WaitForElement(SubmitMessage); return Driver.TextWhenFilled(SubmitMessage) ?? ""; } }
 
         public bool HasSuccessMessage => Driver.WaitForElement(SubmitMessage).GetDomAttribute("data-type") == "success";
 

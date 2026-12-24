@@ -9,6 +9,7 @@ import ResetFiltersButton from '@/components/elements/ResetFiltersButton.vue'
 import SearchField from '@/components/elements/SearchField.vue'
 import StatusBadge from '@/components/elements/StatusBadge.vue'
 import SelectField from '@/components/forms/SelectField.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { messageOf } from '@/composables/api/types'
 import { useExpandable } from '@/composables/general/useExpandable'
 import { useToastOnChange } from '@/composables/general/useToastOnChange'
@@ -206,13 +207,12 @@ const searchPlaceholder = computed(() =>
       Terug naar medisch dossier
     </BackLink>
 
-    <header class="mt-2 mb-6">
-      <h1 id="research-results-title" class="text-2xl font-bold">Onderzoeksresultaten</h1>
-      <p class="mt-2 max-w-3xl text-gray-700">
-        Overzicht van de onderzoeksuitslagen. Klap een uitslag uit om de details en bijlagen te
-        bekijken.
-      </p>
-    </header>
+    <PageHeader
+      class="mt-2 mb-6"
+      title="Onderzoeksresultaten"
+      title-id="research-results-title"
+      description="Overzicht van de onderzoeksuitslagen. Klap een uitslag uit om de details en bijlagen te bekijken."
+    />
 
     <p data-testid="results-count" class="mb-3 text-sm font-medium text-gray-700">
       {{ totalCount }} {{ totalCount === 1 ? 'uitslag' : 'uitslagen' }}

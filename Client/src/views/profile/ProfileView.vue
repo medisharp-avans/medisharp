@@ -1,5 +1,7 @@
 <script lang="ts" setup>
+import { computed } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import CalendarSyncView from './CalendarSyncView.vue'
 import { Feature, isFeatureEnabled } from '@/features'
 
@@ -18,20 +20,18 @@ function formatRole(role?: string | null): string {
   }
 }
 
+const description = computed(
+  () =>
+    'Hier zie je met welk account je bent ingelogd' +
+    (authStore.user?.role === 'Specialist' ? ' en beheer je de koppeling met je agenda.' : '.'),
+)
+
 const cardClasses = 'rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:p-6'
 </script>
 
 <template>
   <section class="mx-auto max-w-5xl space-y-6 py-4" aria-labelledby="profile-title">
-    <header class="space-y-2">
-      <h1 id="profile-title" class="text-2xl leading-tight font-semibold sm:text-3xl">Profiel</h1>
-      <p class="max-w-2xl leading-6 text-gray-600">
-        Hier zie je met welk account je bent ingelogd
-        <template v-if="authStore.user?.role === 'Specialist'">
-          en beheer je de koppeling met je agenda</template
-        >.
-      </p>
-    </header>
+    <PageHeader title="Profiel" title-id="profile-title" :description="description" />
 
     <section :class="cardClasses" aria-labelledby="profile-account-title">
       <h2 id="profile-account-title" class="text-lg font-semibold">Accountgegevens</h2>

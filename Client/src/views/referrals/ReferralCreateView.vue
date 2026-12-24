@@ -33,6 +33,7 @@ import SearchableSelect from '@/components/forms/SearchableSelect.vue'
 import SelectField from '@/components/forms/SelectField.vue'
 import TextAreaField from '@/components/forms/TextAreaField.vue'
 import SearchableMultiSelect from '@/components/forms/SearchableMultiSelect.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 
 const draft = reactive({
   specialism: '',
@@ -431,18 +432,17 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
   <section class="mx-auto max-w-5xl space-y-6 pb-8" aria-labelledby="referral-create-title">
     <div class="space-y-4">
       <BackLink :to="{ name: 'Referrals' }">Terug naar verwijsbrieven</BackLink>
-      <div class="flex flex-wrap items-center gap-3">
-        <h1 id="referral-create-title" class="text-2xl leading-tight font-semibold sm:text-3xl">
-          Nieuwe verwijzing
-        </h1>
-        <span class="rounded-full bg-blue-50 px-3 py-1 text-sm font-medium text-blue-800">
-          In voorbereiding
-        </span>
-      </div>
-      <p class="max-w-2xl text-base leading-6 text-gray-600">
-        Vul de gegevens in die de specialist nodig heeft om de verwijzing te beoordelen. Het
-        ziekenhuis plant de afspraak.
-      </p>
+      <PageHeader
+        title="Nieuwe verwijzing"
+        title-id="referral-create-title"
+        description="Vul de gegevens in die de specialist nodig heeft om de verwijzing te beoordelen. Het ziekenhuis plant de afspraak."
+      >
+        <template #badge>
+          <span class="rounded-full bg-blue-50 px-3 py-1 text-sm font-medium text-blue-800">
+            In voorbereiding
+          </span>
+        </template>
+      </PageHeader>
       <div class="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
         Gebruik alleen fictieve patiëntgegevens in deze ontwikkelomgeving.
       </div>

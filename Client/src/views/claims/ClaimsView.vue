@@ -15,6 +15,7 @@ import SortableColumnHeader from '@/components/elements/SortableColumnHeader.vue
 import ClaimStatusBadge from '@/components/claims/ClaimStatusBadge.vue'
 import ClaimDetailsDialog from '@/components/claims/ClaimDetailsDialog.vue'
 import SelectField from '@/components/forms/SelectField.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { messageOf } from '@/composables/api/types'
 import { useToastOnChange } from '@/composables/general/useToastOnChange'
 import { usePageShortcuts } from '@/composables/general/usePageShortcuts'
@@ -382,11 +383,10 @@ const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToRevi
 
 <template>
   <section class="p-2 sm:p-6 text-gray-900" aria-labelledby="claims-title">
-    <header class="mb-6">
-      <h1 id="claims-title" class="text-2xl font-bold">Declaraties</h1>
+    <PageHeader class="mb-6" title="Declaraties" title-id="claims-title">
       <p
         v-if="toReviewCount"
-        class="mt-2 inline-flex items-center gap-2 text-amber-900"
+        class="inline-flex items-center gap-2 text-amber-900"
         data-testid="claims-to-review-count"
       >
         <HugeiconsIcon :icon="AlertCircleIcon" class="w-5 h-5" aria-hidden="true" />
@@ -394,7 +394,7 @@ const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToRevi
         {{ toReviewCount === 1 ? 'declaratie moet' : 'declaraties moeten' }} nog gecontroleerd
         worden.
       </p>
-    </header>
+    </PageHeader>
 
     <div class="mb-4 flex w-full max-w-3xl flex-wrap items-end gap-2">
       <SearchField

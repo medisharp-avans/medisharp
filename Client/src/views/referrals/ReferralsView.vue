@@ -3,6 +3,7 @@
 import { computed, watch } from 'vue'
 import { RouterView } from 'vue-router'
 import ActionCard from '@/components/elements/ActionCard.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { useHistoryNotice } from '@/composables/general/useHistoryNotice'
 import { useAuthStore } from '@/stores/auth'
 import { notifySuccess } from '@/utils/notify'
@@ -10,6 +11,13 @@ import { notifySuccess } from '@/utils/notify'
 const auth = useAuthStore()
 const isGp = computed(() => auth.user?.role === 'Huisarts')
 const canSeeOpen = computed(() => isGp.value || auth.user?.role === 'Ziekenhuismedewerker')
+
+const description = computed(() => {
+  if (isGp.value) {
+    return 'Maak een verwijzing met de patiëntgegevens en de relevante medische informatie voor de specialist.'
+  }
+  return canSeeOpen.value ? 'Bekijk de verwijzingen van huisartsen die nog openstaan.' : undefined
+})
 
 // ReferralCreateView comes back here after saving and passes the outcome along.
 const savedReferral = useHistoryNotice<'planned' | 'open'>('Referrals', 'referralSaved')
@@ -36,18 +44,7 @@ watch(
   <RouterView v-slot="{ Component }">
     <component :is="Component" v-if="Component" />
     <section v-else class="mx-auto max-w-5xl space-y-6 py-4" aria-labelledby="referrals-title">
-      <header class="space-y-2">
-        <h1 id="referrals-title" class="text-2xl leading-tight font-semibold sm:text-3xl">
-          Verwijsbrieven
-        </h1>
-        <p v-if="isGp" class="max-w-2xl leading-6 text-gray-600">
-          Maak een verwijzing met de patiëntgegevens en de relevante medische informatie voor de
-          specialist.
-        </p>
-        <p v-else-if="canSeeOpen" class="max-w-2xl leading-6 text-gray-600">
-          Bekijk de verwijzingen van huisartsen die nog openstaan.
-        </p>
-      </header>
+      <PageHeader title="Verwijsbrieven" title-id="referrals-title" :description="description" />
 
       <div v-if="canSeeOpen" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <ActionCard

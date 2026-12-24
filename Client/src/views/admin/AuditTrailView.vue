@@ -10,6 +10,7 @@ import SearchField from '@/components/elements/SearchField.vue'
 import SortableColumnHeader from '@/components/elements/SortableColumnHeader.vue'
 import BaseInput from '@/components/elements/BaseInput.vue'
 import SelectField from '@/components/forms/SelectField.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { useToastOnChange } from '@/composables/general/useToastOnChange'
 import { usePageShortcuts } from '@/composables/general/usePageShortcuts'
 import { auditService } from '@/services/auditService'
@@ -199,13 +200,12 @@ const hasActiveSearch = computed(
     :aria-busy="loading || searchPending"
     data-testid="audit-page"
   >
-    <header class="mb-6">
-      <h1 id="audit-title" class="text-2xl font-bold">Audit trail</h1>
-      <p class="mt-2 max-w-3xl text-gray-700">
-        Wie heeft wanneer welk gegeven ingezien, toegevoegd, gewijzigd of verwijderd. Regels kunnen
-        niet worden aangepast. Het bekijken van deze pagina wordt ook vastgelegd.
-      </p>
-    </header>
+    <PageHeader
+      class="mb-6"
+      title="Audit trail"
+      title-id="audit-title"
+      description="Wie heeft wanneer welk gegeven ingezien, toegevoegd, gewijzigd of verwijderd. Regels kunnen niet worden aangepast. Het bekijken van deze pagina wordt ook vastgelegd."
+    />
 
     <div
       class="mb-4 flex w-full flex-wrap items-end gap-2 lg:flex-nowrap"

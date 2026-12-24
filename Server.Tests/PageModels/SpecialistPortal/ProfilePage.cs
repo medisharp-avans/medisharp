@@ -108,7 +108,7 @@ namespace Server.Tests.PageModels.SpecialistPortal
 
         public bool HasMessage => Exists(AnyMessage);
 
-        public string Message => Driver.FindElement(AnyMessage).Text;
+        public string Message => Driver.TextWhenFilled(AnyMessage) ?? "";
 
         public bool HasSuccessMessage =>
             Driver.FindElement(AnyMessage).GetAttribute("data-type") == "success";

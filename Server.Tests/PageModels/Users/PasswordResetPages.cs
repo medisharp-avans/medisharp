@@ -65,7 +65,7 @@ namespace Server.Tests.PageModels.Users
                 || Exists(By.CssSelector("[data-testid^='reset-'] p")));
         }
 
-        public string? ErrorMessage => Driver.FindElements(ErrorBox).FirstOrDefault()?.Text;
+        public string? ErrorMessage => Driver.TextWhenFilled(ErrorBox);
         public bool CanRequestNewLink => Exists(NewLinkButton);
     }
 

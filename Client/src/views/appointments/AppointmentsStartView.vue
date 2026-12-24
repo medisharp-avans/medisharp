@@ -4,6 +4,7 @@
 import { computed } from 'vue'
 import { RouterView } from 'vue-router'
 import ActionCard from '@/components/elements/ActionCard.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { useHistoryNotice } from '@/composables/general/useHistoryNotice'
 import { useToastOnChange } from '@/composables/general/useToastOnChange'
 import { Feature, isFeatureEnabled } from '@/features'
@@ -26,14 +27,11 @@ useToastOnChange(() => created.value, 'success', { testId: 'message' })
       class="mx-auto max-w-5xl space-y-6 py-4"
       aria-labelledby="appointments-start-title"
     >
-      <header class="space-y-2">
-        <h1 id="appointments-start-title" class="text-2xl leading-tight font-semibold sm:text-3xl">
-          Afspraken
-        </h1>
-        <p class="max-w-2xl leading-6 text-gray-600">
-          Bekijk uw geplande afspraken of plan een vervolgafspraak.
-        </p>
-      </header>
+      <PageHeader
+        title="Afspraken"
+        title-id="appointments-start-title"
+        description="Bekijk uw geplande afspraken of plan een vervolgafspraak."
+      />
 
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <ActionCard

@@ -99,8 +99,9 @@ namespace Server.Tests.PageModels.Users
             get
             {
                 // The confirmation is a toast that slides in, so wait for it instead of reading it at once.
-                try { return Driver.WaitForElement(SuccessBox).Text; }
+                try { Driver.WaitForElement(SuccessBox); }
                 catch (WebDriverTimeoutException) { return null; }
+                return Driver.TextWhenFilled(SuccessBox);
             }
         }
 
@@ -112,7 +113,7 @@ namespace Server.Tests.PageModels.Users
         public string SubtitleText => Driver.WaitForElement(Subtitle).Text;
 
         /// <summary>The general error above the form, or null when there is none.</summary>
-        public string? ErrorMessage => Driver.FindElements(ErrorBox).FirstOrDefault()?.Text;
+        public string? ErrorMessage => Driver.TextWhenFilled(ErrorBox);
 
         public string? EmailError => FieldError("login-email");
         public string? PasswordError => FieldError("login-password");

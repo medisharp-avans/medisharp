@@ -149,7 +149,7 @@ namespace Server.Tests.PageModels.Appointments
         public bool HasMessage => Exists(TestId("message"));
 
         public string Message =>
-            Driver.FindElement(TestId("message")).Text;
+            Driver.TextWhenFilled(TestId("message")) ?? "";
 
         public bool HasSuccessMessage =>
             Driver.FindElement(TestId("message"))

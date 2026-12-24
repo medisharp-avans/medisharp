@@ -5,6 +5,7 @@ import BackLink from '@/components/elements/BackLink.vue'
 import PaginationControls from '@/components/elements/PaginationControls.vue'
 import SearchField from '@/components/elements/SearchField.vue'
 import SortableColumnHeader from '@/components/elements/SortableColumnHeader.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { useToastOnChange } from '@/composables/general/useToastOnChange'
 import { prescriptionService } from '@/services/prescriptionService'
 import type { PagedResult } from '@/types/pagination'
@@ -127,12 +128,12 @@ function isRunning(prescription: Prescription): boolean {
       Terug naar medisch dossier
     </BackLink>
 
-    <header class="mt-2 mb-6">
-      <h1 id="prescriptions-title" class="text-2xl font-bold">Mijn voorschrijvingen</h1>
-      <p class="mt-2 max-w-3xl text-gray-700">
-        Alle medicijnen die u voorgeschreven heeft gekregen, de nieuwste bovenaan.
-      </p>
-    </header>
+    <PageHeader
+      class="mt-2 mb-6"
+      title="Mijn voorschrijvingen"
+      title-id="prescriptions-title"
+      description="Alle medicijnen die u voorgeschreven heeft gekregen, de nieuwste bovenaan."
+    />
 
     <div class="mb-4 max-w-md">
       <SearchField
