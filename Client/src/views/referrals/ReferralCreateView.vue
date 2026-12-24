@@ -724,7 +724,7 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
             PDF, JPG/JPEG of PNG. Maximaal 5 bestanden, 10 MB per bestand en 25 MB samen. Opnieuw
             kiezen vervangt de selectie.
           </p>
-          <p id="attachment-error" role="status" class="mt-2 text-sm text-red-800">
+          <p id="attachment-error" role="status" class="mt-2 text-base text-red-800">
             {{ attachmentError }}
           </p>
           <ul class="mt-2 list-disc pl-5">

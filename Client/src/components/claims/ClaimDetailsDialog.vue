@@ -524,11 +524,11 @@ onBeforeUnmount(() => {
               </table>
             </div>
             <!-- Reserved height, so the table does not jump when an error appears -->
-            <div class="mt-2 min-h-5">
+            <div class="mt-2 min-h-6">
               <p
                 v-if="amountUpdateError"
                 role="alert"
-                class="text-sm text-red-700"
+                class="text-base text-red-700"
                 data-testid="claim-details-amount-error"
               >
                 {{ amountUpdateError }}

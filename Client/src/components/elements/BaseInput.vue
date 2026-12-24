@@ -66,7 +66,7 @@ const describedBy = computed(
       ]"
     />
     <p v-if="props.hint" :id="hintId" class="text-sm text-gray-600">{{ props.hint }}</p>
-    <p v-if="props.error" :id="errorId" role="alert" class="text-sm text-red-600">
+    <p v-if="props.error" :id="errorId" role="alert" class="text-base text-red-600">
       {{ props.error }}
     </p>
   </div>
