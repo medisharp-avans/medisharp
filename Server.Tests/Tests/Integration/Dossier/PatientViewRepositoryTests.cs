@@ -207,7 +207,8 @@ namespace Server.Tests.Tests.Integration.Dossier
 
             var filteredResult = await _sut.GetResearchResultsPagedForPatientAsync(
                 patientId,
-                new PagedQuery { Search = "HbA1c", Status = "Definitief" });
+                new PagedQuery { Search = "HbA1c" },
+                ResearchResultStatus.Definitief);
 
             Assert.AreEqual(1, filteredResult.TotalCount);
             Assert.HasCount(1, filteredResult.Items);
