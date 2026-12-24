@@ -15,22 +15,22 @@ namespace Server.Controllers
     public class DossierController(IDossierService service) : ControllerBase
     {
         /// <summary>
-        /// Retrieves a paged overview of research results for the authenticated patient.
+        /// Retrieves a paged overview of research results for the authenticated patient or general practitioner.
         /// </summary>
         /// <param name="query">Pagination, search term, and sorting parameters for the research results.</param>
         /// <param name="status">Status to filter research results by</param>
         /// <returns>
         /// A <see cref="PagedResult{T}"/> containing <see cref="ResearchResultOverviewResponseDTO"/> items when authorized.
         /// </returns>
-        /// <response code="200">Returns the paged list of research results for the patient.</response>
+        /// <response code="200">Returns the paged list of research results for the patient or the general practitioner's patients.</response>
         /// <response code="401">The user is not authenticated or the user ID claim could not be resolved.</response>
-        /// <response code="403">The user is not authorized as a patient or the required feature is disabled.</response>
-        /// <response code="404">No patient profile was found for the authenticated user.</response>
+        /// <response code="403">The user is not authorized as a patient or general practitioner, or the required feature is disabled.</response>
+        /// <response code="404">No patient or general practitioner profile was found for the authenticated user.</response>
         // GET: api/dossier/researchresults
         [HttpGet("researchresults")]
         [Authorize(Roles = nameof(UserRole.Patient) + "," + nameof(UserRole.Huisarts))]
         [RequiresFeature(Feature.MedicalResults)]
-        public async Task<ActionResult<PagedResult<ResearchResultOverviewResponseDTO>>> GetResearchResultsForPatient(
+        public async Task<ActionResult<PagedResult<ResearchResultOverviewResponseDTO>>> GetResearchResults(
             [FromQuery] PagedQuery query,
             [FromQuery] ResearchResultStatus? status)
         {
