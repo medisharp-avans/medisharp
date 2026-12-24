@@ -1,13 +1,24 @@
 <script setup lang="ts">
 // Formulierbasis voor AFS-01a. Invoer bestaat alleen zolang deze pagina geopend is.
 // Catalogus en opslaan gebruiken afzonderlijke API-services.
-import { computed, reactive, ref, watch, onMounted, onUnmounted } from 'vue'
+import { computed, nextTick, reactive, ref, watch, onMounted, onUnmounted } from 'vue'
 import { useLookup } from '@/composables/forms/useLookup'
 import { useToastOnChange } from '@/composables/general/useToastOnChange'
 import { dismissNotification, notifyError } from '@/utils/notify'
 import { getSpecialisms, getTreatments } from '@/services/treatmentCatalog'
 import { createReferral, findReferralPatients, getReferralOptions } from '@/services/referrals'
-import { referralFieldLabels, type ReferralPatient, type TreatmentCodeDTO } from '@/types/referrals'
+import {
+  referralFieldLabels,
+  type ReferralDraft,
+  type ReferralPatient,
+  type TreatmentCodeDTO,
+} from '@/types/referrals'
+import {
+  referralFieldIds,
+  referralFieldOrder,
+  validateReferral,
+  validateReferralField,
+} from '@/utils/referralValidation'
 import { RouterLink, useRouter } from 'vue-router'
 import BackLink from '@/components/elements/BackLink.vue'
 import BaseButton from '@/components/elements/BaseButton.vue'
@@ -61,26 +72,60 @@ const {
   patientLabel,
   (patient) => `${patient.patientPostalCode} ${patient.patientHouseNumber}`,
 )
-const bsnError = ref('')
+// A problem with one field is shown at that field; a message about the form as a whole is a toast.
+const fieldErrors = ref<Record<string, string>>({})
 const saveMessage = ref('')
-const invalidFields = ref<string[]>([])
-// The message about the form as a whole is a toast; each field shows its own error.
 const saveToastId = 'referral-save-error'
-watch(
-  saveMessage,
-  (text) => {
-    if (!text) return dismissNotification(saveToastId)
-    notifyError(text, {
-      id: saveToastId,
-      testId: 'referral-save-error',
-      description: invalidFields.value.length
-        ? `Controleer: ${invalidFields.value.map((field) => referralFieldLabels[field]).join(', ')}`
-        : undefined,
-    })
-  },
-  // Sync, so a repeated identical message still shows again after it was cleared.
-  { flush: 'sync' },
+watch(saveMessage, (text) => {
+  if (!text) return dismissNotification(saveToastId)
+  notifyError(text, { id: saveToastId, testId: 'referral-save-error' })
+})
+
+function setFieldError(field: string, message?: string) {
+  const next = { ...fieldErrors.value }
+  if (message) next[field] = message
+  else delete next[field]
+  fieldErrors.value = next
+}
+
+function checkField(field: keyof ReferralDraft) {
+  setFieldError(field, validateReferralField(field, draft[field]))
+}
+
+// Right while typing: a field that shows an error is checked again at every keystroke, so the error goes away
+// as soon as it is fixed. The BSN is also checked as soon as all nine digits are in, before the user leaves it.
+for (const field of referralFieldOrder) {
+  watch(
+    () => draft[field],
+    () => {
+      if (fieldErrors.value[field] || (field === 'bsn' && draft.bsn.trim().length === 9)) {
+        checkField(field)
+      }
+    },
+  )
+}
+
+// After leaving a field. The lists are not checked then: their text is only complete once an option is clicked
+// or added (the user may be on the way to the "Toevoegen" button).
+const fieldOfInput = Object.fromEntries(
+  Object.entries(referralFieldIds).map(([field, id]) => [id, field as keyof ReferralDraft]),
 )
+const fieldsCheckedOnSubmitOnly = new Set<keyof ReferralDraft>([
+  'specialism',
+  'treatmentCode',
+  'medication',
+  'allergies',
+])
+function onFocusOut(event: FocusEvent) {
+  const field = fieldOfInput[(event.target as HTMLElement | null)?.id ?? '']
+  if (field && !fieldsCheckedOnSubmitOnly.has(field)) checkField(field)
+}
+
+async function focusFirstInvalidField() {
+  await nextTick()
+  const field = referralFieldOrder.find((name) => fieldErrors.value[name])
+  if (field) document.getElementById(referralFieldIds[field])?.focus()
+}
 let matchedBsn: string | undefined
 
 watch(
@@ -112,11 +157,6 @@ watch(
 watch(
   () => draft.bsn,
   (bsn) => {
-    bsnError.value = ''
-    if (invalidFields.value.includes('bsn')) {
-      invalidFields.value = invalidFields.value.filter((field) => field !== 'bsn')
-      if (!invalidFields.value.length) saveMessage.value = ''
-    }
     // The BSN of the chosen patient was changed, for example to correct a typo. The entered details stay,
     // only the "patient chosen" status goes; the server checks the details against the BSN when saving.
     if (matchedBsn && matchedBsn !== bsn) {
@@ -165,7 +205,7 @@ function selectPatient(bsn: string) {
   draft.patientPhoneNumber = patient.patientPhoneNumber ?? ''
   draft.patientEmailAddress = patient.patientEmailAddress
   lookupMessage.value = 'Patiënt gekozen. Controleer de ingevulde gegevens.'
-  validateBsn()
+  checkField('bsn')
 }
 
 const attachmentError = ref('')
@@ -194,40 +234,16 @@ const saving = ref(false)
 const saved = ref(false)
 const router = useRouter()
 
-/** Controleert het formaat bij verlaten van het veld, na selectie en bij opslaan. */
-function validateBsn() {
-  bsnError.value = draft.bsn && !/^[0-9]{9}$/.test(draft.bsn) ? 'Vul een BSN van 9 cijfers in.' : ''
-}
-
 function fieldError(field: string) {
-  return invalidFields.value.includes(field)
-    ? `Controleer het veld ${referralFieldLabels[field]}.`
-    : undefined
+  return fieldErrors.value[field]
 }
 /** Bewaart de invoer bij een fout en wist de patiëntgegevens na bevestigde opslag. */
 async function saveReferral() {
   if (saving.value || saved.value || attachmentError.value || lookingUpPatient.value) return
   saveMessage.value = ''
-  invalidFields.value = []
-  const blank = Object.entries(draft)
-    .filter(
-      ([key, value]) => !['patientPhoneNumber', 'patientNamePrefix'].includes(key) && !value.trim(),
-    )
-    .map(([key]) => key)
-  if (blank.length) {
-    invalidFields.value = blank
-    saveMessage.value = 'Vul alle verplichte velden in.'
-    return
-  }
-  validateBsn()
-  if (bsnError.value) {
-    invalidFields.value = ['bsn']
-    saveMessage.value = bsnError.value
-    return
-  }
-  if (!/^[0-9]{4} ?[A-Za-z]{2}$/.test(draft.patientPostalCode.trim())) {
-    invalidFields.value = ['patientPostalCode']
-    saveMessage.value = 'Vul een postcode in met 4 cijfers en 2 letters, bijvoorbeeld 1234 AB.'
+  fieldErrors.value = validateReferral(draft)
+  if (Object.keys(fieldErrors.value).length) {
+    await focusFirstInvalidField()
     return
   }
   saving.value = true
@@ -246,8 +262,19 @@ async function saveReferral() {
         state: { referralSaved: result.planned ? 'planned' : 'open' },
       })
     } else {
-      invalidFields.value = result.fields.filter((key) => key in referralFieldLabels)
-      saveMessage.value = result.message
+      // A problem with a field is shown at the field, with the server's words when they are safe to show.
+      const known = result.fields.filter((key) => key in referralFieldIds)
+      fieldErrors.value = Object.fromEntries(
+        known.map((key) => [
+          key,
+          result.fieldMessages[key] ?? `Controleer het veld ${referralFieldLabels[key]}.`,
+        ]),
+      )
+      if (result.fields.includes('attachments')) {
+        attachmentError.value = result.fieldMessages.attachments ?? result.message
+      }
+      if (known.length) await focusFirstInvalidField()
+      else if (!result.fields.includes('attachments')) saveMessage.value = result.message
     }
   } finally {
     saving.value = false
@@ -368,11 +395,26 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
         Vul de gegevens in die de specialist nodig heeft om de verwijzing te beoordelen. Het
         ziekenhuis plant de afspraak.
       </p>
+      <div class="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
+        Gebruik alleen fictieve patiëntgegevens in deze ontwikkelomgeving.
+      </div>
     </div>
 
     <!-- Voorkom ook bij Enter dat de browser gegevens via een formulier-URL verstuurt. -->
-    <form v-if="!saved" class="space-y-6" autocomplete="off" @submit.prevent="saveReferral">
+    <form
+      v-if="!saved"
+      class="space-y-6"
+      autocomplete="off"
+      novalidate
+      @submit.prevent="saveReferral"
+      @focusout="onFocusOut"
+    >
       <fieldset :disabled="saving" :aria-busy="saving" class="min-w-0 space-y-6">
+        <p class="text-sm text-gray-600">
+          Voornaam, achternaam en BSN zijn verplicht. Tussenvoegsel, telefoonnummer en bijlagen zijn
+          optioneel.
+        </p>
+
         <fieldset :class="fieldsetClasses">
           <legend class="px-2 text-lg font-semibold">Patiëntgegevens</legend>
           <div class="mb-5">
@@ -429,10 +471,9 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
               label="BSN"
               inputmode="numeric"
               hint="Neem alle cijfers over, inclusief eventuele nullen aan het begin."
-              :error="bsnError || fieldError('bsn')"
+              :error="fieldError('bsn')"
               autocomplete="off"
               required
-              @focusout="validateBsn"
             />
             <BaseInput
               id="patient-postal-code"
@@ -573,6 +614,7 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
               :options="medicationOptions"
               none-label="Geen medicatie"
               unknown-label="Onbekend"
+              :error="fieldError('medication')"
             />
             <SearchableMultiSelect
               id="referral-allergies"
@@ -580,6 +622,7 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
               label="Allergieën"
               :options="allergyOptions"
               none-label="Geen bekende allergieën"
+              :error="fieldError('allergies')"
             />
           </div>
         </fieldset>

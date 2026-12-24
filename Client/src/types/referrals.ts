@@ -19,7 +19,19 @@ export type ReferralDraft = Record<
 
 /** `planned` is true when the server planned an appointment right away (status Ingepland). */
 export type ReferralSaveResult =
-  { saved: true; planned: boolean } | { saved: false; message: string; fields: string[] }
+  | { saved: true; planned: boolean }
+  | {
+      saved: false
+      /** What went wrong as a whole, for when no field is to blame. */
+      message: string
+      /** The fields the server found a problem with. */
+      fields: string[]
+      /**
+       * The server's own words per field, only for messages this client knows are safe to show,
+       * for example `{ patientEmailAddress: 'Dit e-mailadres hoort al bij een andere patiënt' }`.
+       */
+      fieldMessages: Record<string, string>
+    }
 
 export type ReferralUrgency = 'Regulier' | 'Urgent' | 'Spoed'
 

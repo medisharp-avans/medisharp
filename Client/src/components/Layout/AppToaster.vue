@@ -25,7 +25,7 @@ watch(
 
 <template>
   <div ref="host" popover="manual" class="app-toaster">
-    <Toaster position="top-right" close-button container-aria-label="Meldingen" />
+    <Toaster position="bottom-right" close-button container-aria-label="Meldingen" />
   </div>
 </template>
 

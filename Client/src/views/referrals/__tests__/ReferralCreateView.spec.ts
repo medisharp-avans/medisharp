@@ -23,7 +23,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function setup(status = 201, delayed = false) {
+async function setup(status = 201, delayed = false, skipList?: string) {
   let finish: (() => void) | undefined
   const post = vi.fn<() => Promise<Response>>(() =>
     delayed
@@ -80,12 +80,16 @@ async function setup(status = 201, delayed = false) {
       'patient-bsn': '000000000',
       'patient-name-prefix': '',
       'patient-postal-code': '1234 AB',
+      'patient-phone': '0612345678',
       'patient-email': 'test@example.invalid',
     }
     await input.setValue(values[input.attributes('id') ?? ''] ?? 'Fictief')
   }
-  await wrapper.get('#referral-medication').setValue('Geen medicatie')
-  await wrapper.get('#referral-allergies').setValue('Geen bekende allergieën')
+  if (skipList !== 'medication')
+    await wrapper.get('#referral-medication').setValue('Geen medicatie')
+  if (skipList !== 'allergies') {
+    await wrapper.get('#referral-allergies').setValue('Geen bekende allergieën')
+  }
   return { wrapper, post, finish: () => finish?.() }
 }
 
@@ -93,7 +97,7 @@ it('zoekt tijdens het typen op naam en vult de gekozen patiënt in', async () =>
   const { wrapper } = await setup()
   const fetchMock = vi.mocked(fetch)
   const patient = {
-    bsn: '012345678',
+    bsn: '999994396',
     patientFirstName: 'Sam',
     patientNamePrefix: 'van',
     patientLastName: 'Dalen',
@@ -105,7 +109,7 @@ it('zoekt tijdens het typen op naam en vult de gekozen patiënt in', async () =>
   fetchMock.mockResolvedValueOnce(
     new Response(
       JSON.stringify({
-        patients: [patient, { ...patient, bsn: '022345678', patientPostalCode: '5678 CD' }],
+        patients: [patient, { ...patient, bsn: '999993653', patientPostalCode: '5678 CD' }],
         hasMore: false,
       }),
     ),
@@ -130,7 +134,7 @@ it('zoekt tijdens het typen op naam en vult de gekozen patiënt in', async () =>
     .filter((option) => option.text().includes('Sam van Dalen'))
   expect(matches).toHaveLength(2)
   await matches[1]!.trigger('click')
-  expect(value('#patient-bsn')).toBe('022345678')
+  expect(value('#patient-bsn')).toBe('999993653')
   expect(value('#patient-first-name')).toBe('Sam')
   expect(value('#patient-name-prefix')).toBe('van')
   expect(value('#patient-last-name')).toBe('Dalen')
@@ -148,7 +152,7 @@ it('behoudt de patiëntgegevens als de BSN van de gekozen patiënt wordt aangepa
       JSON.stringify({
         patients: [
           {
-            bsn: '012345678',
+            bsn: '999994396',
             patientFirstName: 'Sam',
             patientNamePrefix: 'van',
             patientLastName: 'Dalen',
@@ -173,11 +177,11 @@ it('behoudt de patiëntgegevens als de BSN van de gekozen patiënt wordt aangepa
     .find((option) => option.text().includes('Sam van Dalen'))!
     .trigger('click')
   const value = (id: string) => wrapper.get<HTMLInputElement>(id).element.value
-  expect(value('#patient-bsn')).toBe('012345678')
+  expect(value('#patient-bsn')).toBe('999994396')
 
-  await wrapper.get('#patient-bsn').setValue('012345679')
+  await wrapper.get('#patient-bsn').setValue('999994931')
 
-  expect(value('#patient-bsn')).toBe('012345679')
+  expect(value('#patient-bsn')).toBe('999994931')
   expect(value('#patient-first-name')).toBe('Sam')
   expect(value('#patient-name-prefix')).toBe('van')
   expect(value('#patient-last-name')).toBe('Dalen')
@@ -230,7 +234,7 @@ it('toont vijf patiënten en vraagt om gerichter te zoeken als er meer zijn', as
   requests.mockResolvedValueOnce(
     new Response(
       JSON.stringify({
-        patients: [{ ...patient, bsn: '000000011', patientFirstName: 'Noor' }],
+        patients: [{ ...patient, bsn: '123456782', patientFirstName: 'Noor' }],
         hasMore: false,
       }),
     ),
@@ -312,10 +316,8 @@ it('weigert een ongeldige postcode en accepteert kleine letters zonder spatie', 
   const postcode = wrapper.get('#patient-postal-code')
   await postcode.setValue('t')
   await wrapper.get('form').trigger('submit')
-  expect(toast.error).toHaveBeenCalledWith(
-    expect.stringContaining('4 cijfers en 2 letters'),
-    expect.objectContaining({ testId: 'referral-save-error' }),
-  )
+  expect(wrapper.get('#patient-postal-code-error').text()).toContain('4 cijfers en 2 letters')
+  expect(toast.error).not.toHaveBeenCalled()
   expect(postcode.attributes('aria-invalid')).toBe('true')
   expect(post).not.toHaveBeenCalled()
 
@@ -360,16 +362,31 @@ it('verstuurt meerdere medicijnen en een zelf toegevoegd allergeen met één ver
   wrapper.unmount()
 })
 
-it.each([400, 409, 500])('behoudt invoer bij status %s en toont een fout', async (status) => {
+it.each([
+  [400, 'Controleer het veld BSN.'],
+  [409, 'Dit BSN hoort al bij een patiënt met andere gegevens.'],
+])('toont bij status %s de fout bij het veld en behoudt de invoer', async (status, text) => {
   const { wrapper } = await setup(status)
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(wrapper.get('#patient-bsn-error').text()).toContain(text)
+  expect(wrapper.get('#patient-bsn').attributes('aria-invalid')).toBe('true')
+  expect(toast.error).not.toHaveBeenCalled()
+  expect((wrapper.get('#patient-first-name').element as HTMLInputElement).value).toBe('Fictief')
+  expect(wrapper.get('fieldset').attributes('disabled')).toBeUndefined()
+  wrapper.unmount()
+})
+
+it('toont bij status 500 een toast, omdat geen veld de oorzaak is', async () => {
+  const { wrapper } = await setup(500)
   await wrapper.get('form').trigger('submit')
   await flushPromises()
   expect(toast.error).toHaveBeenCalledWith(
     expect.any(String),
     expect.objectContaining({ testId: 'referral-save-error' }),
   )
+  expect(wrapper.find('[aria-invalid="true"]').exists()).toBe(false)
   expect((wrapper.get('#patient-first-name').element as HTMLInputElement).value).toBe('Fictief')
-  expect(wrapper.get('fieldset').attributes('disabled')).toBeUndefined()
   wrapper.unmount()
 })
 
@@ -378,10 +395,7 @@ it('weigert witruimte en wist de behandeling bij een ander specialisme', async (
   await wrapper.get('#patient-first-name').setValue('   ')
   await wrapper.get('form').trigger('submit')
   expect(post).not.toHaveBeenCalled()
-  expect(toast.error).toHaveBeenCalledWith(
-    'Vul alle verplichte velden in.',
-    expect.objectContaining({ description: expect.stringContaining('Voornaam') }),
-  )
+  expect(wrapper.get('#patient-first-name-error').text()).toBe('Vul de voornaam in.')
   await wrapper.get('#referral-specialty').setValue('Oogheelkunde')
   await flushPromises()
   expect((wrapper.get('#referral-treatment').element as HTMLInputElement).value).toBe('')
@@ -398,13 +412,10 @@ it.each(['1234', '1234567890'])('zoekt niet op BSN en weigert BSN %s', async (bs
   expect(wrapper.get('#patient-bsn-error').text()).toBe('Vul een BSN van 9 cijfers in.')
   expect(bsnInput.attributes('maxlength')).toBeUndefined()
   await wrapper.get('form').trigger('submit')
-  expect(toast.error).toHaveBeenCalledWith(
-    'Vul een BSN van 9 cijfers in.',
-    expect.objectContaining({ testId: 'referral-save-error' }),
-  )
+  expect(wrapper.get('#patient-bsn-error').text()).toBe('Vul een BSN van 9 cijfers in.')
   expect(post).not.toHaveBeenCalled()
   expect(requests).not.toHaveBeenCalled()
-  await bsnInput.setValue('012345678')
+  await bsnInput.setValue('999994396')
   expect(wrapper.find('#patient-bsn-error').exists()).toBe(false)
   wrapper.unmount()
 })
@@ -430,7 +441,7 @@ it('annuleert een zoekopdracht bij een gewijzigde naam en laat een oude respons 
       JSON.stringify({
         patients: [
           {
-            bsn: '012345679',
+            bsn: '999994931',
             patientFirstName: 'Verouderde',
             patientNamePrefix: null,
             patientLastName: 'Dalen',
@@ -519,5 +530,18 @@ it('verstuurt de gekozen urgentie', async () => {
   expect(post).toHaveBeenCalledOnce()
   const request = vi.mocked(fetch).mock.calls.find(([, options]) => options?.method === 'POST')?.[1]
   expect(JSON.parse(String(request?.body))).toMatchObject({ urgency: 'Urgent' })
+  wrapper.unmount()
+})
+
+it.each([
+  ['medication', 'Vul de medicatie in, of geef aan dat er geen medicatie is.'],
+  ['allergies', 'Vul de allergieën in, of geef aan dat er geen allergieën bekend zijn.'],
+])('toont bij een leeg veld %s de fout bij het veld', async (field, text) => {
+  // Skip the fill of the two lists in setup: leave the one under test empty.
+  const { wrapper, post } = await setup(201, false, field)
+  await wrapper.get('form').trigger('submit')
+  expect(wrapper.get(`#referral-${field}-error`).text()).toBe(text)
+  expect(wrapper.get(`#referral-${field}`).attributes('aria-invalid')).toBe('true')
+  expect(post).not.toHaveBeenCalled()
   wrapper.unmount()
 })

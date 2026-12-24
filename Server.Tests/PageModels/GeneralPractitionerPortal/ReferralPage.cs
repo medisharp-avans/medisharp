@@ -40,8 +40,8 @@ public class ReferralPage(IWebDriver driver) : BasePage(driver)
 
     public string WaitForError() => Driver.WaitForElement(TestId("referral-save-error")).Text;
 
-    public string ValidationMessage(string fieldId) =>
-        Driver.WaitForElement(By.Id(fieldId)).GetDomProperty("validationMessage") ?? "";
+    // The message shown under a field; the form checks its fields itself, so there is no browser validation bubble.
+    public string FieldError(string fieldId) => Driver.WaitForElement(By.Id($"{fieldId}-error")).Text;
 
     public void OpenQueue()
     {

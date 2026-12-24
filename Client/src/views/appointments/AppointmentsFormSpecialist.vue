@@ -276,8 +276,8 @@ function showSubmitError(error: unknown) {
     return
   }
 
+  // The message is shown at the field itself; the form goes back to the step that has it.
   errors.value = { [field]: text }
-  showError('De afspraak is niet opgeslagen. Pas het gemarkeerde veld aan en probeer het opnieuw.')
   step.value = { patientId: 0, treatmentCode: 1, startTime: 2 }[field]
 }
 </script>

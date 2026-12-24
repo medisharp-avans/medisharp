@@ -17,6 +17,7 @@ const props = defineProps<{
   noneLabel?: string
   unknownLabel?: string
   hint?: string
+  error?: string
 }>()
 
 const items = ref<string[]>([])
@@ -95,6 +96,7 @@ function remove(index: number) {
       v-model="typed"
       :label="label"
       :hint="hint"
+      :error="error"
       :options="suggestions"
       placeholder="Zoek of typ zelf een invoer"
       invalid-message="Klik op Toevoegen of maak dit veld leeg voordat je opslaat."

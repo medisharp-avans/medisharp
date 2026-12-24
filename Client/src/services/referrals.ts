@@ -17,16 +17,25 @@ function statusOf(error: unknown) {
   return error.code === 'ERR_AUTH_REQUIRED' ? 401 : error.response?.status
 }
 
+const bsnConflictMessage =
+  'Dit BSN hoort al bij een patiënt met andere gegevens. Zoek de patiënt op naam en controleer de gegevens.'
+
+/** The only texts of the server about a field that are shown as they are; the form checks the rest itself. */
+const safeServerMessages = new Set([
+  'Dit e-mailadres hoort al bij een andere patiënt',
+  'De volledige naam mag maximaal 200 tekens bevatten',
+])
+
 /** Verstuurt persoonsgegevens in de body en geeft alleen bekende foutmeldingen terug. */
 export async function createReferral(
   draft: ReferralDraft,
   attachments: File[] = [],
 ): Promise<ReferralSaveResult> {
-  const fail = (message: string, fields: string[] = []): ReferralSaveResult => ({
-    saved: false,
-    message,
-    fields,
-  })
+  const fail = (
+    message: string,
+    fields: string[] = [],
+    fieldMessages: Record<string, string> = {},
+  ): ReferralSaveResult => ({ saved: false, message, fields, fieldMessages })
 
   try {
     let status: number
@@ -56,7 +65,20 @@ export async function createReferral(
         const errors = isAxiosError<{ errors?: Record<string, string[]> }>(error)
           ? error.response?.data?.errors
           : undefined
-        return fail('Controleer de ingevulde gegevens.', Object.keys(errors ?? {}))
+        // ASP.NET names a field `Bsn` or `bsn`, depending on where the check ran; the form uses `bsn`.
+        const entries = Object.entries(errors ?? {}).map(
+          ([field, messages]) =>
+            [field.charAt(0).toLowerCase() + field.slice(1), messages[0]] as const,
+        )
+        // Other text of the server (technical or sensitive) is not shown.
+        const fieldMessages = Object.fromEntries(
+          entries.filter(([, message]) => message && safeServerMessages.has(message)),
+        ) as Record<string, string>
+        return fail(
+          'Controleer de ingevulde gegevens.',
+          entries.map(([field]) => field),
+          fieldMessages,
+        )
       }
       case 401:
         return fail('Je sessie is verlopen. Log opnieuw in.')
@@ -65,12 +87,11 @@ export async function createReferral(
       case 404:
         return fail('Verwijzingen aanmaken is in deze omgeving niet beschikbaar.')
       case 409:
-        return fail(
-          'Dit BSN hoort al bij een patiënt met andere gegevens. Zoek de patiënt op naam en controleer de gegevens.',
-          ['bsn'],
-        )
+        return fail(bsnConflictMessage, ['bsn'], { bsn: bsnConflictMessage })
       case 413:
-        return fail('De bestanden zijn samen te groot.', ['attachments'])
+        return fail('De bestanden zijn samen te groot.', ['attachments'], {
+          attachments: 'De bestanden zijn samen te groot.',
+        })
       case undefined:
         return fail(
           'Er kon geen bevestiging worden ontvangen. Controleer of de verwijzing is opgeslagen voordat je opnieuw verstuurt.',
