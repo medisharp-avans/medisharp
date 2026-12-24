@@ -12,7 +12,6 @@ import { useFormMessage } from '@/composables/forms/useFormMessage'
 import { getApiErrorMessage, getApiErrorStatus } from '@/utils/apiError'
 import type { Patient, TreatmentCode } from '@/types/appointment'
 import BackLink from '@/components/elements/BackLink.vue'
-import ContentCard from '@/components/Layout/ContentCard.vue'
 import { useRouter } from 'vue-router'
 import { formatAppointmentDate, formatAppointmentTime } from '@/utils/appointmentFormat'
 
@@ -281,73 +280,80 @@ function showSubmitError(error: unknown) {
 </script>
 
 <template>
-  <ContentCard max-width="4xl">
-    <template #title>Nieuwe vervolgafspraak maken</template>
-    <template #description>Velden zonder "optioneel" zijn verplicht.</template>
+  <section class="mx-auto max-w-5xl space-y-6 pb-8" aria-labelledby="follow-up-title">
+    <div class="space-y-4">
+      <BackLink :to="{ name: 'Appointments' }">Terug naar afspraken</BackLink>
+      <h1 id="follow-up-title" class="text-2xl leading-tight font-semibold sm:text-3xl">
+        Nieuwe vervolgafspraak maken
+      </h1>
+      <p class="max-w-2xl text-base leading-6 text-gray-600">
+        Velden zonder "optioneel" zijn verplicht.
+      </p>
+    </div>
 
-    <BackLink :to="{ name: 'Appointments' }" class="mb-4">Terug naar afspraken</BackLink>
+    <FormMessage :message="message" />
 
-    <FormMessage :message="message" class="mb-6" />
+    <div class="min-w-0 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:p-6">
+      <StepForm
+        v-model="step"
+        :steps="steps"
+        :loading="loading"
+        submit-label="Afspraak aanmaken"
+        :validate="validateStep"
+        @submit="submit"
+      >
+        <!-- Stap 1: patiënt -->
+        <template #step-patient>
+          <SearchableSelect
+            id="patientId"
+            v-model="patientText"
+            label="Patiënt"
+            hint="Zoek op naam, BSN, e-mailadres, telefoonnummer, adres, postcode of woonplaats en kies een patiënt uit de lijst."
+            :options="patientOptions"
+            placeholder="Zoek op naam, BSN, e-mail, postcode…"
+            :error="errors.patientId"
+            data-testid="patient-id"
+            required
+          />
+        </template>
 
-    <StepForm
-      v-model="step"
-      :steps="steps"
-      :loading="loading"
-      submit-label="Afspraak aanmaken"
-      :validate="validateStep"
-      @submit="submit"
-    >
-      <!-- Stap 1: patiënt -->
-      <template #step-patient>
-        <SearchableSelect
-          id="patientId"
-          v-model="patientText"
-          label="Patiënt"
-          hint="Zoek op naam, BSN, e-mailadres, telefoonnummer, adres, postcode of woonplaats en kies een patiënt uit de lijst."
-          :options="patientOptions"
-          placeholder="Zoek op naam, BSN, e-mail, postcode…"
-          :error="errors.patientId"
-          data-testid="patient-id"
-          required
-        />
-      </template>
+        <!-- Stap 2: behandeling -->
+        <template #step-care>
+          <SearchableSelect
+            id="treatmentCode"
+            v-model="codeText"
+            label="Behandelcode"
+            :options="codeOptions"
+            placeholder="Zoek op code…"
+            :error="errors.treatmentCode"
+            data-testid="treatment-code"
+            required
+          />
+        </template>
 
-      <!-- Stap 2: behandeling -->
-      <template #step-care>
-        <SearchableSelect
-          id="treatmentCode"
-          v-model="codeText"
-          label="Behandelcode"
-          :options="codeOptions"
-          placeholder="Zoek op code…"
-          :error="errors.treatmentCode"
-          data-testid="treatment-code"
-          required
-        />
-      </template>
+        <!-- Stap 3: afspraakgegevens -->
+        <template #step-details>
+          <DateTimeField
+            id="startTime"
+            v-model="form.startTime"
+            label="Startdatum en -tijd"
+            :hint="startTimeHint"
+            :error="errors.startTime"
+            :min-date="firstPlanDay"
+            :max-date="lastPlanDay"
+            :min-time="{ hours: 9, minutes: 0 }"
+            :max-time="latestStartTime"
+            weekdays-only
+            data-testid="start-time"
+            required
+          />
+        </template>
 
-      <!-- Stap 3: afspraakgegevens -->
-      <template #step-details>
-        <DateTimeField
-          id="startTime"
-          v-model="form.startTime"
-          label="Startdatum en -tijd"
-          :hint="startTimeHint"
-          :error="errors.startTime"
-          :min-date="firstPlanDay"
-          :max-date="lastPlanDay"
-          :min-time="{ hours: 9, minutes: 0 }"
-          :max-time="latestStartTime"
-          weekdays-only
-          data-testid="start-time"
-          required
-        />
-      </template>
-
-      <!-- Stap 4: controleren -->
-      <template #step-review>
-        <SummaryList :items="summaryItems" @edit="step = $event" />
-      </template>
-    </StepForm>
-  </ContentCard>
+        <!-- Stap 4: controleren -->
+        <template #step-review>
+          <SummaryList :items="summaryItems" @edit="step = $event" />
+        </template>
+      </StepForm>
+    </div>
+  </section>
 </template>

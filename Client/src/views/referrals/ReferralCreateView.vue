@@ -7,6 +7,7 @@ import { getSpecialisms, getTreatments } from '@/services/treatmentCatalog'
 import { createReferral, findReferralPatients, getReferralOptions } from '@/services/referrals'
 import { referralFieldLabels, type ReferralPatient, type TreatmentCodeDTO } from '@/types/referrals'
 import { RouterLink, useRouter } from 'vue-router'
+import BackLink from '@/components/elements/BackLink.vue'
 import BaseButton from '@/components/elements/BaseButton.vue'
 import BaseInput from '@/components/elements/BaseInput.vue'
 import SearchableSelect from '@/components/forms/SearchableSelect.vue'
@@ -336,13 +337,7 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
 <template>
   <section class="mx-auto max-w-5xl space-y-6 pb-8" aria-labelledby="referral-create-title">
     <div class="space-y-4">
-      <RouterLink
-        :to="{ name: 'Referrals' }"
-        class="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-blue-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
-      >
-        <span aria-hidden="true">←</span>
-        Terug naar verwijsbrieven
-      </RouterLink>
+      <BackLink :to="{ name: 'Referrals' }">Terug naar verwijsbrieven</BackLink>
       <div class="flex flex-wrap items-center gap-3">
         <h2 id="referral-create-title" class="text-2xl leading-tight font-semibold sm:text-3xl">
           Nieuwe verwijzing

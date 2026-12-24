@@ -2,12 +2,13 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import BackLink from '@/components/elements/BackLink.vue'
 import BaseButton from '@/components/elements/BaseButton.vue'
-import BaseInput from '@/components/elements/BaseInput.vue'
 import ConfirmDialog from '@/components/elements/ConfirmDialog.vue'
 import PaginationControls from '@/components/elements/PaginationControls.vue'
+import SegmentedControl from '@/components/elements/SegmentedControl.vue'
 import FormMessage from '@/components/forms/FormMessage.vue'
 import SelectField from '@/components/forms/SelectField.vue'
 import DayAppointmentsTable from '@/components/appointments/DayAppointmentsTable.vue'
+import DayNavigator from '@/components/appointments/DayNavigator.vue'
 import PeriodAppointmentsTable from '@/components/appointments/PeriodAppointmentsTable.vue'
 import { useCancelAppointment } from '@/composables/appointments/useCancelAppointment'
 import { useRescheduleAppointment } from '@/composables/appointments/useRescheduleAppointment'
@@ -29,7 +30,6 @@ import type {
 } from '@/types/appointmentOverview'
 import type { PagedResult } from '@/types/pagination'
 import { appointmentDescription, slotLabel } from '@/utils/appointmentFormat'
-import { formatDate } from '@/utils/dateFormat'
 
 // Appointments overview: the last 30 / next 90 days (AFS-04a/b, patient, specialist and hospital
 // staff) or, for a specialist, the appointments of one selected day (ZKH-03).
@@ -44,6 +44,14 @@ const canSeeOverdueNotices = computed(
 )
 
 const viewMode = ref<ViewMode>('period')
+const viewModes: { value: ViewMode; label: string; testid: string }[] = [
+  {
+    value: 'period',
+    label: 'Volledige tabel (-30 / +90 dagen)',
+    testid: 'appointments-mode-period',
+  },
+  { value: 'day', label: 'Dagtabel', testid: 'appointments-mode-day' },
+]
 const periodAppointments = ref<AppointmentOverviewItem[]>([])
 const dayAppointments = ref<Appointment[]>([])
 const loading = ref(false)
@@ -182,70 +190,21 @@ onMounted(reloadAppointmentData)
       <FormMessage :message="message" testid="appointments-message" />
 
       <!-- Full period table or the table of one day. Only a specialist has a day table (ZKH-03). -->
-      <div
+      <SegmentedControl
         v-if="role === 'Specialist'"
-        class="inline-flex rounded-lg border border-gray-200 bg-white p-1"
-      >
-        <button
-          type="button"
-          data-testid="appointments-mode-period"
-          class="cursor-pointer rounded-md px-3 py-1.5 text-sm font-medium"
-          :class="viewMode === 'period' ? 'bg-blue-600 text-white' : 'text-gray-700'"
-          @click="viewMode = 'period'"
-        >
-          Volledige tabel (-30 / +90 dagen)
-        </button>
-        <button
-          type="button"
-          data-testid="appointments-mode-day"
-          class="cursor-pointer rounded-md px-3 py-1.5 text-sm font-medium"
-          :class="viewMode === 'day' ? 'bg-blue-600 text-white' : 'text-gray-700'"
-          @click="viewMode = 'day'"
-        >
-          Dagtabel
-        </button>
-      </div>
+        v-model="viewMode"
+        label="Weergave"
+        :options="viewModes"
+      />
 
       <!-- Day navigation, only in the day table -->
-      <div v-if="viewMode === 'day'" class="space-y-3">
-        <div class="mx-auto grid max-w-xl grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-3">
-          <BaseButton
-            variant="secondary"
-            aria-label="Vorige dag"
-            class="min-h-11 min-w-11 px-3"
-            data-testid="appointments-previous-day"
-            @click="changeSelectedDay(-1)"
-          >
-            &larr;
-          </BaseButton>
-
-          <BaseInput
-            v-model="selectedDate"
-            label="Datum"
-            type="date"
-            data-testid="appointments-date"
-            required
-            @change="loadAppointments"
-          />
-
-          <BaseButton
-            variant="secondary"
-            aria-label="Volgende dag"
-            class="min-h-11 min-w-11 px-3"
-            data-testid="appointments-next-day"
-            @click="changeSelectedDay(1)"
-          >
-            &rarr;
-          </BaseButton>
-        </div>
-
-        <p class="text-sm text-gray-700">
-          Afspraken op
-          <time :datetime="selectedDate" data-testid="appointments-selected-date">
-            {{ formatDate(selectedDate) }}
-          </time>
-        </p>
-      </div>
+      <DayNavigator
+        v-if="viewMode === 'day'"
+        v-model="selectedDate"
+        @previous="changeSelectedDay(-1)"
+        @next="changeSelectedDay(1)"
+        @change="loadAppointments"
+      />
 
       <p
         v-if="

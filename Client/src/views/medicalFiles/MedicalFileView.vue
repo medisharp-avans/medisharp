@@ -3,7 +3,6 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { File02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/vue'
-import ContentCard from '@/components/Layout/ContentCard.vue'
 import ActionCard from '@/components/elements/ActionCard.vue'
 import { Feature, isFeatureEnabled } from '@/features'
 import { useAuthStore } from '@/stores/auth'
@@ -29,11 +28,13 @@ const resultsDescription = computed(() =>
 
 <template>
   <template v-if="!isChildActive">
-    <ContentCard max-width="4xl">
-      <template #title>Medisch dossier</template>
-      <template #description>
-        {{ descriptionText }}
-      </template>
+    <section class="mx-auto max-w-5xl space-y-6 py-4" aria-labelledby="medical-file-title">
+      <header class="space-y-2">
+        <h1 id="medical-file-title" class="text-2xl leading-tight font-semibold sm:text-3xl">
+          Medisch dossier
+        </h1>
+        <p class="max-w-2xl leading-6 text-gray-600">{{ descriptionText }}</p>
+      </header>
 
       <nav
         aria-label="Onderdelen van je medisch dossier"
@@ -50,7 +51,7 @@ const resultsDescription = computed(() =>
           </template>
         </ActionCard>
       </nav>
-    </ContentCard>
+    </section>
   </template>
 
   <RouterView />

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import axios from 'axios'
-import ContentCard from '@/components/Layout/ContentCard.vue'
 import BackLink from '@/components/elements/BackLink.vue'
 import BaseButton from '@/components/elements/BaseButton.vue'
 import ExpandableCard from '@/components/elements/ExpandableCard.vue'
@@ -204,22 +203,22 @@ const searchPlaceholder = computed(() =>
 </script>
 
 <template>
-  <ContentCard max-width="7xl">
-    <template #title>Onderzoeksresultaten</template>
-    <template #description>
-      Overzicht van de onderzoeksuitslagen. Klap een uitslag uit om de details en bijlagen te
-      bekijken.
-    </template>
+  <section class="p-2 sm:p-6 text-gray-900" aria-labelledby="research-results-title">
+    <BackLink :to="{ name: 'MedicalFile' }" data-testid="back-to-medical-file-link">
+      Terug naar medisch dossier
+    </BackLink>
 
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-      <BackLink :to="{ name: 'MedicalFile' }" data-testid="back-to-medical-file-link">
-        Terug naar medisch dossier
-      </BackLink>
+    <header class="mt-2 mb-6">
+      <h1 id="research-results-title" class="text-2xl font-bold">Onderzoeksresultaten</h1>
+      <p class="mt-2 max-w-3xl text-gray-700">
+        Overzicht van de onderzoeksuitslagen. Klap een uitslag uit om de details en bijlagen te
+        bekijken.
+      </p>
+    </header>
 
-      <span data-testid="results-count" class="text-sm font-medium text-gray-700">
-        {{ totalCount }} {{ totalCount === 1 ? 'uitslag' : 'uitslagen' }}
-      </span>
-    </div>
+    <p data-testid="results-count" class="mb-3 text-sm font-medium text-gray-700">
+      {{ totalCount }} {{ totalCount === 1 ? 'uitslag' : 'uitslagen' }}
+    </p>
 
     <div class="mb-4 flex w-full flex-wrap items-end gap-2">
       <SearchField
@@ -475,5 +474,5 @@ const searchPlaceholder = computed(() =>
         label="Paginering onderzoeksresultaten"
       />
     </template>
-  </ContentCard>
+  </section>
 </template>
