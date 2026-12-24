@@ -94,7 +94,15 @@ namespace Server.Tests.PageModels.Users
         public bool HasResetPasswordButton => Exists(ResetPasswordButton);
 
         /// <summary>The confirmation above the form, or null when there is none.</summary>
-        public string? SuccessMessage => Driver.FindElements(SuccessBox).FirstOrDefault()?.Text;
+        public string? SuccessMessage
+        {
+            get
+            {
+                // The confirmation is a toast that slides in, so wait for it instead of reading it at once.
+                try { return Driver.WaitForElement(SuccessBox).Text; }
+                catch (WebDriverTimeoutException) { return null; }
+            }
+        }
 
         public bool IsOnLoginPage => new Uri(Driver.Url).AbsolutePath.StartsWith("/login");
         public bool IsOnCredentialsStep => Exists(EmailField) && Exists(PasswordField) && !Exists(CodeField);
