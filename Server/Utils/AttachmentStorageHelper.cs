@@ -10,9 +10,9 @@ public static class AttachmentStorageHelper
     /// Resolves the normalized root directory used for attachment storage from configuration,
     /// falling back to the local application data folder when no path is configured.
     /// </summary>
-    /// <param name="configuration">The application configuration containing optional <c>Attachments:StoragePath</c>.</param>
+    /// <param name="configuration">The application configuration (may be <see langword="null"/>) containing optional <c>Attachments:StoragePath</c>.</param>
     /// <returns>The full normalized path to the attachment storage root directory.</returns>
-    public static string GetStorageRoot(IConfiguration configuration) =>
+    public static string GetStorageRoot(IConfiguration? configuration) =>
         Path.GetFullPath(configuration?["Attachments:StoragePath"] ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "MediSharp",
@@ -28,7 +28,7 @@ public static class AttachmentStorageHelper
     /// The full normalized file path when <paramref name="storageKey"/> is valid and stays inside the storage root;
     /// otherwise <see langword="null"/>.
     /// </returns>
-    public static string? TryResolveSafePath(IConfiguration configuration, string storageKey)
+    public static string? TryResolveSafePath(IConfiguration? configuration, string storageKey)
     {
         if (string.IsNullOrWhiteSpace(storageKey))
             return null;
