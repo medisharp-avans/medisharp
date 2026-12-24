@@ -5,13 +5,8 @@ using Server.Repositories.Interfaces;
 
 namespace Server.Repositories.GeneralPractitionerPortal
 {
-    public class ReferralRepository : Repository<Referral>, IReferralRepository
+    public class ReferralRepository(AppDbContext context) : Repository<Referral>(context), IReferralRepository
     {
-        public ReferralRepository(AppDbContext context)
-            : base(context)
-        {
-        }
-
         /// <summary>Resolves the authenticated user to the GP who owns a referral.</summary>
         public Task<int?> FindGeneralPractitionerIdAsync(int userId, CancellationToken cancellationToken) =>
             _context.GeneralPractitioners.Where(gp => gp.UserId == userId)

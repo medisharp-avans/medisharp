@@ -8,9 +8,6 @@ using Microsoft.IdentityModel.Tokens;
 using Moq;
 using Server.Options;
 using Server.Exceptions;
-using Server.Repositories.Interfaces;
-using Server.Services;
-using Server.Services.Interfaces;
 
 namespace Server.Tests.Tests.Unit.Users
 {

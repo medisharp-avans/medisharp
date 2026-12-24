@@ -1,10 +1,6 @@
-﻿using Server.Models.Claims;
 using Moq;
-using Server.Repositories.Interfaces;
 using Server.Repositories.Interfaces.Claims;
-using Server.Services;
 using Server.Services.Claims;
-using Server.Services.Interfaces;
 
 namespace Server.Tests.Tests.Unit.Claims
 {
