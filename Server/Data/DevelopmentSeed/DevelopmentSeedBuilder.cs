@@ -75,6 +75,7 @@ internal sealed partial class DevelopmentSeedBuilder(AppDbContext db, IEncryptio
         }
     }
 
+    /// <summary>
     /// Builds a minimal, single-page PDF 1.4 document in memory containing a title and a detail line.
     /// Intended for local development seeding without external PDF dependencies.
     /// </summary>
