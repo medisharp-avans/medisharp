@@ -1,6 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Net.Http.Headers;
-using System.Security.Claims;
+using SecurityClaim = System.Security.Claims.Claim;
+using SecurityClaimTypes = System.Security.Claims.ClaimTypes;
 using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
@@ -68,10 +69,14 @@ public class ReferralTestApi(WebApplication app) : IAsyncDisposable
         var id = userId ?? db.Users.Where(user => user.Role == role)
             .OrderBy(user => user.Id).Select(user => user.Id).First();
         var jwt = new JwtSecurityToken(Issuer, Audience,
-            [new Claim(ClaimTypes.NameIdentifier, id.ToString()), new Claim(ClaimTypes.Role, role.ToString()!)],
-            expires: DateTime.UtcNow.AddMinutes(5),
-            signingCredentials: new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(SigningKey)),
-                SecurityAlgorithms.HmacSha256));
+                [
+                    new SecurityClaim(SecurityClaimTypes.NameIdentifier, id.ToString()),
+                    new SecurityClaim(SecurityClaimTypes.Role, role.ToString()!)
+                ],
+                expires: DateTime.UtcNow.AddMinutes(5),
+                signingCredentials: new SigningCredentials(
+                    new SymmetricSecurityKey(Encoding.UTF8.GetBytes(SigningKey)),
+                    SecurityAlgorithms.HmacSha256));
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
             new JwtSecurityTokenHandler().WriteToken(jwt));
         return client;

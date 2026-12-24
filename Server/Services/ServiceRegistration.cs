@@ -71,6 +71,9 @@ namespace Server.Services
             // HUI: general practitioner (GP) portal
             services.AddScoped<IReferralIntakeService, ReferralIntakeService>();
 
+            // PAT: patient protal
+            services.AddScoped<IDossierService, DossierService>();
+            
             // PRI: login with email code and password
             services.AddScoped<IAuthService, AuthService>();
             services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();

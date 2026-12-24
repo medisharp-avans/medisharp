@@ -1,6 +1,7 @@
 using Server.Repositories.Claims;
 using Server.Repositories.Interfaces;
 using Server.Repositories.Interfaces.Claims;
+using Server.Repositories.PatientPortal;
 
 namespace Server.Repositories
 {
@@ -38,6 +39,9 @@ namespace Server.Repositories
             // BEH: System controls
             repositories.AddScoped<IAuditLogRepository, AuditLogRepository>();
 
+            // PAT: patient portal
+            repositories.AddScoped<IPatientRepository, PatientRepository>();
+            
             return repositories;
         }
     }
