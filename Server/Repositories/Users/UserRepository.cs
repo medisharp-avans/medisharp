@@ -83,7 +83,7 @@ namespace Server.Repositories.Users
         {
             return await _dbSet.AsNoTracking()
                 .Where(u => u.Id == userId)
-                .Select(u => new UserAccessState(u.IsActive, u.IsLockedOut, u.Role))
+                .Select(u => new UserAccessState(u.DeactivatedAt == null, u.IsLockedOut, u.Role))
                 .SingleOrDefaultAsync();
         }
 
@@ -93,7 +93,7 @@ namespace Server.Repositories.Users
             var users = _dbSet.AsNoTracking();
 
             if (query.Role is { } role) users = users.Where(u => u.Role == role);
-            if (query.IsActive is { } isActive) users = users.Where(u => u.IsActive == isActive);
+            if (query.IsActive is { } isActive) users = users.Where(u => (u.DeactivatedAt == null) == isActive);
 
             if (!string.IsNullOrWhiteSpace(query.Search))
             {
@@ -123,7 +123,7 @@ namespace Server.Repositories.Users
                     Specialism = u.Role == UserRole.Specialist && u.SpecialistDetails != null
                         ? u.SpecialistDetails.Specialism
                         : null,
-                    IsActive = u.IsActive,
+                    IsActive = u.DeactivatedAt == null,
                     DeactivatedAt = u.DeactivatedAt,
                     IsLockedOut = u.IsLockedOut,
                     LastLoginAt = u.LastLoginAt,
@@ -178,12 +178,12 @@ namespace Server.Repositories.Users
                 "email" => descending ? users.OrderByDescending(u => u.Email) : users.OrderBy(u => u.Email),
                 // The role is stored as text, so this sorts alphabetically on the role name.
                 "role" => descending ? users.OrderByDescending(u => u.Role) : users.OrderBy(u => u.Role),
-                "status" => descending ? users.OrderBy(u => u.IsActive) : users.OrderByDescending(u => u.IsActive),
+                "status" => descending ? users.OrderBy(u => u.DeactivatedAt == null) : users.OrderByDescending(u => u.DeactivatedAt == null),
                 // Users who never logged in stay at the bottom in both directions.
                 "lastloginat" => descending
                     ? users.OrderBy(u => u.LastLoginAt == null).ThenByDescending(u => u.LastLoginAt)
                     : users.OrderBy(u => u.LastLoginAt == null).ThenBy(u => u.LastLoginAt),
-                _ => users.OrderByDescending(u => u.IsActive).ThenBy(u => u.LastName).ThenBy(u => u.FirstName),
+                _ => users.OrderByDescending(u => u.DeactivatedAt == null).ThenBy(u => u.LastName).ThenBy(u => u.FirstName),
             };
 
             return sorted.ThenBy(u => u.Id);

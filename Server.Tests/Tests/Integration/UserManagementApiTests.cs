@@ -275,7 +275,7 @@ namespace Server.Tests.Tests.Integration
             using var response = await admin.DeleteAsync($"{UsersUrl}/{userId}");
 
             Assert.AreEqual(HttpStatusCode.MethodNotAllowed, response.StatusCode);
-            Assert.IsTrue(await DbContext.Users.AnyAsync(u => u.Id == userId && u.IsActive));
+            Assert.IsTrue(await DbContext.Users.AnyAsync(u => u.Id == userId && u.DeactivatedAt == null));
         }
 
         [TestMethod]
@@ -292,7 +292,7 @@ namespace Server.Tests.Tests.Integration
             using (var me = await patient.DeleteAsync("/api/me"))
                 Assert.AreNotEqual(HttpStatusCode.OK, me.StatusCode);
 
-            Assert.IsTrue(await DbContext.Users.AnyAsync(u => u.Id == userId && u.IsActive));
+            Assert.IsTrue(await DbContext.Users.AnyAsync(u => u.Id == userId && u.DeactivatedAt == null));
         }
 
         // ----- AC-BEH-04_4: only an administrator -----
@@ -315,7 +315,7 @@ namespace Server.Tests.Tests.Integration
             using (var create = await client.PostAsJsonAsync(UsersUrl, NewEmployee("stiekem@test.nl", nameof(UserRole.Systeembeheerder))))
                 Assert.AreEqual(HttpStatusCode.Forbidden, create.StatusCode);
 
-            Assert.IsTrue(await DbContext.Users.AnyAsync(u => u.Id == userId && u.IsActive));
+            Assert.IsTrue(await DbContext.Users.AnyAsync(u => u.Id == userId && u.DeactivatedAt == null));
             Assert.IsFalse(await DbContext.Users.AnyAsync(u => u.Email == "stiekem@test.nl"));
         }
 
@@ -339,7 +339,7 @@ namespace Server.Tests.Tests.Integration
             using var response = await admin.PostAsync($"{UsersUrl}/{adminId}/deactivate", null);
 
             Assert.AreEqual(HttpStatusCode.Conflict, response.StatusCode);
-            Assert.IsTrue(await DbContext.Users.AnyAsync(u => u.Id == adminId && u.IsActive));
+            Assert.IsTrue(await DbContext.Users.AnyAsync(u => u.Id == adminId && u.DeactivatedAt == null));
         }
 
         // ----- Changing a role ends the rights of the old role at once -----

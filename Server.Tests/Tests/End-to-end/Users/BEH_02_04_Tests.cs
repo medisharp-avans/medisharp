@@ -89,7 +89,7 @@ namespace Server.Tests.Tests.EndToEnd
             Assert.IsTrue(login.IsOnCredentialsStep);
 
             await using var db = TestDatabase.CreateDbContext();
-            Assert.IsTrue(await db.Users.AnyAsync(u => u.Id == patientId && !u.IsActive));
+            Assert.IsTrue(await db.Users.AnyAsync(u => u.Id == patientId && u.DeactivatedAt != null));
             Assert.IsTrue(await db.Patients.AnyAsync(p => p.UserId == patientId));
         }
 
