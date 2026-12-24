@@ -5,3 +5,21 @@
   /* Border of form fields: at least 3:1 against white and gray-100 (WCAG 1.4.11 non-text contrast). */
   --color-field: oklch(64% 0.027 264.364);
 }
+
+/* Toasts (vue-sonner) in the colours of the app. Text/background pairs are at least 4.5:1 (WCAG 1.4.3). */
+[data-sonner-toast][data-type='error'] {
+  --normal-bg: var(--color-red-50);
+  --normal-text: var(--color-red-900);
+  --normal-border: var(--color-red-300);
+}
+
+[data-sonner-toast][data-type='success'] {
+  --normal-bg: var(--color-green-50);
+  --normal-text: var(--color-green-900);
+  --normal-border: var(--color-green-700);
+}
+
+[data-sonner-toast] {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+}

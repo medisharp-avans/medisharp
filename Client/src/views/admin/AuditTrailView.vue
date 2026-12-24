@@ -9,12 +9,12 @@ import StatusBadge from '@/components/elements/StatusBadge.vue'
 import SearchField from '@/components/elements/SearchField.vue'
 import SortableColumnHeader from '@/components/elements/SortableColumnHeader.vue'
 import BaseInput from '@/components/elements/BaseInput.vue'
-import FormMessage from '@/components/forms/FormMessage.vue'
 import SelectField from '@/components/forms/SelectField.vue'
-import { useFormMessage } from '@/composables/forms/useFormMessage'
+import { useToastOnChange } from '@/composables/general/useToastOnChange'
 import { usePageShortcuts } from '@/composables/general/usePageShortcuts'
 import { auditService } from '@/services/auditService'
 import { ROLE_LABELS } from '@/stores/auth'
+import { getApiErrorMessage } from '@/utils/apiError'
 import {
   AUDIT_ACTIONS,
   auditActionClasses,
@@ -44,7 +44,8 @@ const page = ref(1)
 // ----- Loading the audit trail -----
 const result = ref<PagedResult<AuditLogEntry> | null>(null)
 const loading = ref(false)
-const errorMessage = useFormMessage()
+const loadError = ref<string | null>(null)
+useToastOnChange(loadError, 'error', { testId: 'audit-error' })
 
 /** A date (yyyy-mm-dd) as the start of that day in local time, as a UTC moment. */
 function startOfDay(date: string, addDays = 0): string | undefined {
@@ -75,12 +76,14 @@ async function loadLogs() {
   const signal = controller.signal
 
   loading.value = true
-  errorMessage.clear()
+  loadError.value = null
   try {
     result.value = await auditService.getLogs(query.value, signal)
   } catch (err) {
     if (axios.isCancel(err)) return
-    errorMessage.fail(err, 'De audit trail kon niet worden geladen. Probeer het later opnieuw.')
+    loadError.value =
+      getApiErrorMessage(err) ??
+      'De audit trail kon niet worden geladen. Probeer het later opnieuw.'
   } finally {
     if (!signal.aborted) loading.value = false
   }
@@ -256,11 +259,8 @@ const hasActiveSearch = computed(
     </div>
 
     <p v-if="loading && !result" data-testid="audit-loading">De audit trail wordt geladen...</p>
-    <FormMessage
-      v-else-if="errorMessage.message.value"
-      :message="errorMessage.message.value"
-      testid="audit-error"
-    />
+    <!-- The error itself is shown as a toast. -->
+    <template v-else-if="loadError"></template>
     <p v-else-if="entries.length === 0" data-testid="audit-empty">
       {{
         hasActiveSearch

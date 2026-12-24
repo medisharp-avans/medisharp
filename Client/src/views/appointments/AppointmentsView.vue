@@ -1,19 +1,17 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import BackLink from '@/components/elements/BackLink.vue'
-import BaseButton from '@/components/elements/BaseButton.vue'
 import ConfirmDialog from '@/components/elements/ConfirmDialog.vue'
 import PaginationControls from '@/components/elements/PaginationControls.vue'
 import SegmentedControl from '@/components/elements/SegmentedControl.vue'
-import FormMessage from '@/components/forms/FormMessage.vue'
 import SelectField from '@/components/forms/SelectField.vue'
 import DayAppointmentsTable from '@/components/appointments/DayAppointmentsTable.vue'
 import DayNavigator from '@/components/appointments/DayNavigator.vue'
 import PeriodAppointmentsTable from '@/components/appointments/PeriodAppointmentsTable.vue'
 import { useCancelAppointment } from '@/composables/appointments/useCancelAppointment'
 import { useRescheduleAppointment } from '@/composables/appointments/useRescheduleAppointment'
-import { useFormMessage } from '@/composables/forms/useFormMessage'
 import { useDateNavigation } from '@/composables/general/useDateNavigation'
+import { useToastOnChange } from '@/composables/general/useToastOnChange'
 import { messageOf } from '@/composables/api/types'
 import { Feature, isFeatureEnabled } from '@/features'
 import { appointmentService } from '@/services/appointmentService'
@@ -28,6 +26,7 @@ import type {
   CancelAppointmentResult,
   RescheduleAppointmentResult,
 } from '@/types/appointmentOverview'
+import { dismissNotification, notifyError, notifyFail, notifySuccess } from '@/utils/notify'
 import type { PagedResult } from '@/types/pagination'
 import { appointmentDescription, slotLabel } from '@/utils/appointmentFormat'
 
@@ -57,7 +56,17 @@ const dayAppointments = ref<Appointment[]>([])
 const loading = ref(false)
 const loadError = ref<string | null>(null)
 
-const { message, clear: clearMessage, error: showError, success, fail } = useFormMessage()
+// Messages about an action (cancelled, rescheduled, completed) are shown as a toast.
+const messageToast = { testId: 'appointments-message' }
+const clearMessage = () => dismissNotification()
+const showError = (text: string) => notifyError(text, messageToast)
+const success = (text: string) => notifySuccess(text, messageToast)
+const fail = (err: unknown, fallback: string) => notifyFail(err, fallback, messageToast)
+useToastOnChange(
+  () => (loadError.value ? `De afspraken konden niet worden geladen. ${loadError.value}` : null),
+  'error',
+  { testId: 'appointments-error' },
+)
 const { selectedDate, isValidDate, changeDay } = useDateNavigation()
 
 const description = computed(() => {
@@ -102,6 +111,7 @@ async function onCancelled(result: CancelAppointmentResult) {
 }
 
 const cancellation = useCancelAppointment(onCancelled)
+useToastOnChange(cancellation.error, 'error', { testId: 'cancel-dialog-error' })
 
 async function onRescheduled(result: RescheduleAppointmentResult) {
   success(`De afspraak is verzet naar ${slotLabel(result)}.`)
@@ -109,6 +119,7 @@ async function onRescheduled(result: RescheduleAppointmentResult) {
 }
 
 const reschedule = useRescheduleAppointment(onRescheduled)
+useToastOnChange(reschedule.error, 'error', { testId: 'reschedule-dialog-error' })
 
 async function completeAppointment(appointmentId: number): Promise<void> {
   clearMessage()
@@ -148,6 +159,10 @@ const overdue = ref<PagedResult<OverdueReferralAppointment> | null>(null)
 const noticePage = ref(1)
 const noticesLoading = ref(false)
 const noticesError = ref('')
+useToastOnChange(noticesError, 'error', {
+  testId: 'notices-error',
+  action: { label: 'Opnieuw proberen', onClick: () => loadNotices(noticePage.value) },
+})
 const dateFormat = new Intl.DateTimeFormat('nl-NL', { dateStyle: 'medium', timeStyle: 'short' })
 
 async function loadNotices(target: number) {
@@ -187,8 +202,6 @@ onMounted(reloadAppointmentData)
     </header>
 
     <div class="space-y-4">
-      <FormMessage :message="message" testid="appointments-message" />
-
       <!-- Full period table or the table of one day. Only a specialist has a day table (ZKH-03). -->
       <SegmentedControl
         v-if="role === 'Specialist'"
@@ -218,9 +231,8 @@ onMounted(reloadAppointmentData)
         Afspraken worden geladen...
       </p>
 
-      <p v-else-if="loadError" role="alert" data-testid="appointments-error" class="text-red-700">
-        De afspraken konden niet worden geladen. {{ loadError }}
-      </p>
+      <!-- The error itself is shown as a toast. -->
+      <template v-else-if="loadError"></template>
 
       <PeriodAppointmentsTable
         v-else-if="viewMode === 'period'"
@@ -248,12 +260,8 @@ onMounted(reloadAppointmentData)
         Afspraken die automatisch meer dan drie weken na ontvangst van de verwijzing zijn ingepland.
       </p>
       <p v-if="noticesLoading" role="status">Termijnmeldingen laden…</p>
-      <div v-else-if="noticesError" class="space-y-2">
-        <p role="alert">{{ noticesError }}</p>
-        <BaseButton variant="secondary" @click="loadNotices(noticePage)"
-          >Opnieuw proberen</BaseButton
-        >
-      </div>
+      <!-- The error, with a retry button, is shown as a toast. -->
+      <template v-else-if="noticesError"></template>
       <p v-else-if="!overdue?.items.length" role="status">Geen termijnmeldingen op deze pagina.</p>
       <div v-else class="overflow-x-auto rounded-2xl border border-gray-200 bg-white shadow-sm">
         <table class="w-full text-left text-sm">
@@ -315,14 +323,6 @@ onMounted(reloadAppointmentData)
       Deze afspraak begint binnen 24 uur. Als u nu annuleert, komen de kosten van de afspraak voor
       uw eigen rekening.
     </p>
-    <p
-      v-if="cancellation.error.value"
-      role="alert"
-      data-testid="cancel-dialog-error"
-      class="rounded-md bg-red-50 p-3 text-red-800"
-    >
-      {{ cancellation.error.value }}
-    </p>
   </ConfirmDialog>
 
   <ConfirmDialog
@@ -357,13 +357,5 @@ onMounted(reloadAppointmentData)
       data-testid="reschedule-slot"
       required
     />
-    <p
-      v-if="reschedule.error.value"
-      role="alert"
-      data-testid="reschedule-dialog-error"
-      class="rounded-md bg-red-50 p-3 text-red-800"
-    >
-      {{ reschedule.error.value }}
-    </p>
   </ConfirmDialog>
 </template>

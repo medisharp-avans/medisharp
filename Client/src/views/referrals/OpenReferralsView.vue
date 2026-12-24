@@ -9,9 +9,8 @@ import ResetFiltersButton from '@/components/elements/ResetFiltersButton.vue'
 import StatusBadge from '@/components/elements/StatusBadge.vue'
 import SearchField from '@/components/elements/SearchField.vue'
 import SortableColumnHeader from '@/components/elements/SortableColumnHeader.vue'
-import FormMessage from '@/components/forms/FormMessage.vue'
 import SelectField from '@/components/forms/SelectField.vue'
-import { useFormMessage } from '@/composables/forms/useFormMessage'
+import { useToastOnChange } from '@/composables/general/useToastOnChange'
 import { usePageShortcuts } from '@/composables/general/usePageShortcuts'
 import { Feature, isFeatureEnabled } from '@/features'
 import { getOpenReferrals } from '@/services/referrals'
@@ -48,7 +47,8 @@ const page = ref(1)
 // ----- Loading the open referrals -----
 const result = ref<PagedResult<OpenReferral> | null>(null)
 const loading = ref(false)
-const errorMessage = useFormMessage()
+const loadError = ref<string | null>(null)
+useToastOnChange(loadError, 'error', { testId: 'open-referrals-error' })
 
 const query = computed<OpenReferralQuery>(() => ({
   search: search.value || undefined,
@@ -68,13 +68,13 @@ async function loadReferrals() {
   const signal = controller.signal
 
   loading.value = true
-  errorMessage.clear()
+  loadError.value = null
   try {
     result.value = await getOpenReferrals(query.value, signal)
   } catch (error) {
     if (axios.isCancel(error)) return
     result.value = null
-    errorMessage.error(error instanceof Error ? error.message : 'Ophalen is mislukt.')
+    loadError.value = error instanceof Error ? error.message : 'Ophalen is mislukt.'
   } finally {
     if (!signal.aborted) loading.value = false
   }
@@ -190,11 +190,8 @@ function goToPage(target: number) {
     <p v-if="loading && !result" role="status" data-testid="open-referrals-loading">
       Verwijzingen laden…
     </p>
-    <FormMessage
-      v-else-if="errorMessage.message.value"
-      :message="errorMessage.message.value"
-      testid="open-referrals-error"
-    />
+    <!-- The error itself is shown as a toast. -->
+    <template v-else-if="loadError"></template>
     <p v-else-if="referrals.length === 0" data-testid="open-referrals-empty">
       {{
         search || urgencyFilter

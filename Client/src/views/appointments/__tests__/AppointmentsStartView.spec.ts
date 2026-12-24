@@ -7,6 +7,7 @@ import routes from '@/router/routes'
 import { useAuthStore } from '@/stores/auth'
 import type { UserRole } from '@/types/authentication'
 import AppointmentsStartView from '../AppointmentsStartView.vue'
+import { toast } from 'vue-sonner'
 
 it.each([
   ['Specialist', ['Open afspraken', 'Nieuwe vervolgafspraak'], false],
@@ -43,9 +44,13 @@ it('toont eenmalig de melding van een nieuw aangemaakte afspraak', async () => {
     role: 'Specialist',
   }
   // Mounted through the RouterView, like in the app, so the view renders only once.
-  const wrapper = mount(RouterView, { global: { plugins: [router, pinia] } })
+  mount(RouterView, { global: { plugins: [router, pinia] } })
   await flushPromises()
 
-  expect(wrapper.get('[data-testid="message"]').text()).toBe('Afspraak ingepland.')
+  expect(toast.success).toHaveBeenCalledTimes(1)
+  expect(toast.success).toHaveBeenCalledWith(
+    'Afspraak ingepland.',
+    expect.objectContaining({ testId: 'message' }),
+  )
   expect(window.history.state.appointmentCreated).toBeUndefined()
 })

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch, nextTick } from 'vue'
+import { useToastOnChange } from '@/composables/general/useToastOnChange'
 import { claimService } from '@/services/claimService'
 import { formatTime, formatDate, formatDateTime } from '@/utils/dateFormat'
 import {
@@ -38,9 +39,18 @@ const previousActiveElement = ref<HTMLElement | null>(null)
 const claim = ref<ClaimDetails | null>(null)
 const loading = ref(true)
 const error = ref(false)
+useToastOnChange(
+  () =>
+    error.value
+      ? 'De declaratiegegevens konden niet worden geladen. Probeer het later opnieuw.'
+      : null,
+  'error',
+  { testId: 'claim-details-error' },
+)
 
 const updatingStatus = ref(false)
 const statusUpdateError = ref('')
+useToastOnChange(statusUpdateError, 'error', { testId: 'claim-details-update-error' })
 
 const amountUpdateError = ref('')
 const updatingAmount = ref(false)
@@ -318,14 +328,8 @@ onBeforeUnmount(() => {
           Declaratiegegevens worden geladen...
         </p>
 
-        <p
-          v-else-if="error"
-          role="alert"
-          class="py-8 text-center text-red-700"
-          data-testid="claim-details-error"
-        >
-          De declaratiegegevens konden niet worden geladen. Probeer het later opnieuw.
-        </p>
+        <!-- The error itself is shown as a toast. -->
+        <template v-else-if="error"></template>
 
         <template v-else-if="claim">
           <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -355,14 +359,6 @@ onBeforeUnmount(() => {
                   {{ updatingStatus ? 'Bezig...' : nextStatusLabel }}
                 </BaseButton>
               </div>
-              <p
-                v-if="statusUpdateError"
-                role="alert"
-                class="mt-2 text-sm text-red-700"
-                data-testid="claim-details-update-error"
-              >
-                {{ statusUpdateError }}
-              </p>
             </div>
             <div>
               <p class="text-sm text-gray-500">Aangemaakt op</p>

@@ -5,6 +5,7 @@ import { createPinia } from 'pinia'
 import { useAuthStore } from '@/stores/auth'
 import { resetApiTransport, useApiTransport } from '@/services/__tests__/mockApiTransport'
 import ReferralCreateView from '../ReferralCreateView.vue'
+import { toast } from 'vue-sonner'
 
 const push = vi.fn<(to: unknown) => Promise<void>>()
 vi.mock('vue-router', async (importOriginal) => ({
@@ -137,10 +138,53 @@ it('zoekt tijdens het typen op naam en vult de gekozen patiënt in', async () =>
   expect(value('#patient-house-number')).toBe('12A')
   expect(value('#patient-phone')).toBe('')
   expect(value('#patient-email')).toBe('patient@example.test')
+  wrapper.unmount()
+})
+
+it('behoudt de patiëntgegevens als de BSN van de gekozen patiënt wordt aangepast', async () => {
+  const { wrapper } = await setup()
+  vi.mocked(fetch).mockResolvedValueOnce(
+    new Response(
+      JSON.stringify({
+        patients: [
+          {
+            bsn: '012345678',
+            patientFirstName: 'Sam',
+            patientNamePrefix: 'van',
+            patientLastName: 'Dalen',
+            patientPostalCode: '1234 AB',
+            patientHouseNumber: '12A',
+            patientPhoneNumber: null,
+            patientEmailAddress: 'patient@example.test',
+          },
+        ],
+        hasMore: false,
+      }),
+    ),
+  )
+  await wrapper.get('#patient-name').setValue('Sam Dal')
+  await vi.waitFor(() =>
+    expect(wrapper.findAll('[role="option"]').some((o) => o.text().includes('Sam van Dalen'))).toBe(
+      true,
+    ),
+  )
+  await wrapper
+    .findAll('[role="option"]')
+    .find((option) => option.text().includes('Sam van Dalen'))!
+    .trigger('click')
+  const value = (id: string) => wrapper.get<HTMLInputElement>(id).element.value
+  expect(value('#patient-bsn')).toBe('012345678')
+
   await wrapper.get('#patient-bsn').setValue('012345679')
-  expect(value('#patient-first-name')).toBe('')
-  expect(value('#patient-last-name')).toBe('')
-  expect(value('#patient-email')).toBe('')
+
+  expect(value('#patient-bsn')).toBe('012345679')
+  expect(value('#patient-first-name')).toBe('Sam')
+  expect(value('#patient-name-prefix')).toBe('van')
+  expect(value('#patient-last-name')).toBe('Dalen')
+  expect(value('#patient-postal-code')).toBe('1234 AB')
+  expect(value('#patient-house-number')).toBe('12A')
+  expect(value('#patient-email')).toBe('patient@example.test')
+  expect(wrapper.text()).not.toContain('Patiënt gekozen')
   wrapper.unmount()
 })
 
@@ -268,7 +312,10 @@ it('weigert een ongeldige postcode en accepteert kleine letters zonder spatie', 
   const postcode = wrapper.get('#patient-postal-code')
   await postcode.setValue('t')
   await wrapper.get('form').trigger('submit')
-  expect(wrapper.get('[role="alert"]').text()).toContain('4 cijfers en 2 letters')
+  expect(toast.error).toHaveBeenCalledWith(
+    expect.stringContaining('4 cijfers en 2 letters'),
+    expect.objectContaining({ testId: 'referral-save-error' }),
+  )
   expect(postcode.attributes('aria-invalid')).toBe('true')
   expect(post).not.toHaveBeenCalled()
 
@@ -317,7 +364,10 @@ it.each([400, 409, 500])('behoudt invoer bij status %s en toont een fout', async
   const { wrapper } = await setup(status)
   await wrapper.get('form').trigger('submit')
   await flushPromises()
-  expect(wrapper.get('[role="alert"]').text()).toBeTruthy()
+  expect(toast.error).toHaveBeenCalledWith(
+    expect.any(String),
+    expect.objectContaining({ testId: 'referral-save-error' }),
+  )
   expect((wrapper.get('#patient-first-name').element as HTMLInputElement).value).toBe('Fictief')
   expect(wrapper.get('fieldset').attributes('disabled')).toBeUndefined()
   wrapper.unmount()
@@ -328,7 +378,10 @@ it('weigert witruimte en wist de behandeling bij een ander specialisme', async (
   await wrapper.get('#patient-first-name').setValue('   ')
   await wrapper.get('form').trigger('submit')
   expect(post).not.toHaveBeenCalled()
-  expect(wrapper.get('[role="alert"]').text()).toContain('Voornaam')
+  expect(toast.error).toHaveBeenCalledWith(
+    'Vul alle verplichte velden in.',
+    expect.objectContaining({ description: expect.stringContaining('Voornaam') }),
+  )
   await wrapper.get('#referral-specialty').setValue('Oogheelkunde')
   await flushPromises()
   expect((wrapper.get('#referral-treatment').element as HTMLInputElement).value).toBe('')
@@ -345,7 +398,10 @@ it.each(['1234', '1234567890'])('zoekt niet op BSN en weigert BSN %s', async (bs
   expect(wrapper.get('#patient-bsn-error').text()).toBe('Vul een BSN van 9 cijfers in.')
   expect(bsnInput.attributes('maxlength')).toBeUndefined()
   await wrapper.get('form').trigger('submit')
-  expect(wrapper.get('form > [role="alert"]').text()).toContain('Vul een BSN van 9 cijfers in.')
+  expect(toast.error).toHaveBeenCalledWith(
+    'Vul een BSN van 9 cijfers in.',
+    expect.objectContaining({ testId: 'referral-save-error' }),
+  )
   expect(post).not.toHaveBeenCalled()
   expect(requests).not.toHaveBeenCalled()
   await bsnInput.setValue('012345678')

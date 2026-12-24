@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // De hoofdpagina toont de ingang naar het formulier; een onderliggende route toont haar eigen pagina.
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { RouterView } from 'vue-router'
 import ActionCard from '@/components/elements/ActionCard.vue'
-import SuccessNotice from '@/components/elements/SuccessNotice.vue'
 import { useHistoryNotice } from '@/composables/general/useHistoryNotice'
 import { useAuthStore } from '@/stores/auth'
+import { notifySuccess } from '@/utils/notify'
 
 const auth = useAuthStore()
 const isGp = computed(() => auth.user?.role === 'Huisarts')
@@ -13,6 +13,23 @@ const canSeeOpen = computed(() => isGp.value || auth.user?.role === 'Ziekenhuism
 
 // ReferralCreateView comes back here after saving and passes the outcome along.
 const savedReferral = useHistoryNotice<'planned' | 'open'>('Referrals', 'referralSaved')
+watch(
+  savedReferral,
+  (saved) => {
+    if (saved === 'planned') {
+      notifySuccess('De verwijzing is opgeslagen en de afspraak is automatisch ingepland.', {
+        testId: 'referral-saved',
+      })
+    } else if (saved) {
+      notifySuccess('De verwijzing is opgeslagen met status Open.', {
+        description:
+          'Er was nog geen vrij tijdslot bij een specialist. De verwijzing blijft open staan.',
+        testId: 'referral-saved',
+      })
+    }
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -31,18 +48,6 @@ const savedReferral = useHistoryNotice<'planned' | 'open'>('Referrals', 'referra
           Bekijk de verwijzingen van huisartsen die nog openstaan.
         </p>
       </header>
-
-      <SuccessNotice v-if="savedReferral">
-        <p v-if="savedReferral === 'planned'" class="font-medium">
-          De verwijzing is opgeslagen en de afspraak is automatisch ingepland.
-        </p>
-        <template v-else>
-          <p class="font-medium">De verwijzing is opgeslagen met status Open.</p>
-          <p class="mt-1">
-            Er was nog geen vrij tijdslot bij een specialist. De verwijzing blijft open staan.
-          </p>
-        </template>
-      </SuccessNotice>
 
       <div v-if="canSeeOpen" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <ActionCard

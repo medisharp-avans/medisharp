@@ -11,6 +11,7 @@ import StatusBadge from '@/components/elements/StatusBadge.vue'
 import SelectField from '@/components/forms/SelectField.vue'
 import { messageOf } from '@/composables/api/types'
 import { useExpandable } from '@/composables/general/useExpandable'
+import { useToastOnChange } from '@/composables/general/useToastOnChange'
 import { dossierService } from '@/services/dossierService'
 import { useAuthStore } from '@/stores/auth'
 import type { PagedResult } from '@/types/pagination'
@@ -38,6 +39,7 @@ const page = ref(1)
 const result = ref<PagedResult<ResearchResultItem> | null>(null)
 const loading = ref(false)
 const error = ref<string | null>(null)
+useToastOnChange(error, 'error', { testId: 'research-results-error' })
 
 const statusFilter = ref<StatusFilter>('')
 
@@ -100,6 +102,7 @@ async function loadResults() {
 
 const downloadingId = ref<string | null>(null)
 const downloadError = ref<string | null>(null)
+useToastOnChange(downloadError, 'error', { testId: 'attachment-download-error' })
 
 async function downloadAttachment(attachmentId: string, fileName: string, contentType: string) {
   downloadError.value = null
@@ -267,14 +270,8 @@ const searchPlaceholder = computed(() =>
       Onderzoeksresultaten worden geladen...
     </p>
 
-    <p
-      v-else-if="error"
-      role="alert"
-      data-testid="research-results-error"
-      class="rounded-xl border border-red-300 bg-red-50 p-4 text-sm font-medium text-red-900"
-    >
-      {{ error }}
-    </p>
+    <!-- The error itself is shown as a toast. -->
+    <template v-else-if="error"></template>
 
     <div
       v-else-if="results.length === 0"
@@ -412,15 +409,6 @@ const searchPlaceholder = computed(() =>
                 class="mt-4 border-t border-gray-200 pt-3.5"
               >
                 <h3 class="text-sm font-semibold text-gray-900">Bijlagen</h3>
-
-                <p
-                  v-if="downloadError"
-                  role="alert"
-                  data-testid="attachment-download-error"
-                  class="mt-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs font-medium text-red-900"
-                >
-                  {{ downloadError }}
-                </p>
 
                 <p
                   v-if="!item.attachments || item.attachments.length === 0"

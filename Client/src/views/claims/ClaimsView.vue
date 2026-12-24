@@ -14,10 +14,9 @@ import SelectionBar from '@/components/elements/SelectionBar.vue'
 import SortableColumnHeader from '@/components/elements/SortableColumnHeader.vue'
 import ClaimStatusBadge from '@/components/claims/ClaimStatusBadge.vue'
 import ClaimDetailsDialog from '@/components/claims/ClaimDetailsDialog.vue'
-import FormMessage from '@/components/forms/FormMessage.vue'
 import SelectField from '@/components/forms/SelectField.vue'
 import { messageOf } from '@/composables/api/types'
-import { useFormMessage } from '@/composables/forms/useFormMessage'
+import { useToastOnChange } from '@/composables/general/useToastOnChange'
 import { usePageShortcuts } from '@/composables/general/usePageShortcuts'
 import { usePolling } from '@/composables/general/usePolling'
 import { Feature, isFeatureEnabled } from '@/features'
@@ -34,6 +33,7 @@ import {
 import type { PagedResult } from '@/types/pagination'
 import { formatDate } from '@/utils/dateFormat'
 import { formatAmount } from '@/utils/numberformat'
+import { dismissNotification, notifyError, notifySuccess } from '@/utils/notify'
 
 // DEC-01 (submitting a batch) has its own flag; the overview itself is behind the 'claims' flag.
 const canSubmit = isFeatureEnabled(Feature.ClaimsSubmit)
@@ -98,6 +98,12 @@ function updateClaimAmount(claimId: number, difference: number) {
 const result = ref<PagedResult<ClaimOverview> | null>(null)
 const loading = ref(false)
 const error = ref<string | null>(null)
+useToastOnChange(
+  () =>
+    error.value ? 'De declaraties konden niet worden geladen. Probeer het later opnieuw.' : null,
+  'error',
+  { testId: 'claims-error' },
+)
 
 const query = computed<ClaimOverviewQuery>(() => ({
   search: search.value || undefined,
@@ -297,16 +303,17 @@ const submitBlockedReason = computed<string | null>(() => {
 
 // ----- Submitting the selection to the insurer as one batch (AC-DEC-01_5) -----
 const submitting = ref(false)
-const submitMessage = useFormMessage()
+const submitToast = { testId: 'claims-submit-message' }
 
 async function submitSelection() {
-  submitMessage.clear()
+  dismissNotification()
   submitting.value = true
   try {
     const batch = await claimService.submitBatch([...selectedClaims.value.keys()])
     const count = batch.claims.length
-    submitMessage.success(
+    notifySuccess(
       `Batch ${batch.batchId} met ${count} ${count === 1 ? 'declaratie' : 'declaraties'} ingediend bij de verzekeraar.`,
+      submitToast,
     )
     clearSelection()
     // Back to page 1 to see the result; changing the page reloads the list through the query watcher.
@@ -315,7 +322,7 @@ async function submitSelection() {
     await loadToReviewCount()
   } catch (err) {
     // The server explains why, e.g. "Declaratie 4 is nog niet klaar om te versturen."
-    submitMessage.error(messageOf(err))
+    notifyError(messageOf(err), submitToast)
   } finally {
     submitting.value = false
   }
@@ -415,17 +422,9 @@ const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToRevi
       />
     </div>
 
-    <!-- Outside the table part, so the message stays visible when the list becomes empty after submitting. -->
-    <FormMessage
-      :message="submitMessage.message.value"
-      testid="claims-submit-message"
-      class="mb-3"
-    />
-
     <p v-if="loading && !result" data-testid="claims-loading">Declaraties worden geladen...</p>
-    <p v-else-if="error" role="alert" class="text-red-700" data-testid="claims-error">
-      De declaraties konden niet worden geladen. Probeer het later opnieuw.
-    </p>
+    <!-- The error itself is shown as a toast. -->
+    <template v-else-if="error"></template>
     <p v-else-if="claims.length === 0" data-testid="claims-empty">
       {{
         search

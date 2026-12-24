@@ -141,10 +141,10 @@ namespace Server.Tests.PageModels.Appointments
         /// anders kan de oude foutmelding nog even in beeld staan.
         /// </summary>
         public void WaitForSuccessMessage() =>
-            Driver.WaitForElement(By.CssSelector("[data-testid='message'][role='status']"));
+            Driver.WaitForElement(By.CssSelector("[data-testid='message'][data-type='success']"));
 
         public void WaitForErrorMessage() =>
-            Driver.WaitForElement(By.CssSelector("[data-testid='message'][role='alert']"));
+            Driver.WaitForElement(By.CssSelector("[data-testid='message'][data-type='error']"));
 
         public bool HasMessage => Exists(TestId("message"));
 
@@ -153,11 +153,11 @@ namespace Server.Tests.PageModels.Appointments
 
         public bool HasSuccessMessage =>
             Driver.FindElement(TestId("message"))
-                .GetAttribute("role") == "status";
+                .GetAttribute("data-type") == "success";
 
         public bool HasErrorMessage =>
             Driver.FindElement(TestId("message"))
-                .GetAttribute("role") == "alert";
+                .GetAttribute("data-type") == "error";
 
         // =========================================================
         // Na het aanmaken

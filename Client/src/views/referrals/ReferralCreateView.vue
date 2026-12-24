@@ -3,6 +3,8 @@
 // Catalogus en opslaan gebruiken afzonderlijke API-services.
 import { computed, reactive, ref, watch, onMounted, onUnmounted } from 'vue'
 import { useLookup } from '@/composables/forms/useLookup'
+import { useToastOnChange } from '@/composables/general/useToastOnChange'
+import { dismissNotification, notifyError } from '@/utils/notify'
 import { getSpecialisms, getTreatments } from '@/services/treatmentCatalog'
 import { createReferral, findReferralPatients, getReferralOptions } from '@/services/referrals'
 import { referralFieldLabels, type ReferralPatient, type TreatmentCodeDTO } from '@/types/referrals'
@@ -62,6 +64,23 @@ const {
 const bsnError = ref('')
 const saveMessage = ref('')
 const invalidFields = ref<string[]>([])
+// The message about the form as a whole is a toast; each field shows its own error.
+const saveToastId = 'referral-save-error'
+watch(
+  saveMessage,
+  (text) => {
+    if (!text) return dismissNotification(saveToastId)
+    notifyError(text, {
+      id: saveToastId,
+      testId: 'referral-save-error',
+      description: invalidFields.value.length
+        ? `Controleer: ${invalidFields.value.map((field) => referralFieldLabels[field]).join(', ')}`
+        : undefined,
+    })
+  },
+  // Sync, so a repeated identical message still shows again after it was cleared.
+  { flush: 'sync' },
+)
 let matchedBsn: string | undefined
 
 watch(
@@ -98,14 +117,9 @@ watch(
       invalidFields.value = invalidFields.value.filter((field) => field !== 'bsn')
       if (!invalidFields.value.length) saveMessage.value = ''
     }
+    // The BSN of the chosen patient was changed, for example to correct a typo. The entered details stay,
+    // only the "patient chosen" status goes; the server checks the details against the BSN when saving.
     if (matchedBsn && matchedBsn !== bsn) {
-      draft.patientFirstName = ''
-      draft.patientNamePrefix = ''
-      draft.patientLastName = ''
-      draft.patientPostalCode = ''
-      draft.patientHouseNumber = ''
-      draft.patientPhoneNumber = ''
-      draft.patientEmailAddress = ''
       matchedBsn = undefined
       lookupMessage.value = ''
     }
@@ -232,8 +246,8 @@ async function saveReferral() {
         state: { referralSaved: result.planned ? 'planned' : 'open' },
       })
     } else {
-      saveMessage.value = result.message
       invalidFields.value = result.fields.filter((key) => key in referralFieldLabels)
+      saveMessage.value = result.message
     }
   } finally {
     saving.value = false
@@ -274,6 +288,10 @@ async function loadSpecialties() {
 const medicationOptions = ref<string[]>([])
 const allergyOptions = ref<string[]>([])
 const optionsError = ref('')
+useToastOnChange(optionsError, 'error', {
+  testId: 'referral-options-error',
+  action: { label: 'Opnieuw proberen', onClick: () => void loadOptions() },
+})
 async function loadOptions() {
   optionsError.value = ''
   try {
@@ -350,31 +368,11 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
         Vul de gegevens in die de specialist nodig heeft om de verwijzing te beoordelen. Het
         ziekenhuis plant de afspraak.
       </p>
-      <div class="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
-        Gebruik alleen fictieve patiëntgegevens in deze ontwikkelomgeving.
-      </div>
     </div>
 
     <!-- Voorkom ook bij Enter dat de browser gegevens via een formulier-URL verstuurt. -->
     <form v-if="!saved" class="space-y-6" autocomplete="off" @submit.prevent="saveReferral">
-      <div
-        v-if="saveMessage"
-        role="alert"
-        class="rounded-xl border border-red-700 bg-red-50 p-4 text-red-900"
-      >
-        <p>{{ saveMessage }}</p>
-        <ul v-if="invalidFields.length" class="mt-2 list-disc pl-5">
-          <li v-for="field in invalidFields" :key="field">
-            Controleer: {{ referralFieldLabels[field] }}
-          </li>
-        </ul>
-      </div>
       <fieldset :disabled="saving" :aria-busy="saving" class="min-w-0 space-y-6">
-        <p class="text-sm text-gray-600">
-          Voornaam, achternaam en BSN zijn verplicht. Tussenvoegsel, telefoonnummer en bijlagen zijn
-          optioneel.
-        </p>
-
         <fieldset :class="fieldsetClasses">
           <legend class="px-2 text-lg font-semibold">Patiëntgegevens</legend>
           <div class="mb-5">
@@ -555,10 +553,6 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
 
         <fieldset :class="fieldsetClasses">
           <legend class="px-2 text-lg font-semibold">Medische informatie</legend>
-          <div v-if="optionsError" class="mb-3 space-y-2" role="status">
-            <p>{{ optionsError }}</p>
-            <BaseButton variant="secondary" @click="loadOptions">Opnieuw proberen</BaseButton>
-          </div>
           <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <div class="sm:col-span-2">
               <TextAreaField

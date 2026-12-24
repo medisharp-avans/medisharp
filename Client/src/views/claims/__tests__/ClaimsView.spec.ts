@@ -17,6 +17,7 @@ vi.mock('@/services/claimService', () => ({
 
 import { claimService } from '@/services/claimService'
 import ClaimsView from '@/views/claims/ClaimsView.vue'
+import { toast } from 'vue-sonner'
 
 const claim = (
   id: number,
@@ -268,8 +269,9 @@ describe('ClaimsView', () => {
     await flushPromises()
 
     expect(submitBatch).toHaveBeenCalledWith([1, 3])
-    expect(wrapper.find('[data-testid="claims-submit-message"]').text()).toBe(
+    expect(toast.success).toHaveBeenCalledWith(
       'Batch 7 met 2 declaraties ingediend bij de verzekeraar.',
+      expect.objectContaining({ testId: 'claims-submit-message' }),
     )
     expect(wrapper.find('[data-testid="selection-count"]').text()).toBe(
       'Selecteer declaraties met de vakjes in de tabel',
@@ -305,9 +307,10 @@ describe('ClaimsView', () => {
     await wrapper.find('[data-testid="claims-submit-batch"]').trigger('click')
     await flushPromises()
 
-    const message = wrapper.find('[data-testid="claims-submit-message"]')
-    expect(message.text()).toBe('Declaratie 4 heeft geen behandelingen.')
-    expect(message.attributes('role')).toBe('alert')
+    expect(toast.error).toHaveBeenCalledWith(
+      'Declaratie 4 heeft geen behandelingen.',
+      expect.objectContaining({ testId: 'claims-submit-message' }),
+    )
     expect(wrapper.find('[data-testid="selection-count"]').text()).toContain(
       '1 declaratie geselecteerd',
     )
@@ -423,9 +426,12 @@ describe('ClaimsView', () => {
 
   it('shows an error message when loading fails', async () => {
     getOverview.mockRejectedValue(new Error('Er is iets misgegaan.'))
-    const wrapper = await mountView()
+    await mountView()
 
-    expect(wrapper.find('[data-testid="claims-error"]').exists()).toBe(true)
+    expect(toast.error).toHaveBeenCalledWith(
+      'De declaraties konden niet worden geladen. Probeer het later opnieuw.',
+      expect.objectContaining({ testId: 'claims-error' }),
+    )
   })
 
   it('refreshes the list and the to-review count in the background, e.g. after the insurer processed a claim', async () => {
@@ -451,7 +457,7 @@ describe('ClaimsView', () => {
     vi.advanceTimersByTime(15_000)
     await flushPromises()
 
-    expect(wrapper.find('[data-testid="claims-error"]').exists()).toBe(false)
+    expect(toast.error).not.toHaveBeenCalled()
     expect(wrapper.find('[data-testid="claims-table"]').text()).toContain('Klaar om te versturen')
   })
 })

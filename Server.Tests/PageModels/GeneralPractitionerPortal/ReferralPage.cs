@@ -36,9 +36,9 @@ public class ReferralPage(IWebDriver driver) : BasePage(driver)
     public void Submit() => Click(By.CssSelector("form button[type='submit']"), "Verwijzing opslaan");
 
     public void WaitForConfirmation() =>
-        Driver.WaitForElement(By.XPath("//*[@role='status' and contains(., 'De verwijzing is opgeslagen')]"));
+        Driver.WaitForElement(By.XPath("//*[@data-testid='referral-saved' and contains(., 'De verwijzing is opgeslagen')]"));
 
-    public string WaitForError() => Driver.WaitForElement(By.CssSelector("form [role='alert']")).Text;
+    public string WaitForError() => Driver.WaitForElement(TestId("referral-save-error")).Text;
 
     public string ValidationMessage(string fieldId) =>
         Driver.WaitForElement(By.Id(fieldId)).GetDomProperty("validationMessage") ?? "";

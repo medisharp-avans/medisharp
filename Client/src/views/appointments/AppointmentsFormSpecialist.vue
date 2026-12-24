@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import SearchableSelect from '@/components/forms/SearchableSelect.vue'
-import FormMessage from '@/components/forms/FormMessage.vue'
 import StepForm from '@/components/forms/StepForm.vue'
 import SummaryList from '@/components/forms/SummaryList.vue'
 import DateTimeField from '@/components/forms/DateTimeField.vue'
@@ -8,12 +7,12 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { appointmentService } from '@/services/appointmentService'
 import { useLookup } from '@/composables/forms/useLookup'
 import { usePatientLookup } from '@/composables/forms/usePatientLookup'
-import { useFormMessage } from '@/composables/forms/useFormMessage'
 import { getApiErrorMessage, getApiErrorStatus } from '@/utils/apiError'
 import type { Patient, TreatmentCode } from '@/types/appointment'
 import BackLink from '@/components/elements/BackLink.vue'
 import { useRouter } from 'vue-router'
 import { formatAppointmentDate, formatAppointmentTime } from '@/utils/appointmentFormat'
+import { dismissNotification, notifyError, notifyFail } from '@/utils/notify'
 
 const steps = [
   {
@@ -51,7 +50,11 @@ const loading = ref(false)
 
 const router = useRouter()
 
-const { message, clear: clearMessage, error: showError, fail } = useFormMessage()
+// Messages about the form as a whole are shown as a toast; a message about one field stays at that field.
+const messageToast = { testId: 'message' }
+const clearMessage = () => dismissNotification()
+const showError = (text: string) => notifyError(text, messageToast)
+const fail = (err: unknown, fallback: string) => notifyFail(err, fallback, messageToast)
 
 const PLANNING_WINDOW_DAYS = 21
 const today = new Date()
@@ -290,8 +293,6 @@ function showSubmitError(error: unknown) {
         Velden zonder "optioneel" zijn verplicht.
       </p>
     </div>
-
-    <FormMessage :message="message" />
 
     <div class="min-w-0 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:p-6">
       <StepForm

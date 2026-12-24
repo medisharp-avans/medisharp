@@ -1,4 +1,4 @@
-import { beforeAll, expect, it } from 'vitest'
+import { beforeAll, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createMemoryHistory, createRouter, createWebHistory } from 'vue-router'
@@ -6,6 +6,7 @@ import App from '@/App.vue'
 import routes from '@/router/routes'
 import { useAuthStore } from '@/stores/auth'
 import type { UserRole } from '@/types/authentication'
+import { toast } from 'vue-sonner'
 
 // jsdom has no matchMedia; App.vue uses it to close the mobile menu on a large screen.
 beforeAll(() => {
@@ -65,7 +66,8 @@ it.each([
   await router.push({ name: 'Referrals', state: { referralSaved } })
   const wrapper = mount(App, { global: { plugins: [router, pinia] } })
   try {
-    expect(wrapper.get('main [role="status"]').text()).toContain(text)
+    expect(toast.success).toHaveBeenCalledTimes(1)
+    expect(JSON.stringify(vi.mocked(toast.success).mock.calls[0])).toContain(text)
     expect(window.history.state.referralSaved).toBeUndefined()
   } finally {
     wrapper.unmount()

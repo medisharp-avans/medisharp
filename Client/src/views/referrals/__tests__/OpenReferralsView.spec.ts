@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/auth'
 import { Feature, features } from '@/features'
 import { resetApiTransport, useApiTransport } from '@/services/__tests__/mockApiTransport'
 import OpenReferralsView from '../OpenReferralsView.vue'
+import { toast } from 'vue-sonner'
 
 const row = {
   id: 1,
@@ -113,16 +114,20 @@ describe('Open verwijzingen', () => {
     fetchMock.mockResolvedValueOnce(json({}, status))
     const wrapper = view()
     await flushPromises()
-    expect(wrapper.get('[role="alert"]').text()).toContain('Je hebt geen toegang')
+    expect(toast.error).toHaveBeenCalledWith(
+      expect.stringContaining('Je hebt geen toegang'),
+      expect.objectContaining({ testId: 'open-referrals-error' }),
+    )
     expect(wrapper.find('table').exists()).toBe(false)
   })
 
   it('toont een veilige boodschap bij een serverfout', async () => {
     fetchMock.mockResolvedValueOnce(json({ error: 'interne details' }, 500))
-    const wrapper = view()
+    view()
     await flushPromises()
-    expect(wrapper.get('[role="alert"]').text()).toBe(
+    expect(toast.error).toHaveBeenCalledWith(
       'De open verwijzingen konden niet worden opgehaald.',
+      expect.objectContaining({ testId: 'open-referrals-error' }),
     )
   })
 

@@ -92,25 +92,33 @@ namespace Server.Tests.PageModels.SpecialistPortal
         public bool HasConnectForm => Exists(IcalUrl);
 
         // =========================================================
-        // Meldingen (data-testid="message", role status/alert)
+        // Meldingen (data-testid="message"): een toast (data-type success/error), of bij een mislukte
+        // koppeling de foutmelding bij het iCal-veld zelf (role alert).
         // =========================================================
 
         public void WaitForMessage() => Driver.WaitForElement(TestId("message"));
 
         public void WaitForSuccessMessage() =>
-            Driver.WaitForElement(By.CssSelector("[data-testid='message'][role='status']"));
+            Driver.WaitForElement(By.CssSelector("[data-testid='message'][data-type='success']"));
 
         public void WaitForErrorMessage() =>
-            Driver.WaitForElement(By.CssSelector("[data-testid='message'][role='alert']"));
+            Driver.WaitForElement(By.CssSelector(
+                "[data-testid='message'][data-type='error'], [data-testid='message'][role='alert']"));
 
         public bool HasMessage => Exists(TestId("message"));
 
         public string Message => Driver.FindElement(TestId("message")).Text;
 
         public bool HasSuccessMessage =>
-            Driver.FindElement(TestId("message")).GetAttribute("role") == "status";
+            Driver.FindElement(TestId("message")).GetAttribute("data-type") == "success";
 
-        public bool HasErrorMessage =>
-            Driver.FindElement(TestId("message")).GetAttribute("role") == "alert";
+        public bool HasErrorMessage
+        {
+            get
+            {
+                var message = Driver.FindElement(TestId("message"));
+                return message.GetAttribute("data-type") == "error" || message.GetAttribute("role") == "alert";
+            }
+        }
     }
 }

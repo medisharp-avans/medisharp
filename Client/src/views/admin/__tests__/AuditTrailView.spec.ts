@@ -10,6 +10,7 @@ vi.mock('@/services/auditService', () => ({
 
 import { auditService } from '@/services/auditService'
 import AuditTrailView from '@/views/admin/AuditTrailView.vue'
+import { toast } from 'vue-sonner'
 
 const getLogs = vi.mocked(auditService.getLogs)
 
@@ -148,7 +149,10 @@ describe('AuditTrailView', () => {
     getLogs.mockRejectedValue(new Error('Network Error'))
     const wrapper = await mountView()
 
-    expect(wrapper.find('[data-testid="audit-error"]').exists()).toBe(true)
+    expect(toast.error).toHaveBeenCalledWith(
+      'De audit trail kon niet worden geladen. Probeer het later opnieuw.',
+      expect.objectContaining({ testId: 'audit-error' }),
+    )
     expect(wrapper.find('[data-testid="audit-table"]').exists()).toBe(false)
   })
 })

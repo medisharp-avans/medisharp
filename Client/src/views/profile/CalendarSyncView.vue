@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { useCreate } from '@/composables/api/useCreate'
 import { useDelete } from '@/composables/api/useDelete'
 import { useFetch } from '@/composables/api/useFetch'
+import { useToastOnChange } from '@/composables/general/useToastOnChange'
 import type { ConnectIcalRequest, ConnectIcalResponse, CalendarStatus } from '@/types/calendar'
 import PrimaryButton from '@/components/elements/PrimaryButton.vue'
 
@@ -37,7 +38,9 @@ const {
 
 const icalUrl = ref<string>('')
 const successMessage = ref<string>('')
-const errorMessage = computed(() => submitError.value ?? disconnectError.value)
+// A failed connect belongs to the iCal field and stays next to it; the other messages are toasts.
+useToastOnChange(disconnectError, 'error', { testId: 'message' })
+useToastOnChange(successMessage, 'success', { testId: 'message' })
 
 async function handleConnect(): Promise<void> {
   const trimmedUrl = icalUrl.value.trim()
@@ -130,22 +133,13 @@ async function handleDisconnect(): Promise<void> {
     </form>
 
     <p
-      v-if="errorMessage"
+      v-if="submitError"
       id="ical-error"
       data-testid="message"
       role="alert"
       class="mt-3 text-sm font-medium text-red-700"
     >
-      {{ errorMessage }}
-    </p>
-
-    <p
-      v-else-if="successMessage"
-      data-testid="message"
-      role="status"
-      class="mt-3 text-sm font-medium text-emerald-800"
-    >
-      {{ successMessage }}
+      {{ submitError }}
     </p>
   </div>
 </template>

@@ -38,8 +38,8 @@ describe('openViewerTab', () => {
 describe('deliverFile', () => {
   it('shows the file in the opened tab and releases the address after a while', () => {
     vi.useFakeTimers()
-    const create = vi.fn(() => 'blob:pdf')
-    const revoke = vi.fn()
+    const create = vi.fn<() => string>(() => 'blob:pdf')
+    const revoke = vi.fn<(url: string) => void>()
     vi.stubGlobal('URL', { createObjectURL: create, revokeObjectURL: revoke })
     const tab = { location: { href: '' } } as unknown as Window
 
@@ -53,8 +53,8 @@ describe('deliverFile', () => {
   })
 
   it('downloads the file under its own name when there is no tab', () => {
-    const create = vi.fn(() => 'blob:img')
-    const revoke = vi.fn()
+    const create = vi.fn<() => string>(() => 'blob:img')
+    const revoke = vi.fn<(url: string) => void>()
     vi.stubGlobal('URL', { createObjectURL: create, revokeObjectURL: revoke })
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     const append = vi.spyOn(document.body, 'appendChild')

@@ -4,8 +4,8 @@
 import { computed } from 'vue'
 import { RouterView } from 'vue-router'
 import ActionCard from '@/components/elements/ActionCard.vue'
-import SuccessNotice from '@/components/elements/SuccessNotice.vue'
 import { useHistoryNotice } from '@/composables/general/useHistoryNotice'
+import { useToastOnChange } from '@/composables/general/useToastOnChange'
 import { Feature, isFeatureEnabled } from '@/features'
 import { useAuthStore } from '@/stores/auth'
 import AppointmentsView from './AppointmentsView.vue'
@@ -15,6 +15,7 @@ const isSpecialist = computed(() => auth.user?.role === 'Specialist')
 const canPlan = isFeatureEnabled(Feature.AppointmentPlanning)
 // The planning form comes back here after saving and passes the confirmation text along.
 const created = useHistoryNotice<string>('Appointments', 'appointmentCreated')
+useToastOnChange(() => created.value, 'success', { testId: 'message' })
 </script>
 
 <template>
@@ -33,10 +34,6 @@ const created = useHistoryNotice<string>('Appointments', 'appointmentCreated')
           Bekijk uw geplande afspraken of plan een vervolgafspraak.
         </p>
       </header>
-
-      <SuccessNotice v-if="created" data-testid="message">
-        <p class="font-medium">{{ created }}</p>
-      </SuccessNotice>
 
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <ActionCard
