@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { File02Icon } from '@hugeicons/core-free-icons'
+import { File02Icon, Medicine02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/vue'
 import ActionCard from '@/components/elements/ActionCard.vue'
 import { Feature, isFeatureEnabled } from '@/features'
@@ -18,6 +18,8 @@ const descriptionText = computed(() => {
 
   return 'Hier vind je een overzicht van je medische gegevens. Bekijk je onderzoeksuitslagen of controleer je voorschriften.'
 })
+
+const isPatient = computed(() => authStore.user?.role === 'Patient')
 
 const resultsDescription = computed(() =>
   authStore.user?.role === 'Huisarts'
@@ -48,6 +50,17 @@ const resultsDescription = computed(() =>
         >
           <template #icon>
             <HugeiconsIcon :icon="File02Icon" class="size-6" aria-hidden="true" />
+          </template>
+        </ActionCard>
+        <!-- Alleen de patiënt mag zijn eigen voorschrijvingen openen -->
+        <ActionCard
+          v-if="isFeatureEnabled(Feature.Prescriptions) && isPatient"
+          :to="{ name: 'Prescriptions' }"
+          title="Voorschrijvingen"
+          description="Je lopende en afgelopen voorschrijvingen."
+        >
+          <template #icon>
+            <HugeiconsIcon :icon="Medicine02Icon" class="size-6" aria-hidden="true" />
           </template>
         </ActionCard>
       </nav>

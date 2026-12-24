@@ -70,6 +70,7 @@ namespace Server.Services
 
             // HUI: general practitioner (GP) portal
             services.AddScoped<IReferralIntakeService, ReferralIntakeService>();
+            services.AddScoped<IPrescriptionService, PrescriptionService>();
 
             // PAT: patient protal
             services.AddScoped<IDossierService, DossierService>();
