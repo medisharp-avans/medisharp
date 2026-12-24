@@ -181,8 +181,11 @@ onMounted(reloadAppointmentData)
     <div class="space-y-4">
       <FormMessage :message="message" testid="appointments-message" />
 
-      <!-- Full period table or the table of one day -->
-      <div class="inline-flex rounded-lg border border-gray-200 bg-white p-1">
+      <!-- Full period table or the table of one day. Only a specialist has a day table (ZKH-03). -->
+      <div
+        v-if="role === 'Specialist'"
+        class="inline-flex rounded-lg border border-gray-200 bg-white p-1"
+      >
         <button
           type="button"
           data-testid="appointments-mode-period"

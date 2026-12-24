@@ -2,8 +2,9 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { File02Icon } from '@hugeicons/core-free-icons'
-import AppNavigationItem from '@/components/Layout/AppNavigationItem.vue'
+import { HugeiconsIcon } from '@hugeicons/vue'
 import ContentCard from '@/components/Layout/ContentCard.vue'
+import ActionCard from '@/components/elements/ActionCard.vue'
 import { Feature, isFeatureEnabled } from '@/features'
 import { useAuthStore } from '@/stores/auth'
 
@@ -18,6 +19,12 @@ const descriptionText = computed(() => {
 
   return 'Hier vind je een overzicht van je medische gegevens. Bekijk je onderzoeksuitslagen of controleer je voorschriften.'
 })
+
+const resultsDescription = computed(() =>
+  authStore.user?.role === 'Huisarts'
+    ? 'De onderzoeksuitslagen van je patiënten.'
+    : 'Je onderzoeksuitslagen, met details en bijlagen.',
+)
 </script>
 
 <template>
@@ -30,18 +37,18 @@ const descriptionText = computed(() => {
 
       <nav
         aria-label="Onderdelen van je medisch dossier"
-        class="rounded-xl border border-gray-300 bg-white p-3 sm:p-4 shadow-xs"
+        class="grid grid-cols-1 gap-4 sm:grid-cols-2"
       >
-        <ul class="flex flex-col gap-2.5">
-          <AppNavigationItem
-            v-if="isFeatureEnabled(Feature.MedicalResults)"
-            route-name="PatientMedicalResults"
-            :icon="File02Icon"
-            class="rounded-lg border border-gray-200 bg-gray-50 hover:border-gray-300"
-          >
-            Onderzoeksresultaten
-          </AppNavigationItem>
-        </ul>
+        <ActionCard
+          v-if="isFeatureEnabled(Feature.MedicalResults)"
+          :to="{ name: 'PatientMedicalResults' }"
+          title="Onderzoeksresultaten"
+          :description="resultsDescription"
+        >
+          <template #icon>
+            <HugeiconsIcon :icon="File02Icon" class="size-6" aria-hidden="true" />
+          </template>
+        </ActionCard>
       </nav>
     </ContentCard>
   </template>

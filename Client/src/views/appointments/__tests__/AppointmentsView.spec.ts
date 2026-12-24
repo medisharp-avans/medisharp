@@ -219,3 +219,24 @@ it('opent de dagtabel op de dag van de eerstvolgende geplande afspraak', async (
     '2099-03-07',
   )
 })
+
+it.each(['Patient', 'Ziekenhuismedewerker'] as const)(
+  'toont %s geen dagtabel-schakelaar, want alleen een specialist mag de dagtabel opvragen',
+  async (role) => {
+    request.mockResolvedValue(Response.json([]))
+    const wrapper = openAppointments(role)
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="appointments-mode-period"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="appointments-mode-day"]').exists()).toBe(false)
+  },
+)
+
+it('toont een specialist wel de schakelaar tussen volledige tabel en dagtabel', async () => {
+  request.mockResolvedValue(Response.json([]))
+  const wrapper = openAppointments('Specialist')
+  await flushPromises()
+
+  expect(wrapper.find('[data-testid="appointments-mode-period"]').exists()).toBe(true)
+  expect(wrapper.find('[data-testid="appointments-mode-day"]').exists()).toBe(true)
+})
