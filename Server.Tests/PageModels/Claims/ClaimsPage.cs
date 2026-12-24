@@ -71,7 +71,7 @@ namespace Server.Tests.PageModels.Claims
 
         public string Message => Driver.WaitForElement(SubmitMessage).Text;
 
-        public bool HasSuccessMessage => Driver.WaitForElement(SubmitMessage).GetDomAttribute("role") == "status";
+        public bool HasSuccessMessage => Driver.WaitForElement(SubmitMessage).GetDomAttribute("data-type") == "success";
 
         /// <summary>The status badge text of the claim, for example "Klaar om te versturen".</summary>
         public string StatusOf(int claimId) => Driver.WaitForElement(TestId($"claim-status-{claimId}")).Text;

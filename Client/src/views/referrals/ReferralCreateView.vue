@@ -432,9 +432,9 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
     <div class="space-y-4">
       <BackLink :to="{ name: 'Referrals' }">Terug naar verwijsbrieven</BackLink>
       <div class="flex flex-wrap items-center gap-3">
-        <h2 id="referral-create-title" class="text-2xl leading-tight font-semibold sm:text-3xl">
+        <h1 id="referral-create-title" class="text-2xl leading-tight font-semibold sm:text-3xl">
           Nieuwe verwijzing
-        </h2>
+        </h1>
         <span class="rounded-full bg-blue-50 px-3 py-1 text-sm font-medium text-blue-800">
           In voorbereiding
         </span>

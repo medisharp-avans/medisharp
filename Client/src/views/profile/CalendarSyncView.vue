@@ -53,7 +53,7 @@ function validateUrl(value: string): string | null {
   if (!text) return 'Vul de iCal-link in.'
   try {
     const url = new URL(text)
-    return ['https:', 'http:', 'webcal:'].includes(url.protocol) && url.hostname.includes('.')
+    return ['https:', 'http:', 'webcal:'].includes(url.protocol) && url.hostname !== ''
       ? null
       : linkProblem
   } catch {

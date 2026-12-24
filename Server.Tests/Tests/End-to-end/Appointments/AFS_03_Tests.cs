@@ -285,11 +285,8 @@ namespace Server.Tests.Tests.EndToEnd.Appointments
 
             // Medewerker A kiest hetzelfde tijdstip.
             planA.Submit();
-            planA.WaitForMessage();
-
-            Assert.IsTrue(planA.HasErrorMessage, planA.Message);
-
-            // A gaat terug naar de detailstap en ziet onder de starttijd waarom het niet lukte.
+            // A gaat terug naar de detailstap en ziet onder de starttijd waarom het niet lukte (geen toast).
+            planA.WaitForFieldError("startTime");
             Assert.AreEqual("details", planA.CurrentStepId);
             Assert.IsTrue(planA.HasFieldError("startTime"));
             Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsAsync(DeVries, FirstSlot));
@@ -344,8 +341,8 @@ namespace Server.Tests.Tests.EndToEnd.Appointments
 
             plan.PlanAnother();
 
+            // The confirmation toast of the first booking may still be visible; it is not part of this page.
             Assert.AreEqual("patient", plan.CurrentStepId);
-            Assert.IsFalse(plan.HasMessage);
         }
 
         [TestMethod, TestCategory("TC-AFS-03_1_4")]

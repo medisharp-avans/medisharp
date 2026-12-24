@@ -37,9 +37,9 @@ watch(
     <component :is="Component" v-if="Component" />
     <section v-else class="mx-auto max-w-5xl space-y-6 py-4" aria-labelledby="referrals-title">
       <header class="space-y-2">
-        <h2 id="referrals-title" class="text-2xl leading-tight font-semibold sm:text-3xl">
+        <h1 id="referrals-title" class="text-2xl leading-tight font-semibold sm:text-3xl">
           Verwijsbrieven
-        </h2>
+        </h1>
         <p v-if="isGp" class="max-w-2xl leading-6 text-gray-600">
           Maak een verwijzing met de patiëntgegevens en de relevante medische informatie voor de
           specialist.

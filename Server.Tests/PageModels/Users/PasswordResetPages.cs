@@ -27,7 +27,10 @@ namespace Server.Tests.PageModels.Users
             var mailsBefore = TestMailbox.Snapshot();
             Type(EmailField, email, "e-mailadres");
             Click(SubmitButton, "link versturen");
-            new QuickWait(Driver, TestSettings.Timeout).Until(_ => Exists(SuccessBox) || Exists(ErrorBox));
+            // Wait for the confirmation itself: an error toast from the previous page (for example "account blocked")
+            // stays visible after navigating here, so an error on screen does not mean the request was answered.
+            try { new QuickWait(Driver, TestSettings.Timeout).Until(_ => Exists(SuccessBox)); }
+            catch (WebDriverTimeoutException) { /* reported by the assertion below */ }
             Assert.IsTrue(Exists(SuccessBox), $"No confirmation after requesting a reset link. Error: {Driver.FindElements(ErrorBox).FirstOrDefault()?.Text}");
             return TestMailbox.WaitForPasswordResetLink(email, mailsBefore);
         }

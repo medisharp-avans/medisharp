@@ -470,7 +470,7 @@ onBeforeUnmount(() => {
                           "
                           type="button"
                           class="group flex h-9 w-full cursor-text items-center justify-end gap-2 rounded-lg border border-transparent px-2 hover:border-gray-300 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
-                          :aria-label="`Bedrag aanpassen voor ${line.treatmentDescription}`"
+                          :aria-label="`${formatAmount(line.submittedAmount)}, bedrag aanpassen voor ${line.treatmentDescription}`"
                           :data-testid="`claim-details-amount-edit-${line.id}`"
                           title="Klik om het bedrag aan te passen"
                           @click="startEditingAmount(line.id)"

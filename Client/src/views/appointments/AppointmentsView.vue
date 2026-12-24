@@ -255,7 +255,7 @@ onMounted(reloadAppointmentData)
       class="mt-6 space-y-4 border-t border-gray-200 pt-6"
       aria-labelledby="overdue-referrals-title"
     >
-      <h3 id="overdue-referrals-title" class="text-lg font-semibold">Streeftermijn overschreden</h3>
+      <h2 id="overdue-referrals-title" class="text-lg font-semibold">Streeftermijn overschreden</h2>
       <p class="text-gray-600">
         Afspraken die automatisch meer dan drie weken na ontvangst van de verwijzing zijn ingepland.
       </p>

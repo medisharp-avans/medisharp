@@ -57,6 +57,21 @@ describe('useToastOnChange', () => {
     expect(toast.error).not.toHaveBeenCalled()
   })
 
+  it('closes the toast of the previous text when the text is cleared or replaced', async () => {
+    vi.mocked(toast.error).mockReturnValueOnce('first').mockReturnValueOnce('second')
+    const text = setup('error', 'Fout.')
+
+    text.value = null
+    await nextTick()
+    expect(toast.dismiss).toHaveBeenCalledWith('first')
+
+    text.value = 'Weer fout.'
+    await nextTick()
+    text.value = 'Nog een fout.'
+    await nextTick()
+    expect(toast.dismiss).toHaveBeenLastCalledWith('second')
+  })
+
   it('shows the same text again after it was cleared in between', async () => {
     const text = setup('error', 'Fout.')
 
