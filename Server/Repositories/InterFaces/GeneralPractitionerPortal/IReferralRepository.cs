@@ -1,9 +1,10 @@
-
 namespace Server.Repositories.Interfaces.GeneralPractitionerPortal
 {
     public interface IReferralRepository : IRepository<Referral>
     {
         Task<int?> FindGeneralPractitionerIdAsync(int userId, CancellationToken cancellationToken);
+        Task<bool> IsSpecialistInSpecialismAsync(int specialistId, Specialism specialism,
+            CancellationToken cancellationToken);
         Task AddIntakeAsync(Patient submittedPatient, Referral referral, CancellationToken cancellationToken);
         Task<ReferralPatientSearchDTO> FindPatientsByNameAsync(string name, int gpUserId, CancellationToken cancellationToken);
         Task<(IReadOnlyList<ReferralListItemDTO> Items, int TotalCount)> GetOpenPageAsync(

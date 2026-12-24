@@ -13,6 +13,12 @@ namespace Server.Repositories.GeneralPractitionerPortal
             _context.GeneralPractitioners.Where(gp => gp.UserId == userId)
                 .Select(gp => (int?)gp.Id).SingleOrDefaultAsync(cancellationToken);
 
+        public Task<bool> IsSpecialistInSpecialismAsync(int specialistId, Specialism specialism,
+            CancellationToken cancellationToken) =>
+            _context.Specialists.AnyAsync(
+                specialist => specialist.Id == specialistId && specialist.Specialism == specialism,
+                cancellationToken);
+
         /// <summary>Returns up to five patients assigned to the GP, sorted by surname and first name.</summary>
         public async Task<ReferralPatientSearchDTO> FindPatientsByNameAsync(
             string name, int gpUserId, CancellationToken cancellationToken)

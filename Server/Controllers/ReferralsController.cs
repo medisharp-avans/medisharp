@@ -101,6 +101,19 @@ public class ReferralsController(IReferralIntakeService service) : ControllerBas
     public async Task<ActionResult<ReferralOptionsDTO>> GetOptions(CancellationToken cancellationToken) =>
         Ok(await service.GetOptionsAsync(cancellationToken));
 
+    /// <summary>Lists the specialists that a GP can select for the chosen specialism.</summary>
+    [HttpGet("specialists")]
+    [Authorize(Roles = nameof(UserRole.Huisarts))]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [ProducesResponseType<IReadOnlyList<SpecialistOptionDTO>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<IReadOnlyList<SpecialistOptionDTO>>> GetSpecialists(
+        [FromQuery, Required(ErrorMessage = "Kies een specialisme")] Specialism? specialism,
+        CancellationToken cancellationToken) =>
+        Ok(await service.GetSpecialistOptionsAsync(specialism!.Value, cancellationToken));
+
     /// <summary>Lists the specialisms in the treatment catalogue.</summary>
     [HttpGet("/api/treatments/specialties")]
     [AuthorizeRoles(UserRole.Huisarts)]

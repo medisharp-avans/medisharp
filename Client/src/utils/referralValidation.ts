@@ -1,5 +1,8 @@
 import type { ReferralDraft } from '@/types/referrals'
 
+/** The fields with a text value; the preferred specialist is a choice from a list and has no rules of its own. */
+export type ReferralTextField = Exclude<keyof ReferralDraft, 'preferredSpecialistId'>
+
 /** The id of the input of every referral field, so an error can be shown at, and focus moved to, the right input. */
 export const referralFieldIds: Record<keyof ReferralDraft, string> = {
   patientFirstName: 'patient-first-name',
@@ -12,6 +15,7 @@ export const referralFieldIds: Record<keyof ReferralDraft, string> = {
   patientEmailAddress: 'patient-email',
   specialism: 'referral-specialty',
   treatmentCode: 'referral-treatment',
+  preferredSpecialistId: 'referral-preferred-specialist',
   urgency: 'referral-urgency',
   reasonForReferral: 'referral-reason',
   medicalInformation: 'referral-medical-information',
@@ -20,7 +24,9 @@ export const referralFieldIds: Record<keyof ReferralDraft, string> = {
 }
 
 /** The fields in the order of the form, for the first invalid field. */
-export const referralFieldOrder = Object.keys(referralFieldIds) as (keyof ReferralDraft)[]
+export const referralFieldOrder = Object.keys(referralFieldIds).filter(
+  (field) => field !== 'preferredSpecialistId',
+) as ReferralTextField[]
 
 /**
  * Checks a BSN with the "elfproef": the first eight digits times 9 to 2, minus the last digit,
@@ -33,7 +39,7 @@ export function isValidBsn(bsn: string): boolean {
   return (sum - digits[8]!) % 11 === 0
 }
 
-const maxLengths: Partial<Record<keyof ReferralDraft, [number, string]>> = {
+const maxLengths: Partial<Record<ReferralTextField, [number, string]>> = {
   patientFirstName: [100, 'De voornaam'],
   patientNamePrefix: [100, 'Het tussenvoegsel'],
   patientLastName: [100, 'De achternaam'],
@@ -42,7 +48,7 @@ const maxLengths: Partial<Record<keyof ReferralDraft, [number, string]>> = {
   patientEmailAddress: [254, 'Het e-mailadres'],
 }
 
-const requiredMessages: Partial<Record<keyof ReferralDraft, string>> = {
+const requiredMessages: Partial<Record<ReferralTextField, string>> = {
   patientFirstName: 'Vul de voornaam in.',
   patientLastName: 'Vul de achternaam in.',
   bsn: 'Vul het BSN in.',
@@ -64,10 +70,7 @@ const requiredMessages: Partial<Record<keyof ReferralDraft, string>> = {
  *
  * @returns The message, or `undefined` when the value is fine.
  */
-export function validateReferralField(
-  field: keyof ReferralDraft,
-  value: string,
-): string | undefined {
+export function validateReferralField(field: ReferralTextField, value: string): string | undefined {
   const text = value.trim()
   const required = requiredMessages[field]
   if (!text) return required
@@ -98,10 +101,8 @@ export function validateReferralField(
 }
 
 /** Checks the whole referral form. Returns the message per invalid field; empty when everything is fine. */
-export function validateReferral(
-  draft: ReferralDraft,
-): Partial<Record<keyof ReferralDraft, string>> {
-  const errors: Partial<Record<keyof ReferralDraft, string>> = {}
+export function validateReferral(draft: ReferralDraft): Partial<Record<ReferralTextField, string>> {
+  const errors: Partial<Record<ReferralTextField, string>> = {}
   for (const field of referralFieldOrder) {
     const message = validateReferralField(field, draft[field] ?? '')
     if (message) errors[field] = message
