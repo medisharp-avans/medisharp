@@ -163,7 +163,7 @@ public sealed class DevelopmentDataSeeder(
         await db.Specialists.Where(s => specialistIds.Contains(s.Id)).ExecuteDeleteAsync(cancellationToken);
         await db.GeneralPractitioners.Where(g => gpIds.Contains(g.Id)).ExecuteDeleteAsync(cancellationToken);
         await db.AdministrationEmployee.Where(h => employeeIds.Contains(h.Id)).ExecuteDeleteAsync(cancellationToken);
-        await db.Users.Where(u => userIds.Contains(u.Id)).ExecuteDeleteAsync(cancellationToken); // refresh tokens go with their user
+        await DeleteSeedUsersAsync(db, userIds, cancellationToken); // refresh tokens go with their user
         await db.TreatmentCodes.Where(t => codes.Contains(t.Code)).ExecuteDeleteAsync(cancellationToken);
 
         // Reset identity counters only for tables that are now completely empty,
@@ -180,6 +180,18 @@ public sealed class DevelopmentDataSeeder(
         "notes", "prescriptions", "research_results", "allergies", "invitations", "consultation_requests", "system_notifications",
         "administration_employees", "Users", "Patients", "Specialists", "GeneralPractitioners", "Referrals", "Appointments"
     ];
+
+
+    private static async Task DeleteSeedUsersAsync(AppDbContext db, List<int> userIds, CancellationToken cancellationToken)
+    {
+        if (userIds.Count == 0)
+            return;
+
+        const string trigger = Configurations.Users.UserConfiguration.PreventDeleteTrigger;
+        await db.Database.ExecuteSqlRawAsync($"DISABLE TRIGGER [dbo].[{trigger}] ON [dbo].[Users];", cancellationToken);
+        await db.Users.Where(u => userIds.Contains(u.Id)).ExecuteDeleteAsync(cancellationToken);
+        await db.Database.ExecuteSqlRawAsync($"ENABLE TRIGGER [dbo].[{trigger}] ON [dbo].[Users];", cancellationToken);
+    }
 
     // EF1002: the interpolated value is always one of the constant table names in this class, never user input,
     // and a table name cannot be passed as a SQL parameter, so ExecuteSqlAsync is not an option here.
