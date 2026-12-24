@@ -7,7 +7,7 @@ using Server.Migrations;
 using Server.Tests.TestDb;
 using Server.Tests.TestDb.DataInitializers;
 
-namespace Server.Tests.Tests.Integration.Appointments
+namespace Server.Tests.Tests.Integration.Migrations
 {
     /// <summary>
     /// Tests the rollback (Down) of the migration that lets a cancelled appointment free its time slot (AFS-04a).

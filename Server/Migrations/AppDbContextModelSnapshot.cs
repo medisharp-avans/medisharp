@@ -38,7 +38,7 @@ namespace Server.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("DataProtectionKeys");
+                    b.ToTable("DataProtectionKeys", (string)null);
                 });
 
             modelBuilder.Entity("Server.Models.Appointments.Appointment", b =>
@@ -112,7 +112,7 @@ namespace Server.Migrations
                         .IsUnique()
                         .HasFilter("[Status] <> N'Geannuleerd' AND [Status] <> N'TeLaatGeannuleerd'");
 
-                    b.ToTable("Appointments", t =>
+                    b.ToTable("Appointments", null, t =>
                         {
                             t.HasCheckConstraint("CK_Appointments_EndTime", "[EndTime] > [StartTime]");
                         });
@@ -199,7 +199,7 @@ namespace Server.Migrations
 
                     b.HasIndex("UploadedById");
 
-                    b.ToTable("Attachments", t =>
+                    b.ToTable("Attachments", null, t =>
                         {
                             t.HasCheckConstraint("CK_Attachments_SingleParent", "[ReferralId] IS NULL OR [ResearchResultId] IS NULL");
                         });
@@ -661,7 +661,7 @@ namespace Server.Migrations
 
                     b.HasIndex("Status", "CreatedAt");
 
-                    b.ToTable("Referrals");
+                    b.ToTable("Referrals", (string)null);
                 });
 
             modelBuilder.Entity("Server.Models.GeneralPractitionerPortal.TreatmentCode", b =>
@@ -693,7 +693,7 @@ namespace Server.Migrations
 
                     b.HasKey("Code");
 
-                    b.ToTable("TreatmentCodes", t =>
+                    b.ToTable("TreatmentCodes", null, t =>
                         {
                             t.HasCheckConstraint("CK_TreatmentCodes_Cost", "[Cost] >= 0");
 
@@ -1958,7 +1958,7 @@ namespace Server.Migrations
 
                     b.HasIndex("UserId", "Timestamp");
 
-                    b.ToTable("AuditLogs", t =>
+                    b.ToTable("AuditLogs", null, t =>
                         {
                             t.HasTrigger("TR_AuditLogs_PreventChanges");
                         });
@@ -2027,7 +2027,7 @@ namespace Server.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("RefreshTokens");
+                    b.ToTable("RefreshTokens", (string)null);
                 });
 
             modelBuilder.Entity("Server.Models.Privacy.RolePermission", b =>
@@ -2164,7 +2164,7 @@ namespace Server.Migrations
                     b.HasIndex("SpecialistId", "ExternalUid")
                         .IsUnique();
 
-                    b.ToTable("ExternalCalendarEvents", t =>
+                    b.ToTable("ExternalCalendarEvents", null, t =>
                         {
                             t.HasCheckConstraint("CK_ExternalCalendarEvents_EndUtc", "[EndUtc] > [StartUtc]");
                         });
@@ -2289,7 +2289,7 @@ namespace Server.Migrations
                     b.HasIndex("UserId")
                         .IsUnique();
 
-                    b.ToTable("GeneralPractitioners");
+                    b.ToTable("GeneralPractitioners", (string)null);
                 });
 
             modelBuilder.Entity("Server.Models.Users.Patient", b =>
@@ -2381,7 +2381,7 @@ namespace Server.Migrations
                         .IsUnique()
                         .HasFilter("[UserId] IS NOT NULL");
 
-                    b.ToTable("Patients", t =>
+                    b.ToTable("Patients", null, t =>
                         {
                             t.HasCheckConstraint("CK_Patients_Bsn", "LEN([Bsn]) = 9 AND [Bsn] NOT LIKE '%[^0-9]%'");
 
@@ -2420,7 +2420,7 @@ namespace Server.Migrations
                     b.HasIndex("UserId")
                         .IsUnique();
 
-                    b.ToTable("Specialists");
+                    b.ToTable("Specialists", (string)null);
                 });
 
             modelBuilder.Entity("Server.Models.Users.User", b =>
@@ -2497,7 +2497,7 @@ namespace Server.Migrations
                     b.HasIndex("Email")
                         .IsUnique();
 
-                    b.ToTable("Users");
+                    b.ToTable("Users", (string)null);
                 });
 
             modelBuilder.Entity("Server.Models.Appointments.Appointment", b =>

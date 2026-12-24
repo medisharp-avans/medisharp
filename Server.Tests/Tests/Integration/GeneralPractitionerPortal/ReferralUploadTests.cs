@@ -38,7 +38,7 @@ public class ReferralUploadTests : DatabaseTestBase
         Assert.AreEqual(HttpStatusCode.Created, response.StatusCode);
 
         var stored = await DbContext.Attachments.Include(attachment => attachment.Referral).SingleAsync();
-        Assert.AreEqual("Z0005", stored.Referral.TreatmentCode);
+        Assert.AreEqual("Z0005", stored.Referral!.TreatmentCode);
         Assert.AreEqual(mediaType, stored.ContentType);
         CollectionAssert.AreEqual(bytes, await File.ReadAllBytesAsync(Path.Combine(_directory, stored.StorageKey)));
     }
