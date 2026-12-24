@@ -138,7 +138,7 @@ namespace Server.Tests.Tests.EndToEnd.Appointments
             Book(plan, Jan);
 
             Assert.IsTrue(plan.HasSuccessMessage, plan.Message);
-            Assert.IsTrue(plan.IsCreatedScreenShown);
+            Assert.IsTrue(plan.IsBackOnOverview);
             Assert.IsFalse(plan.IsStepFormShown);
             Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsAsync(DeVries, FirstSlot));
             Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsOfPatientAsync(Jan));
@@ -285,11 +285,8 @@ namespace Server.Tests.Tests.EndToEnd.Appointments
 
             // Medewerker A kiest hetzelfde tijdstip.
             planA.Submit();
-            planA.WaitForMessage();
-
-            Assert.IsTrue(planA.HasErrorMessage, planA.Message);
-
-            // A gaat terug naar de detailstap en ziet onder de starttijd waarom het niet lukte.
+            // A gaat terug naar de detailstap en ziet onder de starttijd waarom het niet lukte (geen toast).
+            planA.WaitForFieldError("startTime");
             Assert.AreEqual("details", planA.CurrentStepId);
             Assert.IsTrue(planA.HasFieldError("startTime"));
             Assert.AreEqual(1, await AfsAppointmentsQueries.CountAppointmentsAsync(DeVries, FirstSlot));
@@ -339,14 +336,13 @@ namespace Server.Tests.Tests.EndToEnd.Appointments
 
             Book(plan, Jan);
 
-            Assert.IsTrue(plan.IsCreatedScreenShown);
-            Assert.AreEqual(Jan, plan.CreatedPatient);
+            Assert.IsTrue(plan.IsBackOnOverview);
+            StringAssert.Contains(plan.Message, Jan);
 
             plan.PlanAnother();
 
-            Assert.IsFalse(plan.IsCreatedScreenShown);
+            // The confirmation toast of the first booking may still be visible; it is not part of this page.
             Assert.AreEqual("patient", plan.CurrentStepId);
-            Assert.IsFalse(plan.HasMessage);
         }
 
         [TestMethod, TestCategory("TC-AFS-03_1_4")]
@@ -355,8 +351,8 @@ namespace Server.Tests.Tests.EndToEnd.Appointments
             var plan =
                 await OpenPlanningAsync(Driver, "devries@test.nl");
 
+            // The form sends the specialist back by itself.
             Book(plan, Jan);
-            plan.GoToAppointments();
 
             new QuickWait(Driver, TimeSpan.FromSeconds(10))
                 .Until(d => new Uri(d.Url).AbsolutePath.TrimEnd('/') == "/afspraken");

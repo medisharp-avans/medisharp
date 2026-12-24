@@ -32,6 +32,34 @@ namespace Server.Tests.Utils
                 }
             })!;
 
+        /// <summary>
+        /// The text of a toast or message. The element is on the page a moment before its text is (the toast slides in),
+        /// so this waits for text. Returns null when there is no such element, and "" when it stays empty.
+        /// </summary>
+        public static string? TextWhenFilled(this IWebDriver driver, By by)
+        {
+            if (!driver.FindElements(by).Any()) return null;
+            try
+            {
+                return Wait(driver).Until(d =>
+                {
+                    try
+                    {
+                        var text = d.FindElements(by).FirstOrDefault()?.Text;
+                        return string.IsNullOrEmpty(text) ? null : text;
+                    }
+                    catch (WebDriverException e) when (e.IsElementGone())
+                    {
+                        return null;
+                    }
+                });
+            }
+            catch (WebDriverTimeoutException)
+            {
+                return "";
+            }
+        }
+
         /// <summary>Waits until the element is gone from the page, for example because the view was replaced.</summary>
         public static void WaitForStaleness(this IWebDriver driver, IWebElement element) =>
             Wait(driver).Until(d =>

@@ -50,7 +50,7 @@ namespace Server.Tests.Tests.EndToEnd
             // Assert
             AssertMenuItemVisible("Home");
             AssertMenuItemVisible("Afspraken");
-            AssertMenuItemVisible("Eigen afspraak maken");
+            AssertMenuItemNotVisible("Eigen afspraak maken");
         }
 
         /// <summary>

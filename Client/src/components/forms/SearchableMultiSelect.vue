@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+// A list of items the user builds: pick suggestions from a searchable select, or add their own text.
+// The model is the items joined by newlines. "None" and "unknown" are single answers that replace the list.
+import { computed, ref, watch } from 'vue'
+import SearchableSelect from './SearchableSelect.vue'
 
 interface SearchOption {
   value: string
@@ -7,33 +10,38 @@ interface SearchOption {
 }
 
 const model = defineModel<string>({ default: '' })
-const search = defineModel<string>('search', { default: '' })
 const props = defineProps<{
   id: string
   label: string
   options: readonly (string | SearchOption)[]
   noneLabel?: string
   unknownLabel?: string
-  remoteSingle?: boolean
-  searchMessage?: string
-  maxlength?: number
+  hint?: string
+  error?: string
 }>()
-const emit = defineEmits<{ select: [value: string] }>()
 
 const items = ref<string[]>([])
-const custom = ref('')
+const typed = ref('')
 const status = ref('')
-const options = computed(() =>
+
+const normalized = computed(() =>
   props.options.map((option) =>
     typeof option === 'string' ? { value: option, label: option } : option,
   ),
 )
-const results = computed(() =>
-  props.remoteSingle
-    ? options.value
-    : options.value.filter((option) =>
-        option.label.toLocaleLowerCase('nl').includes(search.value.trim().toLocaleLowerCase('nl')),
-      ),
+
+const specials = computed(() => [props.noneLabel, props.unknownLabel].filter(Boolean) as string[])
+
+// The suggestions: the single answers first, then the options. Items already added are left out.
+const suggestions = computed(() =>
+  [...specials.value, ...normalized.value.map((option) => option.value)]
+    .filter(
+      (value) =>
+        !items.value.some((item) => item.toLowerCase() === value.toLowerCase()) &&
+        value !== status.value &&
+        !(specials.value.includes(value) && items.value.length > 0),
+    )
+    .map((value) => ({ key: value, value })),
 )
 
 function updateValue() {
@@ -48,130 +56,75 @@ function add(value: string) {
   updateValue()
 }
 
-function choose(event: Event) {
-  const select = event.target as HTMLSelectElement
-  if (select.value === props.noneLabel || select.value === props.unknownLabel) {
-    status.value = select.value
+// Picking a suggestion (its exact text appears in the field) adds it and empties the field again.
+watch(typed, (text) => {
+  const suggestion = suggestions.value.find((option) => option.value === text)
+  if (!suggestion) return
+  typed.value = ''
+  if (specials.value.includes(suggestion.value)) {
+    // A single answer only fits an empty list
+    if (items.value.length > 0) return
+    status.value = suggestion.value
     updateValue()
   } else {
-    add(select.value)
+    add(suggestion.value)
   }
-  select.value = ''
+})
+
+function addTyped() {
+  add(typed.value)
+  typed.value = ''
 }
 
-function addCustom() {
-  add(custom.value)
-  custom.value = ''
+// Runs after the field's own Enter handling: when that picked a suggestion the event is already handled.
+function onEnter(event: KeyboardEvent) {
+  if (event.defaultPrevented) return
+  event.preventDefault()
+  if (typed.value.trim()) addTyped()
 }
 
 function remove(index: number) {
   items.value.splice(index, 1)
   updateValue()
 }
-
-function chooseResult(value: string) {
-  if (props.remoteSingle) emit('select', value)
-  else add(value)
-}
-
-const controlClasses =
-  'block w-full min-w-0 rounded-xl border border-gray-500 bg-white px-3 py-2 text-gray-900 focus-visible:outline-2 focus-visible:outline-blue-600'
 </script>
 
 <template>
-  <fieldset class="min-w-0 space-y-2">
-    <legend v-if="!remoteSingle" class="mb-2 text-sm font-semibold">{{ label }}</legend>
-    <label :for="`${id}-search`" class="block text-sm">
-      {{ remoteSingle ? label : `Zoeken in ${label.toLowerCase()}` }}
-    </label>
-    <input
-      :id="`${id}-search`"
-      v-model="search"
-      type="search"
-      :class="controlClasses"
-      :maxlength="maxlength"
-      autocomplete="off"
-      @keydown.enter.prevent
+  <div class="min-w-0" @keydown.enter="onEnter">
+    <SearchableSelect
+      :id="id"
+      v-model="typed"
+      :label="label"
+      :hint="hint"
+      :error="error"
+      :options="suggestions"
+      placeholder="Zoek of typ zelf een invoer"
+      invalid-message="Klik op Toevoegen of maak dit veld leeg voordat je opslaat."
+      data-pending-entry
     />
-    <div v-if="remoteSingle || search.trim()">
-      <p role="status" class="text-sm text-gray-700">
-        {{
-          remoteSingle
-            ? searchMessage
-            : results.length
-              ? `${results.length} gevonden`
-              : 'Geen resultaten. Je kunt het item zelf toevoegen.'
-        }}
-      </p>
-      <ul
-        v-if="results.length"
-        class="mt-1 max-h-48 overflow-y-auto rounded-xl border border-gray-300"
-      >
-        <li v-for="option in results" :key="option.value">
+    <button
+      type="button"
+      class="mt-1 text-sm text-blue-700 underline disabled:text-gray-500"
+      :disabled="!typed.trim()"
+      @click="addTyped"
+    >
+      Toevoegen
+    </button>
+    <div aria-live="polite" class="mt-2">
+      <p v-if="status">{{ status }}</p>
+      <ul v-else-if="items.length" class="space-y-1">
+        <li v-for="(item, index) in items" :key="item" class="flex flex-wrap items-center gap-2">
+          <span class="break-all">{{ item }}</span>
           <button
             type="button"
-            class="block w-full px-3 py-2 text-left hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-blue-600 disabled:text-gray-500"
-            :disabled="items.includes(option.value)"
-            @click="chooseResult(option.value)"
+            class="text-blue-700 underline"
+            :aria-label="`Verwijder ${item}`"
+            @click="remove(index)"
           >
-            {{ option.label }}{{ items.includes(option.value) ? ' (toegevoegd)' : '' }}
+            Verwijder
           </button>
         </li>
       </ul>
     </div>
-    <slot name="after-results" />
-    <template v-if="!remoteSingle">
-      <label :for="id" class="block text-sm">Kies een optie om toe te voegen</label>
-      <select :id="id" :class="controlClasses" @change="choose">
-        <option value="">Kies uit de lijst</option>
-        <option :disabled="items.length > 0">{{ noneLabel }}</option>
-        <option v-if="unknownLabel" :disabled="items.length > 0">{{ unknownLabel }}</option>
-        <option
-          v-for="option in options"
-          :key="option.value"
-          :value="option.value"
-          :disabled="items.includes(option.value)"
-        >
-          {{ option.label }}
-        </option>
-      </select>
-      <label :for="`${id}-custom`" class="block text-sm"
-        >Staat het er niet bij? Voeg het zelf toe.</label
-      >
-      <input
-        :id="`${id}-custom`"
-        v-model="custom"
-        data-pending-entry
-        :class="controlClasses"
-        autocomplete="off"
-        pattern="^$"
-        title="Klik op Toevoegen of maak dit veld leeg voordat je opslaat."
-        @keydown.enter.prevent="addCustom"
-      />
-      <button
-        type="button"
-        class="text-blue-700 underline disabled:text-gray-500"
-        :disabled="!custom.trim()"
-        @click="addCustom"
-      >
-        Toevoegen
-      </button>
-      <div aria-live="polite">
-        <p v-if="status">{{ status }}</p>
-        <ul v-else-if="items.length" class="space-y-1">
-          <li v-for="(item, index) in items" :key="item" class="flex flex-wrap items-center gap-2">
-            <span class="break-all">{{ item }}</span>
-            <button
-              type="button"
-              class="text-blue-700 underline"
-              :aria-label="`Verwijder ${item}`"
-              @click="remove(index)"
-            >
-              Verwijder
-            </button>
-          </li>
-        </ul>
-      </div>
-    </template>
-  </fieldset>
+  </div>
 </template>

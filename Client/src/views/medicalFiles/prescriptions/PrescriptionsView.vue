@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import axios from 'axios'
-import ContentCard from '@/components/Layout/ContentCard.vue'
+import BackLink from '@/components/elements/BackLink.vue'
 import PaginationControls from '@/components/elements/PaginationControls.vue'
 import SearchField from '@/components/elements/SearchField.vue'
 import SortableColumnHeader from '@/components/elements/SortableColumnHeader.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
+import { useToastOnChange } from '@/composables/general/useToastOnChange'
 import { prescriptionService } from '@/services/prescriptionService'
 import type { PagedResult } from '@/types/pagination'
 import type { Prescription, PrescriptionQuery, PrescriptionSortField } from '@/types/prescription'
@@ -22,7 +24,8 @@ const page = ref(1)
 
 const result = ref<PagedResult<Prescription> | null>(null)
 const loading = ref(false)
-const failed = ref(false)
+const loadError = ref<string | null>(null)
+useToastOnChange(loadError, 'error', { testId: 'prescriptions-error' })
 
 const query = computed<PrescriptionQuery>(() => ({
   search: search.value || undefined,
@@ -41,12 +44,12 @@ async function load() {
   const signal = controller.signal
 
   loading.value = true
-  failed.value = false
+  loadError.value = null
   try {
     result.value = await prescriptionService.getMine(query.value, signal)
   } catch (err) {
     if (axios.isCancel(err)) return
-    failed.value = true
+    loadError.value = 'Uw voorschrijvingen konden niet worden geladen. Probeer het later opnieuw.'
   } finally {
     if (!signal.aborted) loading.value = false
   }
@@ -116,21 +119,21 @@ function isRunning(prescription: Prescription): boolean {
 </script>
 
 <template>
-  <ContentCard max-width="6xl">
-    <template #title>Mijn voorschrijvingen</template>
-    <template #description
-      >Alle medicijnen die u voorgeschreven heeft gekregen, de nieuwste bovenaan.</template
-    >
+  <section
+    class="p-2 sm:p-6 text-gray-900"
+    aria-labelledby="prescriptions-title"
+    :aria-busy="loading"
+  >
+    <BackLink :to="{ name: 'MedicalFile' }" data-testid="back-to-medical-file-link">
+      Terug naar medisch dossier
+    </BackLink>
 
-    <div class="mb-4">
-      <RouterLink
-        :to="{ name: 'MedicalFile' }"
-        data-testid="back-to-medical-file-link"
-        class="inline-flex min-h-11 items-center rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-sky-900 transition-colors hover:border-sky-900 hover:bg-sky-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-800 focus-visible:ring-offset-2"
-      >
-        ← Terug naar medisch dossier
-      </RouterLink>
-    </div>
+    <PageHeader
+      class="mt-2 mb-6"
+      title="Mijn voorschrijvingen"
+      title-id="prescriptions-title"
+      description="Alle medicijnen die u voorgeschreven heeft gekregen, de nieuwste bovenaan."
+    />
 
     <div class="mb-4 max-w-md">
       <SearchField
@@ -141,16 +144,15 @@ function isRunning(prescription: Prescription): boolean {
       />
     </div>
 
-    <p v-if="loading && !result" class="text-sm text-gray-600">Voorschrijvingen laden...</p>
+    <p v-if="loading && !result" class="text-gray-700">Voorschrijvingen laden...</p>
 
-    <p v-else-if="failed" role="alert" class="text-red-700" data-testid="prescriptions-error">
-      Uw voorschrijvingen konden niet worden geladen. Probeer het later opnieuw.
-    </p>
+    <!-- The error itself is shown as a toast. -->
+    <template v-else-if="loadError"></template>
 
     <p
       v-else-if="prescriptions.length === 0"
       data-testid="prescriptions-empty"
-      class="text-sm text-gray-600"
+      class="text-gray-700"
     >
       {{
         search
@@ -241,5 +243,5 @@ function isRunning(prescription: Prescription): boolean {
         label="Paginering voorschrijvingen"
       />
     </template>
-  </ContentCard>
+  </section>
 </template>

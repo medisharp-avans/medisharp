@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import DatalistField from '@/components/forms/DataListField.vue'
-import FormMessage from '@/components/forms/FormMessage.vue'
+import SearchableSelect from '@/components/forms/SearchableSelect.vue'
 import StepForm from '@/components/forms/StepForm.vue'
 import SummaryList from '@/components/forms/SummaryList.vue'
 import DateTimeField from '@/components/forms/DateTimeField.vue'
@@ -8,11 +7,13 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { appointmentService } from '@/services/appointmentService'
 import { useLookup } from '@/composables/forms/useLookup'
 import { usePatientLookup } from '@/composables/forms/usePatientLookup'
-import { useFormMessage } from '@/composables/forms/useFormMessage'
 import { getApiErrorMessage, getApiErrorStatus } from '@/utils/apiError'
 import type { Patient, TreatmentCode } from '@/types/appointment'
-import ContentCard from '@/components/Layout/ContentCard.vue'
-import AppointmentCreated from '@/components/appointments/AppointmentCreated.vue'
+import BackLink from '@/components/elements/BackLink.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
+import { useRouter } from 'vue-router'
+import { formatAppointmentDate, formatAppointmentTime } from '@/utils/appointmentFormat'
+import { dismissNotification, notifyError, notifyFail } from '@/utils/notify'
 
 const steps = [
   {
@@ -48,15 +49,13 @@ const patients = ref<Patient[]>([])
 const treatmentCodes = ref<TreatmentCode[]>([])
 const loading = ref(false)
 
-/** De zojuist aangemaakte afspraak; zolang die er is, staat het bevestigingsscherm in beeld. */
-const created = ref<{
-  patient: string
-  startTime: string
-  endTime: string
-  treatment: string
-} | null>(null)
+const router = useRouter()
 
-const { message, clear: clearMessage, error: showError, fail } = useFormMessage()
+// Messages about the form as a whole are shown as a toast; a message about one field stays at that field.
+const messageToast = { testId: 'message' }
+const clearMessage = () => dismissNotification()
+const showError = (text: string) => notifyError(text, messageToast)
+const fail = (err: unknown, fallback: string) => notifyFail(err, fallback, messageToast)
 
 const PLANNING_WINDOW_DAYS = 21
 const today = new Date()
@@ -246,12 +245,12 @@ async function submit() {
       treatmentCode: treatmentCode.value.code,
     })
 
-    created.value = {
-      patient: patientText.value,
-      startTime: appointment.startTime,
-      endTime: appointment.endTime,
-      treatment: `${treatmentCode.value.code} – ${treatmentCode.value.description}`,
-    }
+    // Back to the overview with the two actions; it shows the confirmation.
+    const when = `${formatAppointmentDate(appointment.startTime)}, ${formatAppointmentTime(appointment.startTime, appointment.endTime)}`
+    await router.push({
+      name: 'Appointments',
+      state: { appointmentCreated: `Afspraak ingepland voor ${patientText.value} op ${when}.` },
+    })
   } catch (error) {
     showSubmitError(error)
   } finally {
@@ -278,40 +277,24 @@ function showSubmitError(error: unknown) {
     return
   }
 
+  // The message is shown at the field itself; the form goes back to the step that has it.
   errors.value = { [field]: text }
-  showError('De afspraak is niet opgeslagen. Pas het gemarkeerde veld aan en probeer het opnieuw.')
   step.value = { patientId: 0, treatmentCode: 1, startTime: 2 }[field]
-}
-
-/** Terug naar een leeg formulier om nog een afspraak in te plannen. */
-function planAnother() {
-  form.value = emptyForm()
-  patientText.value = ''
-  codeText.value = ''
-  step.value = 0
-  clearMessage()
-  errors.value = {}
-  created.value = null
 }
 </script>
 
 <template>
-  <ContentCard max-width="4xl">
-    <template #title>Handmatige afspraak aanmaken</template>
-    <template #description>Velden zonder "optioneel" zijn verplicht.</template>
+  <section class="mx-auto max-w-5xl space-y-6 pb-8" aria-labelledby="follow-up-title">
+    <div class="space-y-4">
+      <BackLink :to="{ name: 'Appointments' }">Terug naar afspraken</BackLink>
+      <PageHeader
+        title="Nieuwe vervolgafspraak maken"
+        title-id="follow-up-title"
+        description='Velden zonder "optioneel" zijn verplicht.'
+      />
+    </div>
 
-    <AppointmentCreated
-      v-if="created"
-      :patient="created.patient"
-      :start-time="created.startTime"
-      :end-time="created.endTime"
-      :details="[{ label: 'Behandelcode', value: created.treatment }]"
-      @plan-another="planAnother"
-    />
-
-    <template v-else>
-      <FormMessage :message="message" class="mb-6" />
-
+    <div class="min-w-0 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:p-6">
       <StepForm
         v-model="step"
         :steps="steps"
@@ -322,7 +305,7 @@ function planAnother() {
       >
         <!-- Stap 1: patiënt -->
         <template #step-patient>
-          <DatalistField
+          <SearchableSelect
             id="patientId"
             v-model="patientText"
             label="Patiënt"
@@ -337,7 +320,7 @@ function planAnother() {
 
         <!-- Stap 2: behandeling -->
         <template #step-care>
-          <DatalistField
+          <SearchableSelect
             id="treatmentCode"
             v-model="codeText"
             label="Behandelcode"
@@ -372,6 +355,6 @@ function planAnother() {
           <SummaryList :items="summaryItems" @edit="step = $event" />
         </template>
       </StepForm>
-    </template>
-  </ContentCard>
+    </div>
+  </section>
 </template>

@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Server.Authorization;
 using Server.Extensions;
 using Server.Services.Interfaces;
 using Server.Services.Interfaces.Claims;
@@ -14,13 +15,13 @@ namespace Server.Controllers
     [Route("api/[controller]")]
     // Only the hospital administration handles claims (AC-DEC-01_3).
     [RequiresFeature(Feature.Claims)]
-    [Authorize(Roles = nameof(UserRole.Administratiemedewerker))]
+    [AuthorizeRoles(UserRole.Administratiemedewerker)]
     public class ClaimsController(IClaimService _service) : BaseApiController
     {
         /// <summary>
         /// Retrieves one page of the claims overview, with optional search, status filter and sort.
         /// SortBy: Id, Patient, PolicyNumber, Status, LineCount, TotalAmount, ReviewedBy, CreatedAt or LastModifiedAt.
-        /// Without a sort column, claims with status ToReview come first.
+        /// Without a sort column, claims with status ToReview come first, then ReadyToSend.
         /// </summary>
         /// <param name="query">Search term, sort column and direction, page and page size.</param>
         /// <param name="status">Only claims with this status; all claims when empty.</param>

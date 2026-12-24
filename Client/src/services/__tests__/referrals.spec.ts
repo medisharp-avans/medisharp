@@ -76,6 +76,27 @@ it('geeft veldnamen door zonder aangeleverde servertekst te tonen', async () => 
   expect(await createReferral(draft)).toEqual({
     saved: false,
     fields: ['bsn'],
+    fieldMessages: {},
+    message: 'Controleer de ingevulde gegevens.',
+  })
+})
+
+it('toont wel de bekende servertekst bij een veld, en zet de veldnaam in kleine letters', async () => {
+  useApiTransport(
+    vi.fn().mockResolvedValue({
+      status: 400,
+      json: async () => ({
+        errors: {
+          PatientEmailAddress: ['Dit e-mailadres hoort al bij een andere patiënt'],
+          Bsn: ['Technische of gevoelige servertekst'],
+        },
+      }),
+    }),
+  )
+  expect(await createReferral(draft)).toEqual({
+    saved: false,
+    fields: ['patientEmailAddress', 'bsn'],
+    fieldMessages: { patientEmailAddress: 'Dit e-mailadres hoort al bij een andere patiënt' },
     message: 'Controleer de ingevulde gegevens.',
   })
 })
@@ -98,6 +119,7 @@ it('geeft een herkenbare melding bij een BSN-conflict', async () => {
   expect(await createReferral(draft)).toMatchObject({
     saved: false,
     fields: ['bsn'],
+    fieldMessages: { bsn: expect.stringContaining('Zoek de patiënt op naam') },
     message: expect.stringContaining('Zoek de patiënt op naam'),
   })
 })

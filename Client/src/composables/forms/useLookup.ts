@@ -1,7 +1,7 @@
 import { computed, ref, toValue, type MaybeRefOrGetter } from 'vue'
 
 /**
- * Encapsulates the logic for a `DatalistInput` component.
+ * Encapsulates the logic for a `SearchableSelect` component.
  *
  * Manages the typed text, filters and formats the available options,
  * and tracks the exact matching item (e.g., to resolve and submit an ID instead of a name).

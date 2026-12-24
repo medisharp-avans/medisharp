@@ -13,6 +13,8 @@ namespace Server.Tests.PageModels.Appointments
         private static readonly By Table = TestId("appointments-table");
         private static readonly By Empty = TestId("appointments-empty");
         private static readonly By Message = TestId("appointments-message");
+        private static readonly By OpenAppointments = By.LinkText("Open afspraken");
+        private static readonly By StatusFilter = TestId("appointments-status-filter");
         private static readonly By CancelDialog = TestId("cancel-dialog");
         private static readonly By CancelConfirm = TestId("cancel-dialog-confirm");
         private static readonly By CancelBack = TestId("cancel-dialog-cancel");
@@ -23,12 +25,25 @@ namespace Server.Tests.PageModels.Appointments
         private static By Status(int id) => TestId($"appointment-status-{id}");
         private static By CancelButton(int id) => TestId($"appointment-cancel-{id}");
 
-        /// <summary>Opens /afspraken and waits until the list (or the empty message) is shown.</summary>
+        /// <summary>
+        /// Opens /afspraken and shows all statuses (the page starts on "Gepland"), so cancelled
+        /// appointments stay in the list.
+        /// </summary>
         public AppointmentsOverviewPage Open()
         {
             Navigate("afspraken");
             Wait("Het afsprakenoverzicht werd niet geladen.")
-                .Until(d => d.FindElements(Table).Count > 0 || d.FindElements(Empty).Count > 0);
+                .Until(d => d.FindElements(StatusFilter).Count > 0 || d.FindElements(Empty).Count > 0
+                            || d.FindElements(OpenAppointments).Count > 0);
+            // A specialist first gets the two actions; the list is behind "Open afspraken".
+            if (Exists(OpenAppointments))
+            {
+                Click(OpenAppointments, "Open afspraken");
+                Wait("Het afsprakenoverzicht werd niet geladen.")
+                    .Until(d => d.FindElements(StatusFilter).Count > 0 || d.FindElements(Empty).Count > 0);
+            }
+            if (Exists(StatusFilter))
+                Select(StatusFilter, "", "Statusfilter");
             return this;
         }
 
@@ -102,8 +117,8 @@ namespace Server.Tests.PageModels.Appointments
 
         /// <summary>The start times (ISO, Dutch time) of the free slots in the list.</summary>
         public List<DateTime> OfferedSlotStarts() =>
-            Driver.FindElements(By.CssSelector("#reschedule-slot option"))
-                .Select(o => o.GetDomAttribute("value"))
+            Driver.FindElements(By.CssSelector("#reschedule-slot-listbox [role='option']"))
+                .Select(o => o.GetDomAttribute("data-value"))
                 .Where(v => !string.IsNullOrEmpty(v))
                 .Select(v => DateTime.Parse(v!))
                 .ToList();

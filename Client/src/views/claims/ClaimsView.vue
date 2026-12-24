@@ -1,22 +1,23 @@
 <script setup lang="ts">
 // Overview of all claims (DEC-01). Search, sort and paging happen on the server.
-// Without a sort column the server puts the claims to review first.
+// Without a sort column the server puts the claims to review first, then the claims ready to send.
 import { computed, onMounted, ref, watch } from 'vue'
 import axios from 'axios'
 import { HugeiconsIcon } from '@hugeicons/vue'
-import { AlertCircleIcon, FilterRemoveIcon, SentIcon } from '@hugeicons/core-free-icons'
+import { AlertCircleIcon, SentIcon } from '@hugeicons/core-free-icons'
 import BaseButton from '@/components/elements/BaseButton.vue'
 import PaginationControls from '@/components/elements/PaginationControls.vue'
+import ResetFiltersButton from '@/components/elements/ResetFiltersButton.vue'
 import BaseTooltip from '@/components/elements/BaseTooltip.vue'
 import SearchField from '@/components/elements/SearchField.vue'
 import SelectionBar from '@/components/elements/SelectionBar.vue'
 import SortableColumnHeader from '@/components/elements/SortableColumnHeader.vue'
 import ClaimStatusBadge from '@/components/claims/ClaimStatusBadge.vue'
 import ClaimDetailsDialog from '@/components/claims/ClaimDetailsDialog.vue'
-import FormMessage from '@/components/forms/FormMessage.vue'
 import SelectField from '@/components/forms/SelectField.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { messageOf } from '@/composables/api/types'
-import { useFormMessage } from '@/composables/forms/useFormMessage'
+import { useToastOnChange } from '@/composables/general/useToastOnChange'
 import { usePageShortcuts } from '@/composables/general/usePageShortcuts'
 import { usePolling } from '@/composables/general/usePolling'
 import { Feature, isFeatureEnabled } from '@/features'
@@ -33,6 +34,7 @@ import {
 import type { PagedResult } from '@/types/pagination'
 import { formatDate } from '@/utils/dateFormat'
 import { formatAmount } from '@/utils/numberformat'
+import { dismissNotification, notifyError, notifySuccess } from '@/utils/notify'
 
 // DEC-01 (submitting a batch) has its own flag; the overview itself is behind the 'claims' flag.
 const canSubmit = isFeatureEnabled(Feature.ClaimsSubmit)
@@ -97,6 +99,12 @@ function updateClaimAmount(claimId: number, difference: number) {
 const result = ref<PagedResult<ClaimOverview> | null>(null)
 const loading = ref(false)
 const error = ref<string | null>(null)
+useToastOnChange(
+  () =>
+    error.value ? 'De declaraties konden niet worden geladen. Probeer het later opnieuw.' : null,
+  'error',
+  { testId: 'claims-error' },
+)
 
 const query = computed<ClaimOverviewQuery>(() => ({
   search: search.value || undefined,
@@ -220,12 +228,9 @@ function resetFilters() {
 // Keyed by id, with the row itself, so the status of a selection on another page is still known.
 const selectedClaims = ref<Map<number, ClaimOverview>>(new Map())
 
-// Claims that still have to be reviewed, or that are already submitted or processed, can never be
-// added to a batch, so they get no checkbox.
-const isSelectable = (claim: ClaimOverview) =>
-  claim.status !== ClaimStatus.ToReview &&
-  claim.status !== ClaimStatus.Submitted &&
-  claim.status !== ClaimStatus.Processed
+// Only claims that are ready to send can be added to a batch. Claims to review, submitted, processed
+// or handled manually get no checkbox.
+const isSelectable = (claim: ClaimOverview) => claim.status === ClaimStatus.ReadyToSend
 
 const selectableOnPage = computed(() => claims.value.filter(isSelectable))
 
@@ -299,16 +304,17 @@ const submitBlockedReason = computed<string | null>(() => {
 
 // ----- Submitting the selection to the insurer as one batch (AC-DEC-01_5) -----
 const submitting = ref(false)
-const submitMessage = useFormMessage()
+const submitToast = { testId: 'claims-submit-message' }
 
 async function submitSelection() {
-  submitMessage.clear()
+  dismissNotification()
   submitting.value = true
   try {
     const batch = await claimService.submitBatch([...selectedClaims.value.keys()])
     const count = batch.claims.length
-    submitMessage.success(
+    notifySuccess(
       `Batch ${batch.batchId} met ${count} ${count === 1 ? 'declaratie' : 'declaraties'} ingediend bij de verzekeraar.`,
+      submitToast,
     )
     clearSelection()
     // Back to page 1 to see the result; changing the page reloads the list through the query watcher.
@@ -317,7 +323,7 @@ async function submitSelection() {
     await loadToReviewCount()
   } catch (err) {
     // The server explains why, e.g. "Declaratie 4 is nog niet klaar om te versturen."
-    submitMessage.error(messageOf(err))
+    notifyError(messageOf(err), submitToast)
   } finally {
     submitting.value = false
   }
@@ -377,11 +383,10 @@ const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToRevi
 
 <template>
   <section class="p-2 sm:p-6 text-gray-900" aria-labelledby="claims-title">
-    <header class="mb-6">
-      <h1 id="claims-title" class="text-2xl font-bold">Declaraties</h1>
+    <PageHeader class="mb-6" title="Declaraties" title-id="claims-title">
       <p
         v-if="toReviewCount"
-        class="mt-2 inline-flex items-center gap-2 text-amber-900"
+        class="inline-flex items-center gap-2 text-amber-900"
         data-testid="claims-to-review-count"
       >
         <HugeiconsIcon :icon="AlertCircleIcon" class="w-5 h-5" aria-hidden="true" />
@@ -389,7 +394,7 @@ const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToRevi
         {{ toReviewCount === 1 ? 'declaratie moet' : 'declaraties moeten' }} nog gecontroleerd
         worden.
       </p>
-    </header>
+    </PageHeader>
 
     <div class="mb-4 flex w-full max-w-3xl flex-wrap items-end gap-2">
       <SearchField
@@ -406,34 +411,20 @@ const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToRevi
           label="Status"
           :options="claimStatusOptions"
           empty-label="Alle statussen"
-          class="h-10"
           data-testid="claims-status-filter"
         />
       </div>
-      <button
-        type="button"
+      <ResetFiltersButton
         :disabled="!hasFilters"
-        class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white"
-        title="Zoeken, statusfilter en sortering wissen"
-        aria-label="Zoeken, statusfilter en sortering wissen"
+        label="Zoeken, statusfilter en sortering wissen"
         data-testid="claims-reset-filters"
         @click="resetFilters"
-      >
-        <HugeiconsIcon :icon="FilterRemoveIcon" class="w-5 h-5" aria-hidden="true" />
-      </button>
+      />
     </div>
 
-    <!-- Outside the table part, so the message stays visible when the list becomes empty after submitting. -->
-    <FormMessage
-      :message="submitMessage.message.value"
-      testid="claims-submit-message"
-      class="mb-3"
-    />
-
     <p v-if="loading && !result" data-testid="claims-loading">Declaraties worden geladen...</p>
-    <p v-else-if="error" role="alert" class="text-red-700" data-testid="claims-error">
-      De declaraties konden niet worden geladen. Probeer het later opnieuw.
-    </p>
+    <!-- The error itself is shown as a toast. -->
+    <template v-else-if="error"></template>
     <p v-else-if="claims.length === 0" data-testid="claims-empty">
       {{
         search

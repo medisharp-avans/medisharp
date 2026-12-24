@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { nextTick } from 'vue'
+import { toast } from 'vue-sonner'
 import type { Prescription } from '@/types/prescription'
 import type { PagedResult } from '@/types/pagination'
 
@@ -146,11 +147,15 @@ describe('PrescriptionsView', () => {
     )
   })
 
-  it('shows an error when loading fails', async () => {
+  it('shows an error toast when loading fails', async () => {
     getMine.mockRejectedValue(new Error('Network Error'))
 
     const wrapper = await mountView()
 
-    expect(wrapper.find('[data-testid="prescriptions-error"]').exists()).toBe(true)
+    expect(toast.error).toHaveBeenCalledWith(
+      expect.stringContaining('konden niet worden geladen'),
+      expect.objectContaining({ testId: 'prescriptions-error' }),
+    )
+    expect(wrapper.find('[data-testid="prescription-row"]').exists()).toBe(false)
   })
 })

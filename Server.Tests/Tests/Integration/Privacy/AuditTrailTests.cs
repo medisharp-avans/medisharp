@@ -238,5 +238,41 @@ namespace Server.Tests.Tests.Integration.Privacy
             Assert.AreEqual(0, byUnknownUser.Count);
             Assert.AreEqual(0, byUnknownPatient.Count);
         }
+
+        [TestMethod]
+        public async Task Search_FreeText_FindsUserKindOfDataAndDetails()
+        {
+            await AddAppointmentAsync();
+            var repository = new AuditLogRepository(DbContext);
+
+            var (byUser, _) = await repository.SearchAsync(new AuditLogQueryDTO { Search = " DEVRIES@ " });
+            var (byEntity, _) = await repository.SearchAsync(new AuditLogQueryDTO { Search = "Appointment" });
+            var (byUnknown, _) = await repository.SearchAsync(new AuditLogQueryDTO { Search = "niemand-bekend" });
+
+            Assert.AreEqual("devries@test.nl", byUser.Single().UserEmail);
+            Assert.AreEqual("Appointment", byEntity.Single().EntityType);
+            Assert.AreEqual(0, byUnknown.Count);
+        }
+
+        [TestMethod]
+        public async Task Search_SortsOnTheChosenColumnAndDefaultsToNewestFirst()
+        {
+            var appointment = await AddAppointmentAsync();
+            appointment.Status = AppointmentStatus.Geannuleerd;
+            await _auditedContext.SaveChangesAsync();
+            var repository = new AuditLogRepository(DbContext);
+
+            var (newestFirst, _) = await repository.SearchAsync(new AuditLogQueryDTO());
+            var (oldestFirst, _) = await repository.SearchAsync(new AuditLogQueryDTO { SortBy = "Timestamp" });
+            var (byAction, _) = await repository.SearchAsync(new AuditLogQueryDTO { SortBy = "action" });
+            var (byActionDescending, _) = await repository.SearchAsync(new AuditLogQueryDTO { SortBy = "Action", SortDescending = true });
+            var (unknownColumn, _) = await repository.SearchAsync(new AuditLogQueryDTO { SortBy = "bestaat-niet" });
+
+            Assert.IsGreaterThanOrEqualTo(newestFirst[1].Timestamp, newestFirst[0].Timestamp);
+            CollectionAssert.AreEqual(newestFirst.Select(l => l.Id).ToList(), unknownColumn.Select(l => l.Id).ToList());
+            Assert.IsLessThanOrEqualTo(oldestFirst[1].Timestamp, oldestFirst[0].Timestamp);
+            Assert.AreEqual(AuditAction.Toevoegen, byAction[0].Action);
+            Assert.AreEqual(AuditAction.Wijzigen, byActionDescending[0].Action);
+        }
     }
 }

@@ -1,32 +1,38 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import ContentCard from '@/components/Layout/ContentCard.vue'
-import FormMessage from '@/components/forms/FormMessage.vue'
+import BackLink from '@/components/elements/BackLink.vue'
 import ConfirmDialog from '@/components/elements/ConfirmDialog.vue'
-import BaseButton from '@/components/elements/BaseButton.vue'
-import BaseInput from '@/components/elements/BaseInput.vue'
-import SelectField from '@/components/forms/SelectField.vue'
-import PeriodAppointmentsTable from '@/components/appointments/PeriodAppointmentsTable.vue'
-import DayAppointmentsTable from '@/components/appointments/DayAppointmentsTable.vue'
 import PaginationControls from '@/components/elements/PaginationControls.vue'
-import { useAuthStore } from '@/stores/auth'
-import { useFormMessage } from '@/composables/forms/useFormMessage'
+import SegmentedControl from '@/components/elements/SegmentedControl.vue'
+import SelectField from '@/components/forms/SelectField.vue'
+import DayAppointmentsTable from '@/components/appointments/DayAppointmentsTable.vue'
+import DayNavigator from '@/components/appointments/DayNavigator.vue'
+import PeriodAppointmentsTable from '@/components/appointments/PeriodAppointmentsTable.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { useCancelAppointment } from '@/composables/appointments/useCancelAppointment'
 import { useRescheduleAppointment } from '@/composables/appointments/useRescheduleAppointment'
 import { useDateNavigation } from '@/composables/general/useDateNavigation'
-import { appointmentService } from '@/services/appointmentService'
+import { useToastOnChange } from '@/composables/general/useToastOnChange'
 import { messageOf } from '@/composables/api/types'
-import { AppointmentStatus, type Appointment } from '@/types/appointment'
-import type { OverdueReferralAppointment } from '@/types/appointment'
-import type { PagedResult } from '@/types/pagination'
 import { Feature, isFeatureEnabled } from '@/features'
+import { appointmentService } from '@/services/appointmentService'
+import { useAuthStore } from '@/stores/auth'
+import {
+  AppointmentStatus,
+  type Appointment,
+  type OverdueReferralAppointment,
+} from '@/types/appointment'
 import type {
   AppointmentOverviewItem,
   CancelAppointmentResult,
   RescheduleAppointmentResult,
 } from '@/types/appointmentOverview'
+import { dismissNotification, notifyError, notifyFail, notifySuccess } from '@/utils/notify'
+import type { PagedResult } from '@/types/pagination'
 import { appointmentDescription, slotLabel } from '@/utils/appointmentFormat'
-import { formatDate } from '@/utils/dateFormat'
+
+// Appointments overview: the last 30 / next 90 days (AFS-04a/b, patient, specialist and hospital
+// staff) or, for a specialist, the appointments of one selected day (ZKH-03).
 
 type ViewMode = 'period' | 'day'
 
@@ -38,12 +44,30 @@ const canSeeOverdueNotices = computed(
 )
 
 const viewMode = ref<ViewMode>('period')
+const viewModes: { value: ViewMode; label: string; testid: string }[] = [
+  {
+    value: 'period',
+    label: 'Volledige tabel (-30 / +90 dagen)',
+    testid: 'appointments-mode-period',
+  },
+  { value: 'day', label: 'Dagtabel', testid: 'appointments-mode-day' },
+]
 const periodAppointments = ref<AppointmentOverviewItem[]>([])
 const dayAppointments = ref<Appointment[]>([])
 const loading = ref(false)
 const loadError = ref<string | null>(null)
 
-const { message, clear: clearMessage, error: showError, success, fail } = useFormMessage()
+// Messages about an action (cancelled, rescheduled, completed) are shown as a toast.
+const messageToast = { testId: 'appointments-message' }
+const clearMessage = () => dismissNotification()
+const showError = (text: string) => notifyError(text, messageToast)
+const success = (text: string) => notifySuccess(text, messageToast)
+const fail = (err: unknown, fallback: string) => notifyFail(err, fallback, messageToast)
+useToastOnChange(
+  () => (loadError.value ? `De afspraken konden niet worden geladen. ${loadError.value}` : null),
+  'error',
+  { testId: 'appointments-error' },
+)
 const { selectedDate, isValidDate, changeDay } = useDateNavigation()
 
 const description = computed(() => {
@@ -88,6 +112,7 @@ async function onCancelled(result: CancelAppointmentResult) {
 }
 
 const cancellation = useCancelAppointment(onCancelled)
+useToastOnChange(cancellation.error, 'error', { testId: 'cancel-dialog-error' })
 
 async function onRescheduled(result: RescheduleAppointmentResult) {
   success(`De afspraak is verzet naar ${slotLabel(result)}.`)
@@ -95,6 +120,7 @@ async function onRescheduled(result: RescheduleAppointmentResult) {
 }
 
 const reschedule = useRescheduleAppointment(onRescheduled)
+useToastOnChange(reschedule.error, 'error', { testId: 'reschedule-dialog-error' })
 
 async function completeAppointment(appointmentId: number): Promise<void> {
   clearMessage()
@@ -115,7 +141,18 @@ async function changeSelectedDay(delta: number) {
   await loadAppointments()
 }
 
-watch(viewMode, () => {
+/** The day of the first planned appointment that has not started yet, or null when there is none. */
+function nextAppointmentDate(): string | null {
+  const now = Date.now()
+  const upcoming = periodAppointments.value
+    .filter((item) => item.status === 'Ingepland' && new Date(item.startTime).getTime() >= now)
+    .sort((a, b) => a.startTime.localeCompare(b.startTime))[0]
+  return upcoming ? upcoming.startTime.slice(0, 10) : null
+}
+
+watch(viewMode, (mode) => {
+  // The day table opens on the day of the next appointment instead of on today.
+  if (mode === 'day') selectedDate.value = nextAppointmentDate() ?? selectedDate.value
   loadAppointments()
 })
 
@@ -123,6 +160,10 @@ const overdue = ref<PagedResult<OverdueReferralAppointment> | null>(null)
 const noticePage = ref(1)
 const noticesLoading = ref(false)
 const noticesError = ref('')
+useToastOnChange(noticesError, 'error', {
+  testId: 'notices-error',
+  action: { label: 'Opnieuw proberen', onClick: () => loadNotices(noticePage.value) },
+})
 const dateFormat = new Intl.DateTimeFormat('nl-NL', { dateStyle: 'medium', timeStyle: 'short' })
 
 async function loadNotices(target: number) {
@@ -152,75 +193,34 @@ onMounted(reloadAppointmentData)
 </script>
 
 <template>
-  <ContentCard max-width="7xl">
-    <template #title>Afspraken</template>
-    <template #description>{{ description }}</template>
+  <section class="p-2 sm:p-6 text-gray-900" aria-labelledby="appointments-title">
+    <BackLink v-if="role === 'Specialist'" :to="{ name: 'Appointments' }" class="mb-4">
+      Terug naar afspraken
+    </BackLink>
+    <PageHeader
+      class="mb-6"
+      title="Afspraken"
+      title-id="appointments-title"
+      :description="description"
+    />
 
     <div class="space-y-4">
-      <FormMessage :message="message" testid="appointments-message" />
+      <!-- Full period table or the table of one day. Only a specialist has a day table (ZKH-03). -->
+      <SegmentedControl
+        v-if="role === 'Specialist'"
+        v-model="viewMode"
+        label="Weergave"
+        :options="viewModes"
+      />
 
-      <!-- Filter op volledige periode-tabel of dagtabel -->
-      <div class="inline-flex rounded-lg border border-gray-200 p-1">
-        <button
-          type="button"
-          data-testid="appointments-mode-period"
-          class="rounded-md px-3 py-1.5 text-sm font-medium"
-          :class="viewMode === 'period' ? 'bg-blue-600 text-white' : 'text-gray-700'"
-          @click="viewMode = 'period'"
-        >
-          Volledige tabel (-30 / +90 dagen)
-        </button>
-        <button
-          type="button"
-          data-testid="appointments-mode-day"
-          class="rounded-md px-3 py-1.5 text-sm font-medium"
-          :class="viewMode === 'day' ? 'bg-blue-600 text-white' : 'text-gray-700'"
-          @click="viewMode = 'day'"
-        >
-          Dagtabel
-        </button>
-      </div>
-
-      <!-- Dagnavigatie alleen bij dagtabel -->
-      <div v-if="viewMode === 'day'" class="space-y-3">
-        <div class="mx-auto grid max-w-xl grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-3">
-          <BaseButton
-            variant="secondary"
-            aria-label="Vorige dag"
-            class="min-h-11 min-w-11 px-3"
-            data-testid="appointments-previous-day"
-            @click="changeSelectedDay(-1)"
-          >
-            &larr;
-          </BaseButton>
-
-          <BaseInput
-            v-model="selectedDate"
-            label="Datum"
-            type="date"
-            data-testid="appointments-date"
-            required
-            @change="loadAppointments"
-          />
-
-          <BaseButton
-            variant="secondary"
-            aria-label="Volgende dag"
-            class="min-h-11 min-w-11 px-3"
-            data-testid="appointments-next-day"
-            @click="changeSelectedDay(1)"
-          >
-            &rarr;
-          </BaseButton>
-        </div>
-
-        <p class="text-sm text-gray-700">
-          Afspraken op
-          <time :datetime="selectedDate" data-testid="appointments-selected-date">
-            {{ formatDate(selectedDate) }}
-          </time>
-        </p>
-      </div>
+      <!-- Day navigation, only in the day table -->
+      <DayNavigator
+        v-if="viewMode === 'day'"
+        v-model="selectedDate"
+        @previous="changeSelectedDay(-1)"
+        @next="changeSelectedDay(1)"
+        @change="loadAppointments"
+      />
 
       <p
         v-if="
@@ -234,19 +234,14 @@ onMounted(reloadAppointmentData)
         Afspraken worden geladen...
       </p>
 
-      <p
-        v-else-if="loadError"
-        role="alert"
-        data-testid="appointments-error"
-        class="rounded-md bg-red-50 p-3 text-red-800"
-      >
-        De afspraken konden niet worden geladen. {{ loadError }}
-      </p>
+      <!-- The error itself is shown as a toast. -->
+      <template v-else-if="loadError"></template>
 
       <PeriodAppointmentsTable
         v-else-if="viewMode === 'period'"
         :appointments="periodAppointments"
         :role="role"
+        :loading="loading"
         @cancel="cancellation.start($event)"
         @reschedule="reschedule.start($event)"
       />
@@ -257,40 +252,37 @@ onMounted(reloadAppointmentData)
         @complete="completeAppointment($event)"
       />
     </div>
+
     <section
       v-if="canSeeOverdueNotices"
       class="mt-6 space-y-4 border-t border-gray-200 pt-6"
       aria-labelledby="overdue-referrals-title"
     >
-      <h3 id="overdue-referrals-title" class="text-lg font-semibold">Streeftermijn overschreden</h3>
+      <h2 id="overdue-referrals-title" class="text-lg font-semibold">Streeftermijn overschreden</h2>
       <p class="text-gray-600">
         Afspraken die automatisch meer dan drie weken na ontvangst van de verwijzing zijn ingepland.
       </p>
       <p v-if="noticesLoading" role="status">Termijnmeldingen laden…</p>
-      <div v-else-if="noticesError" class="space-y-2">
-        <p role="alert">{{ noticesError }}</p>
-        <BaseButton variant="secondary" @click="loadNotices(noticePage)"
-          >Opnieuw proberen</BaseButton
-        >
-      </div>
+      <!-- The error, with a retry button, is shown as a toast. -->
+      <template v-else-if="noticesError"></template>
       <p v-else-if="!overdue?.items.length" role="status">Geen termijnmeldingen op deze pagina.</p>
-      <div v-else class="overflow-x-auto rounded-xl border border-gray-200">
+      <div v-else class="overflow-x-auto rounded-2xl border border-gray-200 bg-white shadow-sm">
         <table class="w-full text-left text-sm">
           <caption class="sr-only">
             Afspraken buiten de streeftermijn
           </caption>
-          <thead class="bg-gray-50">
+          <thead class="bg-gray-50 text-gray-700">
             <tr>
-              <th scope="col" class="p-3">Patiënt</th>
-              <th scope="col" class="p-3">Specialisme</th>
-              <th scope="col" class="p-3">Afspraak</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Patiënt</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Specialisme</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Afspraak</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-gray-200">
             <tr v-for="item in overdue.items" :key="item.referralId">
-              <td class="p-3">{{ item.patientName || 'Naam onbekend' }}</td>
-              <td class="p-3">{{ item.specialism }}</td>
-              <td class="p-3">
+              <td class="px-4 py-3">{{ item.patientName || 'Naam onbekend' }}</td>
+              <td class="px-4 py-3">{{ item.specialism }}</td>
+              <td class="px-4 py-3">
                 <time :datetime="item.startTime">{{
                   dateFormat.format(new Date(item.startTime))
                 }}</time>
@@ -308,7 +300,7 @@ onMounted(reloadAppointmentData)
         @update:page="loadNotices"
       />
     </section>
-  </ContentCard>
+  </section>
 
   <ConfirmDialog
     :open="cancellation.isOpen.value"
@@ -333,14 +325,6 @@ onMounted(reloadAppointmentData)
     >
       Deze afspraak begint binnen 24 uur. Als u nu annuleert, komen de kosten van de afspraak voor
       uw eigen rekening.
-    </p>
-    <p
-      v-if="cancellation.error.value"
-      role="alert"
-      data-testid="cancel-dialog-error"
-      class="rounded-md bg-red-50 p-3 text-red-800"
-    >
-      {{ cancellation.error.value }}
     </p>
   </ConfirmDialog>
 
@@ -376,13 +360,5 @@ onMounted(reloadAppointmentData)
       data-testid="reschedule-slot"
       required
     />
-    <p
-      v-if="reschedule.error.value"
-      role="alert"
-      data-testid="reschedule-dialog-error"
-      class="rounded-md bg-red-50 p-3 text-red-800"
-    >
-      {{ reschedule.error.value }}
-    </p>
   </ConfirmDialog>
 </template>

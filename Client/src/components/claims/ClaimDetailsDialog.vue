@@ -1,20 +1,20 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch, nextTick } from 'vue'
+import { useToastOnChange } from '@/composables/general/useToastOnChange'
 import { claimService } from '@/services/claimService'
 import { formatTime, formatDate, formatDateTime } from '@/utils/dateFormat'
 import {
   ClaimStatus,
   ClaimLineStatus,
-  claimStatusLabels,
-  claimStatusClasses,
   claimLineStatusLabels,
   claimLineStatusClasses,
   type ClaimDetails,
 } from '@/types/claim'
 import BaseButton from '../elements/BaseButton.vue'
+import ClaimStatusBadge from '@/components/claims/ClaimStatusBadge.vue'
 import { formatAmount } from '@/utils/numberformat'
 import { HugeiconsIcon } from '@hugeicons/vue'
-import { PencilEdit01Icon } from '@hugeicons/core-free-icons'
+import { Cancel01Icon, PencilEdit01Icon } from '@hugeicons/core-free-icons'
 
 const props = defineProps<{
   claimId: number
@@ -28,14 +28,29 @@ const emit = defineEmits<{
 
 const dialogRef = ref<HTMLDialogElement | null>(null)
 const closeButtonRef = ref<HTMLButtonElement | null>(null)
+// Kept outside the template ref system: a ref inside v-for would become an array
+let amountInput: HTMLInputElement | null = null
+function setAmountInput(el: unknown) {
+  amountInput = el as HTMLInputElement | null
+}
+const amountButtonRefs = new Map<number, HTMLButtonElement>()
 const previousActiveElement = ref<HTMLElement | null>(null)
 
 const claim = ref<ClaimDetails | null>(null)
 const loading = ref(true)
 const error = ref(false)
+useToastOnChange(
+  () =>
+    error.value
+      ? 'De declaratiegegevens konden niet worden geladen. Probeer het later opnieuw.'
+      : null,
+  'error',
+  { testId: 'claim-details-error' },
+)
 
 const updatingStatus = ref(false)
 const statusUpdateError = ref('')
+useToastOnChange(statusUpdateError, 'error', { testId: 'claim-details-update-error' })
 
 const amountUpdateError = ref('')
 const updatingAmount = ref(false)
@@ -107,18 +122,43 @@ function startEditingAmount(claimLineId: number) {
   editingAmountLineId.value = claimLineId
   editedAmount.value = claimLine.submittedAmount
   amountUpdateError.value = ''
+
+  nextTick(() => {
+    amountInput?.focus()
+    amountInput?.select()
+  })
+}
+
+/** Puts the focus back on the amount after editing, so keyboard users do not lose their place. */
+function focusAmountButton(claimLineId: number) {
+  nextTick(() => amountButtonRefs.get(claimLineId)?.focus())
 }
 
 function cancelEditingAmount() {
-  if (updatingAmount.value) return
+  if (updatingAmount.value || editingAmountLineId.value === null) return
 
+  const claimLineId = editingAmountLineId.value
   editingAmountLineId.value = null
   editedAmount.value = null
   amountUpdateError.value = ''
+  focusAmountButton(claimLineId)
+}
+
+/** Leaving the field saves a changed amount and silently drops an unchanged one. */
+function handleAmountBlur(claimLineId: number) {
+  if (updatingAmount.value || editingAmountLineId.value !== claimLineId) return
+
+  const claimLine = claim.value?.claimLines.find((line) => line.id === claimLineId)
+  if (claimLine && editedAmount.value === claimLine.submittedAmount) {
+    cancelEditingAmount()
+    return
+  }
+
+  updateAmount(claimLineId)
 }
 
 async function updateAmount(claimLineId: number) {
-  if (!claim.value || updatingAmount.value) return
+  if (!claim.value || updatingAmount.value || editingAmountLineId.value !== claimLineId) return
 
   const claimLine = claim.value.claimLines.find((line) => line.id === claimLineId)
   const newAmount = editedAmount.value
@@ -148,6 +188,7 @@ async function updateAmount(claimLineId: number) {
 
     editingAmountLineId.value = null
     editedAmount.value = null
+    focusAmountButton(claimLineId)
 
     claim.value.lastModifiedAt = new Date().toISOString()
   } catch {
@@ -169,6 +210,15 @@ function closeNativeModal() {
   if (dialog?.open && typeof dialog.close === 'function') {
     dialog.close()
   }
+}
+
+/** Escape cancels a running amount edit first; only without an edit it closes the dialog. */
+function handleDialogCancel() {
+  if (editingAmountLineId.value !== null) {
+    cancelEditingAmount()
+    return
+  }
+  closeDialog()
 }
 
 function closeDialog() {
@@ -246,9 +296,9 @@ onBeforeUnmount(() => {
   <dialog
     ref="dialogRef"
     :aria-labelledby="`claim-dialog-title-${claimId}`"
-    class="m-auto max-h-[90vh] w-full max-w-4xl rounded-2xl border-0 bg-white p-0 shadow-xl backdrop:bg-black/40 backdrop:backdrop-blur-sm"
+    class="m-auto max-h-[90vh] w-full max-w-4xl rounded-xl border border-gray-300 bg-white p-0 text-gray-900 shadow-lg backdrop:bg-black/50"
     data-testid="claim-details-dialog"
-    @cancel.prevent="closeDialog"
+    @cancel.prevent="handleDialogCancel"
     @click="handleDialogClick"
     @keydown="handleDialogKeydown"
   >
@@ -260,12 +310,12 @@ onBeforeUnmount(() => {
         <button
           ref="closeButtonRef"
           type="button"
-          class="rounded-lg px-3 py-2 text-gray-500 hover:bg-gray-100 hover:text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+          class="cursor-pointer rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
           aria-label="Declaratie sluiten"
           data-testid="claim-dialog-close"
           @click="closeDialog"
         >
-          ✕
+          <HugeiconsIcon :icon="Cancel01Icon" :size="20" aria-hidden="true" />
         </button>
       </header>
 
@@ -278,14 +328,8 @@ onBeforeUnmount(() => {
           Declaratiegegevens worden geladen...
         </p>
 
-        <p
-          v-else-if="error"
-          role="alert"
-          class="py-8 text-center text-red-700"
-          data-testid="claim-details-error"
-        >
-          De declaratiegegevens konden niet worden geladen. Probeer het later opnieuw.
-        </p>
+        <!-- The error itself is shown as a toast. -->
+        <template v-else-if="error"></template>
 
         <template v-else-if="claim">
           <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -305,13 +349,7 @@ onBeforeUnmount(() => {
             <div>
               <p class="text-sm text-gray-500">Status</p>
               <div class="mt-1 flex flex-wrap items-center gap-3">
-                <span
-                  :class="claimStatusClasses[claim.status]"
-                  class="rounded-full border px-3 py-1 text-sm font-medium"
-                  data-testid="claim-details-status"
-                >
-                  {{ claimStatusLabels[claim.status] }}
-                </span>
+                <ClaimStatusBadge :status="claim.status" data-testid="claim-details-status" />
                 <BaseButton
                   v-if="nextStatus !== null"
                   variant="secondary"
@@ -321,14 +359,6 @@ onBeforeUnmount(() => {
                   {{ updatingStatus ? 'Bezig...' : nextStatusLabel }}
                 </BaseButton>
               </div>
-              <p
-                v-if="statusUpdateError"
-                role="alert"
-                class="mt-2 text-sm text-red-600"
-                data-testid="claim-details-update-error"
-              >
-                {{ statusUpdateError }}
-              </p>
             </div>
             <div>
               <p class="text-sm text-gray-500">Aangemaakt op</p>
@@ -406,73 +436,62 @@ onBeforeUnmount(() => {
                       </p>
                     </td>
                     <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums">
-                      <div
-                        v-if="editingAmountLineId === line.id"
-                        class="flex flex-col items-end gap-2"
-                      >
+                      <!-- Fixed box: the amount, the button and the input are equally big, so nothing moves while editing -->
+                      <div class="relative ml-auto h-9 w-32">
                         <input
+                          v-if="editingAmountLineId === line.id"
+                          :ref="setAmountInput"
                           v-model.number="editedAmount"
                           type="number"
                           min="0.01"
                           step="0.01"
+                          inputmode="decimal"
+                          enterkeyhint="done"
                           aria-label="Nieuw ingediend bedrag"
                           :data-testid="`claim-details-amount-input-${line.id}`"
-                          class="w-28 rounded-lg border border-gray-300 px-2 py-1 text-right focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                          class="h-9 w-full appearance-none rounded-lg border border-blue-600 bg-white px-2 text-right tabular-nums focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:bg-gray-100 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                           :disabled="updatingAmount"
-                          @keyup.enter="updateAmount(line.id)"
-                          @keyup.esc="cancelEditingAmount"
+                          @keydown.enter.prevent="updateAmount(line.id)"
+                          @keydown.esc.prevent.stop="cancelEditingAmount"
+                          @focus="($event.target as HTMLInputElement).select()"
+                          @blur="handleAmountBlur(line.id)"
                         />
 
-                        <div class="flex gap-2">
-                          <button
-                            type="button"
-                            class="text-xs font-medium text-blue-700 hover:text-blue-900 disabled:opacity-50"
-                            :disabled="updatingAmount"
-                            :data-testid="`claim-details-amount-save-${line.id}`"
-                            @click="updateAmount(line.id)"
-                          >
-                            {{ updatingAmount ? 'Opslaan...' : 'Opslaan' }}
-                          </button>
-
-                          <button
-                            type="button"
-                            class="text-xs font-medium text-gray-600 hover:text-gray-900"
-                            :disabled="updatingAmount"
-                            :data-testid="`claim-details-amount-cancel-${line.id}`"
-                            @click="cancelEditingAmount"
-                          >
-                            Annuleren
-                          </button>
-                        </div>
-
-                        <p
-                          v-if="amountUpdateError"
-                          role="alert"
-                          class="max-w-40 text-xs text-red-600"
-                        >
-                          {{ amountUpdateError }}
-                        </p>
-                      </div>
-
-                      <div v-else class="flex items-center justify-end gap-2">
-                        <span :data-testid="`claim-details-submitted-amount-${line.id}`">{{
-                          formatAmount(line.submittedAmount)
-                        }}</span>
-
                         <button
-                          v-if="
+                          v-else-if="
                             claim.status !== ClaimStatus.Processed &&
                             claim.status !== ClaimStatus.ReadyToSend
                           "
+                          :ref="
+                            (el) =>
+                              el
+                                ? amountButtonRefs.set(line.id, el as HTMLButtonElement)
+                                : amountButtonRefs.delete(line.id)
+                          "
                           type="button"
-                          class="rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
-                          :aria-label="`Bedrag aanpassen voor ${line.treatmentDescription}`"
+                          class="group flex h-9 w-full cursor-text items-center justify-end gap-2 rounded-lg border border-transparent px-2 hover:border-gray-300 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                          :aria-label="`${formatAmount(line.submittedAmount)}, bedrag aanpassen voor ${line.treatmentDescription}`"
                           :data-testid="`claim-details-amount-edit-${line.id}`"
-                          title="Bedrag aanpassen"
+                          title="Klik om het bedrag aan te passen"
                           @click="startEditingAmount(line.id)"
                         >
-                          <HugeiconsIcon :icon="PencilEdit01Icon" :size="16" />
+                          <HugeiconsIcon
+                            :icon="PencilEdit01Icon"
+                            :size="14"
+                            class="text-gray-600 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+                            aria-hidden="true"
+                          />
+                          <span :data-testid="`claim-details-submitted-amount-${line.id}`">{{
+                            formatAmount(line.submittedAmount)
+                          }}</span>
                         </button>
+
+                        <span
+                          v-else
+                          class="flex h-9 items-center justify-end px-2"
+                          :data-testid="`claim-details-submitted-amount-${line.id}`"
+                          >{{ formatAmount(line.submittedAmount) }}</span
+                        >
                       </div>
                     </td>
                     <td
@@ -503,6 +522,17 @@ onBeforeUnmount(() => {
                   </tr>
                 </tbody>
               </table>
+            </div>
+            <!-- Reserved height, so the table does not jump when an error appears -->
+            <div class="mt-2 min-h-6">
+              <p
+                v-if="amountUpdateError"
+                role="alert"
+                class="text-base text-red-700"
+                data-testid="claim-details-amount-error"
+              >
+                {{ amountUpdateError }}
+              </p>
             </div>
           </div>
         </template>

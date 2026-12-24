@@ -81,7 +81,7 @@ namespace Server.Tests.Tests.Integration.Dossier
                 Value = value,
                 Note = note,
                 Status = status,
-                Attachments = attachments
+                Attachments = attachments ?? []
             };
 
             DbContext.Set<ResearchResult>().Add(entity);

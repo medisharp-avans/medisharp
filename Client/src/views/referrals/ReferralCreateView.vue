@@ -1,7 +1,10 @@
 <script setup lang="ts">
 // Formulierbasis voor AFS-01a. Invoer bestaat alleen zolang deze pagina geopend is.
 // Catalogus en opslaan gebruiken afzonderlijke API-services.
-import { computed, reactive, ref, watch, onMounted, onUnmounted } from 'vue'
+import { computed, nextTick, reactive, ref, watch, onMounted, onUnmounted } from 'vue'
+import { useLookup } from '@/composables/forms/useLookup'
+import { useToastOnChange } from '@/composables/general/useToastOnChange'
+import { dismissNotification, notifyError } from '@/utils/notify'
 import { getSpecialisms, getTreatments } from '@/services/treatmentCatalog'
 import {
   createReferral,
@@ -15,12 +18,22 @@ import {
   type SpecialistOption,
   type TreatmentCodeDTO,
 } from '@/types/referrals'
-import { RouterLink } from 'vue-router'
+import {
+  referralFieldIds,
+  referralFieldOrder,
+  type ReferralTextField,
+  validateReferral,
+  validateReferralField,
+} from '@/utils/referralValidation'
+import { RouterLink, useRouter } from 'vue-router'
+import BackLink from '@/components/elements/BackLink.vue'
 import BaseButton from '@/components/elements/BaseButton.vue'
 import BaseInput from '@/components/elements/BaseInput.vue'
+import SearchableSelect from '@/components/forms/SearchableSelect.vue'
 import SelectField from '@/components/forms/SelectField.vue'
 import TextAreaField from '@/components/forms/TextAreaField.vue'
 import SearchableMultiSelect from '@/components/forms/SearchableMultiSelect.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 
 const draft = reactive({
   specialism: '',
@@ -46,30 +59,95 @@ const lookingUpPatient = ref(false)
 const lookupMessage = ref('')
 const lookupFailed = ref(false)
 const lookupAttempt = ref(0)
-const nameQuery = ref('')
 const patients = ref<ReferralPatient[]>([])
-const patientOptions = computed(() =>
-  patients.value.map((patient) => ({
-    value: patient.bsn,
-    label: [
-      patient.patientFirstName,
-      patient.patientNamePrefix,
-      patient.patientLastName,
-      patient.patientPostalCode,
-      patient.patientHouseNumber,
-    ]
-      .filter(Boolean)
-      .join(' '),
-  })),
+
+const patientName = (patient: ReferralPatient) =>
+  [patient.patientFirstName, patient.patientNamePrefix, patient.patientLastName]
+    .filter(Boolean)
+    .join(' ')
+// Patients with the same name get their BSN added, so the text in the field points to one patient.
+const patientLabel = (patient: ReferralPatient) =>
+  patients.value.filter((other) => patientName(other) === patientName(patient)).length > 1
+    ? `${patientName(patient)} (BSN ${patient.bsn})`
+    : patientName(patient)
+const {
+  text: nameQuery,
+  options: patientOptions,
+  selected: chosenPatient,
+} = useLookup(
+  patients,
+  (patient) => patient.bsn,
+  patientLabel,
+  (patient) => `${patient.patientPostalCode} ${patient.patientHouseNumber}`,
 )
-const bsnError = ref('')
+// A problem with one field is shown at that field; a message about the form as a whole is a toast.
+const fieldErrors = ref<Record<string, string>>({})
 const saveMessage = ref('')
-const invalidFields = ref<string[]>([])
+const saveToastId = 'referral-save-error'
+watch(saveMessage, (text) => {
+  if (!text) return dismissNotification(saveToastId)
+  notifyError(text, { id: saveToastId, testId: 'referral-save-error' })
+})
+
+function setFieldError(field: string, message?: string) {
+  const next = { ...fieldErrors.value }
+  if (message) next[field] = message
+  else delete next[field]
+  fieldErrors.value = next
+}
+
+function checkField(field: ReferralTextField) {
+  setFieldError(field, validateReferralField(field, draft[field]))
+}
+
+// Right while typing: a field that shows an error is checked again at every keystroke, so the error goes away
+// as soon as it is fixed. The BSN is also checked as soon as all nine digits are in, before the user leaves it.
+for (const field of referralFieldOrder) {
+  watch(
+    () => draft[field],
+    () => {
+      if (fieldErrors.value[field] || (field === 'bsn' && draft.bsn.trim().length === 9)) {
+        checkField(field)
+      }
+    },
+  )
+}
+
+// After leaving a field. The lists are not checked then: their text is only complete once an option is clicked
+// or added (the user may be on the way to the "Toevoegen" button).
+const fieldOfInput = Object.fromEntries(
+  Object.entries(referralFieldIds)
+    .filter(([field]) => field !== 'preferredSpecialistId')
+    .map(([field, id]) => [id, field as ReferralTextField]),
+)
+const fieldsCheckedOnSubmitOnly = new Set<ReferralTextField>([
+  'specialism',
+  'treatmentCode',
+  'medication',
+  'allergies',
+])
+function onFocusOut(event: FocusEvent) {
+  const field = fieldOfInput[(event.target as HTMLElement | null)?.id ?? '']
+  if (field && !fieldsCheckedOnSubmitOnly.has(field)) checkField(field)
+}
+
+async function focusFirstInvalidField() {
+  await nextTick()
+  const field = [...referralFieldOrder, 'preferredSpecialistId' as const].find(
+    (name) => fieldErrors.value[name],
+  )
+  if (field) document.getElementById(referralFieldIds[field])?.focus()
+}
 let matchedBsn: string | undefined
 
 watch(
   [nameQuery, lookupAttempt],
   ([value], _, onCleanup) => {
+    // Choosing a suggestion puts its name in the field; that is not a new search.
+    if (chosenPatient.value) {
+      selectPatient(chosenPatient.value.bsn)
+      return
+    }
     const query = value.trim()
     lookingUpPatient.value = false
     lookupMessage.value = ''
@@ -91,19 +169,9 @@ watch(
 watch(
   () => draft.bsn,
   (bsn) => {
-    bsnError.value = ''
-    if (invalidFields.value.includes('bsn')) {
-      invalidFields.value = invalidFields.value.filter((field) => field !== 'bsn')
-      if (!invalidFields.value.length) saveMessage.value = ''
-    }
+    // The BSN of the chosen patient was changed, for example to correct a typo. The entered details stay,
+    // only the "patient chosen" status goes; the server checks the details against the BSN when saving.
     if (matchedBsn && matchedBsn !== bsn) {
-      draft.patientFirstName = ''
-      draft.patientNamePrefix = ''
-      draft.patientLastName = ''
-      draft.patientPostalCode = ''
-      draft.patientHouseNumber = ''
-      draft.patientPhoneNumber = ''
-      draft.patientEmailAddress = ''
       matchedBsn = undefined
       lookupMessage.value = ''
     }
@@ -148,9 +216,8 @@ function selectPatient(bsn: string) {
   draft.patientHouseNumber = patient.patientHouseNumber
   draft.patientPhoneNumber = patient.patientPhoneNumber ?? ''
   draft.patientEmailAddress = patient.patientEmailAddress
-  nameQuery.value = ''
   lookupMessage.value = 'Patiënt gekozen. Controleer de ingevulde gegevens.'
-  validateBsn()
+  checkField('bsn')
 }
 
 const attachmentError = ref('')
@@ -177,42 +244,18 @@ function selectAttachments(event: Event) {
 }
 const saving = ref(false)
 const saved = ref(false)
-const planned = ref(false)
-
-/** Controleert het formaat bij verlaten van het veld, na selectie en bij opslaan. */
-function validateBsn() {
-  bsnError.value = draft.bsn && !/^[0-9]{9}$/.test(draft.bsn) ? 'Vul een BSN van 9 cijfers in.' : ''
-}
+const router = useRouter()
 
 function fieldError(field: string) {
-  return invalidFields.value.includes(field)
-    ? `Controleer het veld ${referralFieldLabels[field]}.`
-    : undefined
+  return fieldErrors.value[field]
 }
 /** Bewaart de invoer bij een fout en wist de patiëntgegevens na bevestigde opslag. */
 async function saveReferral() {
   if (saving.value || saved.value || attachmentError.value || lookingUpPatient.value) return
   saveMessage.value = ''
-  invalidFields.value = []
-  const blank = Object.entries(draft)
-    .filter(
-      ([key, value]) => !['patientPhoneNumber', 'patientNamePrefix'].includes(key) && !value.trim(),
-    )
-    .map(([key]) => key)
-  if (blank.length) {
-    invalidFields.value = blank
-    saveMessage.value = 'Vul alle verplichte velden in.'
-    return
-  }
-  validateBsn()
-  if (bsnError.value) {
-    invalidFields.value = ['bsn']
-    saveMessage.value = bsnError.value
-    return
-  }
-  if (!/^[0-9]{4} ?[A-Za-z]{2}$/.test(draft.patientPostalCode.trim())) {
-    invalidFields.value = ['patientPostalCode']
-    saveMessage.value = 'Vul een postcode in met 4 cijfers en 2 letters, bijvoorbeeld 1234 AB.'
+  fieldErrors.value = validateReferral(draft)
+  if (Object.keys(fieldErrors.value).length) {
+    await focusFirstInvalidField()
     return
   }
   saving.value = true
@@ -222,16 +265,31 @@ async function saveReferral() {
       attachments.value,
     )
     if (result.saved) {
-      planned.value = result.planned
       saved.value = true
       attachments.value = []
       nameQuery.value = ''
       Object.keys(draft).forEach((key) => {
         draft[key as keyof typeof draft] = ''
       })
+      // Back to the overview with the two actions; it shows the confirmation.
+      await router.push({
+        name: 'Referrals',
+        state: { referralSaved: result.planned ? 'planned' : 'open' },
+      })
     } else {
-      saveMessage.value = result.message
-      invalidFields.value = result.fields.filter((key) => key in referralFieldLabels)
+      // A problem with a field is shown at the field, with the server's words when they are safe to show.
+      const known = result.fields.filter((key) => key in referralFieldIds)
+      fieldErrors.value = Object.fromEntries(
+        known.map((key) => [
+          key,
+          result.fieldMessages[key] ?? `Controleer het veld ${referralFieldLabels[key]}.`,
+        ]),
+      )
+      if (result.fields.includes('attachments')) {
+        attachmentError.value = result.fieldMessages.attachments ?? result.message
+      }
+      if (known.length) await focusFirstInvalidField()
+      else if (!result.fields.includes('attachments')) saveMessage.value = result.message
     }
   } finally {
     saving.value = false
@@ -239,6 +297,19 @@ async function saveReferral() {
 }
 
 const specialties = ref<string[]>([])
+// The text in the searchable selects; the draft only gets a value when the text is exactly one option.
+const specialismText = ref('')
+const urgencyOptions = ['Regulier', 'Urgent'].map((value) => ({ value, label: value }))
+const treatmentText = ref('')
+const specialismOptions = computed(() =>
+  specialties.value.map((name) => ({ key: name, value: name })),
+)
+watch(specialismText, (text) => {
+  draft.specialism = specialties.value.includes(text) ? text : ''
+})
+watch(treatmentText, (text) => {
+  draft.treatmentCode = treatments.value.some((treatment) => treatment.code === text) ? text : ''
+})
 const loadingSpecialties = ref(false)
 const specialtyError = ref('')
 const controller = new AbortController()
@@ -259,6 +330,10 @@ async function loadSpecialties() {
 const medicationOptions = ref<string[]>([])
 const allergyOptions = ref<string[]>([])
 const optionsError = ref('')
+useToastOnChange(optionsError, 'error', {
+  testId: 'referral-options-error',
+  action: { label: 'Opnieuw proberen', onClick: () => void loadOptions() },
+})
 async function loadOptions() {
   optionsError.value = ''
   try {
@@ -276,6 +351,13 @@ onMounted(() => {
   void loadOptions()
 })
 const treatments = ref<TreatmentCodeDTO[]>([])
+const treatmentOptions = computed(() =>
+  treatments.value.map((treatment) => ({
+    key: treatment.code,
+    value: treatment.code,
+    description: treatment.description,
+  })),
+)
 const loadingTreatments = ref(false)
 const treatmentError = ref('')
 const specialists = ref<SpecialistOption[]>([])
@@ -319,8 +401,9 @@ watch(
   () => draft.specialism,
   (specialism, _, onCleanup) => {
     draft.treatmentCode = ''
+    treatmentText.value = ''
     preferredSpecialistId.value = ''
-    invalidFields.value = invalidFields.value.filter((field) => field !== 'preferredSpecialistId')
+    setFieldError('preferredSpecialistId')
     treatments.value = []
     specialists.value = []
     treatmentError.value = ''
@@ -348,71 +431,32 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
 <template>
   <section class="mx-auto max-w-5xl space-y-6 pb-8" aria-labelledby="referral-create-title">
     <div class="space-y-4">
-      <RouterLink
-        :to="{ name: 'Referrals' }"
-        class="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-blue-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+      <BackLink :to="{ name: 'Referrals' }">Terug naar verwijsbrieven</BackLink>
+      <PageHeader
+        title="Nieuwe verwijzing"
+        title-id="referral-create-title"
+        description="Vul de gegevens in die de specialist nodig heeft om de verwijzing te beoordelen. Het ziekenhuis plant de afspraak."
       >
-        <span aria-hidden="true">←</span>
-        Terug naar verwijsbrieven
-      </RouterLink>
-      <div class="flex flex-wrap items-center gap-3">
-        <h2 id="referral-create-title" class="text-2xl leading-tight font-semibold sm:text-3xl">
-          Nieuwe verwijzing
-        </h2>
-        <span class="rounded-full bg-blue-50 px-3 py-1 text-sm font-medium text-blue-800">
-          In voorbereiding
-        </span>
-      </div>
-      <p class="max-w-2xl text-base leading-6 text-gray-600">
-        Vul de gegevens in die de specialist nodig heeft om de verwijzing te beoordelen. Het
-        ziekenhuis plant de afspraak.
-      </p>
+        <template #badge>
+          <span class="rounded-full bg-blue-50 px-3 py-1 text-sm font-medium text-blue-800">
+            In voorbereiding
+          </span>
+        </template>
+      </PageHeader>
       <div class="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
         Gebruik alleen fictieve patiëntgegevens in deze ontwikkelomgeving.
       </div>
     </div>
 
     <!-- Voorkom ook bij Enter dat de browser gegevens via een formulier-URL verstuurt. -->
-    <div
-      v-if="saved"
-      role="status"
-      class="flex items-start gap-3 rounded-xl border border-green-700 bg-green-50 p-5 text-green-900"
+    <form
+      v-if="!saved"
+      class="space-y-6"
+      autocomplete="off"
+      novalidate
+      @submit.prevent="saveReferral"
+      @focusout="onFocusOut"
     >
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        class="mt-0.5 size-5 shrink-0"
-        aria-hidden="true"
-      >
-        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-      </svg>
-      <div v-if="planned">
-        <p class="font-medium">
-          De verwijzing is opgeslagen en de afspraak is automatisch ingepland.
-        </p>
-      </div>
-      <div v-else>
-        <p class="font-medium">De verwijzing is opgeslagen met status Open.</p>
-        <p class="mt-1">
-          Er was nog geen vrij tijdslot bij een specialist. De verwijzing blijft open staan.
-        </p>
-      </div>
-    </div>
-    <form v-else class="space-y-6" autocomplete="off" @submit.prevent="saveReferral">
-      <div
-        v-if="saveMessage"
-        role="alert"
-        class="rounded-xl border border-red-700 bg-red-50 p-4 text-red-900"
-      >
-        <p>{{ saveMessage }}</p>
-        <ul v-if="invalidFields.length" class="mt-2 list-disc pl-5">
-          <li v-for="field in invalidFields" :key="field">
-            Controleer: {{ referralFieldLabels[field] }}
-          </li>
-        </ul>
-      </div>
       <fieldset :disabled="saving" :aria-busy="saving" class="min-w-0 space-y-6">
         <p class="text-sm text-gray-600">
           Voornaam, achternaam en BSN zijn verplicht. Tussenvoegsel, telefoonnummer en bijlagen zijn
@@ -421,22 +465,27 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
 
         <fieldset :class="fieldsetClasses">
           <legend class="px-2 text-lg font-semibold">Patiëntgegevens</legend>
-          <SearchableMultiSelect
-            id="patient-name"
-            v-model:search="nameQuery"
-            label="Eigen patiënt zoeken op voor- of achternaam"
-            :options="patientOptions"
-            :search-message="lookupMessage"
-            :maxlength="200"
-            remote-single
-            @select="selectPatient"
-          >
-            <template #after-results>
-              <BaseButton v-if="lookupFailed" variant="secondary" @click="lookupAttempt++">
-                Opnieuw zoeken
-              </BaseButton>
-            </template>
-          </SearchableMultiSelect>
+          <div class="mb-5">
+            <SearchableSelect
+              id="patient-name"
+              v-model="nameQuery"
+              label="Eigen patiënt zoeken op voor- of achternaam"
+              :options="patientOptions"
+              :maxlength="200"
+              allow-free-text
+            />
+            <p v-if="lookupMessage" role="status" class="mt-1 text-sm text-gray-700">
+              {{ lookupMessage }}
+            </p>
+            <BaseButton
+              v-if="lookupFailed"
+              class="mt-2"
+              variant="secondary"
+              @click="lookupAttempt++"
+            >
+              Opnieuw zoeken
+            </BaseButton>
+          </div>
           <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <BaseInput
               id="patient-first-name"
@@ -470,10 +519,9 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
               label="BSN"
               inputmode="numeric"
               hint="Neem alle cijfers over, inclusief eventuele nullen aan het begin."
-              :error="bsnError || fieldError('bsn')"
+              :error="fieldError('bsn')"
               autocomplete="off"
               required
-              @focusout="validateBsn"
             />
             <BaseInput
               id="patient-postal-code"
@@ -521,27 +569,22 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
           <legend class="px-2 text-lg font-semibold">Verwijzing</legend>
           <div class="space-y-5">
             <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
-              <SelectField
+              <SearchableSelect
                 id="referral-specialty"
-                v-model="draft.specialism"
+                v-model="specialismText"
                 label="Specialisme"
-                placeholder="Specialisme kiezen"
-                :options="specialties.map((name) => ({ value: name, label: name }))"
+                placeholder="Zoek of kies een specialisme"
+                :options="specialismOptions"
                 :disabled="loadingSpecialties || specialties.length === 0"
                 :error="fieldError('specialism')"
                 required
               />
-              <SelectField
+              <SearchableSelect
                 id="referral-treatment"
-                v-model="draft.treatmentCode"
+                v-model="treatmentText"
                 label="Behandeling en behandelcode"
-                placeholder="Behandeling kiezen"
-                :options="
-                  treatments.map((treatment) => ({
-                    value: treatment.code,
-                    label: `${treatment.description} — ${treatment.code}`,
-                  }))
-                "
+                placeholder="Zoek op behandeling of code"
+                :options="treatmentOptions"
                 :disabled="loadingTreatments || treatments.length === 0"
                 :error="fieldError('treatmentCode')"
                 required
@@ -619,10 +662,7 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
                 id="referral-urgency"
                 v-model="draft.urgency"
                 label="Urgentie"
-                :options="[
-                  { value: 'Regulier', label: 'Regulier' },
-                  { value: 'Urgent', label: 'Urgent' },
-                ]"
+                :options="urgencyOptions"
                 :error="fieldError('urgency')"
                 required
               />
@@ -632,10 +672,6 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
 
         <fieldset :class="fieldsetClasses">
           <legend class="px-2 text-lg font-semibold">Medische informatie</legend>
-          <div v-if="optionsError" class="mb-3 space-y-2" role="status">
-            <p>{{ optionsError }}</p>
-            <BaseButton variant="secondary" @click="loadOptions">Opnieuw proberen</BaseButton>
-          </div>
           <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <div class="sm:col-span-2">
               <TextAreaField
@@ -656,6 +692,7 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
               :options="medicationOptions"
               none-label="Geen medicatie"
               unknown-label="Onbekend"
+              :error="fieldError('medication')"
             />
             <SearchableMultiSelect
               id="referral-allergies"
@@ -663,6 +700,7 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
               label="Allergieën"
               :options="allergyOptions"
               none-label="Geen bekende allergieën"
+              :error="fieldError('allergies')"
             />
           </div>
         </fieldset>
@@ -686,7 +724,7 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
             PDF, JPG/JPEG of PNG. Maximaal 5 bestanden, 10 MB per bestand en 25 MB samen. Opnieuw
             kiezen vervangt de selectie.
           </p>
-          <p id="attachment-error" role="status" class="mt-2 text-sm text-red-800">
+          <p id="attachment-error" role="status" class="mt-2 text-base text-red-800">
             {{ attachmentError }}
           </p>
           <ul class="mt-2 list-disc pl-5">

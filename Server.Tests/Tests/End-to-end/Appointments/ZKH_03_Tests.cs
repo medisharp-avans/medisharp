@@ -67,7 +67,10 @@ namespace Server.Tests.Tests.EndToEnd.Appointments
         {
             new LoginPage(Driver).LoginAs(DeVriesEmail);
 
-            return new SpecialistAppointmentsPage(Driver).Open();
+            var page = new SpecialistAppointmentsPage(Driver).Open();
+            // The day overview opens on the day of the next appointment; these tests start on today.
+            page.SelectDate(Today);
+            return page;
         }
 
         private static string[] Times(IEnumerable<AppointmentRow> rows) => [.. rows.Select(r => r.Time)];
@@ -159,6 +162,8 @@ namespace Server.Tests.Tests.EndToEnd.Appointments
             page.Complete(agenda.Nine);
             page.WaitForStatus(agenda.Nine, Completed);
             page.Refresh();
+            // After a refresh the overview opens on the next appointment's day again, so go back to today
+            page.SelectDate(Today);
             page.WaitForDay(Today, TodayTimes);
 
             // Assert: completed after a refresh, no way back, the others untouched
