@@ -15,9 +15,6 @@ namespace Server.Models.DTO.Common
         [StringLength(50)]
         public string? SortBy { get; set; }
 
-        [StringLength(50)]
-        public string? Status { get; set; }
-
         public bool SortDescending { get; set; }
 
         [Range(1, int.MaxValue, ErrorMessage = "De pagina moet 1 of hoger zijn.")]

@@ -18,6 +18,7 @@ namespace Server.Controllers
         /// Retrieves a paged overview of research results for the authenticated patient.
         /// </summary>
         /// <param name="query">Pagination, search term, and sorting parameters for the research results.</param>
+        /// <param name="status">Status to filter research results by</param>
         /// <returns>
         /// A <see cref="PagedResult{T}"/> containing <see cref="ResearchResultOverviewResponseDTO"/> items when authorized.
         /// </returns>
@@ -30,12 +31,13 @@ namespace Server.Controllers
         [Authorize(Roles = nameof(UserRole.Patient) + "," + nameof(UserRole.Huisarts))]
         [RequiresFeature(Feature.MedicalResults)]
         public async Task<ActionResult<PagedResult<ResearchResultOverviewResponseDTO>>> GetResearchResultsForPatient(
-            [FromQuery] PagedQuery query)
+            [FromQuery] PagedQuery query,
+            [FromQuery] ResearchResultStatus? status)
         {
             if (!User.TryGetUserId(out var userId))
                 return Unauthorized();
 
-            var result = await service.GetResearchResult(query, userId);
+            var result = await service.GetResearchResult(query, userId, status);
             return Ok(result);
         }
 

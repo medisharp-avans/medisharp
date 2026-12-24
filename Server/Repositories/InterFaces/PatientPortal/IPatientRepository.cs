@@ -32,26 +32,30 @@ namespace Server.Repositories.Interfaces.PatientPortal
         /// </summary>
         /// <param name="patientId">The unique identifier of the patient whose research results are queried.</param>
         /// <param name="query">Pagination, search term, status filter, and sorting parameters.</param>
+        /// <param name="status">The given status to filter by for patient research results</param>
         /// <returns>
         /// A <see cref="PagedResult{T}"/> containing the mapped <see cref="ResearchResultOverviewResponseDTO"/> items,
         /// normalized page number and page size, and total matching item count.
         /// </returns>
         Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResultsPagedForPatientAsync(
             int patientId,
-            PagedQuery query);
+            PagedQuery query,
+            ResearchResultStatus? status);
 
         /// <summary>
         /// Retrieves a filtered, sorted, and paged overview of research results for patients assigned to a given general practitioner.
         /// </summary>
         /// <param name="generalPractitionerId">The unique identifier of the general practitioner whose patients' research results are queried.</param>
         /// <param name="query">Pagination, search term, status filter, and sorting parameters.</param>
+        /// <param name="status">The given status to filter by for general practitioners research results</param>
         /// <returns>
         /// A <see cref="PagedResult{T}"/> containing the mapped <see cref="ResearchResultOverviewResponseDTO"/> items,
         /// normalized page number and page size, and total matching item count.
         /// </returns>
         Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResultsPagedForGeneralPractitionerAsync(
             int generalPractitionerId,
-            PagedQuery query);
+            PagedQuery query, 
+            ResearchResultStatus? status);
 
         /// <summary>
         /// Retrieves a research result attachment by ID together with its parent research result and patient ownership data.

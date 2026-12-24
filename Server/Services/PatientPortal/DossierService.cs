@@ -6,19 +6,20 @@ namespace Server.Services.PatientPortal
     {
         public async Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResult(
             PagedQuery query,
-            int userId)
+            int userId,
+            ResearchResultStatus? status)
         {
             var patient = await repository.GetPatientByUserIdAsync(userId);
             var generalPractitioner = await repository.GetGeneralPractitionerByUserIdAsync(userId);
 
             if (patient != null && generalPractitioner == null)
             {
-                return await repository.GetResearchResultsPagedForPatientAsync(patient.Id, query);
+                return await repository.GetResearchResultsPagedForPatientAsync(patient.Id, query, status);
             }
 
             if (generalPractitioner != null)
             {
-                return await repository.GetResearchResultsPagedForGeneralPractitionerAsync(generalPractitioner.Id, query);
+                return await repository.GetResearchResultsPagedForGeneralPractitionerAsync(generalPractitioner.Id, query, status);
             }
 
             throw new KeyNotFoundException(message: "De gebruiker die de actie wilde uitvoeren kon niet worden gevonden.");

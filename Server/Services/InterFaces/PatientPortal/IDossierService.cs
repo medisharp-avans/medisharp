@@ -12,13 +12,14 @@ namespace Server.Services.Interfaces.PatientPortal
         /// </summary>
         /// <param name="query">Pagination, search term, and sorting parameters for the research results.</param>
         /// <param name="userId">The unique identifier of the user account whose patient dossier is requested.</param>
+        /// <param name="status">The status to directly filter research results by</param>
         /// <returns>
         /// A <see cref="PagedResult{T}"/> containing <see cref="ResearchResultOverviewResponseDTO"/> items for the patient.
         /// </returns>
         /// <exception cref="KeyNotFoundException">
         /// Thrown when no patient profile is found for <paramref name="userId"/>.
         /// </exception>
-        Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResult(PagedQuery query, int userId);
+        Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResult(PagedQuery query, int userId, ResearchResultStatus? status);
 
         /// <summary>
         /// Opens a readable file stream for a research result attachment owned by the specified user.

@@ -33,7 +33,6 @@ export type ResearchResultSortField = 'released_at' | 'type' | 'status'
 export interface ResearchResultQuery {
   search?: string
   sortBy?: ResearchResultSortField
-  status?: StatusFilter
   sortDescending?: boolean
   page?: number
   pageSize?: number

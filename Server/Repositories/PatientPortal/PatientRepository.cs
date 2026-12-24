@@ -29,25 +29,27 @@ namespace Server.Repositories.PatientPortal
 
         public Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResultsPagedForPatientAsync(
             int patientId,
-            PagedQuery query)
+            PagedQuery query,
+            ResearchResultStatus? status = null)
         {
             var scopedQuery = _context.Set<ResearchResult>()
                 .AsNoTracking()
                 .Where(r => r.PatientId == patientId &&
                             r.Status != ResearchResultStatus.Concept);
 
-            return BuildPagedResearchResultsAsync(scopedQuery, query);
+            return BuildPagedResearchResultsAsync(scopedQuery, query, status);
         }
 
         public Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResultsPagedForGeneralPractitionerAsync(
             int generalPractitionerId,
-            PagedQuery query)
+            PagedQuery query,
+            ResearchResultStatus? status = null)
         {
             var scopedQuery = _context.Set<ResearchResult>()
                 .AsNoTracking()
                 .Where(r => r.Patient != null && r.Patient.GeneralPractitionerId == generalPractitionerId);
 
-            return BuildPagedResearchResultsAsync(scopedQuery, query, includePatientInfo: true);
+            return BuildPagedResearchResultsAsync(scopedQuery, query, status, includePatientInfo: true);
         }
 
         /// <inheritdoc />
@@ -94,15 +96,15 @@ namespace Server.Repositories.PatientPortal
         private async Task<PagedResult<ResearchResultOverviewResponseDTO>> BuildPagedResearchResultsAsync(
             IQueryable<ResearchResult> baseQuery,
             PagedQuery query,
+            ResearchResultStatus? status,
             bool includePatientInfo = false)
         {
             var page = query.Page;
             var pageSize = query.PageSize;
 
-            if (!string.IsNullOrWhiteSpace(query.Status) &&
-                Enum.TryParse<ResearchResultStatus>(query.Status.Trim(), ignoreCase: true, out var parsedStatus))
+            if (status.HasValue)
             {
-                baseQuery = baseQuery.Where(r => r.Status == parsedStatus);
+                baseQuery = baseQuery.Where(r => r.Status == status.Value);
             }
 
             if (!string.IsNullOrWhiteSpace(query.Search))

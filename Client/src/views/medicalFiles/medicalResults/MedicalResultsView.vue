@@ -45,6 +45,10 @@ const isGeneralPractitionerView = computed(
 
 const canFilterByStatus = computed(() => isGeneralPractitionerView.value)
 
+const activeStatus = computed<StatusFilter | undefined>(() =>
+  canFilterByStatus.value ? statusFilter.value || undefined : undefined,
+)
+
 watch(canFilterByStatus, (allowed) => {
   if (!allowed) {
     if (statusFilter.value) {
@@ -61,7 +65,6 @@ const { isExpanded, toggle } = useExpandable()
 
 const query = computed<ResearchResultQuery>(() => ({
   search: search.value || undefined,
-  status: canFilterByStatus.value ? statusFilter.value || undefined : undefined,
   sortBy: sortBy.value,
   sortDescending: sortDescending.value,
   page: page.value,
@@ -79,7 +82,7 @@ async function loadResults() {
   error.value = null
 
   try {
-    result.value = await dossierService.getResearchResults(query.value, signal)
+    result.value = await dossierService.getResearchResults(query.value, activeStatus.value, signal)
     error.value = null
   } catch (err) {
     if (axios.isCancel(err)) return
@@ -128,7 +131,7 @@ async function formatDownloadError(err: unknown): Promise<string> {
   return messageOf(err)
 }
 
-watch(query, () => void loadResults(), { immediate: true })
+watch([query, activeStatus], () => void loadResults(), { immediate: true })
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 watch(searchInput, (value) => {
