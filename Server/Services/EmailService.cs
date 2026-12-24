@@ -3,7 +3,6 @@ using System.Net.Mail;
 using System.Text;
 using Microsoft.Extensions.Options;
 using Server.Options;
-using Server.Services.Interfaces;
 
 namespace Server.Services
 {

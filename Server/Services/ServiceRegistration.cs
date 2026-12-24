@@ -72,6 +72,9 @@ namespace Server.Services
             services.AddScoped<IReferralIntakeService, ReferralIntakeService>();
             services.AddScoped<IPrescriptionService, PrescriptionService>();
 
+            // PAT: patient protal
+            services.AddScoped<IDossierService, DossierService>();
+            
             // PRI: login with email code and password
             services.AddScoped<IAuthService, AuthService>();
             services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
