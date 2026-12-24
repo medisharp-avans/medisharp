@@ -1,4 +1,4 @@
-
+using Server.Services.Interfaces.Claims;
 using Moq;
 using Server.Exceptions;
 using Server.Repositories.Interfaces;
@@ -19,6 +19,7 @@ namespace Server.Tests.Tests.Unit.Appointments
         private Mock<IPlanningService> _planningServiceMock = null!;
         private Mock<IPlanningRepository> _planningRepositoryMock = null!;
         private Mock<ICalculateService> _calculateServiceMock = null!;
+        private Mock<IClaimService> _claimServiceMock = null!;
         private Mock<IAppointmentNotificationService> _notificationServiceMock = null!;
 
         private AppointmentService _sut = null!;
@@ -33,11 +34,12 @@ namespace Server.Tests.Tests.Unit.Appointments
             _planningServiceMock = new Mock<IPlanningService>();
             _planningRepositoryMock = new Mock<IPlanningRepository>();
             _calculateServiceMock = new Mock<ICalculateService>();
+            _claimServiceMock = new Mock<IClaimService>();
             _notificationServiceMock = new Mock<IAppointmentNotificationService>();
 
             _sut = new AppointmentService(_repositoryMock.Object, _planningServiceMock.Object,
                 _planningRepositoryMock.Object, _calculateServiceMock.Object,
-                _notificationServiceMock.Object);
+                _claimServiceMock.Object, _notificationServiceMock.Object);
 
             _planningServiceMock.Setup(p => p.FindSlotForReferralAsync(It.IsAny<Referral>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new SpecialistAppointmentDTO { SpecialistId = 2, StartTime = Start, EndTime = End });
@@ -49,6 +51,8 @@ namespace Server.Tests.Tests.Unit.Appointments
                 .ReturnsAsync(End);
             _repositoryMock.Setup(r => r.InSerializableTransactionAsync(It.IsAny<Func<Task<Appointment>>>()))
                 .Returns((Func<Task<Appointment>> work) => work());
+            _repositoryMock.Setup(r => r.ExecuteInTransactionAsync(It.IsAny<Func<Task>>()))
+                .Returns((Func<Task> work) => work());
             _repositoryMock.Setup(r => r.CreateAsync(It.IsAny<CreateAppointmentDTO>()))
                 .ReturnsAsync(new Appointment { Id = 7 });
         }
@@ -59,6 +63,21 @@ namespace Server.Tests.Tests.Unit.Appointments
             StartTime = Start,
             TreatmentCode = "KNO002"
         };
+
+        private static Appointment CreateTestAppointment(
+            AppointmentStatus status = AppointmentStatus.Ingepland,
+            int specialistId = 1) => new()
+            {
+                Id = 1,
+                SpecialistId = specialistId,
+                Status = status,
+                Patient = new Patient
+                {
+                    Id = 1,
+                    UserId = 1,
+                    User = new User { Id = 1 }
+                }
+            };
 
         private void VerifyNoFollowUpCreated() =>
             _repositoryMock.Verify(r => r.CreateAsync(It.IsAny<CreateAppointmentDTO>()), Times.Never);
@@ -76,7 +95,8 @@ namespace Server.Tests.Tests.Unit.Appointments
                 It.Is<DateTime>(time => time == Start && time.Kind == DateTimeKind.Unspecified), "KNO002"), Times.Once);
             _planningServiceMock.Verify(p => p.GetSlotUnavailableReasonAsync(5, Start, End), Times.Once);
             _repositoryMock.Verify(r => r.CreateAsync(It.Is<CreateAppointmentDTO>(a =>
-                a.PatientId == 1 && a.SpecialistId == 5 && a.StartTime == Start && a.EndTime == End &&
+                a.PatientId == 1 && a.SpecialistId == 5 &&
+                a.StartTime == ConvertDateTimeTo.UtcTime(Start) && a.EndTime == ConvertDateTimeTo.UtcTime(End) &&
                 a.TreatmentCode == "KNO002")), Times.Once);
             _repositoryMock.Verify(r => r.CreateForReferralAsync(It.IsAny<Referral>(),
                 It.IsAny<SpecialistAppointmentDTO>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -142,7 +162,8 @@ namespace Server.Tests.Tests.Unit.Appointments
             Assert.AreEqual(9, result!.Id);
             _planningServiceMock.Verify(p => p.FindSlotForReferralAsync(referral, CancellationToken.None), Times.Once);
             _repositoryMock.Verify(r => r.CreateForReferralAsync(referral, It.Is<SpecialistAppointmentDTO>(slot =>
-                slot.SpecialistId == 2 && slot.StartTime == Start && slot.EndTime == End), CancellationToken.None), Times.Once);
+                slot.SpecialistId == 2 && slot.StartTime == ConvertDateTimeTo.UtcTime(Start) &&
+                slot.EndTime == ConvertDateTimeTo.UtcTime(End)), CancellationToken.None), Times.Once);
             VerifyNoFollowUpCreated();
         }
 
@@ -258,6 +279,271 @@ namespace Server.Tests.Tests.Unit.Appointments
 
             await Assert.ThrowsExactlyAsync<KeyNotFoundException>(
                 () => _sut.CheckManualAppointmentTimeAsync(99, Start, "KNO002"));
+        }
+
+        #endregion
+
+        [TestMethod]
+        public async Task GetAppointmentsForSpecialistAsync_ExistingSpecialist_ReturnsAppointments()
+        {
+            var specialist = new Specialist
+            {
+                Id = 2,
+                UserId = 10
+            };
+
+            var appointments = new List<Appointment>
+            {
+                new() { Id = 1 },
+                new() { Id = 2 }
+            };
+
+            var date = new DateOnly(2027, 1, 12);
+
+            _planningRepositoryMock
+                .Setup(r => r.GetSpecialistAsync(10))
+                .ReturnsAsync(specialist);
+
+            _repositoryMock
+                .Setup(r => r.GetAppointmentsForSpecialistAsync(2, date))
+                .ReturnsAsync(appointments);
+
+            var result = await _sut.GetAppointmentsForSpecialistAsync(10, date);
+
+            Assert.AreEqual(2, result.Count);
+            Assert.AreEqual(1, result[0].Id);
+            Assert.AreEqual(2, result[1].Id);
+
+            _repositoryMock.Verify(
+                r => r.GetAppointmentsForSpecialistAsync(2, date),
+                Times.Once);
+        }
+
+        [TestMethod]
+        public async Task GetAppointmentsForSpecialistAsync_UnknownSpecialist_ThrowsKeyNotFound()
+        {
+            var date = new DateOnly(2027, 1, 12);
+
+            _planningRepositoryMock
+                .Setup(r => r.GetSpecialistAsync(99))
+                .ReturnsAsync((Specialist?)null);
+
+            var exception = await Assert.ThrowsAsync<KeyNotFoundException>(
+                () => _sut.GetAppointmentsForSpecialistAsync(99, date));
+
+            Assert.AreEqual("De specialist bestaat niet.", exception.Message);
+
+            _repositoryMock.Verify(
+                r => r.GetAppointmentsForSpecialistAsync(
+                    It.IsAny<int>(),
+                    It.IsAny<DateOnly>()),
+                Times.Never);
+        }
+
+        #region Appointment status tests
+
+        [TestMethod]
+        public async Task UpdateAppointmentStatus_UnknownAppointment_ThrowsKeyNotFound()
+        {
+            _repositoryMock
+                .Setup(r => r.GetByIdWithReferralAsync(1))
+                .ReturnsAsync((Appointment?)null);
+            _planningRepositoryMock
+                .Setup(r => r.GetSpecialistAsync(10))
+                .ReturnsAsync(new Specialist { Id = 1, UserId = 10 });
+
+            var dto = new AppointmentUpdateStatusRequestDTO
+            {
+                AppointmentId = 1,
+                Status = AppointmentStatus.Voltooid
+            };
+
+            await Assert.ThrowsAsync<KeyNotFoundException>(
+                () => _sut.UpdateAppointmentStatus(10, dto));
+
+            _repositoryMock.Verify(
+                r => r.ExecuteInTransactionAsync(It.IsAny<Func<Task>>()),
+                Times.Never);
+
+            _repositoryMock.Verify(
+                r => r.UpdateStatus(It.IsAny<Appointment>(), It.IsAny<AppointmentStatus>()),
+                Times.Never);
+        }
+
+        [TestMethod]
+        public async Task UpdateAppointmentStatus_UnknownSpecialist_ThrowsKeyNotFound()
+        {
+            _repositoryMock
+                .Setup(r => r.GetByIdWithReferralAsync(1))
+                .ReturnsAsync(CreateTestAppointment());
+            _planningRepositoryMock
+                .Setup(r => r.GetSpecialistAsync(99))
+                .ReturnsAsync((Specialist?)null);
+
+            var dto = new AppointmentUpdateStatusRequestDTO
+            {
+                AppointmentId = 1,
+                Status = AppointmentStatus.Voltooid
+            };
+
+            await Assert.ThrowsAsync<KeyNotFoundException>(
+                () => _sut.UpdateAppointmentStatus(99, dto));
+
+            _repositoryMock.Verify(
+                r => r.ExecuteInTransactionAsync(It.IsAny<Func<Task>>()),
+                Times.Never);
+
+            _repositoryMock.Verify(
+                r => r.UpdateStatus(It.IsAny<Appointment>(), It.IsAny<AppointmentStatus>()),
+                Times.Never);
+        }
+
+        [TestMethod]
+        public async Task UpdateAppointmentStatus_DifferentSpecialist_ThrowsUnauthorizedAccess()
+        {
+            _repositoryMock
+                .Setup(r => r.GetByIdWithReferralAsync(1))
+                .ReturnsAsync(CreateTestAppointment(specialistId: 1));
+            _planningRepositoryMock
+                .Setup(r => r.GetSpecialistAsync(10))
+                .ReturnsAsync(new Specialist { Id = 2, UserId = 10 });
+
+            var dto = new AppointmentUpdateStatusRequestDTO
+            {
+                AppointmentId = 1,
+                Status = AppointmentStatus.Voltooid
+            };
+
+            var exception = await Assert.ThrowsAsync<UnauthorizedAccessException>(
+                () => _sut.UpdateAppointmentStatus(10, dto));
+
+            Assert.AreEqual("U mag deze afspraak niet aanpassen.", exception.Message);
+
+            _repositoryMock.Verify(
+                r => r.ExecuteInTransactionAsync(It.IsAny<Func<Task>>()),
+                Times.Never);
+
+            _repositoryMock.Verify(
+                r => r.UpdateStatus(It.IsAny<Appointment>(), It.IsAny<AppointmentStatus>()),
+                Times.Never);
+        }
+
+        [TestMethod]
+        [DataRow(AppointmentStatus.Voltooid)]
+        [DataRow(AppointmentStatus.Geannuleerd)]
+        [DataRow(AppointmentStatus.TeLaatGeannuleerd)]
+        public async Task UpdateAppointmentStatus_TerminalStatus_ThrowsInvalidOperation(
+            AppointmentStatus currentStatus)
+        {
+            var appointment = CreateTestAppointment(status: currentStatus, specialistId: 1);
+
+            _repositoryMock
+                .Setup(r => r.GetByIdWithReferralAsync(1))
+                .ReturnsAsync(appointment);
+            _planningRepositoryMock
+                .Setup(r => r.GetSpecialistAsync(10))
+                .ReturnsAsync(new Specialist { Id = 1, UserId = 10 });
+
+            var dto = new AppointmentUpdateStatusRequestDTO
+            {
+                AppointmentId = 1,
+                Status = AppointmentStatus.Ingepland
+            };
+
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => _sut.UpdateAppointmentStatus(10, dto));
+
+            _repositoryMock.Verify(
+                r => r.ExecuteInTransactionAsync(It.IsAny<Func<Task>>()),
+                Times.Never);
+
+            _repositoryMock.Verify(
+                r => r.UpdateStatus(It.IsAny<Appointment>(), It.IsAny<AppointmentStatus>()),
+                Times.Never);
+        }
+
+        [TestMethod]
+        public async Task UpdateAppointmentStatus_ValidStatus_UpdatesAppointment()
+        {
+            var appointment = CreateTestAppointment(specialistId: 1);
+
+            _repositoryMock
+                .Setup(r => r.GetByIdWithReferralAsync(1))
+                .ReturnsAsync(appointment);
+            _planningRepositoryMock
+                .Setup(r => r.GetSpecialistAsync(10))
+                .ReturnsAsync(new Specialist { Id = 1, UserId = 10 });
+
+            _repositoryMock
+                .Setup(r => r.UpdateStatus(appointment, AppointmentStatus.Geannuleerd))
+                .ReturnsAsync(new Appointment
+                {
+                    Id = 1,
+                    SpecialistId = 1,
+                    Status = AppointmentStatus.Geannuleerd
+                });
+
+            var dto = new AppointmentUpdateStatusRequestDTO
+            {
+                AppointmentId = 1,
+                Status = AppointmentStatus.Geannuleerd
+            };
+
+            await _sut.UpdateAppointmentStatus(10, dto);
+
+            _repositoryMock.Verify(
+                r => r.UpdateStatus(appointment, AppointmentStatus.Geannuleerd),
+                Times.Once);
+
+            _repositoryMock.Verify(
+                r => r.ExecuteInTransactionAsync(It.IsAny<Func<Task>>()),
+                Times.Once);
+
+            _claimServiceMock.Verify(
+                c => c.AddClaimLineAsync(It.IsAny<int>()),
+                Times.Never);
+        }
+
+        [TestMethod]
+        public async Task UpdateAppointmentStatus_MarkAsCompleted_CreatesClaimLine()
+        {
+            var appointment = CreateTestAppointment(specialistId: 1);
+
+            _repositoryMock
+                .Setup(r => r.GetByIdWithReferralAsync(1))
+                .ReturnsAsync(appointment);
+            _planningRepositoryMock
+                .Setup(r => r.GetSpecialistAsync(10))
+                .ReturnsAsync(new Specialist { Id = 1, UserId = 10 });
+
+            _repositoryMock
+                .Setup(r => r.UpdateStatus(appointment, AppointmentStatus.Voltooid))
+                .ReturnsAsync(new Appointment
+                {
+                    Id = 1,
+                    SpecialistId = 1,
+                    Status = AppointmentStatus.Voltooid
+                });
+
+            var dto = new AppointmentUpdateStatusRequestDTO
+            {
+                AppointmentId = 1,
+                Status = AppointmentStatus.Voltooid
+            };
+
+            await _sut.UpdateAppointmentStatus(10, dto);
+
+            _repositoryMock.Verify(
+                r => r.UpdateStatus(appointment, AppointmentStatus.Voltooid),
+                Times.Once);
+
+            _claimServiceMock.Verify(
+                c => c.AddClaimLineAsync(1),
+                Times.Once);
+
+            _repositoryMock.Verify(
+                r => r.ExecuteInTransactionAsync(It.IsAny<Func<Task>>()),
+                Times.Once);
         }
 
         #endregion

@@ -4,7 +4,7 @@ import type { RouteRecordRaw } from 'vue-router'
 // De RouteMeta-type controleert ze tegen `Feature` in '@/features'.
 
 const routes: RouteRecordRaw[] = [
-  //Auth routes
+  // Auth routes
   {
     path: '/login',
     name: 'Login',

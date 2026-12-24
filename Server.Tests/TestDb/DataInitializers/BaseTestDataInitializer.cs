@@ -1,5 +1,6 @@
 ﻿
 using Microsoft.EntityFrameworkCore;
+using Server.Tests.Utils;
 
 namespace Server.Tests.TestDb.DataInitializers
 {
@@ -24,9 +25,9 @@ namespace Server.Tests.TestDb.DataInitializers
         /// Creates and saves the shared users, patients, specialists,
         /// treatment codes and referrals.
         /// </summary>
-        protected async Task<TestSeedData> SeedBaseDataAsync(
-            DbContext context)
+        protected async Task<TestSeedData> SeedBaseDataAsync(DbContext context)
         {
+            var db = (AppDbContext)context;
             // Users
             var patientUser1 = TestDbInitializer.CreateUser(
                 "Jan", "Jansen",
@@ -122,7 +123,7 @@ namespace Server.Tests.TestDb.DataInitializers
                 Bsn = "111222333",
                 PhoneNumber = "0612345678",
                 GeneralPractitioner = generalPractitioner,
-                PolicyNumber = "TEST-0001"
+                EncryptedPolicyNumber = TestEncryptionService.Encrypt(db, "PATIENT-1", "PatientPolicyNumbers")
             };
 
             var patient2 = new Patient
@@ -132,7 +133,7 @@ namespace Server.Tests.TestDb.DataInitializers
                 Bsn = "111222334",
                 PhoneNumber = "0612345679",
                 GeneralPractitioner = generalPractitioner,
-                PolicyNumber = "TEST-0001"
+                EncryptedPolicyNumber = TestEncryptionService.Encrypt(db, "PATIENT-2", "PatientPolicyNumbers")
             };
 
             var patient3 = new Patient
@@ -142,7 +143,7 @@ namespace Server.Tests.TestDb.DataInitializers
                 Bsn = "111222335",
                 PhoneNumber = "0612345680",
                 GeneralPractitioner = generalPractitioner,
-                PolicyNumber = "TEST-0001"
+                EncryptedPolicyNumber = TestEncryptionService.Encrypt(db, "PATIENT-3", "PatientPolicyNumbers")
             };
 
             context.Set<Patient>().AddRange(

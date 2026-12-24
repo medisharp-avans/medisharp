@@ -5,6 +5,7 @@ using Server.Exceptions;
 using Server.Repositories;
 using Server.Tests.TestDb;
 using Server.Tests.TestDb.DataInitializers;
+using Server.Tests.TestDb.QueryHelpers;
 using Server.Tests.Utils;
 
 namespace Server.Tests.Tests.Integration.GeneralPractitionerPortal;
@@ -20,14 +21,14 @@ public class ReferralRepositoryTests : DatabaseTestBase
     [DataRow(false)]
     public async Task ConcurrentRegistrationReusesThePatientOnlyIfDetailsMatch(bool matching)
     {
-        var registered = new Patient { Bsn = Afs01ReferralTestData.Bsn, FirstName = "Sam",
+        var registered = new Patient { Bsn = AfsHelper.Bsn, FirstName = "Sam",
             LastName = matching ? "Dalen" : "AndereTestnaam", PostalCode = "1234AB",
             IsTemporaryPatient = true };
         var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(TestSettings.ConnectionString)
             .AddInterceptors(new RegisterPatientBeforeSave(registered)).Options;
         await using var concurrent = new AppDbContext(options);
         var repo = new ReferralRepository(concurrent);
-        var submitted = new Patient { Bsn = Afs01ReferralTestData.Bsn, FirstName = "Sam", LastName = "Dalen",
+        var submitted = new Patient { Bsn = AfsHelper.Bsn, FirstName = "Sam", LastName = "Dalen",
             PostalCode = "1234AB", IsTemporaryPatient = true };
         var referral = new Referral { GeneralPractitionerId = 1, Specialism = Specialism.KNO,
             Reason = "Fictieve reden", TreatmentCode = "Z0005" };

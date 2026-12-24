@@ -1,4 +1,4 @@
-﻿namespace Server.Models.Enums.Claims
+namespace Server.Models.Enums.Claims
 {
     /// <summary>Channel through which a payment reminder was sent.</summary>
     public enum ReminderChannel

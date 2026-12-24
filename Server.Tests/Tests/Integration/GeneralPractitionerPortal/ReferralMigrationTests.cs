@@ -58,11 +58,11 @@ public class ReferralMigrationTests : DatabaseTestBase
                 """);
             await db.GetService<IMigrator>().MigrateAsync("20261216135119_AddAppointmentTreatmentCode");
             await db.Database.ExecuteSqlRawAsync("""
-                INSERT INTO Patients (UserId, Bsn, Address, City, IsTemporaryPatient, Email)
-                SELECT Id, N'111222334', N'Teststraat 2', N'Utrecht', 0, N'contact@example.test'
+                INSERT INTO Patients (UserId, Bsn, Address, City, IsTemporaryPatient, Email, PolicyNumber)
+                SELECT Id, N'111222334', N'Teststraat 2', N'Utrecht', 0, N'contact@example.test', N'PolisNummer-001'
                 FROM Users WHERE Email = N'anna@example.test';
-                INSERT INTO Patients (UserId, Bsn, Address, City, IsTemporaryPatient, Email)
-                VALUES (NULL, N'111222335', N'Teststraat 3', N'Utrecht', 1, NULL);
+                INSERT INTO Patients (UserId, Bsn, Address, City, IsTemporaryPatient, Email, PolicyNumber)
+                VALUES (NULL, N'111222335', N'Teststraat 3', N'Utrecht', 1, NULL, N'PolisNummer-001');
                 """);
 
             // Fill the columns that the last migration converts or replaces.
