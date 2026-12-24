@@ -5,7 +5,7 @@ using Server.Models.DTO.Responses;
 namespace Server.Tests.Tests.Unit.Dossier
 {
     /// <summary>
-    /// Unit tests voor <see cref="DossierService.GetResearchResultPatient"/>.
+    /// Unit tests voor <see cref="DossierService.GetResearchResult"/>.
     /// <see cref="IPatientRepository"/> wordt gemockt zodat er geen databaseverbinding nodig is.
     /// </summary>
     [TestClass]
@@ -24,7 +24,7 @@ namespace Server.Tests.Tests.Unit.Dossier
         }
 
         [TestMethod]
-        public async Task GetResearchResultPatient_ExistingPatient_ReturnsPagedResultsFromPatientMethod()
+        public async Task GetResearchResult_ExistingPatient_ReturnsPagedResultsFromPatientMethod()
         {
             const int userId = 10;
             const int patientId = 42;
@@ -80,7 +80,7 @@ namespace Server.Tests.Tests.Unit.Dossier
         }
 
         [TestMethod]
-        public async Task GetResearchResultPatient_ExistingGeneralPractitioner_ReturnsPagedResultsFromGpMethod()
+        public async Task GetResearchResult_ExistingGeneralPractitioner_ReturnsPagedResultsFromGpMethod()
         {
             const int userId = 25;
             const int gpId = 8;
@@ -133,7 +133,7 @@ namespace Server.Tests.Tests.Unit.Dossier
         }
 
         [TestMethod]
-        public async Task GetResearchResultPatient_UnknownUser_ThrowsKeyNotFoundExceptionAndDoesNotQueryResults()
+        public async Task GetResearchResult_UnknownUser_ThrowsKeyNotFoundExceptionAndDoesNotQueryResults()
         {
             const int unknownUserId = 999;
             var query = new PagedQuery();
