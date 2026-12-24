@@ -3,9 +3,9 @@
 // There is no automatic refresh: every time the page is loaded the server logs that the audit trail was viewed.
 import { computed, ref, watch } from 'vue'
 import axios from 'axios'
-import { HugeiconsIcon } from '@hugeicons/vue'
-import { FilterRemoveIcon } from '@hugeicons/core-free-icons'
 import PaginationControls from '@/components/elements/PaginationControls.vue'
+import ResetFiltersButton from '@/components/elements/ResetFiltersButton.vue'
+import StatusBadge from '@/components/elements/StatusBadge.vue'
 import SearchField from '@/components/elements/SearchField.vue'
 import SortableColumnHeader from '@/components/elements/SortableColumnHeader.vue'
 import BaseInput from '@/components/elements/BaseInput.vue'
@@ -177,9 +177,6 @@ function goToPage(target: number) {
 // ----- Formatting -----
 const dateTimeFormat = new Intl.DateTimeFormat('nl-NL', { dateStyle: 'short', timeStyle: 'medium' })
 const formatMoment = (timestamp: string) => dateTimeFormat.format(new Date(timestamp))
-const BADGE =
-  'inline-flex items-center px-2 py-1 rounded-full border text-xs font-semibold whitespace-nowrap'
-const FALLBACK_BADGE = 'bg-gray-100 text-gray-800 border-gray-200'
 const roleLabel = (role: string) => ROLE_LABELS[role as keyof typeof ROLE_LABELS] ?? role
 
 const hasActiveSearch = computed(
@@ -250,17 +247,12 @@ const hasActiveSearch = computed(
         class="min-w-36 flex-1 gap-1! sm:w-40 sm:flex-none [&_input]:h-10 [&_input]:border-gray-300 [&_input]:py-0"
         data-testid="audit-filter-to"
       />
-      <button
-        type="button"
+      <ResetFiltersButton
         :disabled="!hasFilters"
-        class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white"
-        title="Zoeken, filters en sortering wissen"
-        aria-label="Zoeken, filters en sortering wissen"
+        label="Zoeken, filters en sortering wissen"
         data-testid="audit-reset-filters"
         @click="resetFilters"
-      >
-        <HugeiconsIcon :icon="FilterRemoveIcon" class="w-5 h-5" aria-hidden="true" />
-      </button>
+      />
     </div>
 
     <p v-if="loading && !result" data-testid="audit-loading">De audit trail wordt geladen...</p>
@@ -320,14 +312,14 @@ const hasActiveSearch = computed(
                 {{ entry.userEmail }} <span class="text-gray-600">(#{{ entry.userId }})</span>
               </td>
               <td class="px-4 py-3">
-                <span :class="[BADGE, auditRoleClasses[entry.userRole] ?? FALLBACK_BADGE]">{{
+                <StatusBadge :tone="auditRoleClasses[entry.userRole]">{{
                   roleLabel(entry.userRole)
-                }}</span>
+                }}</StatusBadge>
               </td>
               <td class="px-4 py-3">
-                <span :class="[BADGE, auditActionClasses[entry.action] ?? FALLBACK_BADGE]">{{
+                <StatusBadge :tone="auditActionClasses[entry.action]">{{
                   entry.action
-                }}</span>
+                }}</StatusBadge>
               </td>
               <td class="min-w-40 px-4 py-3 wrap-anywhere">
                 {{ entry.entityType

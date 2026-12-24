@@ -3,10 +3,10 @@
 // Hospital staff see all open referrals, a GP only their own.
 import { computed, ref, watch } from 'vue'
 import axios from 'axios'
-import { HugeiconsIcon } from '@hugeicons/vue'
-import { FilterRemoveIcon } from '@hugeicons/core-free-icons'
 import BackLink from '@/components/elements/BackLink.vue'
 import PaginationControls from '@/components/elements/PaginationControls.vue'
+import ResetFiltersButton from '@/components/elements/ResetFiltersButton.vue'
+import StatusBadge from '@/components/elements/StatusBadge.vue'
 import SearchField from '@/components/elements/SearchField.vue'
 import SortableColumnHeader from '@/components/elements/SortableColumnHeader.vue'
 import FormMessage from '@/components/forms/FormMessage.vue'
@@ -148,10 +148,6 @@ function goToPage(target: number) {
   if (!loading.value && target >= 1 && target <= (result.value?.totalPages ?? 0))
     page.value = target
 }
-
-const BADGE =
-  'inline-flex items-center px-2 py-1 rounded-full border text-xs font-semibold whitespace-nowrap'
-const FALLBACK_BADGE = 'bg-gray-100 text-gray-800 border-gray-200'
 </script>
 
 <template>
@@ -183,17 +179,12 @@ const FALLBACK_BADGE = 'bg-gray-100 text-gray-800 border-gray-200'
           data-testid="open-referrals-urgency"
         />
       </div>
-      <button
-        type="button"
+      <ResetFiltersButton
         :disabled="!hasFilters"
-        class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white"
-        title="Zoeken, urgentiefilter en sortering wissen"
-        aria-label="Zoeken, urgentiefilter en sortering wissen"
+        label="Zoeken, urgentiefilter en sortering wissen"
         data-testid="open-referrals-reset-filters"
         @click="resetFilters"
-      >
-        <HugeiconsIcon :icon="FilterRemoveIcon" class="w-5 h-5" aria-hidden="true" />
-      </button>
+      />
     </div>
 
     <p v-if="loading && !result" role="status" data-testid="open-referrals-loading">
@@ -253,17 +244,18 @@ const FALLBACK_BADGE = 'bg-gray-100 text-gray-800 border-gray-200'
               <td class="min-w-48 px-4 py-3">{{ row.patientName }}</td>
               <td class="px-4 py-3 tabular-nums whitespace-nowrap text-gray-700">{{ row.bsn }}</td>
               <td class="px-4 py-3">
-                <span :class="[BADGE, referralUrgencyClasses[row.urgency] ?? FALLBACK_BADGE]">{{
+                <StatusBadge :tone="referralUrgencyClasses[row.urgency]">{{
                   row.urgency
-                }}</span>
+                }}</StatusBadge>
               </td>
               <td v-if="canSeePlanning" class="min-w-64 px-4 py-3">
-                <span
+                <StatusBadge
                   v-if="row.schedulingIssue === 'ExternalCalendarUnavailable'"
-                  :class="[BADGE, 'bg-amber-100 text-amber-900 border-amber-300 whitespace-normal']"
+                  tone="bg-amber-100 text-amber-900 border-amber-300"
+                  wrap
                 >
                   Externe agenda kon niet worden gecontroleerd.
-                </span>
+                </StatusBadge>
               </td>
             </tr>
           </tbody>

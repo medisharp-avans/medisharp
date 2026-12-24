@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import BaseButton from '@/components/elements/BaseButton.vue'
+import StatusBadge from '@/components/elements/StatusBadge.vue'
 import { AppointmentStatus, type Appointment } from '@/types/appointment'
 import { formatTime } from '@/utils/dateFormat'
 import { statusBadgeClass } from '@/utils/appointmentFormat'
@@ -74,13 +75,12 @@ function getDayStatusLabel(status: AppointmentStatus): StatusName {
             {{ formatTime(appointment.endTime) }}
           </td>
           <td class="whitespace-nowrap px-5 py-4">
-            <span
+            <StatusBadge
               data-testid="appointment-status"
-              class="inline-flex items-center rounded-full border px-2 py-1 text-xs font-semibold whitespace-nowrap"
-              :class="statusBadgeClass(getDayStatusLabel(appointment.status))"
+              :tone="statusBadgeClass(getDayStatusLabel(appointment.status))"
             >
               {{ getDayStatusLabel(appointment.status) }}
-            </span>
+            </StatusBadge>
           </td>
           <td class="whitespace-nowrap px-5 py-3 text-right">
             <BaseButton

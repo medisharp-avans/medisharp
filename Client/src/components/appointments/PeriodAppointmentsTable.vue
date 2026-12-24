@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { HugeiconsIcon } from '@hugeicons/vue'
-import { FilterRemoveIcon } from '@hugeicons/core-free-icons'
 import PaginationControls from '@/components/elements/PaginationControls.vue'
+import ResetFiltersButton from '@/components/elements/ResetFiltersButton.vue'
+import StatusBadge from '@/components/elements/StatusBadge.vue'
 import SearchField from '@/components/elements/SearchField.vue'
 import SortableColumnHeader from '@/components/elements/SortableColumnHeader.vue'
 import BaseButton from '@/components/elements/BaseButton.vue'
@@ -195,17 +195,12 @@ usePageShortcuts([
           data-testid="appointments-status-filter"
         />
       </div>
-      <button
-        type="button"
+      <ResetFiltersButton
         :disabled="!hasFilters"
-        class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white"
-        title="Zoeken, statusfilter en sortering wissen"
-        aria-label="Zoeken, statusfilter en sortering wissen"
+        label="Zoeken, statusfilter en sortering wissen"
         data-testid="appointments-reset-filters"
         @click="resetFilters"
-      >
-        <HugeiconsIcon :icon="FilterRemoveIcon" class="w-5 h-5" aria-hidden="true" />
-      </button>
+      />
     </div>
 
     <p v-if="appointments.length === 0" data-testid="appointments-empty">
@@ -271,13 +266,12 @@ usePageShortcuts([
               </td>
               <td :class="cellClass" data-label="Specialisme">{{ item.specialism }}</td>
               <td :class="cellClass" data-label="Status">
-                <span
+                <StatusBadge
                   :data-testid="`appointment-status-${item.id}`"
-                  class="inline-flex items-center rounded-full border px-2 py-1 text-xs font-semibold whitespace-nowrap"
-                  :class="statusBadgeClass(item.status)"
+                  :tone="statusBadgeClass(item.status)"
                 >
                   {{ statusLabel(item.status) }}
-                </span>
+                </StatusBadge>
               </td>
               <td class="block pt-3 md:table-cell md:px-4 md:py-3">
                 <div class="flex flex-wrap gap-2 md:flex-nowrap">

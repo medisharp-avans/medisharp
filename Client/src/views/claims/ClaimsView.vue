@@ -4,9 +4,10 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import axios from 'axios'
 import { HugeiconsIcon } from '@hugeicons/vue'
-import { AlertCircleIcon, FilterRemoveIcon, SentIcon } from '@hugeicons/core-free-icons'
+import { AlertCircleIcon, SentIcon } from '@hugeicons/core-free-icons'
 import BaseButton from '@/components/elements/BaseButton.vue'
 import PaginationControls from '@/components/elements/PaginationControls.vue'
+import ResetFiltersButton from '@/components/elements/ResetFiltersButton.vue'
 import BaseTooltip from '@/components/elements/BaseTooltip.vue'
 import SearchField from '@/components/elements/SearchField.vue'
 import SelectionBar from '@/components/elements/SelectionBar.vue'
@@ -406,17 +407,12 @@ const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToRevi
           data-testid="claims-status-filter"
         />
       </div>
-      <button
-        type="button"
+      <ResetFiltersButton
         :disabled="!hasFilters"
-        class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white"
-        title="Zoeken, statusfilter en sortering wissen"
-        aria-label="Zoeken, statusfilter en sortering wissen"
+        label="Zoeken, statusfilter en sortering wissen"
         data-testid="claims-reset-filters"
         @click="resetFilters"
-      >
-        <HugeiconsIcon :icon="FilterRemoveIcon" class="w-5 h-5" aria-hidden="true" />
-      </button>
+      />
     </div>
 
     <!-- Outside the table part, so the message stays visible when the list becomes empty after submitting. -->
