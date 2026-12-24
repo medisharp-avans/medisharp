@@ -1,6 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Server.Data;
-using Server.Repositories.InterFaces;
+using Server.Repositories.Interfaces;
 
 namespace Server.Repositories
 {
@@ -44,6 +44,46 @@ namespace Server.Repositories
         public virtual async Task SaveChangesAsync()
         {
             await _context.SaveChangesAsync();
+        }
+
+        /// <inheritdoc />
+        public async Task ExecuteInTransactionAsync(Func<Task> action)
+        {
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+
+            try
+            {
+                await action();
+                await _context.SaveChangesAsync();
+
+                await transaction.CommitAsync();
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
+
+        /// <inheritdoc />
+        public async Task<TResult> ExecuteInTransactionAsync<TResult>(Func<Task<TResult>> action)
+        {
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+
+            try
+            {
+                var result = await action();
+                await _context.SaveChangesAsync();
+
+                await transaction.CommitAsync();
+
+                return result;
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
         }
     }
 }

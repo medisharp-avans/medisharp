@@ -78,7 +78,7 @@ namespace Server.Tests.PageModels
             var listId = element.GetDomAttribute("list")
                 ?? throw new InvalidOperationException($"{description ?? by.ToString()} has no datalist.");
 
-            new WebDriverWait(Driver, TimeSpan.FromSeconds(10))
+            new QuickWait(Driver, TimeSpan.FromSeconds(10))
             {
                 Message = $"'{text}' did not appear in the options of {description ?? by.ToString()}."
             }.Until(d => d.FindElements(By.CssSelector($"#{listId} option"))
@@ -103,7 +103,7 @@ namespace Server.Tests.PageModels
             element.SendKeys(value);
             element.SendKeys(Keys.Enter);
 
-            new WebDriverWait(Driver, TimeSpan.FromSeconds(5))
+            new QuickWait(Driver, TimeSpan.FromSeconds(5))
             {
                 Message = $"The date picker did not accept '{value}' in {description ?? by.ToString()}."
             }.Until(_ => element.GetDomProperty("value") == value);
@@ -116,6 +116,22 @@ namespace Server.Tests.PageModels
         protected void TypeDateTimeLocal(By by, DateTime dateTime, string? description = null)
         {
             var value = dateTime.ToString("yyyy-MM-ddTHH:mm");
+
+            TestLog.Step($"Type '{value}' in {description ?? by.ToString()}");
+
+            var element = Driver.WaitForElement(by);
+
+            ((IJavaScriptExecutor)Driver).ExecuteScript(
+                "arguments[0].value = arguments[1];" +
+                "arguments[0].dispatchEvent(new Event('input', { bubbles: true }));" +
+                "arguments[0].dispatchEvent(new Event('change', { bubbles: true }));",
+                element,
+                value);
+        }
+
+        protected void TypeDate(By by, DateTime date, string? description = null)
+        {
+            var value = date.ToString("yyyy-MM-dd");
 
             TestLog.Step($"Type '{value}' in {description ?? by.ToString()}");
 

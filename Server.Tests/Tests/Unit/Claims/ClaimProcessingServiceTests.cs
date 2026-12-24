@@ -1,17 +1,13 @@
-﻿using System.Net;
+﻿using Server.Models.Claims;
+using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
-using Server.Models;
-using Server.Models.Claims;
-using Server.Models.DTO.Claims;
-using Server.Models.Enums;
-using Server.Models.Enums.Claims;
-using Server.Repositories.InterFaces;
-using Server.Repositories.InterFaces.Claims;
+using Server.Repositories.Interfaces;
+using Server.Repositories.Interfaces.Claims;
 using Server.Services;
 using Server.Services.Claims;
-using Server.Services.InterFaces;
-using Server.Services.InterFaces.Claims;
+using Server.Services.Interfaces;
+using Server.Services.Interfaces.Claims;
 
 namespace Server.Tests.Tests.Unit.Claims
 {
@@ -24,6 +20,7 @@ namespace Server.Tests.Tests.Unit.Claims
     {
         private Mock<IClaimRepository> _repositoryMock = null!;
         private Mock<IInsurerClient> _insurerMock = null!;
+        private Mock<IEncryptionService> _encryptionServiceMock = null!;
         private ClaimProcessingService _sut = null!;
 
         [TestInitialize]
@@ -31,8 +28,15 @@ namespace Server.Tests.Tests.Unit.Claims
         {
             _repositoryMock = new Mock<IClaimRepository>();
             _insurerMock = new Mock<IInsurerClient>();
+            _encryptionServiceMock = new Mock<IEncryptionService>();
             _sut = new ClaimProcessingService(_repositoryMock.Object, _insurerMock.Object, TimeProvider.System,
-                NullLogger<ClaimProcessingService>.Instance);
+                NullLogger<ClaimProcessingService>.Instance,
+                _encryptionServiceMock.Object);
+
+            _encryptionServiceMock
+                .Setup(e => e.Decrypt(It.IsAny<string>(), It.IsAny<string>()))
+                .Returns((string cipherText, string _) =>
+                    cipherText.StartsWith("ENC:") ? cipherText["ENC:".Length..] : cipherText);
         }
 
         #region Helpers
@@ -40,7 +44,13 @@ namespace Server.Tests.Tests.Unit.Claims
         /// <summary>A submitted claim with one pending line per amount, each with its own treatment code.</summary>
         private static Claim SubmittedClaim(string policyNumber, params decimal[] amounts)
         {
-            var claim = new Claim { Id = 1, PolicyNumber = policyNumber, Status = ClaimStatus.Submitted };
+            var encryptedPolicy = $"ENC:{policyNumber}";
+            var claim = new Claim
+            {
+                Id = 1,
+                EncryptedPolicyNumber = encryptedPolicy,
+                Status = ClaimStatus.Submitted
+            };
             var number = 0;
             foreach (var amount in amounts)
             {

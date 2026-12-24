@@ -1,12 +1,5 @@
-﻿using Server.Models;
-using Server.Models.Claims;
-using Server.Models.DTO.Common;
-using Server.Models.DTO.Responses;
-using Server.Models.DTO.Responses.Claims;
-using Server.Models.Enums;
-using Server.Models.Enums.Claims;
-
-namespace Server.Repositories.InterFaces.Claims
+﻿
+namespace Server.Repositories.Interfaces.Claims
 {
     /// <summary>
     /// Provides data access operations specific to <see cref="Claim"/> entities.
@@ -45,5 +38,45 @@ namespace Server.Repositories.InterFaces.Claims
         /// tracked, oldest first. Each line has its referral (for the treatment code) and its claim with all lines of that claim.
         /// </summary>
         Task<List<ClaimLine>> GetLinesAwaitingInsurerAsync();
+
+        /// <summary>
+        /// Retrieves one claim with all its claim lines for the details dialog.
+        /// </summary>
+        /// <param name="claimId">The claim number.</param>
+        /// <returns>The claim details, or null when the claim does not exist.</returns>
+        Task<ClaimDetailsDTO?> GetDetailsAsync(int claimId);
+
+        /// <summary>Reads what is needed to claim an appointment: patient, policy number, status and the treatment price.</summary>
+        /// <returns>The data, or null when the appointment does not exist.</returns>
+        Task<ClaimableAppointment?> GetClaimableAppointmentAsync(int appointmentId);
+
+        /// <summary>
+        /// Adds a line for the appointment to the open claim (ToReview) of the patient, or to a new claim when
+        /// there is none. Retries when another request changed the open claim at the same time.
+        /// </summary>
+        /// <exception cref="AppointmentAlreadyClaimedException">The appointment already has a claim line.</exception>
+        Task<Claim> AddLineToOpenClaimAsync(int patientId, string policyNumber, int appointmentId, decimal amount);
+
+        /// <summary>
+        /// Updates the status of a claim and records the employee who reviewed it.
+        /// </summary>
+        /// <param name="claimId">The ID of the claim to update.</param>
+        /// <param name="hospitalUserId">The ID of the hospital employee performing the update.</param>
+        /// <param name="status">The new claim status.</param>
+        /// <exception cref="KeyNotFoundException">The claim does not exist.</exception>
+        /// <exception cref="InvalidOperationException">
+        /// The claim cannot be updated because its current status does not allow changes,
+        /// or the requested status is already its current status.
+        /// </exception>
+        Task UpdateStatus(int claimId, int hospitalUserId, ClaimStatus status);
+
+        /// <summary>
+        /// Updates the amount of a specific claim line and records the employee who updated it.
+        /// </summary>
+        /// <param name="claimLineId">The ID of the claim line to update.</param>
+        /// <param name="amount">The new amount for the claim line.</param>
+        /// <exception cref="KeyNotFoundException">The claim line does not exist.</exception>
+        /// <exception cref="DbUpdateException">Persisting the updated amount to the database failed.</exception>
+        Task UpdateAmount(int claimLineId, decimal amount);
     }
 }

@@ -1,13 +1,11 @@
 using System.Security.Claims;
-using Server.Models.DTO.Responses;
 using Server.Models.Enums;
-using Server.Services.InterFaces;
+using Server.Services.Interfaces;
 
 namespace Server.Middleware
 {
     /// <summary>
     /// Checks the account behind every request with a JWT, because a JWT stays valid for a few minutes after it was issued:
-
     /// Runs after authentication; requests without a JWT are not affected.
     /// </summary>
     public class AccountLockMiddleware(RequestDelegate next)

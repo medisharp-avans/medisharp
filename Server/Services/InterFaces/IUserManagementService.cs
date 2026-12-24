@@ -2,7 +2,7 @@ using Server.Models.DTO.Common;
 using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
 
-namespace Server.Services.InterFaces
+namespace Server.Services.Interfaces
 {
     /// <summary>
     /// User management for the system administrator: create, view, change, deactivate and reactivate accounts

@@ -1,15 +1,14 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Server.Models.Claims;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
-using Server.Models;
-using Server.Models.Claims;
-using Server.Models.Enums;
-using Server.Models.Enums.Claims;
 using Server.Repositories;
 using Server.Repositories.Claims;
 using Server.Services;
 using Server.Services.Claims;
+using Server.Services.Interfaces;
 using Server.Tests.TestDb;
 using Server.Tests.TestDb.DataInitializers;
+using Server.Tests.Utils;
 
 namespace Server.Tests.Tests.Integration.Claims
 {
@@ -36,10 +35,11 @@ namespace Server.Tests.Tests.Integration.Claims
         [TestInitialize]
         public async Task CreateSut()
         {
-            var repository = new ClaimRepository(DbContext);
-            _claims = new ClaimService(repository);
+            var repository = new ClaimRepository(DbContext, TestEncryptionService.Instance);
+            _claims = new ClaimService(repository, TestEncryptionService.Instance);
             _sut = new ClaimProcessingService(repository, new FakeInsurerClient(), TimeProvider.System,
-                NullLogger<ClaimProcessingService>.Instance);
+                NullLogger<ClaimProcessingService>.Instance,
+                TestEncryptionService.Instance);
 
             _patient = await DbContext.Patients.SingleAsync(p => p.Bsn == "111222333", TestContext.CancellationToken);
             _specialist = await DbContext.Specialists.FirstAsync(s => s.Specialism == Specialism.Cardiologie, TestContext.CancellationToken);
@@ -68,7 +68,7 @@ namespace Server.Tests.Tests.Integration.Claims
             var claim = new Claim
             {
                 Patient = _patient,
-                PolicyNumber = policyNumber,
+                EncryptedPolicyNumber = TestEncryptionService.Instance.Encrypt(policyNumber, "ClaimPolicyNumbers"),
                 Status = ClaimStatus.ReadyToSend,
                 ReviewedBy = _staff,
                 ClaimLines = [new ClaimLine { Appointment = appointment, SubmittedAmount = _code.Cost }]

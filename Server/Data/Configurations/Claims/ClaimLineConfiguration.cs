@@ -1,9 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Server.Models;
-using Server.Models.Claims;
-using Server.Models.Enums;
-using Server.Models.Enums.Claims;
+using Server.Data.Utils;
 
 namespace Server.Data.Configurations.Claims
 {
@@ -13,7 +10,7 @@ namespace Server.Data.Configurations.Claims
         {
             builder.ToTable("claim_lines", table =>
             {
-                table.HasCheckConstraint("CK_claim_lines_submitted_amount", "[submitted_amount] >= 0");
+                table.HasCheckConstraint("CK_claim_lines_submitted_amount", "[submitted_amount] > 0");
                 table.HasCheckConstraint("CK_claim_lines_reimbursed_amount", "[reimbursed_amount] IS NULL OR [reimbursed_amount] BETWEEN 0 AND [submitted_amount]");
                 table.HasCheckConstraint("CK_claim_lines_submission_count", "[submission_count] >= 0");
                 table.HasCheckConstraint("CK_claim_lines_status", DbEnum<ClaimLineStatus>.CheckSql("status"));

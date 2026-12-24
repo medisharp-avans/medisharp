@@ -1,4 +1,4 @@
-namespace Server.Services.InterFaces
+namespace Server.Services.Interfaces
 {
     public interface IEmailService
     {

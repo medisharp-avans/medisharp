@@ -1,6 +1,6 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
-using Server.Data.Configurations;
+using Server.Data.Configurations.Users;
 using Server.Tests.TestDb;
 using Server.Tests.TestDb.DataInitializers;
 
@@ -69,7 +69,7 @@ namespace Server.Tests.Tests.Integration
         public async Task UpdatesStillWork_SoDeactivatingIsPossible()
         {
             var changed = await TestDatabase.ExecuteAsync(
-                "UPDATE dbo.Users SET IsActive = 0 WHERE Email = @email", new SqlParameter("@email", "jan.jansen@test.nl"));
+                "UPDATE dbo.Users SET DeactivatedAt = SYSUTCDATETIME() WHERE Email = @email", new SqlParameter("@email", "jan.jansen@test.nl"));
 
             Assert.AreEqual(1, changed);
         }

@@ -4,10 +4,9 @@ using Microsoft.Extensions.Options;
 using Server.Options;
 using Server.Data;
 using Server.Data.Interceptors;
-using Server.Models;
 using Server.Services.Claims;
-using Server.Services.InterFaces;
-using Server.Services.InterFaces.Claims;
+using Server.Services.Interfaces;
+using Server.Services.Interfaces.Claims;
 
 namespace Server.Services
 {
@@ -24,14 +23,22 @@ namespace Server.Services
         /// <returns>The same service collection instance, enabling method chaining.</returns>
         public static IServiceCollection AddRegisteredServices(this IServiceCollection services)
         {
+            // Database 
+            // Data protection for encrypting sensitive data, such as email codes
+            services.AddDataProtection()
+                .SetApplicationName("Medisharp")
+                .PersistKeysToDbContext<AppDbContext>();
+                
             // Shared
             services.AddSingleton(TimeProvider.System);
             services.AddMemoryCache();
             services.AddScoped<IEmailService, EmailService>();
             services.AddScoped<ICalculateService, CalculateService>();
+            services.AddScoped<IEncryptionService, EncryptionService>();
 
             // AFS: appointments, planning and calendar sync
             services.AddScoped<IAppointmentService, AppointmentService>();
+            services.AddScoped<IAppointmentNotificationService, AppointmentNotificationService>();
             services.AddScoped<IPlanningService, PlanningService>();
             services.AddScoped<IAgendaService, CalendarSyncService>();
             services.AddHostedService<CalendarBackgroundWorker>();
@@ -44,10 +51,6 @@ namespace Server.Services
             {
                 AllowAutoRedirect = false
             });
-            // Encrypts the calendar links; the keys are stored in the database
-            services.AddDataProtection()
-                .SetApplicationName("Medisharp")
-                .PersistKeysToDbContext<AppDbContext>();
 
             // DEC: claims and the insurer API. InsurerOptions.UseFake picks the stand-in, because the real API does not exist yet.
             services.AddScoped<IClaimService, ClaimService>();
@@ -66,22 +69,6 @@ namespace Server.Services
             services.AddHostedService<InsurerBackgroundWorker>();
 
             // HUI: general practitioner (GP) portal
-            services.AddHostedService<CalendarBackgroundWorker>();
-
-            services.AddScoped<ICalculateService, CalculateService>();
-            services.AddScoped<IAgendaService, CalendarSyncService>();
-            services.AddScoped<IAppointmentService, AppointmentService>();
-            services.AddScoped<IPlanningService, PlanningService>();
-
-            services.AddMemoryCache();
-            services.AddScoped<IEmailService, EmailService>();
-            services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
-            services.AddScoped<IAuthService, AuthService>();
-
-            services.AddHttpContextAccessor();
-            services.AddScoped<ICurrentUserService, CurrentUserService>();
-            services.AddScoped<AuditSaveChangesInterceptor>();
-            services.AddScoped<IAuditService, AuditService>();
             services.AddScoped<IReferralIntakeService, ReferralIntakeService>();
 
             // BEH: user management by the system administrator
@@ -90,6 +77,12 @@ namespace Server.Services
             // PRI: login with email code and password
             services.AddScoped<IAuthService, AuthService>();
             services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
+
+            // BEH: System controls
+            services.AddHttpContextAccessor();
+            services.AddScoped<ICurrentUserService, CurrentUserService>();
+            services.AddScoped<AuditSaveChangesInterceptor>();
+            services.AddScoped<IAuditService, AuditService>();
 
             return services;
         }

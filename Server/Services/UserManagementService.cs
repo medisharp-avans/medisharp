@@ -6,8 +6,10 @@ using Server.Models.DTO.Common;
 using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
 using Server.Models.Enums;
-using Server.Repositories.InterFaces;
-using Server.Services.InterFaces;
+using Server.Models.Users;
+using Server.Repositories.Interfaces.Privacy;
+using Server.Repositories.Interfaces.Users;
+using Server.Services.Interfaces;
 
 namespace Server.Services
 {
@@ -75,7 +77,6 @@ namespace Server.Services
                 LastName = request.LastName.Trim(),
                 Email = email,
                 Role = role,
-                IsActive = true,
             };
             EnsureRoleDetails(user, role, request.Specialism);
 
@@ -129,7 +130,6 @@ namespace Server.Services
                 return ToDto(user);
 
             var now = clock.GetUtcNow().UtcDateTime;
-            user.IsActive = false;
             user.DeactivatedAt = now;
             // A reset link that was already sent must not work either.
             user.PasswordResetTokenHash = null;
@@ -148,7 +148,6 @@ namespace Server.Services
             if (user.IsActive)
                 return ToDto(user);
 
-            user.IsActive = true;
             user.DeactivatedAt = null;
             await users.SaveChangesAsync();
             return ToDto(user);

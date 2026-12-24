@@ -1,8 +1,5 @@
 ﻿using Microsoft.Data.SqlClient;
 using OpenQA.Selenium;
-using OpenQA.Selenium.Chrome;
-using Server.Models.Enums;
-using Server.Tests.TestDb;
 using Server.Tests.Utils;
 
 namespace Server.Tests.TestDb.QueryHelpers
@@ -11,6 +8,13 @@ namespace Server.Tests.TestDb.QueryHelpers
     {
         private static readonly TimeZoneInfo DutchTimeZone =
             TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam");
+
+        private static DateTime ToUtc(DateTime localTime)
+        {
+            return TimeZoneInfo.ConvertTimeToUtc(
+                DateTime.SpecifyKind(localTime, DateTimeKind.Unspecified),
+                DutchTimeZone);
+        }
 
         private static SqlParameter NameParam(string name) => new("@u", name);
 
@@ -22,55 +26,59 @@ namespace Server.Tests.TestDb.QueryHelpers
                 SELECT Status, care_code, ReferralId, EndTime
                 FROM Appointments
                 WHERE SpecialistId = @specialistId AND StartTime = @start
-                """, new SqlParameter("@specialistId", await SpecialistIdAsync(specialist)), new SqlParameter("@start", start));
+                """, new SqlParameter("@specialistId", await SpecialistIdAsync(specialist)), new SqlParameter("@start", ToUtc(start)));
 
             var row = result.Rows[0];
             return ((string)row["Status"], (string)row["care_code"],
-                row.IsNull("ReferralId") ? null : (int)row["ReferralId"], (DateTime)row["EndTime"]);
+                row.IsNull("ReferralId") ? null : (int)row["ReferralId"], Server.Utils.ConvertDateTimeTo.DutchTime((DateTime)row["EndTime"]));
         }
 
-        public static async Task<int> CreateAppointmentAsync(string patient, string specialist, DateTime start)
+
+        public static async Task<int> CreateAppointmentAsync(string patient, string specialist, DateTime start, AppointmentStatus status = AppointmentStatus.Ingepland)
         {
             var t = await TestDatabase.QueryAsync(@"
                 DECLARE @ref TABLE (Id int);
 
-                INSERT INTO Referrals (PatientId, GeneralPractitionerId, Specialism, Reason, Questionnaire, Urgency, TreatmentCode, Status, CreatedAt)
+                INSERT INTO Referrals (PatientId, GeneralPractitionerId, Specialism, Reason, Urgency, TreatmentCode, Status, CreatedAt)
                 OUTPUT INSERTED.Id INTO @ref
-                SELECT p.Id, p.GeneralPractitionerId, @spec, 'Testverwijzing', '', 'Regulier', 'KNO002', 'Ingepland', SYSUTCDATETIME()
+                SELECT p.Id, p.GeneralPractitionerId, @spec, 'Testverwijzing', 'Regulier', 'KNO002', 'Ingepland', SYSUTCDATETIME()
                 FROM Patients p WHERE p.Id = @p;
 
-                INSERT INTO Appointments (PatientId, SpecialistId, ReferralId, StartTime, EndTime, Status, care_code)
+                INSERT INTO Appointments (PatientId, SpecialistId, ReferralId, StartTime, EndTime, Status, care_code, Type, IsLateCancellation)
                 OUTPUT INSERTED.Id
-                SELECT @p, @s, r.Id, @st, DATEADD(MINUTE, tc.DurationInQuarters * 15, @st), @status, tc.Code
+                SELECT @p, @s, r.Id, @st, DATEADD(MINUTE, tc.DurationInQuarters * 15, @st), @status, tc.Code, 'Consult', 0
                 FROM @ref r CROSS JOIN TreatmentCodes tc
                 WHERE tc.Code = 'KNO002';",
                 new SqlParameter("@p", await PatientIdAsync(patient)),
                 new SqlParameter("@s", await SpecialistIdAsync(specialist)),
-                new SqlParameter("@st", start),
+                new SqlParameter("@st", ToUtc(start)),
                 new SqlParameter("@spec", Specialism.KNO.ToString()),
-                new SqlParameter("@status", AppointmentStatus.Ingepland.ToString()));
+                new SqlParameter("@status", status.ToString()));
             return Convert.ToInt32(t.Rows[0][0]);
+        }
+
+        public static async Task<string> AppointmentStatusAsync(int appointmentId)
+        {
+            var t = await TestDatabase.QueryAsync(
+                "SELECT Status FROM Appointments WHERE Id = @id",
+                new SqlParameter("@id", appointmentId));
+
+            return t.Rows[0]["Status"].ToString()!;
         }
 
         public static async Task BlockSpecialistExternalAsync(string specialist, DateTime startLocal, DateTime endLocal)
         {
-            var startUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(startLocal, DateTimeKind.Unspecified), DutchTimeZone);
-            var endUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(endLocal, DateTimeKind.Unspecified), DutchTimeZone);
-
             await TestDatabase.ExecuteAsync(@"
                 INSERT INTO ExternalCalendarEvents (SpecialistId, ExternalUid, Title, StartUtc, EndUtc, IsAllDay)
                 VALUES (@s, @uid, 'Privé blokkade', @st, @end, 0);",
                 new SqlParameter("@s", await SpecialistIdAsync(specialist)),
                 new SqlParameter("@uid", $"test-block-{Guid.NewGuid()}"),
-                new SqlParameter("@st", startUtc),
-                new SqlParameter("@end", endUtc));
+                new SqlParameter("@st", ToUtc(startLocal)),
+                new SqlParameter("@end", ToUtc(endLocal)));
         }
 
         public static async Task MakeOnlyAvailableAsync(string specialist, Specialism specialism, DateTime windowStartLocal, DateTime windowEndLocal)
         {
-            var startUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(windowStartLocal, DateTimeKind.Unspecified), DutchTimeZone);
-            var endUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(windowEndLocal, DateTimeKind.Unspecified), DutchTimeZone);
-
             await TestDatabase.ExecuteAsync(@"
                 DELETE e FROM ExternalCalendarEvents e
                 JOIN Specialists s ON s.Id = e.SpecialistId
@@ -82,24 +90,21 @@ namespace Server.Tests.TestDb.QueryHelpers
                 WHERE s.Specialism = @spec AND s.Id <> @s;",
                 new SqlParameter("@spec", specialism.ToString()),
                 new SqlParameter("@s", await SpecialistIdAsync(specialist)),
-                new SqlParameter("@st", startUtc),
-                new SqlParameter("@end", endUtc));
+                new SqlParameter("@st", ToUtc(windowStartLocal)),
+                new SqlParameter("@end", ToUtc(windowEndLocal)));
         }
 
 
         public static async Task BlockAllSpecialistsForWindowAsync(Specialism specialism, DateTime windowStartLocal, DateTime windowEndLocal)
         {
-            var startUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(windowStartLocal, DateTimeKind.Unspecified), DutchTimeZone);
-            var endUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(windowEndLocal, DateTimeKind.Unspecified), DutchTimeZone);
-
             await TestDatabase.ExecuteAsync(@"
                 INSERT INTO ExternalCalendarEvents (SpecialistId, ExternalUid, Title, StartUtc, EndUtc, IsAllDay)
                 SELECT s.Id, CONCAT('block-all-', s.Id, '-', NEWID()), 'Volgeboekt iCal', @st, @end, 0
                 FROM Specialists s
                 WHERE s.Specialism = @spec;",
                 new SqlParameter("@spec", specialism.ToString()),
-                new SqlParameter("@st", startUtc),
-                new SqlParameter("@end", endUtc));
+                new SqlParameter("@st", ToUtc(windowStartLocal)),
+                new SqlParameter("@end", ToUtc(windowEndLocal)));
         }
 
         public static async Task ResetExternalEventsAsync() =>
@@ -125,7 +130,7 @@ namespace Server.Tests.TestDb.QueryHelpers
             Convert.ToInt32((await TestDatabase.QueryAsync(
                 "SELECT COUNT(*) FROM Appointments WHERE SpecialistId = @s AND StartTime = @st",
                 new SqlParameter("@s", await SpecialistIdAsync(specialist)),
-                new SqlParameter("@st", start))).Rows[0][0]);
+                new SqlParameter("@st", ToUtc(start)))).Rows[0][0]);
 
         public static async Task<int> CountTotalAppointmentsOfSpecialistAsync(string specialist) =>
             Convert.ToInt32((await TestDatabase.QueryAsync(
@@ -145,7 +150,6 @@ namespace Server.Tests.TestDb.QueryHelpers
         public static async Task<int> CountReferralsAsync() =>
             Convert.ToInt32((await TestDatabase.QueryAsync("SELECT COUNT(*) FROM Referrals")).Rows[0][0]);
     }
-
 
     public static class BrowserApi
     {
@@ -223,11 +227,7 @@ namespace Server.Tests.TestDb.QueryHelpers
     {
         public static IWebDriver Start()
         {
-            var options = new ChromeOptions { AcceptInsecureCertificates = true };
-            options.AddArgument("--no-proxy-server");
-            options.AddArgument("--window-size=1920,1080");
-            if (TestSettings.Headless) options.AddArgument("--headless=new");
-            return new ChromeDriver(options);
+            return Browser.Start();
         }
     }
 }

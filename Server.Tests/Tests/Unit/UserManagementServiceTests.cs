@@ -5,9 +5,10 @@ using Server.Models;
 using Server.Models.DTO.Requests;
 using Server.Models.DTO.Responses;
 using Server.Models.Enums;
-using Server.Repositories.InterFaces;
+using Server.Repositories.Interfaces.Privacy;
+using Server.Repositories.Interfaces.Users;
 using Server.Services;
-using Server.Services.InterFaces;
+using Server.Services.Interfaces;
 using Server.Tests.Utils;
 
 namespace Server.Tests.Tests.Unit
@@ -59,7 +60,7 @@ namespace Server.Tests.Tests.Unit
             var user = new User
             {
                 Id = id, FirstName = "Piet", LastName = "Pietersen", Email = $"user{id}@test.nl",
-                Role = role, IsActive = isActive, PasswordHash = "hash",
+                Role = role, DeactivatedAt = isActive ? null : Now.AddDays(-1), PasswordHash = "hash",
                 PasswordResetTokenHash = "reset", PasswordResetTokenExpiresAt = Now.AddMinutes(10),
             };
             _users.Setup(u => u.GetWithRoleDetailsAsync(id)).ReturnsAsync(user);

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// Zijnavigatie met de hoofdpagina's; een item verschijnt alleen als de rol van de gebruiker de route mag openen.
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -8,6 +7,7 @@ import AppNavigationItem from '@/components/Layout/AppNavigationItem.vue'
 import {
   Home01Icon,
   Calendar03Icon,
+  CalendarCheckIn01Icon,
   MedicalFileIcon,
   FileExportIcon,
   UserGroupIcon,
@@ -22,12 +22,12 @@ const authStore = useAuthStore()
 
 const navigationItems = [
   { routeName: 'Home', label: 'Home', icon: Home01Icon },
-  { routeName: 'Appointments', label: 'Afspraken', icon: Calendar03Icon },
   {
     routeName: 'NewAppointmentSpecialist',
     label: 'Eigen afspraak maken',
-    icon: Calendar03Icon,
+    icon: CalendarCheckIn01Icon,
   },
+  { routeName: 'Appointments', label: 'Afspraken', icon: Calendar03Icon },
   { routeName: 'MedicalFile', label: 'Medisch Dossier', icon: MedicalFileIcon },
   { routeName: 'Referrals', label: 'Verwijsbrieven', icon: FileExportIcon },
   { routeName: 'Patients', label: 'Patiënten', icon: UserGroupIcon },
