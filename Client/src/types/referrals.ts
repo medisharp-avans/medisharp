@@ -15,7 +15,9 @@ export type ReferralDraft = Record<
   | 'allergies'
   | 'urgency',
   string
->
+> & {
+  preferredSpecialistId?: number
+}
 
 /** `planned` is true when the server planned an appointment right away (status Ingepland). */
 export type ReferralSaveResult =
@@ -57,6 +59,11 @@ export interface TreatmentCodeDTO {
   durationInQuarters: number
 }
 
+export interface SpecialistOption {
+  id: number
+  name: string
+}
+
 export const referralFieldLabels: Record<string, string> = {
   bsn: 'BSN',
   patientFirstName: 'Voornaam',
@@ -67,6 +74,7 @@ export const referralFieldLabels: Record<string, string> = {
   patientPhoneNumber: 'Telefoonnummer',
   patientEmailAddress: 'E-mailadres',
   specialism: 'Specialisme',
+  preferredSpecialistId: 'Voorkeursspecialist',
   treatmentCode: 'Behandeling',
   reasonForReferral: 'Reden van verwijzing en vraagstelling aan de specialist',
   medicalInformation: 'Relevante medische gegevens',

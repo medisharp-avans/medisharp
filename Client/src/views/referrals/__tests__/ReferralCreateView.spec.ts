@@ -33,6 +33,12 @@ async function setup(status = 201, delayed = false) {
           ),
         )
       }
+      if (url.startsWith('/api/referrals/specialists?')) {
+        const specialist = url.endsWith('=KNO')
+          ? { id: 7, name: 'Dr. KNO' }
+          : { id: 8, name: 'Dr. Oogheelkunde' }
+        return Promise.resolve(Response.json([specialist]))
+      }
       return Promise.resolve(
         new Response(
           JSON.stringify(
@@ -40,7 +46,7 @@ async function setup(status = 201, delayed = false) {
               ? ['KNO', 'Oogheelkunde']
               : [
                   {
-                    code: 'Z0005',
+                    code: url.endsWith('=Oogheelkunde') ? 'Z0004' : 'Z0005',
                     description: 'Consult',
                     durationInQuarters: 3,
                   },
@@ -226,6 +232,21 @@ it('slaat een verwijzing op zonder telefoonnummer', async () => {
   wrapper.unmount()
 })
 
+it('stuurt de gekozen voorkeursspecialist als een numeriek ID mee', async () => {
+  const { wrapper } = await setup()
+  const requests = vi.mocked(fetch)
+  expect(requests.mock.calls.map(([url]) => url)).toContain(
+    '/api/referrals/specialists?specialism=KNO',
+  )
+  await wrapper.get('#referral-preferred-specialist').setValue('7')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+
+  const request = requests.mock.calls.find(([, options]) => options?.method === 'POST')?.[1]
+  expect(JSON.parse(String(request?.body))).toMatchObject({ preferredSpecialistId: 7 })
+  wrapper.unmount()
+})
+
 it('meldt dat de afspraak automatisch is ingepland, zonder datum of tijd', async () => {
   const { wrapper, post } = await setup()
   post.mockResolvedValue(
@@ -317,8 +338,10 @@ it.each([400, 409, 500])('behoudt invoer bij status %s en toont een fout', async
   wrapper.unmount()
 })
 
-it('weigert witruimte en wist de behandeling bij een ander specialisme', async () => {
+it('weigert witruimte en wist de behandeling en voorkeur bij een ander specialisme', async () => {
   const { wrapper, post } = await setup()
+  const preferredSpecialist = wrapper.get<HTMLSelectElement>('#referral-preferred-specialist')
+  await preferredSpecialist.setValue('7')
   await wrapper.get('#patient-first-name').setValue('   ')
   await wrapper.get('form').trigger('submit')
   expect(post).not.toHaveBeenCalled()
@@ -326,6 +349,17 @@ it('weigert witruimte en wist de behandeling bij een ander specialisme', async (
   await wrapper.get('#referral-specialty').setValue('Oogheelkunde')
   await flushPromises()
   expect((wrapper.get('#referral-treatment').element as HTMLSelectElement).value).toBe('')
+  expect(preferredSpecialist.element.value).toBe('')
+  expect(preferredSpecialist.findAll('option').map((option) => option.text())).toEqual([
+    'Geen voorkeur',
+    'Dr. Oogheelkunde',
+  ])
+  await wrapper.get('#patient-first-name').setValue('Fictief')
+  await wrapper.get('#referral-treatment').setValue('Z0004')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  const request = vi.mocked(fetch).mock.calls.find(([, options]) => options?.method === 'POST')?.[1]
+  expect(JSON.parse(String(request?.body))).not.toHaveProperty('preferredSpecialistId')
   wrapper.unmount()
 })
 

@@ -9,7 +9,8 @@ namespace Server.Services.GeneralPractitionerPortal;
 
 /// <summary>Validates referrals, stages attachments, plans the first appointment and loads data for the referral form.</summary>
 public class ReferralIntakeService(IReferralRepository repository, ITreatmentCodeRepository treatments,
-    IAppointmentService appointments, IConfiguration configuration) : IReferralIntakeService
+    IAppointmentService appointments, IPlanningRepository planningRepository, IConfiguration configuration)
+    : IReferralIntakeService
 {
     private const long PerFileLimit = 10 * 1024 * 1024;
     private const long TotalLimit = 25 * 1024 * 1024;
@@ -53,6 +54,12 @@ public class ReferralIntakeService(IReferralRepository repository, ITreatmentCod
         var gpId = await repository.FindGeneralPractitionerIdAsync(userId, cancellationToken);
         if (gpId is null) return new CreateReferralResult { MissingGeneralPractitioner = true };
 
+        if (request.PreferredSpecialistId is int preferredSpecialistId &&
+            !await repository.IsSpecialistInSpecialismAsync(preferredSpecialistId, treatment.Specialism, cancellationToken))
+        {
+            return Invalid("preferredSpecialistId", "Kies een specialist van het gekozen specialisme");
+        }
+
         var postalCode = request.PatientPostalCode!.Trim();
         var patient = new Patient
         {
@@ -71,6 +78,7 @@ public class ReferralIntakeService(IReferralRepository repository, ITreatmentCod
         {
             GeneralPractitionerId = gpId.Value,
             Specialism = treatment.Specialism,
+            PreferredSpecialistId = request.PreferredSpecialistId,
             TreatmentCode = treatment.Code,
             Reason = request.ReasonForReferral!,
             ClinicalQuestion = Optional(request.ClinicalQuestion),
@@ -150,6 +158,11 @@ public class ReferralIntakeService(IReferralRepository repository, ITreatmentCod
     /// <inheritdoc />
     public Task<ReferralOptionsDTO> GetOptionsAsync(CancellationToken cancellationToken) =>
         repository.GetOptionsAsync(cancellationToken);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<SpecialistOptionDTO>> GetSpecialistOptionsAsync(
+        Specialism specialism, CancellationToken cancellationToken) =>
+        planningRepository.GetSpecialistOptionsAsync(specialism, cancellationToken);
 
     /// <inheritdoc />
     public Task<IReadOnlyList<string>> GetSpecialismsAsync(CancellationToken cancellationToken) =>
