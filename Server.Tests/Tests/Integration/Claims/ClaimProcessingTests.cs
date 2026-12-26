@@ -1,5 +1,6 @@
 ﻿using Server.Models.Claims;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Server.Repositories;
 using Server.Repositories.Claims;
@@ -36,7 +37,7 @@ namespace Server.Tests.Tests.Integration.Claims
         public async Task CreateSut()
         {
             var repository = new ClaimRepository(DbContext, TestEncryptionService.Instance);
-            _claims = new ClaimService(repository, TestEncryptionService.Instance);
+            _claims = new ClaimService(repository, TestEncryptionService.Instance, new ConfigurationBuilder().Build());
             _sut = new ClaimProcessingService(repository, new FakeInsurerClient(), TimeProvider.System,
                 NullLogger<ClaimProcessingService>.Instance,
                 TestEncryptionService.Instance);

@@ -56,6 +56,9 @@ public class PatientInvoiceTests : DatabaseTestBase
         Assert.HasCount(1, invoiceLines);
         var invoiceLine = invoiceLines.Single();
         Assert.AreEqual(InvoiceReason.NoInsurer, invoiceLine.Invoice.Reason);
+        Assert.AreEqual(InvoiceStatus.Draft, invoiceLine.Invoice.Status);
+        Assert.IsNull(invoiceLine.Invoice.InvoiceNumber);
+        Assert.IsNull(invoiceLine.Invoice.DueDate);
         Assert.AreEqual(treatment.Cost, invoiceLine.Amount);
         Assert.IsFalse(await DbContext.ClaimLines.AnyAsync(
             line => line.AppointmentId == appointment.Id, cancellationToken));

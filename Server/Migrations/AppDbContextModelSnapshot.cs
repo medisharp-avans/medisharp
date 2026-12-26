@@ -367,7 +367,7 @@ namespace Server.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<DateOnly>("DueDate")
+                    b.Property<DateOnly?>("DueDate")
                         .HasColumnType("date")
                         .HasColumnName("due_date");
 
@@ -376,7 +376,6 @@ namespace Server.Migrations
                         .HasColumnName("invoice_datetime");
 
                     b.Property<string>("InvoiceNumber")
-                        .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)")
                         .HasColumnName("invoice_number");
@@ -401,15 +400,18 @@ namespace Server.Migrations
 
                     b.HasIndex("InvoiceNumber")
                         .IsUnique()
-                        .HasDatabaseName("UX_invoices_invoice_number");
+                        .HasDatabaseName("UX_invoices_invoice_number")
+                        .HasFilter("[invoice_number] IS NOT NULL");
 
                     b.ToTable("invoices", null, t =>
                         {
-                            t.HasCheckConstraint("CK_invoices_due_date", "[due_date] >= CAST([invoice_datetime] AS date)");
+                            t.HasCheckConstraint("CK_invoices_due_date", "([status] = N'Draft' AND [due_date] IS NULL) OR ([due_date] IS NOT NULL AND [due_date] >= CAST([invoice_datetime] AS date))");
+
+                            t.HasCheckConstraint("CK_invoices_invoice_number", "[status] = N'Draft' OR [invoice_number] IS NOT NULL");
 
                             t.HasCheckConstraint("CK_invoices_reason", "[reason] IN (N'NoInsurer', N'LateCancellation', N'NotReimbursed')");
 
-                            t.HasCheckConstraint("CK_invoices_status", "[status] IN (N'Open', N'Paid', N'SentToCollection', N'WrittenOff')");
+                            t.HasCheckConstraint("CK_invoices_status", "[status] IN (N'Open', N'Paid', N'SentToCollection', N'WrittenOff', N'Draft')");
                         });
                 });
 

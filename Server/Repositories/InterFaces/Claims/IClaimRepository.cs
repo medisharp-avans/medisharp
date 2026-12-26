@@ -57,6 +57,9 @@ namespace Server.Repositories.Interfaces.Claims
         /// <exception cref="AppointmentAlreadyClaimedException">The appointment already has a claim line.</exception>
         Task<Claim> AddLineToOpenClaimAsync(int patientId, string policyNumber, int appointmentId, decimal amount);
 
+        /// <summary>Saves a draft invoice and its line for the uninsured appointment.</summary>
+        Task AddDraftInvoiceAsync(Invoice invoice);
+
         /// <summary>
         /// Updates the status of a claim and records the employee who reviewed it.
         /// </summary>

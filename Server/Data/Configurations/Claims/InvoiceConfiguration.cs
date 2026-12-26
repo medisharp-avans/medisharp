@@ -10,7 +10,10 @@ namespace Server.Data.Configurations.Claims
         {
             builder.ToTable("invoices", table =>
             {
-                table.HasCheckConstraint("CK_invoices_due_date", "[due_date] >= CAST([invoice_datetime] AS date)");
+                table.HasCheckConstraint("CK_invoices_due_date",
+                    "([status] = N'Draft' AND [due_date] IS NULL) OR ([due_date] IS NOT NULL AND [due_date] >= CAST([invoice_datetime] AS date))");
+                table.HasCheckConstraint("CK_invoices_invoice_number",
+                    "[status] = N'Draft' OR [invoice_number] IS NOT NULL");
                 table.HasCheckConstraint("CK_invoices_reason", DbEnum<InvoiceReason>.CheckSql("reason"));
                 table.HasCheckConstraint("CK_invoices_status", DbEnum<InvoiceStatus>.CheckSql("status"));
             });

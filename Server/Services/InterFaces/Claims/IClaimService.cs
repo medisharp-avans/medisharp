@@ -53,6 +53,9 @@ namespace Server.Services.Interfaces.Claims
         /// </exception>
         Task<Claim> AddClaimLineAsync(int appointmentId);
 
+        /// <summary>Routes a completed appointment to the insurer claim or prepares an uninsured patient's draft invoice.</summary>
+        Task PrepareBillingForCompletedAppointmentAsync(int appointmentId);
+
         /// <summary>
         /// Updates the status of a claim when the requested status is part of the review workflow.
         /// Resolves the hospital employee associated with the user account before updating the claim.

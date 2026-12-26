@@ -1,4 +1,6 @@
 using Moq;
+using Microsoft.Extensions.Configuration;
+using Server.Extensions;
 using Server.Repositories.Interfaces.Claims;
 using Server.Services.Claims;
 
@@ -33,7 +35,11 @@ namespace Server.Tests.Tests.Unit.Claims
                 .Setup(e => e.Decrypt(It.IsAny<string>(), "PatientPolicyNumbers"))
                 .Returns((string value, string purpose) => value);
 
-            _sut = new ClaimService(_repositoryMock.Object, _encryptionServiceMock.Object);
+            var configuration = new ConfigurationManager
+            {
+                [$"Features:{Feature.PatientInvoicing}"] = "true"
+            };
+            _sut = new ClaimService(_repositoryMock.Object, _encryptionServiceMock.Object, configuration);
         }
 
         private static ClaimableAppointment Claimable(
@@ -143,6 +149,17 @@ namespace Server.Tests.Tests.Unit.Claims
 
             Assert.AreSame(claim, result);
             _repositoryMock.Verify(r => r.AddLineToOpenClaimAsync(PatientId, "POLIS-XYZ", AppointmentId, 125.50m), Times.Once);
+        }
+
+        [TestMethod]
+        public async Task PrepareBillingForCompletedAppointment_WithInsurance_AddsOnlyAnInsurerClaimLine()
+        {
+            SetupAppointment(Claimable());
+
+            await _sut.PrepareBillingForCompletedAppointmentAsync(AppointmentId);
+
+            _repositoryMock.Verify(r => r.AddLineToOpenClaimAsync(PatientId, "POLIS-TEST", AppointmentId, 80m), Times.Once);
+            _repositoryMock.Verify(r => r.AddDraftInvoiceAsync(It.IsAny<Invoice>()), Times.Never);
         }
 
         [TestMethod]

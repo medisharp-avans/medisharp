@@ -409,7 +409,7 @@ namespace Server.Services.Appointments
 
                 if (appointment.Status == AppointmentStatus.Voltooid)
                 {
-                    await claimService.AddClaimLineAsync(appointment.Id);
+                    await claimService.PrepareBillingForCompletedAppointmentAsync(appointment.Id);
                 }
             });
         }

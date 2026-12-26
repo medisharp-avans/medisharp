@@ -225,8 +225,25 @@ namespace Server.Repositories.Claims
                 .FirstOrDefaultAsync();
 
         /// <inheritdoc />
+        public async Task AddDraftInvoiceAsync(Invoice invoice)
+        {
+            var appointmentId = invoice.InvoiceLines.Single().AppointmentId;
+            if (await _context.InvoiceLines.AnyAsync(line => line.AppointmentId == appointmentId))
+                return;
+
+            if (await IsAppointmentClaimedAsync(appointmentId))
+                throw new AppointmentAlreadyClaimedException(appointmentId);
+
+            _context.Invoices.Add(invoice);
+            await _context.SaveChangesAsync();
+        }
+
+        /// <inheritdoc />
         public async Task<Claim> AddLineToOpenClaimAsync(int patientId, string policyNumber, int appointmentId, decimal amount)
         {
+            if (await _context.InvoiceLines.AnyAsync(line => line.AppointmentId == appointmentId))
+                throw new InvalidOperationException("Voor deze afspraak is al een patiëntnota aangemaakt.");
+
             for (var attempt = 1; ; attempt++)
             {
                 try

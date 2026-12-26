@@ -100,7 +100,7 @@ public sealed class DevelopmentDataSeeder(
             .ToListAsync(cancellationToken);
 
         var invoiceIds = await db.Invoices
-            .Where(i => i.InvoiceNumber.StartsWith(InvoiceNumberPrefix) ||
+            .Where(i => (i.InvoiceNumber != null && i.InvoiceNumber.StartsWith(InvoiceNumberPrefix)) ||
                 i.InvoiceLines.Any(l => appointmentIds.Contains(l.AppointmentId)))
             .Select(i => i.Id)
             .ToListAsync(cancellationToken);

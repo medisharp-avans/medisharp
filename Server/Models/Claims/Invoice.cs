@@ -5,10 +5,10 @@ namespace Server.Models.Claims
     public class Invoice
     {
         public int Id { get; set; }
-        public string InvoiceNumber { get; set; } = string.Empty;
+        public string? InvoiceNumber { get; set; }
         public InvoiceReason Reason { get; set; }
         public DateTime InvoiceDateTime { get; set; }
-        public DateOnly DueDate { get; set; }
+        public DateOnly? DueDate { get; set; }
         public InvoiceStatus Status { get; set; } = InvoiceStatus.Open;
         public DateOnly? PaidAt { get; set; }
 

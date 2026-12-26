@@ -13,6 +13,9 @@ namespace Server.Models.Enums.Claims
         SentToCollection,
 
         /// <summary>Will not be collected any more.</summary>
-        WrittenOff
+        WrittenOff,
+
+        /// <summary>Ready for the administration to review and send.</summary>
+        Draft
     }
 }

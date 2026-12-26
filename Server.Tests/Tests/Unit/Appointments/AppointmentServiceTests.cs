@@ -500,12 +500,12 @@ namespace Server.Tests.Tests.Unit.Appointments
                 Times.Once);
 
             _claimServiceMock.Verify(
-                c => c.AddClaimLineAsync(It.IsAny<int>()),
+                c => c.PrepareBillingForCompletedAppointmentAsync(It.IsAny<int>()),
                 Times.Never);
         }
 
         [TestMethod]
-        public async Task UpdateAppointmentStatus_MarkAsCompleted_CreatesClaimLine()
+        public async Task UpdateAppointmentStatus_MarkAsCompleted_PreparesBilling()
         {
             var appointment = CreateTestAppointment(specialistId: 1);
 
@@ -538,7 +538,7 @@ namespace Server.Tests.Tests.Unit.Appointments
                 Times.Once);
 
             _claimServiceMock.Verify(
-                c => c.AddClaimLineAsync(1),
+                c => c.PrepareBillingForCompletedAppointmentAsync(1),
                 Times.Once);
 
             _repositoryMock.Verify(

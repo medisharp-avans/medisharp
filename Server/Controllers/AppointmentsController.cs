@@ -307,12 +307,11 @@ namespace Server.Controllers
 
         /// <summary>
         /// Updates the status of an existing appointment.
-        /// When an appointment is marked as completed, a claim line is automatically
-        /// created for the patient within the same database transaction.
+        /// Completion prepares billing within the same database transaction.
         /// </summary>
         /// <param name="dto">The request containing the appointment ID and the new status.</param>
         /// <returns>Ok with message, if the appointment status was successfully updated.</returns>
-        /// <response code="200">The appointment status was successfully updated and any required claim line was created.</response>
+        /// <response code="200">The appointment status was successfully updated.</response>
         /// <response code="400">The request is invalid or the requested status change is not allowed.</response>
         /// <response code="401">The authenticated user could not be identified.</response>
         /// <response code="403">The authenticated user could not be identified with the specified appointment to be updated</response>
@@ -320,7 +319,7 @@ namespace Server.Controllers
         /// <response code="409">The appointment has already been claimed.</response>
         [HttpPut("status")]
         [Authorize(Roles = nameof(UserRole.Specialist))]
-        public async Task<ActionResult> CreateClaimLine([FromBody] AppointmentUpdateStatusRequestDTO dto)
+        public async Task<ActionResult> UpdateStatus([FromBody] AppointmentUpdateStatusRequestDTO dto)
         {
             if (!User.TryGetUserId(out var userId))
                 return Unauthorized();
@@ -330,7 +329,7 @@ namespace Server.Controllers
             try
             {
                 await service.UpdateAppointmentStatus(userId, dto);
-                return Ok("De afspraak is succesvol opgeslagen en er is een claim voor gemaakt.");
+                return Ok("De afspraak is succesvol opgeslagen.");
             }
             catch (KeyNotFoundException ex)
             {

@@ -557,6 +557,7 @@ Feature flags decide per environment which parts of the application are live, so
 | `auditTrail`            | `AuditLogsController`                                                 | Audit trail page                       | on                         | off        | PRI-02                       |
 | `claims`                | `ClaimsController`                                                    | Claims page (Declaraties)              | on                         | off        | DEC-03 (and the claims page) |
 | `claimsSubmit`          | `ClaimsController`: `claims/batches`                                  | Selection and submit button (DEC-01)   | on                         | off        | DEC-01                       |
+| `patientInvoicing`      | Prepares draft invoices for completed uninsured appointments          |                                       | on                         | off        | DEC-04                       |
 
 `login` and `twoFactor` belong together: login only works when both are on.
 
