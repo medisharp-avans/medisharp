@@ -98,7 +98,10 @@ function formatDayLabel(dateKey: string): string {
       <div class="hidden overflow-x-auto md:block">
         <table class="w-full table-fixed border-collapse border-l border-t border-gray-200">
           <caption class="sr-only">
-            {{ monthLabel }} - rooster van de specialist
+            {{
+              monthLabel
+            }}
+            - rooster van de specialist
           </caption>
           <thead>
             <tr>

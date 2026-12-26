@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Server.Extensions;
 using Server.Services.Interfaces;
+using Server.Models.DTO.Responses;
 
 namespace Server.Controllers
 {
@@ -67,6 +68,7 @@ namespace Server.Controllers
         /// <param name="specialism">The name or code of the specialism.</param>
         /// <returns>A list of <see cref="PlanningResponseDTO"/> representing the specialists.</returns>
         /// <response code="200">Returns the list of specialists.</response>
+        [RequiresFeature(Feature.SpecialistSchedules)]
         [HttpGet("search/specialists")]
         [Authorize(Roles = nameof(UserRole.Specialist) + "," + nameof(UserRole.Ziekenhuismedewerker))]
         public async Task<ActionResult<List<PlanningResponseDTO>>> GetSpecialistsBySpecialism([FromQuery] string specialism)
@@ -87,6 +89,7 @@ namespace Server.Controllers
         /// <returns>Unavailable appointment and calendar intervals.</returns>
         /// <response code="200">Returns the unavailable intervals, or an empty list.</response>
         /// <response code="400">The specialist ID or date range is invalid.</response>
+        [RequiresFeature(Feature.SpecialistSchedules)]
         [HttpGet("schedule/specialist/{specialistId:int}")]
         [Authorize(Roles = nameof(UserRole.Ziekenhuismedewerker))]
         [ProducesResponseType(typeof(List<SpecialistScheduleResponseDTO>), StatusCodes.Status200OK)]

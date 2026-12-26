@@ -17,7 +17,9 @@ const from = computed(() =>
   toDateInputValue(new Date(visibleMonth.value.getFullYear(), visibleMonth.value.getMonth(), 1)),
 )
 const to = computed(() =>
-  toDateInputValue(new Date(visibleMonth.value.getFullYear(), visibleMonth.value.getMonth() + 1, 0)),
+  toDateInputValue(
+    new Date(visibleMonth.value.getFullYear(), visibleMonth.value.getMonth() + 1, 0),
+  ),
 )
 
 const specialismOptions = enumToOptions(Specialism)

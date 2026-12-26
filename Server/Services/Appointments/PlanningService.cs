@@ -1,5 +1,6 @@
 ﻿using System.Globalization;
 using Server.Exceptions;
+using Server.Models.DTO.Responses;
 using Server.Repositories.Interfaces;
 using Server.Services.Interfaces;
 
@@ -21,6 +22,8 @@ namespace Server.Services.Appointments
     {
         /// <summary>Dates in messages for the user are written in Dutch, whatever the server's culture.</summary>
         private static readonly CultureInfo Dutch = CultureInfo.GetCultureInfo("nl-NL");
+        private static readonly TimeZoneInfo DutchTimeZone =
+            TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam");
 
         /// <summary>Appointments are planned from tomorrow until this many days later: about three weeks (interview 2).</summary>
         public const int PlanningWindowDays = 21;

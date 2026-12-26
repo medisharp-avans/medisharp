@@ -1,4 +1,4 @@
-﻿
+using Server.Models.DTO.Responses;
 
 namespace Server.Services.Interfaces.Appointments
 {

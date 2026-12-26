@@ -1,8 +1,6 @@
 using Microsoft.EntityFrameworkCore;
-using Server.Tests.PageModels;
 using Server.Tests.PageModels.AppointmentPages;
 using Server.Tests.TestDb.DataInitializers;
-using Server.Tests.TestDb.QueryHelpers;
 
 namespace Server.Tests.Tests.EndToEnd
 {
@@ -41,6 +39,25 @@ namespace Server.Tests.Tests.EndToEnd
             Assert.IsTrue(
                 schedule.HasUnavailableIntervalAt("14:00"),
                 "De privéblokkade moet als 'Niet beschikbaar' zichtbaar zijn in het rooster.");
+        }
+
+        [TestMethod]
+        public async Task AC_AFS_11_2_Priveblokkade_toont_alleen_blok_zonder_inhoud()
+        {
+            var specialistId = await AfsAppointmentsQueries.SpecialistIdAsync(DeVries);
+
+            new LoginPage(Driver).LoginAs(AdministrationEmail);
+
+            var schedule = new SpecialistSchedulePage(Driver)
+                .Open()
+                .SelectSpecialist(specialistId, PrivateBlockStart);
+
+            Assert.IsTrue(
+                schedule.HasUnavailableIntervalAt("14:00"),
+                "De privéblokkade moet als generieke blokkade met tijd zichtbaar zijn.");
+            Assert.IsFalse(
+                Driver.PageSource.Contains("Privé blokkade", StringComparison.Ordinal),
+                "De titel van de privé-agenda-afspraak mag niet zichtbaar zijn.");
         }
     }
 }
