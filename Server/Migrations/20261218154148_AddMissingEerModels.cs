@@ -38,12 +38,7 @@ namespace Server.Migrations
                 nullable: false,
                 defaultValue: false);
 
-            migrationBuilder.AddColumn<string>(
-                name: "PolicyNumber",
-                table: "Patients",
-                type: "nvarchar(30)",
-                maxLength: 30,
-                nullable: true);
+            // "PolicyNumber" on Patients is already there at this point of the chain; the merge migration at the end removes it.
 
             migrationBuilder.AddColumn<string>(
                 name: "AgbCode",
@@ -485,10 +480,6 @@ namespace Server.Migrations
 
             migrationBuilder.DropColumn(
                 name: "IsEmergencyRegistration",
-                table: "Patients");
-
-            migrationBuilder.DropColumn(
-                name: "PolicyNumber",
                 table: "Patients");
 
             migrationBuilder.DropColumn(

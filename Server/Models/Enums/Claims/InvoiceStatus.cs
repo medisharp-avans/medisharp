@@ -1,4 +1,4 @@
-﻿namespace Server.Models.Enums.Claims
+namespace Server.Models.Enums.Claims
 {
     /// <summary>Payment status of an invoice (lookup table invoice_statuses).</summary>
     public enum InvoiceStatus

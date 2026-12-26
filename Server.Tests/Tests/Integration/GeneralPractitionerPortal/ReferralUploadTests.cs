@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Server.Tests.TestDb;
 using Server.Tests.TestDb.DataInitializers;
+using Server.Tests.TestDb.QueryHelpers;
 using Server.Tests.Utils;
 
 namespace Server.Tests.Tests.Integration.GeneralPractitionerPortal;
@@ -31,13 +32,21 @@ public class ReferralUploadTests : DatabaseTestBase
     {
         await using var api = await ReferralTestApi.StartAsync(attachmentPath: _directory);
         using var gp = api.CreateClient(UserRole.Huisarts);
-        var bytes = Afs01ReferralTestData.FileBytes(format);
-        using var form = Afs01ReferralTestData.Upload($"test.{format}", bytes);
+        var bytes = AfsHelper.FileBytes(format);
+        var preferredSpecialistId = await DbContext.Specialists
+            .Where(specialist => specialist.Specialism == Specialism.KNO)
+            .OrderBy(specialist => specialist.Id)
+            .Select(specialist => specialist.Id)
+            .FirstAsync();
+        var request = AfsHelper.Valid() with { PreferredSpecialistId = preferredSpecialistId };
+        using var form = AfsHelper.Upload($"test.{format}", bytes, request);
         using var response = await gp.PostAsync(UploadUrl, form);
         Assert.AreEqual(HttpStatusCode.Created, response.StatusCode);
 
         var stored = await DbContext.Attachments.Include(attachment => attachment.Referral).SingleAsync();
+        Assert.IsNotNull(stored.Referral);
         Assert.AreEqual("Z0005", stored.Referral.TreatmentCode);
+        Assert.AreEqual(preferredSpecialistId, stored.Referral.PreferredSpecialistId);
         Assert.AreEqual(mediaType, stored.ContentType);
         CollectionAssert.AreEqual(bytes, await File.ReadAllBytesAsync(Path.Combine(_directory, stored.StorageKey)));
     }
@@ -51,8 +60,8 @@ public class ReferralUploadTests : DatabaseTestBase
     {
         await using var api = await ReferralTestApi.StartAsync(attachmentPath: _directory);
         using var gp = api.CreateClient(UserRole.Huisarts);
-        using var form = Afs01ReferralTestData.Upload(fileName, Afs01ReferralTestData.FileBytes(format));
-        form.Add(new ByteArrayContent(Afs01ReferralTestData.FileBytes("pdf")), "attachments", "valid.pdf");
+        using var form = AfsHelper.Upload(fileName, AfsHelper.FileBytes(format));
+        form.Add(new ByteArrayContent(AfsHelper.FileBytes("pdf")), "attachments", "valid.pdf");
         using var response = await gp.PostAsync(UploadUrl, form);
         Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
         await VerifyNothingSavedAsync(expectedReferrals: 2);
@@ -63,10 +72,10 @@ public class ReferralUploadTests : DatabaseTestBase
     {
         await using var api = await ReferralTestApi.StartAsync(attachmentPath: _directory);
         using var gp = api.CreateClient(UserRole.Huisarts);
-        var patient = Afs01ReferralTestData.Valid();
+        var patient = AfsHelper.Valid();
         using var first = await gp.PostAsJsonAsync("/api/referrals", patient);
         Assert.AreEqual(HttpStatusCode.Created, first.StatusCode);
-        using var form = Afs01ReferralTestData.Upload("test.png", Afs01ReferralTestData.FileBytes("png"),
+        using var form = AfsHelper.Upload("test.png", AfsHelper.FileBytes("png"),
             patient with { PatientLastName = "FictieveAndereNaam" });
         using var response = await gp.PostAsync(UploadUrl, form);
         Assert.AreEqual(HttpStatusCode.Conflict, response.StatusCode);
@@ -82,7 +91,7 @@ public class ReferralUploadTests : DatabaseTestBase
         await using var api = await ReferralTestApi.StartAsync(attachmentPath: _directory);
         using var gp = api.CreateClient(UserRole.Huisarts);
         using var form = new MultipartFormDataContent();
-        form.Add(JsonContent.Create(Afs01ReferralTestData.Valid()), "referral");
+        form.Add(JsonContent.Create(AfsHelper.Valid()), "referral");
         var data = new byte[megabytes * 1024 * 1024];
         "%PDF-"u8.CopyTo(data);
         "%%EOF"u8.CopyTo(data.AsSpan(data.Length - 5));

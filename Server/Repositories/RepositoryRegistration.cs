@@ -1,6 +1,7 @@
 using Server.Repositories.Claims;
 using Server.Repositories.Interfaces;
 using Server.Repositories.Interfaces.Claims;
+using Server.Repositories.PatientPortal;
 
 namespace Server.Repositories
 {
@@ -32,9 +33,18 @@ namespace Server.Repositories
             // DEC: claims and invoices
             repositories.AddScoped<IClaimRepository, ClaimRepository>();
 
+            // PAT: patient portal
+            repositories.AddScoped<IPrescriptionRepository, PrescriptionRepository>();
+
             // PRI: login sessions
             repositories.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+
+            // BEH: System controls
             repositories.AddScoped<IAuditLogRepository, AuditLogRepository>();
+
+            // PAT: patient portal
+            repositories.AddScoped<IPatientRepository, PatientRepository>();
+            
             return repositories;
         }
     }

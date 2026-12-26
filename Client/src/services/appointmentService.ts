@@ -1,9 +1,11 @@
 import api from '@/services/api'
 import type {
+  Appointment,
+  AppointmentStatus,
   OverdueReferralAppointment,
   Patient,
-  SpecialistScheduleInterval,
   TreatmentCode,
+  SpecialistScheduleInterval,
 } from '@/types/appointment'
 import type { PagedResult } from '@/types/pagination'
 import type {
@@ -68,6 +70,13 @@ export const appointmentService = {
     return response.data
   },
 
+  async getAppointmentsToday(date: string): Promise<Appointment[]> {
+    const response = await api.get('appointments/today', {
+      params: { date },
+    })
+    return response.data
+  },
+
   /**
    * Controleert vóór het opslaan of de ingelogde specialist op dit tijdstip een afspraak kan hebben
    * voor deze behandeling (werkdag, 09:00–17:00, binnen de termijn en niet bezet).
@@ -95,6 +104,15 @@ export const appointmentService = {
     return response.data
   },
 
+  async updateAppointmentStatus(appointmentId: number, status: AppointmentStatus): Promise<string> {
+    const response = await api.put(
+      'appointments/status',
+      { appointmentId, status },
+      { skipErrorRedirect: true },
+    )
+
+    return response.data
+  },
   /** De afspraken die de ingelogde gebruiker mag zien, gesorteerd op starttijd (AFS-04a). */
   async getAppointments(): Promise<AppointmentOverviewItem[]> {
     const { data } = await api.get<AppointmentOverviewItem[]>('appointments')

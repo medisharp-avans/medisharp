@@ -19,9 +19,6 @@ namespace Server.Services.Appointments
         IAgendaService agendaService,
         IAuditService auditService) : IPlanningService
     {
-        private static readonly TimeZoneInfo DutchTimeZone =
-            TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam");
-
         /// <summary>Dates in messages for the user are written in Dutch, whatever the server's culture.</summary>
         private static readonly CultureInfo Dutch = CultureInfo.GetCultureInfo("nl-NL");
 
@@ -65,11 +62,10 @@ namespace Server.Services.Appointments
             var duration = await GetDurationAsync(referral.TreatmentCode);
             if (duration <= TimeSpan.Zero || duration > TimeSpan.FromHours(8)) return null;
 
-            // Appointment times are stored in Dutch local time. Day 21 includes the time of receipt.
-            var receivedAt = TimeZoneInfo.ConvertTimeFromUtc(
-                DateTime.SpecifyKind(referral.CreatedAt, DateTimeKind.Utc), DutchTimeZone);
+            // The planner works in Dutch local time. Day 21 includes the time of receipt.
+            var receivedAt = ConvertDateTimeTo.DutchTime(referral.CreatedAt);
             var afterDeadline = receivedAt.AddDays(Referral.SchedulingTargetDays).AddTicks(1);
-            var tomorrow = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, DutchTimeZone).Date.AddDays(1);
+            var tomorrow = ConvertDateTimeTo.DutchTime(DateTime.UtcNow).Date.AddDays(1);
 
             var preferredSpecialistId = referral.PreferredSpecialistId;
             if (tomorrow < afterDeadline)
@@ -150,15 +146,15 @@ namespace Server.Services.Appointments
             if (string.IsNullOrEmpty(specialist.EncryptedIcalUrl))
                 return FindFreeSlot(specialist.Id, windowStart, windowEnd, duration, busyIntervals);
 
-            var requiredUntilUtc = TimeZoneInfo.ConvertTimeToUtc(busyUntil, DutchTimeZone);
+            var requiredUntilUtc = ConvertDateTimeTo.UtcTime(busyUntil);
             var coveredUntilUtc = specialist.LastSyncedUtc?.Date.AddMonths(CalendarSyncService.StandardSyncMonths);
             if (coveredUntilUtc >= requiredUntilUtc)
                 return FindFreeSlot(specialist.Id, windowStart, windowEnd, duration, busyIntervals);
 
-            var requiredFromUtc = TimeZoneInfo.ConvertTimeToUtc(windowStart, DutchTimeZone);
+            var requiredFromUtc = ConvertDateTimeTo.UtcTime(windowStart);
             if (coveredUntilUtc is DateTime coveredUntil && coveredUntil > requiredFromUtc)
             {
-                var cachedUntil = TimeZoneInfo.ConvertTimeFromUtc(coveredUntil, DutchTimeZone);
+                var cachedUntil = ConvertDateTimeTo.DutchTime(coveredUntil);
                 var cachedSlot = FindFreeSlot(specialist.Id, windowStart, windowEnd, duration, busyIntervals, cachedUntil);
                 if (cachedSlot is not null) return cachedSlot;
                 requiredFromUtc = coveredUntil;
@@ -280,7 +276,7 @@ namespace Server.Services.Appointments
             DateTime endTime)
         {
             var (windowStart, windowEnd) = GetPlanningWindow(
-                TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, DutchTimeZone));
+                ConvertDateTimeTo.DutchTime(DateTime.UtcNow));
 
             var reason = DescribeInvalidAppointmentTime(startTime, endTime, windowStart, windowEnd);
             if (reason != null)

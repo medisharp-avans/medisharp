@@ -23,7 +23,7 @@ namespace Server.Data.Configurations.Users
             builder.Property(p => p.PostalCode).HasMaxLength(6).IsFixedLength().IsConcurrencyToken();
             builder.Property(p => p.HouseNumber).HasMaxLength(10).IsConcurrencyToken();
             builder.Property(p => p.Email).HasMaxLength(254).IsConcurrencyToken();
-            builder.Property(p => p.PolicyNumber).HasMaxLength(30);
+            builder.Property(p => p.EncryptedPolicyNumber).IsRequired(false).HasMaxLength(500);
             builder.Property(p => p.IsEmergencyRegistration).HasDefaultValue(false);
             builder.HasIndex(p => p.Email).IsUnique();
             builder.Ignore(p => p.HasInsurance);
@@ -43,9 +43,12 @@ namespace Server.Data.Configurations.Users
                 .HasForeignKey(p => p.GeneralPractitionerId)
                 .OnDelete(DeleteBehavior.NoAction);
 
-            builder.ToTable(t => t.HasCheckConstraint(
-                "CK_Patients_Bsn",
-                "LEN([Bsn]) = 9 AND [Bsn] NOT LIKE '%[^0-9]%'"));
+            builder.ToTable(t =>
+            {
+                t.HasCheckConstraint(
+                    "CK_Patients_Bsn",
+                    "LEN([Bsn]) = 9 AND [Bsn] NOT LIKE '%[^0-9]%'");
+            });
         }
     }
 }

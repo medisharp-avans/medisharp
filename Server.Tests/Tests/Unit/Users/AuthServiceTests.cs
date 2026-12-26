@@ -8,9 +8,6 @@ using Microsoft.IdentityModel.Tokens;
 using Moq;
 using Server.Options;
 using Server.Exceptions;
-using Server.Repositories.Interfaces;
-using Server.Services;
-using Server.Services.Interfaces;
 
 namespace Server.Tests.Tests.Unit.Users
 {
@@ -70,6 +67,16 @@ namespace Server.Tests.Tests.Unit.Users
                 entity.Id = _nextId++;
                 Tokens.Add(entity);
                 return Task.CompletedTask;
+            }
+
+            public async Task ExecuteInTransactionAsync(Func<Task> action)
+            {
+                await action();
+            }
+
+            public async Task<TResult> ExecuteInTransactionAsync<TResult>(Func<Task<TResult>> action)
+            {
+                return await action();
             }
 
             public void Delete(RefreshToken entity) => Tokens.Remove(entity);

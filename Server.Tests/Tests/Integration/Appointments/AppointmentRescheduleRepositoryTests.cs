@@ -7,6 +7,7 @@ using Server.Repositories.Interfaces;
 using Server.Services;
 using Server.Services.Interfaces;
 using Server.Tests.Utils;
+using Server.Utils;
 using Server.Tests.TestDb;
 using Server.Tests.TestDb.DataInitializers;
 
@@ -37,15 +38,16 @@ namespace Server.Tests.Tests.Integration.Appointments
         {
             var row = (await TestDatabase.QueryAsync("SELECT StartTime, EndTime FROM Appointments WHERE Id = @id",
                 new SqlParameter("@id", id))).Rows[0];
-            return ((DateTime)row["StartTime"], (DateTime)row["EndTime"]);
+            // Stored as UTC, the tests think in Dutch time.
+            return (ConvertDateTimeTo.DutchTime((DateTime)row["StartTime"]), ConvertDateTimeTo.DutchTime((DateTime)row["EndTime"]));
         }
 
         private async Task MoveAsync(int id, DateTime newStart)
         {
             var appointment = await _sut.GetForChangeAsync(id);
             var duration = appointment!.EndTime - appointment.StartTime;
-            appointment.StartTime = newStart;
-            appointment.EndTime = newStart + duration;
+            appointment.StartTime = ConvertDateTimeTo.UtcTime(newStart);
+            appointment.EndTime = appointment.StartTime + duration;
             await _sut.SaveChangesAsync();
         }
 
@@ -111,7 +113,7 @@ namespace Server.Tests.Tests.Integration.Appointments
             Assert.AreEqual(1, results.Count(r => r == "bezet"), string.Join(", ", results));
             var moved = await TestDatabase.QueryAsync(
                 "SELECT COUNT(*) FROM Appointments WHERE StartTime < @end AND EndTime > @start",
-                new SqlParameter("@start", target), new SqlParameter("@end", target.AddMinutes(90)));
+                new SqlParameter("@start", ConvertDateTimeTo.UtcTime(target)), new SqlParameter("@end", ConvertDateTimeTo.UtcTime(target.AddMinutes(90))));
             Assert.AreEqual(1, Convert.ToInt32(moved.Rows[0][0]), "Er mogen geen twee overlappende afspraken zijn.");
         }
 
@@ -139,6 +141,7 @@ namespace Server.Tests.Tests.Integration.Appointments
                 new Mock<IPlanningService>().Object,
                 planningMock.Object,
                 new Mock<ICalculateService>().Object,
+                new Mock<IClaimService>().Object,
                 new Mock<IAppointmentNotificationService>().Object,
                 FixedTimeProvider.AtDutchTime(new DateTime(2027, 1, 11, 12, 0, 0)));
 

@@ -4,7 +4,7 @@ import type { RouteRecordRaw } from 'vue-router'
 // De RouteMeta-type controleert ze tegen `Feature` in '@/features'.
 
 const routes: RouteRecordRaw[] = [
-  //Auth routes
+  // Auth routes
   {
     path: '/login',
     name: 'Login',
@@ -81,10 +81,30 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/medicalFiles/MedicalFileView.vue'),
     meta: {
       feature: 'medicalFile',
-      title: 'Medisch dossier',
       requiresAuth: true,
-      roles: ['Patient'],
+      roles: ['Patient', 'Huisarts'],
     },
+    children: [
+      {
+        path: 'onderzoeksresultaten',
+        name: 'PatientMedicalResults',
+        component: () => import('@/views/medicalFiles/medicalResults/MedicalResultsView.vue'),
+        meta: {
+          feature: 'medicalResults',
+          roles: ['Patient', 'Huisarts'],
+        },
+      },
+      {
+        path: 'voorschrijvingen',
+        name: 'Prescriptions',
+        component: () => import('@/views/medicalFiles/prescriptions/PrescriptionsView.vue'),
+        meta: {
+          feature: 'prescriptions',
+          title: 'Mijn voorschrijvingen',
+          roles: ['Patient'],
+        },
+      },
+    ],
   },
   {
     path: '/verwijsbrieven',
@@ -120,17 +140,6 @@ const routes: RouteRecordRaw[] = [
       title: 'Patiënten',
       requiresAuth: true,
       roles: ['Huisarts', 'Ziekenhuismedewerker'],
-    },
-  },
-  {
-    path: '/onderzoeksresultaten',
-    name: 'MedicalResults',
-    component: () => import('@/views/medicalResults/MedicalResultsView.vue'),
-    meta: {
-      feature: 'medicalResults',
-      title: 'Onderzoeksuitslagen',
-      requiresAuth: true,
-      roles: ['Huisarts'],
     },
   },
   {

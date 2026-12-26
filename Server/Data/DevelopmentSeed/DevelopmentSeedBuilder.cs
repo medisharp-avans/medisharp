@@ -1,5 +1,7 @@
+using Server.Services.Interfaces;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using System.Text;
 
 namespace Server.Data.DevelopmentSeed;
 
@@ -9,18 +11,22 @@ namespace Server.Data.DevelopmentSeed;
 /// The random numbers use a fixed seed, so every run creates the same shape of data (dates are relative to now).
 /// Entities are linked with navigation properties instead of ids, so no step has to wait for the database.
 /// </summary>
-internal sealed partial class DevelopmentSeedBuilder(AppDbContext db)
+internal sealed partial class DevelopmentSeedBuilder(AppDbContext db, IEncryptionService encryption, IConfiguration? configuration = null)
 {
     private static readonly string PasswordHash = new PasswordHasher<User>().HashPassword(null!, DevelopmentDataSeeder.DevPassword);
 
     private readonly Random _random = new(20261222);
     private readonly DateTime _now = DateTime.UtcNow;
     private DateTime Today => _now.Date;
+    private const string PatientPolicyNumberPurpose = "PatientPolicyNumbers";
+    private const string ClaimPolicyNumberPurpose = "ClaimPolicyNumbers";
 
     private readonly List<GeneralPractitioner> _gps = [];
     private readonly List<Specialist> _specialists = [];
     private readonly List<AdministrationEmployee> _employees = [];
     private readonly List<Patient> _patients = [];
+    // The policy numbers as typed; the patients and claims only store them encrypted.
+    private readonly Dictionary<Patient, string> _policyNumbers = [];
     private readonly Dictionary<string, TreatmentCode> _codes = [];
     private readonly Dictionary<Specialism, Specialist> _specialistBySpecialism = [];
     private readonly HashSet<string> _usedBsns = [DevelopmentDataSeeder.EmmaTestBsn, DevelopmentDataSeeder.DaanTestBsn, DevelopmentDataSeeder.NoorTestBsn];
@@ -67,5 +73,44 @@ internal sealed partial class DevelopmentSeedBuilder(AppDbContext db)
             var j = _random.Next(i + 1);
             (items[i], items[j]) = (items[j], items[i]);
         }
+    }
+
+    /// <summary>
+    /// Builds a minimal, single-page PDF 1.4 document in memory containing a title and a detail line.
+    /// Intended for local development seeding without external PDF dependencies.
+    /// </summary>
+    /// <param name="title">Heading text rendered near the top of the page (16pt Helvetica).</param>
+    /// <param name="detail">Secondary text rendered below the title (12pt Helvetica).</param>
+    /// <returns>ASCII-encoded byte array representing a minimal PDF file.</returns>
+    private static byte[] CreateMinimalPdfBytes(string title, string detail)
+    {
+        // Escape backslashes and parentheses so literal PDF strings in `Tj` remain valid.
+        static string EscapePdfText(string input) =>
+            input.Replace("\\", "\\\\").Replace("(", "\\(").Replace(")", "\\)");
+
+        // Build a PDF content stream using Helvetica (/F1) and two positioned text lines.
+        var streamContent =
+            $"BT\n/F1 16 Tf\n50 750 Td\n({EscapePdfText(title)}) Tj\n" +
+            $"0 -28 Td\n/F1 12 Tf\n({EscapePdfText(detail)}) Tj\nET\n";
+
+        // Assemble the core PDF 1.4 objects (catalog, pages, letter-sized page, font, and content stream)
+        // along with a static cross-reference table and trailer.
+        var pdf =
+            "%PDF-1.4\n" +
+            "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n" +
+            "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n" +
+            "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] " +
+            "/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >> endobj\n" +
+            "4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n" +
+            $"5 0 obj << /Length {Encoding.ASCII.GetByteCount(streamContent)} >>\nstream\n" +
+            streamContent +
+            "endstream\nendobj\n" +
+            "xref\n0 6\n0000000000 65535 f \n" +
+            "0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \n" +
+            "0000000241 00000 n \n" +
+            "0000000311 00000 n \n" +
+            "trailer << /Size 6 /Root 1 0 R >>\nstartxref\n450\n%%EOF\n";
+
+        return Encoding.ASCII.GetBytes(pdf);
     }
 }

@@ -38,7 +38,7 @@ namespace Server.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("DataProtectionKeys");
+                    b.ToTable("DataProtectionKeys", (string)null);
                 });
 
             modelBuilder.Entity("Server.Models.Appointments.Appointment", b =>
@@ -112,7 +112,7 @@ namespace Server.Migrations
                         .IsUnique()
                         .HasFilter("[Status] <> N'Geannuleerd' AND [Status] <> N'TeLaatGeannuleerd'");
 
-                    b.ToTable("Appointments", t =>
+                    b.ToTable("Appointments", null, t =>
                         {
                             t.HasCheckConstraint("CK_Appointments_EndTime", "[EndTime] > [StartTime]");
                         });
@@ -199,7 +199,7 @@ namespace Server.Migrations
 
                     b.HasIndex("UploadedById");
 
-                    b.ToTable("Attachments", t =>
+                    b.ToTable("Attachments", null, t =>
                         {
                             t.HasCheckConstraint("CK_Attachments_SingleParent", "[ReferralId] IS NULL OR [ResearchResultId] IS NULL");
                         });
@@ -222,6 +222,11 @@ namespace Server.Migrations
                         .HasColumnType("datetime2")
                         .HasColumnName("created_at");
 
+                    b.Property<string>("EncryptedPolicyNumber")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<DateTime>("LastModifiedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("last_modified_at");
@@ -230,15 +235,16 @@ namespace Server.Migrations
                         .HasColumnType("int")
                         .HasColumnName("patient_id");
 
-                    b.Property<string>("PolicyNumber")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)")
-                        .HasColumnName("policy_number");
-
                     b.Property<int?>("ReviewedById")
                         .HasColumnType("int")
                         .HasColumnName("reviewed_by_id");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("row_version");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -348,7 +354,7 @@ namespace Server.Migrations
 
                             t.HasCheckConstraint("CK_claim_lines_submission_count", "[submission_count] >= 0");
 
-                            t.HasCheckConstraint("CK_claim_lines_submitted_amount", "[submitted_amount] >= 0");
+                            t.HasCheckConstraint("CK_claim_lines_submitted_amount", "[submitted_amount] > 0");
                         });
                 });
 
@@ -579,70 +585,6 @@ namespace Server.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Server.Models.GeneralPractitionerPortal.Prescription", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasColumnName("id");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("created_at");
-
-                    b.Property<string>("Dosage")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
-                        .HasColumnName("dosage");
-
-                    b.Property<DateOnly?>("EndDate")
-                        .HasColumnType("date")
-                        .HasColumnName("end_date");
-
-                    b.Property<string>("Frequency")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
-                        .HasColumnName("frequency");
-
-                    b.Property<string>("Instructions")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
-                        .HasColumnName("instructions");
-
-                    b.Property<int>("MedicationId")
-                        .HasColumnType("int")
-                        .HasColumnName("medication_id");
-
-                    b.Property<int>("NumberOfDoses")
-                        .HasColumnType("int")
-                        .HasColumnName("number_of_doses");
-
-                    b.Property<int>("PatientId")
-                        .HasColumnType("int")
-                        .HasColumnName("patient_id");
-
-                    b.Property<int>("SpecialistId")
-                        .HasColumnType("int")
-                        .HasColumnName("specialist_id");
-
-                    b.Property<DateOnly>("StartDate")
-                        .HasColumnType("date")
-                        .HasColumnName("start_date");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("MedicationId");
-
-                    b.HasIndex("PatientId");
-
-                    b.HasIndex("SpecialistId");
-
-                    b.ToTable("prescriptions", (string)null);
-                });
-
             modelBuilder.Entity("Server.Models.GeneralPractitionerPortal.Referral", b =>
                 {
                     b.Property<int>("Id")
@@ -719,7 +661,7 @@ namespace Server.Migrations
 
                     b.HasIndex("Status", "CreatedAt");
 
-                    b.ToTable("Referrals");
+                    b.ToTable("Referrals", (string)null);
                 });
 
             modelBuilder.Entity("Server.Models.GeneralPractitionerPortal.TreatmentCode", b =>
@@ -751,7 +693,7 @@ namespace Server.Migrations
 
                     b.HasKey("Code");
 
-                    b.ToTable("TreatmentCodes", t =>
+                    b.ToTable("TreatmentCodes", null, t =>
                         {
                             t.HasCheckConstraint("CK_TreatmentCodes_Cost", "[Cost] >= 0");
 
@@ -2016,7 +1958,7 @@ namespace Server.Migrations
 
                     b.HasIndex("UserId", "Timestamp");
 
-                    b.ToTable("AuditLogs", t =>
+                    b.ToTable("AuditLogs", null, t =>
                         {
                             t.HasTrigger("TR_AuditLogs_PreventChanges");
                         });
@@ -2085,7 +2027,7 @@ namespace Server.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("RefreshTokens");
+                    b.ToTable("RefreshTokens", (string)null);
                 });
 
             modelBuilder.Entity("Server.Models.Privacy.RolePermission", b =>
@@ -2222,10 +2164,74 @@ namespace Server.Migrations
                     b.HasIndex("SpecialistId", "ExternalUid")
                         .IsUnique();
 
-                    b.ToTable("ExternalCalendarEvents", t =>
+                    b.ToTable("ExternalCalendarEvents", null, t =>
                         {
                             t.HasCheckConstraint("CK_ExternalCalendarEvents_EndUtc", "[EndUtc] > [StartUtc]");
                         });
+                });
+
+            modelBuilder.Entity("Server.Models.SpecialistPortal.Prescription", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Dosage")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("dosage");
+
+                    b.Property<DateOnly?>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date");
+
+                    b.Property<string>("Frequency")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("frequency");
+
+                    b.Property<string>("Instructions")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("instructions");
+
+                    b.Property<int>("MedicationId")
+                        .HasColumnType("int")
+                        .HasColumnName("medication_id");
+
+                    b.Property<int>("NumberOfDoses")
+                        .HasColumnType("int")
+                        .HasColumnName("number_of_doses");
+
+                    b.Property<int>("PatientId")
+                        .HasColumnType("int")
+                        .HasColumnName("patient_id");
+
+                    b.Property<int>("SpecialistId")
+                        .HasColumnType("int")
+                        .HasColumnName("specialist_id");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MedicationId");
+
+                    b.HasIndex("PatientId");
+
+                    b.HasIndex("SpecialistId");
+
+                    b.ToTable("prescriptions", (string)null);
                 });
 
             modelBuilder.Entity("Server.Models.Users.AdministrationEmployee", b =>
@@ -2283,7 +2289,7 @@ namespace Server.Migrations
                     b.HasIndex("UserId")
                         .IsUnique();
 
-                    b.ToTable("GeneralPractitioners");
+                    b.ToTable("GeneralPractitioners", (string)null);
                 });
 
             modelBuilder.Entity("Server.Models.Users.Patient", b =>
@@ -2306,6 +2312,10 @@ namespace Server.Migrations
                         .IsConcurrencyToken()
                         .HasMaxLength(254)
                         .HasColumnType("nvarchar(254)");
+
+                    b.Property<string>("EncryptedPolicyNumber")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<string>("FirstName")
                         .IsConcurrencyToken()
@@ -2345,10 +2355,6 @@ namespace Server.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
-                    b.Property<string>("PolicyNumber")
-                        .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
-
                     b.Property<string>("PostalCode")
                         .IsConcurrencyToken()
                         .HasMaxLength(6)
@@ -2375,7 +2381,7 @@ namespace Server.Migrations
                         .IsUnique()
                         .HasFilter("[UserId] IS NOT NULL");
 
-                    b.ToTable("Patients", t =>
+                    b.ToTable("Patients", null, t =>
                         {
                             t.HasCheckConstraint("CK_Patients_Bsn", "LEN([Bsn]) = 9 AND [Bsn] NOT LIKE '%[^0-9]%'");
 
@@ -2414,7 +2420,7 @@ namespace Server.Migrations
                     b.HasIndex("UserId")
                         .IsUnique();
 
-                    b.ToTable("Specialists");
+                    b.ToTable("Specialists", (string)null);
                 });
 
             modelBuilder.Entity("Server.Models.Users.User", b =>
@@ -2491,7 +2497,7 @@ namespace Server.Migrations
                     b.HasIndex("Email")
                         .IsUnique();
 
-                    b.ToTable("Users");
+                    b.ToTable("Users", (string)null);
                 });
 
             modelBuilder.Entity("Server.Models.Appointments.Appointment", b =>
@@ -2683,33 +2689,6 @@ namespace Server.Migrations
                     b.Navigation("Invoice");
                 });
 
-            modelBuilder.Entity("Server.Models.GeneralPractitionerPortal.Prescription", b =>
-                {
-                    b.HasOne("Server.Models.PatientPortal.Medication", "Medication")
-                        .WithMany()
-                        .HasForeignKey("MedicationId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
-
-                    b.HasOne("Server.Models.Users.Patient", "Patient")
-                        .WithMany("Prescriptions")
-                        .HasForeignKey("PatientId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
-
-                    b.HasOne("Server.Models.Users.Specialist", "Specialist")
-                        .WithMany()
-                        .HasForeignKey("SpecialistId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
-
-                    b.Navigation("Medication");
-
-                    b.Navigation("Patient");
-
-                    b.Navigation("Specialist");
-                });
-
             modelBuilder.Entity("Server.Models.GeneralPractitionerPortal.Referral", b =>
                 {
                     b.HasOne("Server.Models.Users.GeneralPractitioner", "GeneralPractitioner")
@@ -2878,6 +2857,33 @@ namespace Server.Migrations
                         .HasForeignKey("SpecialistId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Specialist");
+                });
+
+            modelBuilder.Entity("Server.Models.SpecialistPortal.Prescription", b =>
+                {
+                    b.HasOne("Server.Models.PatientPortal.Medication", "Medication")
+                        .WithMany()
+                        .HasForeignKey("MedicationId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Server.Models.Users.Patient", "Patient")
+                        .WithMany("Prescriptions")
+                        .HasForeignKey("PatientId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Server.Models.Users.Specialist", "Specialist")
+                        .WithMany()
+                        .HasForeignKey("SpecialistId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Medication");
+
+                    b.Navigation("Patient");
 
                     b.Navigation("Specialist");
                 });

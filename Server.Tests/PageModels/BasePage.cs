@@ -33,6 +33,10 @@ namespace Server.Tests.PageModels
         /// <summary>Locator for an element with this data-testid.</summary>
         protected static By TestId(string id) => By.CssSelector($"[data-testid='{id}']");
 
+
+        /// <summary>Locator for an element with this id.</summary>
+        protected static By Id(string Id) => By.Id(Id);
+
         /// <summary>Locator for all elements whose data-testid starts with this prefix.</summary>
         protected static By TestIdStartsWith(string prefix) => By.CssSelector($"[data-testid^='{prefix}']");
 
@@ -116,6 +120,22 @@ namespace Server.Tests.PageModels
         protected void TypeDateTimeLocal(By by, DateTime dateTime, string? description = null)
         {
             var value = dateTime.ToString("yyyy-MM-ddTHH:mm");
+
+            TestLog.Step($"Type '{value}' in {description ?? by.ToString()}");
+
+            var element = Driver.WaitForElement(by);
+
+            ((IJavaScriptExecutor)Driver).ExecuteScript(
+                "arguments[0].value = arguments[1];" +
+                "arguments[0].dispatchEvent(new Event('input', { bubbles: true }));" +
+                "arguments[0].dispatchEvent(new Event('change', { bubbles: true }));",
+                element,
+                value);
+        }
+
+        protected void TypeDate(By by, DateTime date, string? description = null)
+        {
+            var value = date.ToString("yyyy-MM-dd");
 
             TestLog.Step($"Type '{value}' in {description ?? by.ToString()}");
 

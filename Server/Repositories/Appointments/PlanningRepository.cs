@@ -11,9 +11,6 @@ namespace Server.Repositories.Appointments
     /// <param name="context">The database context used to access planning-related data.</param>
     public class PlanningRepository(AppDbContext context) : Repository<Patient>(context), IPlanningRepository
     {
-        private static readonly TimeZoneInfo DutchTimeZone =
-            TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam");
-
         /// <inheritdoc />
         public async Task<List<PlanningResponseDTO>> GetAllPatientsAsync()
         {
@@ -50,15 +47,24 @@ namespace Server.Repositories.Appointments
             if (!Enum.TryParse<Specialism>(spec, true, out var parsed))
                 return [];
 
-            return await SpecialistsIn(parsed)
-                .Select(s => new PlanningResponseDTO
-                {
-                    SpecialistId = s.Id,
-                    SpecialistFullName = s.User.FirstName + " " + (s.User.NamePrefix == null ? "" : s.User.NamePrefix + " ") + s.User.LastName,
-                    Specialism = s.Specialism.ToString()
-                })
-                .ToListAsync();
+            var specialists = await GetSpecialistOptionsAsync(parsed, CancellationToken.None);
+            return specialists.Select(specialist => new PlanningResponseDTO
+            {
+                SpecialistId = specialist.Id,
+                SpecialistFullName = specialist.Name,
+                Specialism = parsed.ToString()
+            }).ToList();
         }
+
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<SpecialistOptionDTO>> GetSpecialistOptionsAsync(
+            Specialism specialism, CancellationToken cancellationToken) =>
+            await SpecialistsIn(specialism)
+                .Select(specialist => new SpecialistOptionDTO(specialist.Id,
+                    specialist.User.FirstName + " " +
+                    (specialist.User.NamePrefix == null ? "" : specialist.User.NamePrefix + " ") +
+                    specialist.User.LastName))
+                .ToListAsync(cancellationToken);
 
         /// <inheritdoc />
         public async Task<IReadOnlyList<Specialist>> GetSpecialistsForReferralAsync(
@@ -133,13 +139,17 @@ namespace Server.Repositories.Appointments
             DateTime windowEnd,
             int? excludedAppointmentId = null)
         {
+            // Convert Dutch local time to UTC.
+            var windowStartUtc = ConvertDateTimeTo.UtcTime(windowStart);
+            var windowEndUtc = ConvertDateTimeTo.UtcTime(windowEnd);
+
             var appointments = await _context.Appointments
                 .Where(a => a.SpecialistId == specialistId
                     && a.Id != excludedAppointmentId
                     && a.Status != AppointmentStatus.Geannuleerd
                     && a.Status != AppointmentStatus.TeLaatGeannuleerd
-                    && a.StartTime < windowEnd
-                    && a.EndTime > windowStart)
+                    && a.StartTime < windowEndUtc
+                    && a.EndTime > windowStartUtc)
                 .Select(a => new
                 {
                     a.StartTime,
@@ -147,7 +157,12 @@ namespace Server.Repositories.Appointments
                 })
                 .ToListAsync();
 
-            return [.. appointments.Select(a => (a.StartTime, a.EndTime))];
+            // Convert UTC appointments back to Dutch local time.
+            return appointments
+                .Select(a => (
+                    ConvertDateTimeTo.DutchTime(a.StartTime),
+                    ConvertDateTimeTo.DutchTime(a.EndTime)))
+                .ToList();
         }
 
         /// <summary>
@@ -164,11 +179,9 @@ namespace Server.Repositories.Appointments
             DateTime windowEnd)
         {
             // Convert Dutch local time to UTC.
-            var windowStartUtc = TimeZoneInfo.ConvertTimeToUtc(
-                DateTime.SpecifyKind(windowStart, DateTimeKind.Unspecified), DutchTimeZone);
+            var windowStartUtc = ConvertDateTimeTo.UtcTime(windowStart);
 
-            var windowEndUtc = TimeZoneInfo.ConvertTimeToUtc(
-                DateTime.SpecifyKind(windowEnd, DateTimeKind.Unspecified), DutchTimeZone);
+            var windowEndUtc = ConvertDateTimeTo.UtcTime(windowEnd);
 
             var externalEvents = await _context.ExternalCalendarEvents
                 .Where(e => e.SpecialistId == specialistId
@@ -180,11 +193,9 @@ namespace Server.Repositories.Appointments
             // Convert UTC events back to Dutch local time.
             return [.. externalEvents.Select(e =>
             {
-                var startLocal = TimeZoneInfo.ConvertTimeFromUtc(
-                    DateTime.SpecifyKind(e.StartUtc, DateTimeKind.Utc), DutchTimeZone);
+                var startLocal = ConvertDateTimeTo.DutchTime(e.StartUtc);
 
-                var endLocal = TimeZoneInfo.ConvertTimeFromUtc(
-                    DateTime.SpecifyKind(e.EndUtc, DateTimeKind.Utc), DutchTimeZone);
+                var endLocal = ConvertDateTimeTo.DutchTime(e.EndUtc);
 
                 return (startLocal, endLocal);
             })];

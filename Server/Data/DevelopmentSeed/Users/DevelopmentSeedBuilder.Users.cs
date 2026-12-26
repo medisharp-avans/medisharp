@@ -157,7 +157,7 @@ internal sealed partial class DevelopmentSeedBuilder
             HouseNumber = spec.Number.ToString(),
             DateOfBirth = DateOnly.FromDateTime(Today.AddYears(-_random.Next(8, 85)).AddDays(-_random.Next(0, 365))),
             GeneralPractitioner = gp,
-            PolicyNumber = spec.PolicyNumber
+            EncryptedPolicyNumber = spec.PolicyNumber is null ? null : encryption.Encrypt(spec.PolicyNumber, PatientPolicyNumberPurpose)
         };
 
         if (spec.HasAccount)
@@ -175,6 +175,7 @@ internal sealed partial class DevelopmentSeedBuilder
             patient.Email = Email($"patient-{spec.Number}");
         }
 
+        if (spec.PolicyNumber is not null) _policyNumbers[patient] = spec.PolicyNumber;
         db.Patients.Add(patient);
         return patient;
     }

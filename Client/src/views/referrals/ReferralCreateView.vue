@@ -3,8 +3,18 @@
 // Catalogus en opslaan gebruiken afzonderlijke API-services.
 import { computed, reactive, ref, watch, onMounted, onUnmounted } from 'vue'
 import { getSpecialisms, getTreatments } from '@/services/treatmentCatalog'
-import { createReferral, findReferralPatients, getReferralOptions } from '@/services/referrals'
-import { referralFieldLabels, type ReferralPatient, type TreatmentCodeDTO } from '@/types/referrals'
+import {
+  createReferral,
+  findReferralPatients,
+  getReferralOptions,
+  getReferralSpecialists,
+} from '@/services/referrals'
+import {
+  referralFieldLabels,
+  type ReferralPatient,
+  type SpecialistOption,
+  type TreatmentCodeDTO,
+} from '@/types/referrals'
 import { RouterLink } from 'vue-router'
 import BaseButton from '@/components/elements/BaseButton.vue'
 import BaseInput from '@/components/elements/BaseInput.vue'
@@ -29,6 +39,7 @@ const draft = reactive({
   allergies: '',
   urgency: 'Regulier',
 })
+const preferredSpecialistId = ref<number | ''>('')
 
 const attachments = ref<File[]>([])
 const lookingUpPatient = ref(false)
@@ -206,7 +217,10 @@ async function saveReferral() {
   }
   saving.value = true
   try {
-    const result = await createReferral({ ...draft }, attachments.value)
+    const result = await createReferral(
+      { ...draft, preferredSpecialistId: preferredSpecialistId.value || undefined },
+      attachments.value,
+    )
     if (result.saved) {
       planned.value = result.planned
       saved.value = true
@@ -264,34 +278,68 @@ onMounted(() => {
 const treatments = ref<TreatmentCodeDTO[]>([])
 const loadingTreatments = ref(false)
 const treatmentError = ref('')
-let treatmentController: AbortController | undefined
+const specialists = ref<SpecialistOption[]>([])
+const loadingSpecialists = ref(false)
+const specialistError = ref('')
+let specialismRequest: AbortController | undefined
 
-// Annuleer oudere aanvragen zodat een trage respons nooit een nieuwere keuze overschrijft.
 async function loadTreatments() {
-  treatmentController?.abort()
-  draft.treatmentCode = ''
-  treatments.value = []
-  treatmentError.value = ''
-  loadingTreatments.value = false
-  if (!draft.specialism) return
-  const request = new AbortController()
-  treatmentController = request
+  const signal = specialismRequest?.signal
+  if (!signal || loadingTreatments.value) return
   loadingTreatments.value = true
+  treatmentError.value = ''
   try {
-    const result = await getTreatments(draft.specialism, request.signal)
-    if (!request.signal.aborted) treatments.value = result
+    const result = await getTreatments(draft.specialism, signal)
+    if (!signal.aborted) treatments.value = result
   } catch {
-    if (!request.signal.aborted) {
+    if (!signal.aborted) {
       treatmentError.value = 'De behandelingen konden niet worden geladen. Probeer het opnieuw.'
     }
   } finally {
-    if (!request.signal.aborted) loadingTreatments.value = false
+    if (!signal.aborted) loadingTreatments.value = false
   }
 }
-watch(() => draft.specialism, loadTreatments, { flush: 'sync' })
+
+async function loadSpecialists() {
+  const signal = specialismRequest?.signal
+  if (!signal || loadingSpecialists.value) return
+  loadingSpecialists.value = true
+  specialistError.value = ''
+  try {
+    const result = await getReferralSpecialists(draft.specialism, signal)
+    if (!signal.aborted) specialists.value = result
+  } catch {
+    if (!signal.aborted) specialistError.value = 'De specialisten konden niet worden geladen.'
+  } finally {
+    if (!signal.aborted) loadingSpecialists.value = false
+  }
+}
+
+watch(
+  () => draft.specialism,
+  (specialism, _, onCleanup) => {
+    draft.treatmentCode = ''
+    preferredSpecialistId.value = ''
+    invalidFields.value = invalidFields.value.filter((field) => field !== 'preferredSpecialistId')
+    treatments.value = []
+    specialists.value = []
+    treatmentError.value = ''
+    specialistError.value = ''
+    loadingTreatments.value = false
+    loadingSpecialists.value = false
+    const request = specialism ? new AbortController() : undefined
+    specialismRequest = request
+    if (!request) return
+
+    // Both lists depend on this selection. Discard responses for a previous specialism.
+    onCleanup(() => request.abort())
+    void loadTreatments()
+    void loadSpecialists()
+  },
+  { flush: 'sync' },
+)
 onUnmounted(() => {
   controller.abort()
-  treatmentController?.abort()
 })
 
 const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:p-6'
@@ -523,6 +571,36 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
               <p v-else-if="treatments.length === 0">
                 Er zijn geen behandelingen beschikbaar voor dit specialisme.
               </p>
+            </div>
+            <div class="space-y-2">
+              <SelectField
+                id="referral-preferred-specialist"
+                v-model="preferredSpecialistId"
+                label="Voorkeursspecialist"
+                empty-label="Geen voorkeur"
+                :options="
+                  specialists.map((specialist) => ({
+                    value: specialist.id,
+                    label: specialist.name,
+                  }))
+                "
+                :disabled="loadingSpecialists || specialists.length === 0"
+                :error="fieldError('preferredSpecialistId')"
+                optional
+              />
+              <div v-if="draft.specialism" role="status" class="text-sm text-gray-600">
+                <p v-if="loadingSpecialists">Specialisten laden…</p>
+                <template v-else-if="specialistError">
+                  <p>{{ specialistError }} Je kunt de verwijzing zonder voorkeur opslaan.</p>
+                  <BaseButton variant="secondary" class="mt-2" @click="loadSpecialists"
+                    >Opnieuw proberen</BaseButton
+                  >
+                </template>
+                <p v-else-if="specialists.length === 0">
+                  Er zijn geen specialisten beschikbaar om als voorkeur te kiezen binnen dit
+                  specialisme.
+                </p>
+              </div>
             </div>
             <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <div class="sm:col-span-2">

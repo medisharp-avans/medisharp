@@ -5,17 +5,18 @@ using Server.Repositories.Interfaces;
 
 namespace Server.Repositories.GeneralPractitionerPortal
 {
-    public class ReferralRepository : Repository<Referral>, IReferralRepository
+    public class ReferralRepository(AppDbContext context) : Repository<Referral>(context), IReferralRepository
     {
-        public ReferralRepository(AppDbContext context)
-            : base(context)
-        {
-        }
-
         /// <summary>Resolves the authenticated user to the GP who owns a referral.</summary>
         public Task<int?> FindGeneralPractitionerIdAsync(int userId, CancellationToken cancellationToken) =>
             _context.GeneralPractitioners.Where(gp => gp.UserId == userId)
                 .Select(gp => (int?)gp.Id).SingleOrDefaultAsync(cancellationToken);
+
+        public Task<bool> IsSpecialistInSpecialismAsync(int specialistId, Specialism specialism,
+            CancellationToken cancellationToken) =>
+            _context.Specialists.AnyAsync(
+                specialist => specialist.Id == specialistId && specialist.Specialism == specialism,
+                cancellationToken);
 
         /// <summary>Returns up to five patients assigned to the GP, sorted by surname and first name.</summary>
         public async Task<ReferralPatientSearchDTO> FindPatientsByNameAsync(

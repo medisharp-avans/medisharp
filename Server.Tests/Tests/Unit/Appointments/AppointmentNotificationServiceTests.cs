@@ -29,20 +29,23 @@ namespace Server.Tests.Tests.Unit.Appointments
         }
 
         private static IConfiguration ConfigurationForNotifications(bool enabled) =>
-        new ConfigurationBuilder()
-        .AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            [$"{FeatureFlags.SectionName}:{Feature.AppointmentNotifications}"] = enabled.ToString()
-        })
-        .Build();
+            new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    [$"{FeatureFlags.SectionName}:{Feature.AppointmentNotifications}"] = enabled.ToString()
+                })
+                .Build();
+
+        private static DateTime Utc(int year, int month, int day, int hour, int minute) =>
+            new(year, month, day, hour, minute, 0, DateTimeKind.Utc);
 
         [TestMethod]
         public async Task SendCreatedAsync_ValidAppointment_EmailContainsAppointmentDetails()
         {
             var appointment = new Appointment
             {
-                StartTime = new DateTime(2026, 12, 14, 10, 0, 0),
-                EndTime = new DateTime(2026, 12, 14, 10, 30, 0),
+                StartTime = Utc(2026, 12, 14, 9, 0),
+                EndTime = Utc(2026, 12, 14, 9, 30),
                 Patient = new Patient
                 {
                     User = new User
@@ -72,14 +75,13 @@ namespace Server.Tests.Tests.Unit.Appointments
         }
 
         [TestMethod]
-
         public async Task SendRescheduledAsync_ValidAppointment_EmailContainsUpdatedTime()
         {
-            var oldStartTime = new DateTime(2026, 12, 14, 10, 0, 0);
+            var oldStartTime = Utc(2026, 12, 14, 9, 0);
             var appointment = new Appointment
             {
-                StartTime = new DateTime(2026, 12, 15, 11, 0, 0),
-                EndTime = new DateTime(2026, 12, 15, 11, 30, 0),
+                StartTime = Utc(2026, 12, 15, 10, 0),
+                EndTime = Utc(2026, 12, 15, 10, 30),
                 Patient = new Patient
                 {
                     User = new User
@@ -109,13 +111,12 @@ namespace Server.Tests.Tests.Unit.Appointments
         }
 
         [TestMethod]
-
         public async Task SendCancelledAsync_ValidAppointment_EmailCancell()
         {
             var appointment = new Appointment
             {
-                StartTime = new DateTime(2026, 12, 15, 11, 0, 0),
-                EndTime = new DateTime(2026, 12, 15, 11, 30, 0),
+                StartTime = Utc(2026, 12, 15, 10, 0),
+                EndTime = Utc(2026, 12, 15, 10, 30),
                 Patient = new Patient
                 {
                     User = new User
@@ -149,8 +150,8 @@ namespace Server.Tests.Tests.Unit.Appointments
         {
             var appointment = new Appointment
             {
-                StartTime = new DateTime(2026, 12, 14, 10, 0, 0),
-                EndTime = new DateTime(2026, 12, 14, 10, 30, 0),
+                StartTime = Utc(2026, 12, 14, 9, 0),
+                EndTime = Utc(2026, 12, 14, 9, 30),
                 Patient = new Patient
                 {
                     IsTemporaryPatient = true,
