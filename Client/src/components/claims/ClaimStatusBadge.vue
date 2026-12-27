@@ -2,16 +2,14 @@
 // Coloured badge with the Dutch name of a claim status. Claims to review also get a warning icon.
 import { HugeiconsIcon } from '@hugeicons/vue'
 import { AlertCircleIcon } from '@hugeicons/core-free-icons'
+import StatusBadge from '@/components/elements/StatusBadge.vue'
 import { ClaimStatus, claimStatusClasses, claimStatusLabels } from '@/types/claim'
 
 defineProps<{ status: ClaimStatus }>()
 </script>
 
 <template>
-  <span
-    class="inline-flex items-center gap-1 px-2 py-1 rounded-full border text-xs font-semibold whitespace-nowrap"
-    :class="claimStatusClasses[status]"
-  >
+  <StatusBadge :tone="claimStatusClasses[status]">
     <HugeiconsIcon
       v-if="status === ClaimStatus.ToReview"
       :icon="AlertCircleIcon"
@@ -19,5 +17,5 @@ defineProps<{ status: ClaimStatus }>()
       aria-hidden="true"
     />
     {{ claimStatusLabels[status] }}
-  </span>
+  </StatusBadge>
 </template>

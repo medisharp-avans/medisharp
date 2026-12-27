@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import ContentCard from '@/components/Layout/ContentCard.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import SelectField from '@/components/forms/SelectField.vue'
 import SpecialistScheduleCalendar from '@/components/appointments/SpecialistScheduleCalendar.vue'
 import { appointmentService } from '@/services/appointmentService'
@@ -105,57 +105,57 @@ function changeMonth(offset: -1 | 1): void {
 </script>
 
 <template>
-  <div class="mx-auto p-3 sm:p-6">
-    <ContentCard max-width="8xl">
-      <template #title>Roosters van specialisten</template>
-      <template #description>
-        Bekijk wanneer een specialist bezet is. Privé-agendagegevens worden niet getoond.
-      </template>
+  <section class="p-2 text-gray-900 sm:p-6" aria-labelledby="specialist-schedules-title">
+    <PageHeader
+      class="mb-6"
+      title="Roosters van specialisten"
+      title-id="specialist-schedules-title"
+      description="Bekijk wanneer een specialist bezet is. Privé-agendagegevens worden niet getoond."
+    />
 
-      <div class="space-y-5">
-        <div class="grid gap-5 sm:grid-cols-2">
-          <SelectField
-            id="specialism"
-            v-model="specialism"
-            label="Specialisme"
-            :options="specialismOptions"
-            placeholder="Kies een specialisme"
-            data-testid="specialism"
-            required
-          />
+    <div class="space-y-5">
+      <div class="grid gap-5 sm:grid-cols-2">
+        <SelectField
+          id="specialism"
+          v-model="specialism"
+          label="Specialisme"
+          :options="specialismOptions"
+          placeholder="Kies een specialisme"
+          data-testid="specialism"
+          required
+        />
 
-          <SelectField
-            id="specialist"
-            v-model="specialistId"
-            label="Specialist"
-            :options="specialistOptions"
-            placeholder="Kies een specialist"
-            :disabled="specialism === '' || specialistsLoading"
-            data-testid="specialist"
-            required
-          />
-        </div>
-
-        <p v-if="specialism !== '' && specialistsLoading" role="status">Specialisten laden…</p>
-        <p v-else-if="specialism !== '' && specialistsError" role="alert">
-          {{ specialistsError }}
-        </p>
-        <p v-else-if="specialism !== '' && specialistOptions.length === 0" role="status">
-          Geen specialisten gevonden voor dit specialisme.
-        </p>
-
-        <p v-if="scheduleEnabled && scheduleError" role="alert">
-          {{ scheduleError }}
-        </p>
-
-        <SpecialistScheduleCalendar
-          v-else-if="scheduleEnabled"
-          :visible-month="visibleMonth"
-          :intervals="unavailableIntervals"
-          :loading="scheduleLoading"
-          @change-month="changeMonth"
+        <SelectField
+          id="specialist"
+          v-model="specialistId"
+          label="Specialist"
+          :options="specialistOptions"
+          placeholder="Kies een specialist"
+          :disabled="specialism === '' || specialistsLoading"
+          data-testid="specialist"
+          required
         />
       </div>
-    </ContentCard>
-  </div>
+
+      <p v-if="specialism !== '' && specialistsLoading" role="status">Specialisten laden…</p>
+      <p v-else-if="specialism !== '' && specialistsError" role="alert">
+        {{ specialistsError }}
+      </p>
+      <p v-else-if="specialism !== '' && specialistOptions.length === 0" role="status">
+        Geen specialisten gevonden voor dit specialisme.
+      </p>
+
+      <p v-if="scheduleEnabled && scheduleError" role="alert">
+        {{ scheduleError }}
+      </p>
+
+      <SpecialistScheduleCalendar
+        v-else-if="scheduleEnabled"
+        :visible-month="visibleMonth"
+        :intervals="unavailableIntervals"
+        :loading="scheduleLoading"
+        @change-month="changeMonth"
+      />
+    </div>
+  </section>
 </template>

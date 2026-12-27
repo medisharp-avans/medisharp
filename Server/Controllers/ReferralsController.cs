@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Server.Authorization;
 using Server.Extensions;
 using Server.Services;
 using Server.Services.Interfaces;
@@ -17,7 +18,7 @@ public class ReferralsController(IReferralIntakeService service) : ControllerBas
 {
     /// <summary>Creates an open referral and uses the patient registered under the same BSN.</summary>
     [HttpPost]
-    [Authorize(Roles = nameof(UserRole.Huisarts))]
+    [AuthorizeRoles(UserRole.Huisarts)]
     [ProducesResponseType<CreatedReferralDTO>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -31,7 +32,7 @@ public class ReferralsController(IReferralIntakeService service) : ControllerBas
 
     /// <summary>Creates an open referral with optional PDF, JPEG or PNG files.</summary>
     [HttpPost("with-attachments")]
-    [Authorize(Roles = nameof(UserRole.Huisarts))]
+    [AuthorizeRoles(UserRole.Huisarts)]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(28 * 1024 * 1024)]
     [RequestFormLimits(MultipartBodyLengthLimit = 28 * 1024 * 1024)]
@@ -58,25 +59,30 @@ public class ReferralsController(IReferralIntakeService service) : ControllerBas
         return CreateResponse(await service.CreateWithAttachmentsAsync(request, userId, attachments, cancellationToken));
     }
 
-    /// <summary>Returns a page of open referrals. GPs see their own referrals.</summary>
+    /// <summary>
+    /// Returns a page of open referrals, oldest first unless a sort column is given. GPs see their own referrals.
+    /// <see cref="PagedQuery.SortBy"/> accepts Specialism, TreatmentCode, Patient, Bsn, Urgency and CreatedAt.
+    /// </summary>
+    /// <param name="query">Search, sort and page.</param>
+    /// <param name="urgency">Only referrals with this urgency.</param>
     [HttpGet("open")]
-    [Authorize(Roles = nameof(UserRole.Huisarts) + "," + nameof(UserRole.Ziekenhuismedewerker))]
+    [AuthorizeRoles(UserRole.Huisarts, UserRole.Ziekenhuismedewerker)]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    [ProducesResponseType<IReadOnlyList<ReferralListItemDTO>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<PagedResult<ReferralListItemDTO>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult<IReadOnlyList<ReferralListItemDTO>>> GetOpen(
-        CancellationToken cancellationToken, [FromQuery, Range(1, int.MaxValue / 25)] int page = 1)
+    public async Task<ActionResult<PagedResult<ReferralListItemDTO>>> GetOpen(
+        [FromQuery] PagedQuery query, CancellationToken cancellationToken, [FromQuery] ReferralUrgency? urgency = null)
     {
         var ownerUserId = User.IsInRole(nameof(UserRole.Ziekenhuismedewerker)) ? null : UserId;
         if (!User.IsInRole(nameof(UserRole.Ziekenhuismedewerker)) && ownerUserId is null) return Forbid();
-        return Ok(await service.GetOpenReferralsAsync(page, ownerUserId, cancellationToken));
+        return Ok(await service.GetOpenReferralsAsync(query, urgency, ownerUserId, cancellationToken));
     }
 
     /// <summary>Finds up to five patients of the signed-in GP by name.</summary>
     [HttpPost("patient-lookup")]
-    [Authorize(Roles = nameof(UserRole.Huisarts))]
+    [AuthorizeRoles(UserRole.Huisarts)]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [ProducesResponseType<ReferralPatientSearchDTO>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -91,7 +97,7 @@ public class ReferralsController(IReferralIntakeService service) : ControllerBas
 
     /// <summary>Returns the medication and allergy choices stored in the catalogue.</summary>
     [HttpGet("options")]
-    [Authorize(Roles = nameof(UserRole.Huisarts))]
+    [AuthorizeRoles(UserRole.Huisarts)]
     public async Task<ActionResult<ReferralOptionsDTO>> GetOptions(CancellationToken cancellationToken) =>
         Ok(await service.GetOptionsAsync(cancellationToken));
 
@@ -110,13 +116,13 @@ public class ReferralsController(IReferralIntakeService service) : ControllerBas
 
     /// <summary>Lists the specialisms in the treatment catalogue.</summary>
     [HttpGet("/api/treatments/specialties")]
-    [Authorize(Roles = nameof(UserRole.Huisarts))]
+    [AuthorizeRoles(UserRole.Huisarts)]
     public async Task<ActionResult<IReadOnlyList<string>>> GetSpecialisms(CancellationToken cancellationToken) =>
         Ok(await service.GetSpecialismsAsync(cancellationToken));
 
     /// <summary>Lists treatment codes for the selected specialism.</summary>
     [HttpGet("/api/treatments")]
-    [Authorize(Roles = nameof(UserRole.Huisarts))]
+    [AuthorizeRoles(UserRole.Huisarts)]
     public async Task<ActionResult<IReadOnlyList<TreatmentCodeDTO>>> GetTreatments(
         [FromQuery, Required(ErrorMessage = "Kies een specialisme"), StringLength(100)] string specialism,
         CancellationToken cancellationToken) =>

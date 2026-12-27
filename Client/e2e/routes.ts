@@ -16,7 +16,17 @@ export interface TestPage {
   role?: UserRole
 }
 
-export const pages: TestPage[] = routes
+// Child routes are pages too: their path is relative and their meta adds to that of the parent.
+const allRoutes = routes.flatMap((route) => [
+  route,
+  ...(route.children ?? []).map((child) => ({
+    ...child,
+    path: `${route.path}/${child.path}`,
+    meta: { ...route.meta, ...child.meta },
+  })),
+])
+
+export const pages: TestPage[] = allRoutes
   .filter((route) => !('redirect' in route) && !route.path.includes(':'))
   .map((route) => {
     const roles = route.meta?.roles as UserRole[] | undefined

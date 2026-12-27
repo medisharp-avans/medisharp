@@ -146,13 +146,19 @@ public class ReferralIntakeService(IReferralRepository repository, ITreatmentCod
             string.Join(' ', query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)), userId, cancellationToken);
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ReferralListItemDTO>> GetOpenReferralsAsync(
-        int page, int? ownerUserId, CancellationToken cancellationToken)
+    public async Task<PagedResult<ReferralListItemDTO>> GetOpenReferralsAsync(
+        PagedQuery query, ReferralUrgency? urgency, int? ownerUserId, CancellationToken cancellationToken)
     {
-        var referrals = await repository.GetOpenPageAsync(page, ownerUserId, cancellationToken);
-        return configuration.IsFeatureEnabled(Feature.AppointmentAutoScheduling)
-            ? referrals
-            : referrals.Select(referral => referral with { SchedulingIssue = null }).ToList();
+        var (referrals, totalCount) = await repository.GetOpenPageAsync(query, urgency, ownerUserId, cancellationToken);
+        return new PagedResult<ReferralListItemDTO>
+        {
+            Items = configuration.IsFeatureEnabled(Feature.AppointmentAutoScheduling)
+                ? referrals.ToList()
+                : referrals.Select(referral => referral with { SchedulingIssue = null }).ToList(),
+            Page = query.Page,
+            PageSize = query.PageSize,
+            TotalCount = totalCount
+        };
     }
 
     /// <inheritdoc />

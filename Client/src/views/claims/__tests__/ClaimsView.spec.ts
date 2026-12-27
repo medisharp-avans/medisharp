@@ -1,3 +1,4 @@
+import { chooseOption } from '@/components/forms/__tests__/chooseOption'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
@@ -16,6 +17,7 @@ vi.mock('@/services/claimService', () => ({
 
 import { claimService } from '@/services/claimService'
 import ClaimsView from '@/views/claims/ClaimsView.vue'
+import { toast } from 'vue-sonner'
 
 const claim = (
   id: number,
@@ -148,6 +150,7 @@ describe('ClaimsView', () => {
         claim(1, ClaimStatus.ReadyToSend),
         claim(2, ClaimStatus.Processed),
         claim(3, ClaimStatus.ToReview),
+        claim(4, ClaimStatus.HandledManually),
       ]),
     )
     const wrapper = await mountView()
@@ -161,9 +164,10 @@ describe('ClaimsView', () => {
     expect(count()).toBe('Selecteer declaraties met de vakjes in de tabel')
 
     await wrapper.find('[data-testid="claims-select-page"]').trigger('change')
-    // Processed and to-review claims have no checkbox, so "select all" skips them.
+    // Processed, to-review and manually handled claims have no checkbox, so "select all" skips them.
     expect(wrapper.find('[data-testid="claim-select-2"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="claim-select-3"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="claim-select-4"]').exists()).toBe(false)
     expect(count()).toContain('1 declaratie geselecteerd')
     expect(wrapper.find('[data-testid="selection-badge"]').text()).toBe('1')
 
@@ -187,8 +191,6 @@ describe('ClaimsView', () => {
     getOverview.mockResolvedValue(
       pageOf([
         claim(1, ClaimStatus.ReadyToSend),
-        claim(2, ClaimStatus.HandledManually, { submitBlock: 'NotReadyToSend' }),
-        claim(3, ClaimStatus.HandledManually, { submitBlock: 'NotReadyToSend' }),
         claim(4, ClaimStatus.ReadyToSend, {
           submittedAt: '2026-12-08T10:00:00Z',
           submitBlock: 'AlreadySubmitted',
@@ -198,20 +200,17 @@ describe('ClaimsView', () => {
     )
     const wrapper = await mountView()
 
-    for (const id of [1, 2, 3, 4, 5])
+    for (const id of [1, 4, 5])
       await wrapper.find(`[data-testid="claim-select-${id}"]`).trigger('change')
 
     expect(wrapper.find('[data-testid="claims-submit-batch"]').attributes('disabled')).toBeDefined()
     expect(wrapper.find('[data-testid="tooltip"]').text()).toBe(
-      'Declaratie 4 is al ingediend. Declaraties 2 en 3 zijn nog niet klaar om te versturen. ' +
-        'Declaratie 5 heeft een behandeling zonder behandelcode.',
+      'Declaratie 4 is al ingediend. Declaratie 5 heeft een behandeling zonder behandelcode.',
     )
     expect(
       wrapper.find('[data-testid="claims-clear-selection"]').attributes('disabled'),
     ).toBeUndefined()
 
-    await wrapper.find('[data-testid="claim-select-2"]').trigger('change')
-    await wrapper.find('[data-testid="claim-select-3"]').trigger('change')
     await wrapper.find('[data-testid="claim-select-4"]').trigger('change')
     await wrapper.find('[data-testid="claim-select-5"]').trigger('change')
     expect(
@@ -270,8 +269,9 @@ describe('ClaimsView', () => {
     await flushPromises()
 
     expect(submitBatch).toHaveBeenCalledWith([1, 3])
-    expect(wrapper.find('[data-testid="claims-submit-message"]').text()).toBe(
+    expect(toast.success).toHaveBeenCalledWith(
       'Batch 7 met 2 declaraties ingediend bij de verzekeraar.',
+      expect.objectContaining({ testId: 'claims-submit-message' }),
     )
     expect(wrapper.find('[data-testid="selection-count"]').text()).toBe(
       'Selecteer declaraties met de vakjes in de tabel',
@@ -307,9 +307,10 @@ describe('ClaimsView', () => {
     await wrapper.find('[data-testid="claims-submit-batch"]').trigger('click')
     await flushPromises()
 
-    const message = wrapper.find('[data-testid="claims-submit-message"]')
-    expect(message.text()).toBe('Declaratie 4 heeft geen behandelingen.')
-    expect(message.attributes('role')).toBe('alert')
+    expect(toast.error).toHaveBeenCalledWith(
+      'Declaratie 4 heeft geen behandelingen.',
+      expect.objectContaining({ testId: 'claims-submit-message' }),
+    )
     expect(wrapper.find('[data-testid="selection-count"]').text()).toContain(
       '1 declaratie geselecteerd',
     )
@@ -410,7 +411,11 @@ describe('ClaimsView', () => {
     await wrapper.find('[data-testid="pagination-next"]').trigger('click')
     expect(params().status).toBeUndefined()
 
-    await wrapper.find('[data-testid="claims-status-filter"]').setValue(ClaimStatus.ReadyToSend)
+    await chooseOption(
+      wrapper,
+      '[data-testid="claims-status-filter"]',
+      String(ClaimStatus.ReadyToSend),
+    )
     expect(params()).toMatchObject({ status: ClaimStatus.ReadyToSend, page: 1 })
     expect(reset().attributes('disabled')).toBeUndefined()
 
@@ -421,9 +426,12 @@ describe('ClaimsView', () => {
 
   it('shows an error message when loading fails', async () => {
     getOverview.mockRejectedValue(new Error('Er is iets misgegaan.'))
-    const wrapper = await mountView()
+    await mountView()
 
-    expect(wrapper.find('[data-testid="claims-error"]').exists()).toBe(true)
+    expect(toast.error).toHaveBeenCalledWith(
+      'De declaraties konden niet worden geladen. Probeer het later opnieuw.',
+      expect.objectContaining({ testId: 'claims-error' }),
+    )
   })
 
   it('refreshes the list and the to-review count in the background, e.g. after the insurer processed a claim', async () => {
@@ -449,7 +457,7 @@ describe('ClaimsView', () => {
     vi.advanceTimersByTime(15_000)
     await flushPromises()
 
-    expect(wrapper.find('[data-testid="claims-error"]').exists()).toBe(false)
+    expect(toast.error).not.toHaveBeenCalled()
     expect(wrapper.find('[data-testid="claims-table"]').text()).toContain('Klaar om te versturen')
   })
 })

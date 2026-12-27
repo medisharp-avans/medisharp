@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Server.Authorization;
 using Server.Extensions;
 using Server.Services.Interfaces;
 
@@ -24,7 +25,7 @@ namespace Server.Controllers
         /// <response code="200">Returns a confirmation message indicating the calendar is connected and synced.</response>
         /// <response code="400">If the request model is invalid or the iCal/ICS URL is unreachable or invalid.</response>
         [HttpPost("connect")]
-        [Authorize(Roles = nameof(UserRole.Specialist))]
+        [AuthorizeRoles(UserRole.Specialist)]
         public async Task<IActionResult> Connect([FromBody] ConnectIcalRequestDTO request)
         {
             if (!User.TryGetUserId(out var userId))
@@ -43,7 +44,7 @@ namespace Server.Controllers
         /// <returns>An object indicating whether an external calendar is currently connected.</returns>
         /// <response code="200">Returns the connection status (<c>connected: true/false</c>).</response>
         [HttpGet("status")]
-        [Authorize(Roles = nameof(UserRole.Specialist))]
+        [AuthorizeRoles(UserRole.Specialist)]
         public async Task<IActionResult> Status()
         {
             if (!User.TryGetUserId(out var userId))
@@ -58,7 +59,7 @@ namespace Server.Controllers
         /// <returns>No content upon successful disconnection.</returns>
         /// <response code="204">The calendar connection and synced events have been removed.</response>
         [HttpDelete("disconnect")]
-        [Authorize(Roles = nameof(UserRole.Specialist))]
+        [AuthorizeRoles(UserRole.Specialist)]
         public async Task<IActionResult> Disconnect()
         {
             if (!User.TryGetUserId(out var userId))
