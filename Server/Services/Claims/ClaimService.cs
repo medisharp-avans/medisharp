@@ -137,18 +137,34 @@ namespace Server.Services.Claims
                 return;
             }
 
-            await _repository.AddDraftInvoiceAsync(new Invoice
+            await PrepareDraftInvoiceAsync(appointment.Id, InvoiceReason.NoInsurer, GetTreatmentAmount(appointment.Amount));
+        }
+
+        /// <inheritdoc />
+        public Task PrepareInvoiceForLateCancellationAsync(Appointment appointment)
+        {
+            if (!configuration.IsFeatureEnabled(Feature.PatientInvoicing))
+                return Task.CompletedTask;
+
+            if (appointment.Status != AppointmentStatus.TeLaatGeannuleerd)
+                throw new InvalidOperationException("Deze afspraak is niet te laat geannuleerd.");
+
+            return PrepareDraftInvoiceAsync(appointment.Id, InvoiceReason.LateCancellation,
+                GetTreatmentPrice(appointment.TreatmentCodeDetails?.Cost));
+        }
+
+        private Task PrepareDraftInvoiceAsync(int appointmentId, InvoiceReason reason, decimal amount) =>
+            _repository.AddDraftInvoiceAsync(new Invoice
             {
-                Reason = InvoiceReason.NoInsurer,
+                Reason = reason,
                 Status = InvoiceStatus.Draft,
                 InvoiceDateTime = DateTime.UtcNow,
                 InvoiceLines = [new InvoiceLine
                 {
-                    AppointmentId = appointment.Id,
-                    Amount = GetTreatmentAmount(appointment)
+                    AppointmentId = appointmentId,
+                    Amount = amount
                 }]
             });
-        }
 
         private async Task<ClaimableAppointment> GetCompletedAppointmentAsync(int appointmentId)
         {
@@ -218,7 +234,7 @@ namespace Server.Services.Claims
             if (string.IsNullOrWhiteSpace(appointment.EncryptedPolicyNumber))
                 throw new InvalidOperationException("De patiënt heeft geen polisnummer.");
 
-            var amount = GetTreatmentAmount(appointment);
+            var amount = GetTreatmentAmount(appointment.Amount);
             var policyNumber = _encryptionService.Decrypt(
                 appointment.EncryptedPolicyNumber,
                 PatientPolicyNumberPurpose);
@@ -226,10 +242,13 @@ namespace Server.Services.Claims
             return (policyNumber, amount);
         }
 
-        private static decimal GetTreatmentAmount(ClaimableAppointment appointment)
+        private static decimal GetTreatmentPrice(decimal? treatmentPrice) =>
+            treatmentPrice ?? throw new InvalidOperationException(
+                "De afspraak heeft geen verwijzing met een behandeling en/of daarbijhorend behandelingsbedrag.");
+
+        private static decimal GetTreatmentAmount(decimal? treatmentPrice)
         {
-            if (appointment.Amount is not { } amount)
-                throw new InvalidOperationException("De afspraak heeft geen verwijzing met een behandeling en/of daarbijhorend behandelingsbedrag.");
+            var amount = GetTreatmentPrice(treatmentPrice);
 
             if (amount <= 0)
                 throw new ArgumentException("De bijbehorende behandeling heeft geen positieve prijs.");

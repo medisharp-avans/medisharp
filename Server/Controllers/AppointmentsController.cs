@@ -110,7 +110,7 @@ namespace Server.Controllers
         /// <summary>
         /// Cancels an appointment (AFS-04a). A hospital employee may cancel every appointment, a specialist and a patient only their own.
         /// A patient who cancels less than 24 hours before the start first gets a 409 with <c>requiresConfirmation</c>;
-        /// after confirming, the appointment becomes "TeLaatGeannuleerd" and the costs are for the patient (DEC-04).
+        /// after confirming, the appointment becomes "TeLaatGeannuleerd" and DEC-04 prepares a patient invoice when enabled.
         /// </summary>
         /// <param name="id">The appointment to cancel.</param>
         /// <param name="dto">Whether the patient confirms that a late cancellation costs them money.</param>

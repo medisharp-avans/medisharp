@@ -56,6 +56,9 @@ namespace Server.Services.Interfaces.Claims
         /// <summary>Routes a completed appointment to the insurer claim or prepares an uninsured patient's draft invoice.</summary>
         Task PrepareBillingForCompletedAppointmentAsync(int appointmentId);
 
+        /// <summary>Prepares a patient invoice for a confirmed late cancellation when patient invoicing is enabled.</summary>
+        Task PrepareInvoiceForLateCancellationAsync(Appointment appointment);
+
         /// <summary>
         /// Updates the status of a claim when the requested status is part of the review workflow.
         /// Resolves the hospital employee associated with the user account before updating the claim.
