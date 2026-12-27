@@ -6,6 +6,7 @@ import { isFeatureEnabled } from '@/features'
 import AppNavigationItem from '@/components/Layout/AppNavigationItem.vue'
 import {
   Home01Icon,
+  Appointment01Icon,
   Calendar03Icon,
   MedicalFileIcon,
   FileExportIcon,
@@ -20,7 +21,7 @@ const authStore = useAuthStore()
 
 const navigationItems = [
   { routeName: 'Home', label: 'Home', icon: Home01Icon },
-  { routeName: 'Appointments', label: 'Afspraken', icon: Calendar03Icon },
+  { routeName: 'Appointments', label: 'Afspraken', icon: Appointment01Icon },
   { routeName: 'SpecialistSchedules', label: 'Roosters', icon: Calendar03Icon },
   { routeName: 'MedicalFile', label: 'Medisch Dossier', icon: MedicalFileIcon },
   { routeName: 'Referrals', label: 'Verwijsbrieven', icon: FileExportIcon },
