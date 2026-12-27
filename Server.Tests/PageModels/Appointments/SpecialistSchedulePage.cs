@@ -27,11 +27,10 @@ namespace Server.Tests.PageModels.Appointments
         {
             Select(SpecialismSelect, ((int)Specialism.KNO).ToString(), "specialisme KNO");
 
-            var specialistValue = specialistId.ToString();
-            new WebDriverWait(Driver, TestSettings.Timeout).Until(d =>
-                d.FindElements(By.CssSelector("#specialist option"))
-                    .Any(option => option.GetDomAttribute("value") == specialistValue));
+            // The specialist dropdown is disabled until the list of specialists is loaded.
+            new WebDriverWait(Driver, TestSettings.Timeout).Until(d => d.FindElement(SpecialistSelect).Enabled);
 
+            var specialistValue = specialistId.ToString();
             Select(SpecialistSelect, specialistValue, "Dr. De Vries");
             NavigateToMonth(date);
 
