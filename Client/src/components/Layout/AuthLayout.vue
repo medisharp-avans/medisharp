@@ -4,6 +4,7 @@
 // "actions" = knoppen onderaan het formulier, "footer" = link naar de andere pagina.
 // Het formulier zit in de template; de view luistert naar @submit.
 import IconLogo from '@/components/icons/IconLogo.vue'
+import { useToastOnChange } from '@/composables/general/useToastOnChange'
 
 const props = withDefaults(
   defineProps<{
@@ -16,6 +17,10 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{ submit: [] }>()
+
+// The general messages above the form are shown as a toast; the fields keep their own errors.
+useToastOnChange(() => props.error, 'error', { testId: 'auth-error' })
+useToastOnChange(() => props.success, 'success', { testId: 'auth-success' })
 </script>
 
 <template>
@@ -32,23 +37,6 @@ const emit = defineEmits<{ submit: [] }>()
         <p v-if="$slots.subtitle" class="mt-2 text-base text-gray-600 leading-relaxed">
           <slot name="subtitle"></slot>
         </p>
-      </div>
-
-      <div
-        v-if="props.error"
-        role="alert"
-        class="mb-6 px-4 py-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl"
-        data-testid="auth-error"
-      >
-        {{ props.error }}
-      </div>
-      <div
-        v-else-if="props.success"
-        role="status"
-        class="mb-6 px-4 py-3 text-sm text-green-700 bg-green-50 border border-green-200 rounded-xl"
-        data-testid="auth-success"
-      >
-        {{ props.success }}
       </div>
 
       <form class="flex flex-col gap-5" novalidate @submit.prevent="emit('submit')">

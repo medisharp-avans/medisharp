@@ -40,6 +40,9 @@ api.interceptors.response.use(
   async (error: unknown) => {
     if (!axios.isAxiosError(error)) return Promise.reject(error)
 
+    // Een bewust afgebroken request (bijvoorbeeld een oude zoekopdracht) is geen serverfout.
+    if (axios.isCancel(error)) return Promise.reject(error)
+
     // Geen response: netwerkfout of server is down
     if (!error.response) {
       if (error.request && !error.config?.skipErrorRedirect) router.push({ name: '500' })

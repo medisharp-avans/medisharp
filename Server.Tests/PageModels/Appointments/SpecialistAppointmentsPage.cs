@@ -25,8 +25,8 @@ namespace Server.Tests.PageModels.Appointments
         /// <summary>Opens the overview and waits until the date picker is there.</summary>
         public SpecialistAppointmentsPage Open()
         {
-            Navigate("afspraken");
-            // The page opens on the 30/90 days overview (AFS-04); the day overview of ZKH-03 sits behind this button.
+            Navigate("afspraken/open");
+            // A specialist lands on the start page at /afspraken; the overview itself is /afspraken/open. It opens on the 30/90 days overview (AFS-04); the day overview of ZKH-03 sits behind this button.
             Click(DayViewButton, "per dag");
             Driver.WaitForElement(DateField);
             return this;

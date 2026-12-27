@@ -313,7 +313,7 @@ namespace Server.Tests.Tests.EndToEnd.Appointments
         }
 
         [TestMethod, TestCategory("TC-AFS-07_4_3")]
-        public async Task TC_AFS_07_4_3_Specialist_VultTekstZonderUrlIn_BrowserHoudtInvoerTegen()
+        public async Task TC_AFS_07_4_3_Specialist_VultTekstZonderUrlIn_FoutBijHetVeldEnNietVerstuurd()
         {
             // Arrange
             var profile = OpenProfileAs(DeVriesEmail);
@@ -321,9 +321,8 @@ namespace Server.Tests.Tests.EndToEnd.Appointments
             // Act
             profile.ConnectWith("geen-link");
 
-            // Assert: het formulier wordt niet verstuurd, dus er verschijnt geen melding
-            Assert.IsTrue(profile.IsUrlFormatInvalid(), "De browser moet 'geen-link' afkeuren als URL.");
-            Assert.IsFalse(profile.HasMessage);
+            // Assert: het veld zegt dat het geen geldige link is en het formulier wordt niet verstuurd
+            StringAssert.Contains(profile.UrlFieldError, "Vul een geldige link in");
             Assert.IsFalse(profile.IsConnected);
             Assert.AreEqual(0, await AfsCalendarQueries.CountLinksAsync(DeVries));
         }

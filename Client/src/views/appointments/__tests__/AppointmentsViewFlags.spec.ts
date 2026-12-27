@@ -13,7 +13,7 @@ vi.mock('@/services/appointmentService', () => ({
         patientName: 'Emma Testpersoon',
         specialistName: 'Dr. Jansen',
         specialism: 'Cardiologie',
-        status: 'Gepland',
+        status: 'Ingepland',
         canCancel: true,
         canReschedule: true,
       },

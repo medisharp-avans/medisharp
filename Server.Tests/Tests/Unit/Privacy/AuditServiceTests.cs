@@ -73,10 +73,11 @@ namespace Server.Tests.Tests.Unit.Privacy
         {
             _repositoryMock.Setup(r => r.SearchAsync(It.IsAny<AuditLogQueryDTO>())).ReturnsAsync((new List<AuditLog>(), 0));
 
-            await _sut.GetLogsAsync(new AuditLogQueryDTO { Patient = " Jansen ", User = "devries@test.nl" });
+            await _sut.GetLogsAsync(new AuditLogQueryDTO { Patient = " Jansen ", User = "devries@test.nl", Search = " Appointment " });
 
             _repositoryMock.Verify(r => r.AddAsync(It.Is<AuditLog>(a =>
-                a.Details!.Contains("patiënt 'Jansen'") && a.Details.Contains("gebruiker 'devries@test.nl'"))), Times.Once);
+                a.Details!.Contains("patiënt 'Jansen'") && a.Details.Contains("gebruiker 'devries@test.nl'")
+                && a.Details.Contains("zoekterm 'Appointment'"))), Times.Once);
         }
 
         [TestMethod]
