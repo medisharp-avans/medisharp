@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { toast } from 'vue-sonner'
+import { chooseOption } from '@/components/forms/__tests__/chooseOption'
 import routes from '@/router/routes'
 import { useAuthStore } from '@/stores/auth'
 import type { PagedResult } from '@/types/pagination'
@@ -122,8 +124,9 @@ describe('UsersView', () => {
 
     expect(deactivate).toHaveBeenCalledWith(2)
     expect(getPage.mock.calls.length).toBe(loads + 1)
-    expect(wrapper.get('[data-testid="users-message"]').text()).toContain(
-      'alle gegevens blijven bewaard',
+    expect(toast.success).toHaveBeenCalledWith(
+      expect.stringContaining('alle gegevens blijven bewaard'),
+      expect.objectContaining({ testId: 'users-message' }),
     )
   })
 
@@ -147,7 +150,10 @@ describe('UsersView', () => {
     await flushPromises()
 
     expect(activate).toHaveBeenCalledWith(3)
-    expect(wrapper.get('[data-testid="users-message"]').text()).toContain('weer actief')
+    expect(toast.success).toHaveBeenCalledWith(
+      expect.stringContaining('weer actief'),
+      expect.objectContaining({ testId: 'users-message' }),
+    )
   })
 
   it('shows the reason when the server refuses', async () => {
@@ -159,14 +165,17 @@ describe('UsersView', () => {
     await wrapper.get('[data-testid="users-confirm-confirm"]').trigger('click')
     await flushPromises()
 
-    expect(wrapper.get('[data-testid="users-message"]').text()).toBe('Niet toegestaan.')
+    expect(toast.error).toHaveBeenCalledWith(
+      'Niet toegestaan.',
+      expect.objectContaining({ testId: 'users-message' }),
+    )
   })
 
   it('sends the role and status filters and starts at page 1', async () => {
     const wrapper = await mountView()
 
-    await wrapper.get('[data-testid="users-role-filter"]').setValue('Huisarts')
-    await wrapper.get('[data-testid="users-status-filter"]').setValue('inactive')
+    await chooseOption(wrapper, '#users-role-filter', 'Huisarts')
+    await chooseOption(wrapper, '#users-status-filter', 'inactive')
     await flushPromises()
 
     expect(lastQuery()).toMatchObject({ role: 'Huisarts', isActive: false, page: 1 })

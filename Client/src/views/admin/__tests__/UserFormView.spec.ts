@@ -3,6 +3,8 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { AxiosError, type AxiosResponse } from 'axios'
 import { createPinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { toast } from 'vue-sonner'
+import { chooseOption } from '@/components/forms/__tests__/chooseOption'
 import routes from '@/router/routes'
 import { useAuthStore } from '@/stores/auth'
 import { ROLE_REQUIRED_MESSAGE, type UserAccount } from '@/types/user'
@@ -81,8 +83,8 @@ describe('UserFormView: new account (BEH-02)', () => {
     const wrapper = await mountAt('/gebruikers/nieuw')
 
     const options = wrapper
-      .get('[data-testid="user-role"]')
-      .findAll('option')
+      .get('#user-role-listbox')
+      .findAll('[role="option"]')
       .map((o) => o.text())
     expect(options).toContain('Ziekenhuismedewerker')
     expect(options).not.toContain('Patiënt')
@@ -92,7 +94,7 @@ describe('UserFormView: new account (BEH-02)', () => {
     create.mockResolvedValue({ user: account(), temporaryPassword: 'Tijdelijk-Wachtwoord-123' })
     const wrapper = await mountAt('/gebruikers/nieuw')
     await fillIn(wrapper)
-    await wrapper.get('[data-testid="user-role"]').setValue('Ziekenhuismedewerker')
+    await chooseOption(wrapper, '#user-role', 'Ziekenhuismedewerker')
 
     await wrapper.get('[data-testid="user-form"]').trigger('submit')
     await flushPromises()
@@ -120,7 +122,7 @@ describe('UserFormView: new account (BEH-02)', () => {
     await fillIn(wrapper)
     expect(wrapper.find('[data-testid="user-specialism"]').exists()).toBe(false)
 
-    await wrapper.get('[data-testid="user-role"]').setValue('Specialist')
+    await chooseOption(wrapper, '#user-role', 'Specialist')
     expect(wrapper.find('[data-testid="user-specialism"]').exists()).toBe(true)
 
     await wrapper.get('[data-testid="user-form"]').trigger('submit')
@@ -139,12 +141,15 @@ describe('UserFormView: new account (BEH-02)', () => {
     )
     const wrapper = await mountAt('/gebruikers/nieuw')
     await fillIn(wrapper)
-    await wrapper.get('[data-testid="user-role"]').setValue('Huisarts')
+    await chooseOption(wrapper, '#user-role', 'Huisarts')
 
     await wrapper.get('[data-testid="user-form"]').trigger('submit')
     await flushPromises()
 
-    expect(wrapper.get('[data-testid="user-form-message"]').text()).toContain('e-mailadres')
+    expect(toast.error).toHaveBeenCalledWith(
+      'Er bestaat al een account met dit e-mailadres.',
+      expect.objectContaining({ testId: 'user-form-message' }),
+    )
     expect((wrapper.get('#user-email').element as HTMLInputElement).value).toBe(
       'sanne@example.test',
     )
@@ -180,16 +185,17 @@ describe('UserFormView: change an account', () => {
       'sanne@example.test',
     )
 
-    await wrapper.get('[data-testid="user-role"]').setValue('Huisarts')
+    await chooseOption(wrapper, '#user-role', 'Huisarts')
     await wrapper.get('[data-testid="user-form"]').trigger('submit')
     await flushPromises()
 
     expect(update).toHaveBeenCalledWith(7, expect.objectContaining({ role: 'Huisarts' }))
-    expect(wrapper.get('[data-testid="user-form-message"]').text()).toContain('opgeslagen')
-    // The form keeps the saved values.
-    expect((wrapper.get('[data-testid="user-role"]').element as HTMLSelectElement).value).toBe(
-      'Huisarts',
+    expect(toast.success).toHaveBeenCalledWith(
+      'De wijzigingen zijn opgeslagen.',
+      expect.objectContaining({ testId: 'user-form-message' }),
     )
+    // The form keeps the saved values.
+    expect(wrapper.get('[data-testid="user-role"]').text()).toBe('Huisarts')
   })
 
   it('locks the role of a patient account', async () => {
@@ -197,7 +203,7 @@ describe('UserFormView: change an account', () => {
     const wrapper = await mountAt('/gebruikers/7')
 
     const role = wrapper.get('[data-testid="user-role"]')
-    expect((role.element as HTMLSelectElement).disabled).toBe(true)
+    expect((role.element as HTMLButtonElement).disabled).toBe(true)
     expect(wrapper.text()).toContain('patiëntdossier')
   })
 
@@ -205,7 +211,7 @@ describe('UserFormView: change an account', () => {
     get.mockResolvedValue(account({ id: ADMIN_ID, role: 'Systeembeheerder' }))
     const wrapper = await mountAt(`/gebruikers/${ADMIN_ID}`)
 
-    expect((wrapper.get('[data-testid="user-role"]').element as HTMLSelectElement).disabled).toBe(
+    expect((wrapper.get('[data-testid="user-role"]').element as HTMLButtonElement).disabled).toBe(
       true,
     )
   })

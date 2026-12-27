@@ -9,17 +9,17 @@ import ConfirmDialog from '@/components/elements/ConfirmDialog.vue'
 import PaginationControls from '@/components/elements/PaginationControls.vue'
 import SearchField from '@/components/elements/SearchField.vue'
 import SortableColumnHeader from '@/components/elements/SortableColumnHeader.vue'
-import FormMessage from '@/components/forms/FormMessage.vue'
 import SelectField from '@/components/forms/SelectField.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import UserStatusBadge from '@/components/users/UserStatusBadge.vue'
 import { messageOf } from '@/composables/api/types'
-import { useFormMessage } from '@/composables/forms/useFormMessage'
 import { usePageShortcuts } from '@/composables/general/usePageShortcuts'
 import { userService } from '@/services/userService'
 import { ROLE_LABELS, useAuthStore } from '@/stores/auth'
 import type { UserRole } from '@/types/authentication'
 import type { PagedResult } from '@/types/pagination'
 import type { UserAccount, UserQuery, UserSortField } from '@/types/user'
+import { dismissNotification, notifyError, notifySuccess } from '@/utils/notify'
 
 const PAGE_SIZE = 20
 const SEARCH_DELAY_MS = 300
@@ -135,7 +135,7 @@ function toggleSort(field: UserSortField) {
 }
 
 // ----- Deactivating and reactivating (AC-BEH-04_1) -----
-const actionMessage = useFormMessage()
+const messageToast = { testId: 'users-message' }
 /** The account in the confirmation dialog, or null when the dialog is closed. */
 const pendingUser = ref<UserAccount | null>(null)
 const changing = ref(false)
@@ -143,7 +143,7 @@ const changing = ref(false)
 const isOwnAccount = (user: UserAccount) => user.id === authStore.user?.id
 
 function askToggle(user: UserAccount) {
-  actionMessage.clear()
+  dismissNotification()
   pendingUser.value = user
 }
 
@@ -155,14 +155,15 @@ async function confirmToggle() {
     const updated = user.isActive
       ? await userService.deactivate(user.id)
       : await userService.activate(user.id)
-    actionMessage.success(
+    notifySuccess(
       updated.isActive
         ? `Het account van ${fullName(updated)} is weer actief. De gebruiker kan weer inloggen.`
         : `Het account van ${fullName(updated)} is gedeactiveerd. De gebruiker kan niet meer inloggen; alle gegevens blijven bewaard.`,
+      messageToast,
     )
     await loadUsers()
   } catch (err) {
-    actionMessage.error(messageOf(err))
+    notifyError(messageOf(err), messageToast)
   } finally {
     changing.value = false
     pendingUser.value = null
@@ -210,15 +211,12 @@ const formatDate = (value: string) =>
 
 <template>
   <section class="p-2 sm:p-6 text-gray-900" aria-labelledby="users-title">
-    <header class="mb-6 flex flex-wrap items-start justify-between gap-4">
-      <div>
-        <h1 id="users-title" class="text-2xl font-bold">Gebruikers</h1>
-        <p class="mt-1 max-w-3xl text-sm text-gray-700">
-          Maak accounts aan en wijzig ze. Een account kan niet worden verwijderd: deactiveer het,
-          bijvoorbeeld bij overlijden of vertrek. De gebruiker kan dan niet meer inloggen en alle
-          gegevens blijven bewaard.
-        </p>
-      </div>
+    <div class="mb-6 flex flex-wrap items-start justify-between gap-4">
+      <PageHeader
+        title="Gebruikers"
+        title-id="users-title"
+        description="Maak accounts aan en wijzig ze. Een account kan niet worden verwijderd: deactiveer het, bijvoorbeeld bij overlijden of vertrek. De gebruiker kan dan niet meer inloggen en alle gegevens blijven bewaard."
+      />
       <RouterLink
         :to="{ name: 'UserCreate' }"
         class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-medium text-white shadow-sm hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
@@ -227,7 +225,7 @@ const formatDate = (value: string) =>
         <HugeiconsIcon :icon="UserAdd01Icon" class="h-5 w-5" aria-hidden="true" />
         Nieuwe gebruiker
       </RouterLink>
-    </header>
+    </div>
 
     <div
       class="mb-4 grid w-full max-w-4xl grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_13rem_11rem_auto]"
@@ -272,8 +270,6 @@ const formatDate = (value: string) =>
         <HugeiconsIcon :icon="FilterRemoveIcon" class="h-5 w-5" aria-hidden="true" />
       </button>
     </div>
-
-    <FormMessage :message="actionMessage.message.value" testid="users-message" class="mb-3" />
 
     <p v-if="loading && !result" data-testid="users-loading">Gebruikers worden geladen...</p>
     <p v-else-if="error" role="alert" class="text-red-700" data-testid="users-error">
