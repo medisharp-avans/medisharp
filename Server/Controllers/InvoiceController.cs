@@ -15,9 +15,40 @@ namespace Server.Controllers
     {
         /// <summary>Lists the invoices that are ready for review or awaiting a delivery result.</summary>
         [HttpGet("drafts")]
-        public async Task<ActionResult<PagedResult<InvoiceDraftDTO>>> GetDrafts(
+        public async Task<ActionResult<PagedResult<InvoiceOverviewDTO>>> GetDrafts(
             [FromQuery] PagedQuery query, CancellationToken cancellationToken) =>
-            Ok(await service.GetDraftsAsync(query, cancellationToken));
+            Ok(await service.GetOverviewAsync(query, sent: false, cancellationToken));
+
+        /// <summary>Lists patient invoices that have been sent.</summary>
+        [HttpGet("sent")]
+        public async Task<ActionResult<PagedResult<InvoiceOverviewDTO>>> GetSent(
+            [FromQuery] PagedQuery query, CancellationToken cancellationToken) =>
+            Ok(await service.GetOverviewAsync(query, sent: true, cancellationToken));
+
+        /// <summary>Reads the payment plan attached to an uninsured patient's invoice.</summary>
+        [HttpGet("{id:int}/payment-plan")]
+        [ProducesResponseType<PaymentPlanDTO>(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+        public async Task<ActionResult<PaymentPlanDTO>> GetPaymentPlan(int id, CancellationToken cancellationToken)
+        {
+            var plan = await service.GetPaymentPlanAsync(id, cancellationToken);
+            return plan is null ? NoContent() : Ok(plan);
+        }
+
+        /// <summary>Stores the terms of a payment plan on an unpaid or draft invoice for an uninsured patient.</summary>
+        [HttpPut("{id:int}/payment-plan")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+        public async Task<IActionResult> SavePaymentPlan(
+            int id, SavePaymentPlanRequestDTO request, CancellationToken cancellationToken)
+        {
+            await service.SavePaymentPlanAsync(id, request, cancellationToken);
+            return NoContent();
+        }
 
         /// <summary>Sends the invoice after the administration confirms the recipient.</summary>
         [HttpPost("{id:int}/send")]

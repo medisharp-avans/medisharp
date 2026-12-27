@@ -7,17 +7,20 @@ namespace Server.Repositories.Claims;
 /// <summary>Reads invoices for review and persists changes to their dispatch status.</summary>
 public sealed class InvoiceRepository(AppDbContext context) : IInvoiceRepository
 {
-    public async Task<PagedResult<InvoiceDraftDTO>> GetDraftsAsync(PagedQuery query, CancellationToken cancellationToken)
+    public async Task<PagedResult<InvoiceOverviewDTO>> GetOverviewAsync(
+        PagedQuery query, bool sent, CancellationToken cancellationToken)
     {
-        var drafts = context.Invoices.AsNoTracking().Where(invoice =>
-            (invoice.Status == InvoiceStatus.Draft || invoice.Status == InvoiceStatus.Sending) &&
-            invoice.InvoiceLines.Any());
+        var invoices = context.Invoices.AsNoTracking().Where(invoice => invoice.InvoiceLines.Any());
+        invoices = sent
+            ? invoices.Where(invoice => invoice.Status != InvoiceStatus.Draft && invoice.Status != InvoiceStatus.Sending)
+            : invoices.Where(invoice => invoice.Status == InvoiceStatus.Draft || invoice.Status == InvoiceStatus.Sending);
 
-        var count = await drafts.CountAsync(cancellationToken);
+        var count = await invoices.CountAsync(cancellationToken);
         var page = Math.Min(query.Page, Math.Max(1, (int)Math.Ceiling(count / (double)query.PageSize)));
-        var rows = await drafts
-            .OrderBy(invoice => invoice.InvoiceDateTime)
-            .ThenBy(invoice => invoice.Id)
+        var ordered = sent
+            ? invoices.OrderByDescending(invoice => invoice.InvoiceDateTime).ThenByDescending(invoice => invoice.Id)
+            : invoices.OrderBy(invoice => invoice.InvoiceDateTime).ThenBy(invoice => invoice.Id);
+        var rows = await ordered
             .Skip((page - 1) * query.PageSize)
             .Take(query.PageSize)
             .Select(invoice => new
@@ -25,6 +28,8 @@ public sealed class InvoiceRepository(AppDbContext context) : IInvoiceRepository
                 invoice.Id,
                 invoice.Reason,
                 invoice.Status,
+                invoice.InvoiceNumber,
+                HasPaymentPlan = invoice.PaymentPlan != null,
                 Amount = invoice.InvoiceLines.Sum(line => line.Amount),
                 Recipient = invoice.InvoiceLines.OrderBy(line => line.Id).Select(line => new
                 {
@@ -39,16 +44,16 @@ public sealed class InvoiceRepository(AppDbContext context) : IInvoiceRepository
             })
             .ToListAsync(cancellationToken);
 
-        return new PagedResult<InvoiceDraftDTO>
+        return new PagedResult<InvoiceOverviewDTO>
         {
             Page = page,
             PageSize = query.PageSize,
             TotalCount = count,
-            Items = rows.Select(row => new InvoiceDraftDTO(row.Id,
+            Items = rows.Select(row => new InvoiceOverviewDTO(row.Id,
                 Patient.FormatDisplayName(row.Recipient.FirstName, row.Recipient.NamePrefix, row.Recipient.LastName,
                     row.Recipient.AccountFirstName, row.Recipient.AccountPrefix, row.Recipient.AccountLastName)
                     ?? "Naam onbekend",
-                row.Recipient.Email, row.Reason, row.Status, row.Amount)).ToList()
+                row.Recipient.Email, row.Reason, row.Status, row.Amount, row.InvoiceNumber, row.HasPaymentPlan)).ToList()
         };
     }
 
@@ -57,6 +62,26 @@ public sealed class InvoiceRepository(AppDbContext context) : IInvoiceRepository
             .Include(invoice => invoice.InvoiceLines)
                 .ThenInclude(line => line.Appointment.Patient.User)
             .SingleOrDefaultAsync(invoice => invoice.Id == id, cancellationToken);
+
+    public Task<Invoice?> GetWithPaymentPlanAsync(int id, CancellationToken cancellationToken) =>
+        context.Invoices.AsNoTracking().Include(invoice => invoice.PaymentPlan)
+            .SingleOrDefaultAsync(invoice => invoice.Id == id, cancellationToken);
+
+    public async Task UpdatePaymentPlanAsync(int id, Action<Invoice> update, CancellationToken cancellationToken)
+    {
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        // Lock the invoice before reading the plan, so simultaneous saves cannot both add a first plan.
+        var invoice = await context.Invoices
+            .FromSqlInterpolated($"SELECT * FROM dbo.invoices WITH (UPDLOCK) WHERE id = {id}")
+            .Include(invoice => invoice.PaymentPlan)
+            .Include(invoice => invoice.InvoiceLines)
+            .SingleOrDefaultAsync(cancellationToken)
+            ?? throw new KeyNotFoundException("Deze nota bestaat niet.");
+
+        update(invoice);
+        await SaveAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
 
     public Task SaveAsync(CancellationToken cancellationToken) => context.SaveChangesAsync(cancellationToken);
 

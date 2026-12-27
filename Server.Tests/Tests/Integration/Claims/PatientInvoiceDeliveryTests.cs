@@ -38,7 +38,7 @@ public class PatientInvoiceDeliveryTests : DatabaseTestBase
         var id = await CreateDraftAsync();
         await using var api = await StartApiAsync();
         using var admin = api.CreateClient(UserRole.Administratiemedewerker);
-        var drafts = await admin.GetFromJsonAsync<PagedResult<InvoiceDraftDTO>>("/api/invoices/drafts");
+        var drafts = await admin.GetFromJsonAsync<PagedResult<InvoiceOverviewDTO>>("/api/invoices/drafts");
         Assert.IsNotNull(drafts);
         var draft = drafts.Items.Single();
         Assert.AreEqual(id, draft.Id);
@@ -62,7 +62,7 @@ public class PatientInvoiceDeliveryTests : DatabaseTestBase
         Assert.AreEqual(sentDate.AddDays(30), invoice.DueDate);
         Assert.AreEqual(Recipient, (await db.EmailMessages.SingleAsync(e => e.InvoiceId == id && e.Type == EmailType.Invoice)).RecipientEmail);
         Assert.HasCount(1, await db.Invoices.ToListAsync());
-        Assert.IsEmpty((await admin.GetFromJsonAsync<PagedResult<InvoiceDraftDTO>>("/api/invoices/drafts"))!.Items);
+        Assert.IsEmpty((await admin.GetFromJsonAsync<PagedResult<InvoiceOverviewDTO>>("/api/invoices/drafts"))!.Items);
 
         var eml = await File.ReadAllTextAsync(Directory.GetFiles(_mailDirectory, "*.eml").Single());
         StringAssert.Contains(eml, Recipient);
@@ -148,40 +148,5 @@ public class PatientInvoiceDeliveryTests : DatabaseTestBase
     private static Task<HttpResponseMessage> ConfirmAsync(HttpClient client, int id, string email = Recipient) =>
         client.PostAsJsonAsync($"/api/invoices/{id}/send", new SendPatientInvoiceRequestDTO(email));
 
-    private async Task<int> CreateDraftAsync()
-    {
-        var patient = await DbContext.Patients.Include(p => p.User).SingleAsync(p => p.Bsn == "111222333");
-        patient.User!.Email = Recipient;
-        patient.EncryptedPolicyNumber = null;
-        var specialist = await DbContext.Specialists.SingleAsync(s => s.Specialism == Specialism.Cardiologie);
-        var start = DateTime.UtcNow.Date.AddDays(-1).AddHours(10);
-        var invoice = new Invoice
-        {
-            Status = InvoiceStatus.Draft,
-            Reason = InvoiceReason.NoInsurer,
-            InvoiceDateTime = start,
-            InvoiceLines = [new InvoiceLine
-            {
-                Amount = 150m,
-                Appointment = new Appointment
-                {
-                    PatientId = patient.Id,
-                    SpecialistId = specialist.Id,
-                    Status = AppointmentStatus.Voltooid,
-                    StartTime = start,
-                    EndTime = start.AddMinutes(30),
-                    TreatmentCode = "ABC123"
-                }
-            }]
-        };
-        DbContext.Invoices.Add(invoice);
-        if (!await DbContext.AdministrationEmployee.AnyAsync())
-            DbContext.Add(new AdministrationEmployee
-            {
-                User = TestDbInitializer.CreateUser("Sanne", "Testpersoon", "dec04-staff@example.test",
-                    UserRole.Administratiemedewerker)
-            });
-        await DbContext.SaveChangesAsync();
-        return invoice.Id;
-    }
+    private Task<int> CreateDraftAsync() => InvoiceTestData.CreateAsync(DbContext, recipientEmail: Recipient);
 }

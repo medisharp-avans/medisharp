@@ -1,37 +1,57 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { expect, it, vi } from 'vitest'
-import { invoiceService, type InvoiceDraft } from '@/services/invoiceService'
+import { beforeEach, expect, it, vi } from 'vitest'
+import { invoiceService, type InvoiceOverview } from '@/services/invoiceService'
 import InvoiceView from '@/views/invoices/InvoiceView.vue'
+import PaymentPlanDialog from '@/views/invoices/PaymentPlanDialog.vue'
 
 vi.mock('@/services/invoiceService', () => ({
-  invoiceService: { getDrafts: vi.fn(), send: vi.fn() },
+  invoiceService: {
+    getOverview: vi.fn(),
+    send: vi.fn(),
+    getPaymentPlan: vi.fn(),
+    savePaymentPlan: vi.fn(),
+  },
 }))
 
-it('sends the reviewed invoice only after confirmation', async () => {
-  const invoice: InvoiceDraft = {
-    id: 8,
-    patientName: 'Jan Testpersoon',
-    recipientEmail: 'jan@example.test',
-    reason: 'NoInsurer',
-    status: 'Draft',
-    amount: 150,
+beforeEach(() => vi.resetAllMocks())
+
+const draft: InvoiceOverview = {
+  id: 8,
+  patientName: 'Jan Testpersoon',
+  recipientEmail: 'jan@example.test',
+  reason: 'NoInsurer',
+  status: 'Draft',
+  amount: 150,
+  invoiceNumber: null,
+  hasPaymentPlan: false,
+}
+
+function pageOf(items: InvoiceOverview[]) {
+  return {
+    items,
+    page: 1,
+    totalPages: items.length ? 1 : 0,
+    totalCount: items.length,
+    pageSize: 20,
   }
-  const result = { items: [invoice], page: 1, totalPages: 1, totalCount: 1, pageSize: 20 }
-  vi.mocked(invoiceService.getDrafts)
-    .mockResolvedValueOnce(result)
-    .mockResolvedValueOnce({ ...result, items: [], totalPages: 0, totalCount: 0 })
+}
+
+it('sends the reviewed invoice only after confirmation', async () => {
+  vi.mocked(invoiceService.getOverview)
+    .mockResolvedValueOnce(pageOf([draft]))
+    .mockResolvedValueOnce(pageOf([]))
   vi.mocked(invoiceService.send).mockResolvedValue(undefined)
 
   const wrapper = mount(InvoiceView)
   await flushPromises()
-  await wrapper.get('li button').trigger('click')
+  await wrapper.get('[data-testid="send-invoice"]').trigger('click')
   expect(wrapper.get('dialog').text()).toContain('jan@example.test')
   expect(wrapper.get('dialog').text()).toContain('150,00')
   expect(invoiceService.send).not.toHaveBeenCalled()
 
   await wrapper.get('[data-testid="confirm-dialog-cancel"]').trigger('click')
   expect(invoiceService.send).not.toHaveBeenCalled()
-  await wrapper.get('li button').trigger('click')
+  await wrapper.get('[data-testid="send-invoice"]').trigger('click')
   await wrapper.get('[data-testid="confirm-dialog-confirm"]').trigger('click')
   await flushPromises()
 
@@ -40,3 +60,91 @@ it('sends the reviewed invoice only after confirmation', async () => {
   expect(wrapper.find('li button').exists()).toBe(false)
   wrapper.unmount()
 })
+
+it('calculates both fields and saves the payment plan on a sent unpaid invoice', async () => {
+  const sent: InvoiceOverview = { ...draft, status: 'Open', invoiceNumber: 'NOTA-2027-000008' }
+  vi.mocked(invoiceService.getOverview)
+    .mockResolvedValueOnce(pageOf([]))
+    .mockResolvedValue(pageOf([sent]))
+  vi.mocked(invoiceService.getPaymentPlan).mockResolvedValue(null)
+  vi.mocked(invoiceService.savePaymentPlan).mockResolvedValue(undefined)
+
+  const wrapper = mount(InvoiceView)
+  await flushPromises()
+  await wrapper.get('button[aria-pressed="false"]').trigger('click')
+  await flushPromises()
+  expect(invoiceService.getOverview).toHaveBeenLastCalledWith('sent', 1)
+  expect(wrapper.text()).toContain('NOTA-2027-000008')
+
+  await wrapper.get('li button').trigger('click')
+  await flushPromises()
+  expect(invoiceService.getPaymentPlan).toHaveBeenCalledWith(8)
+  const dialog = wrapper.get('[data-testid="payment-plan-dialog"]')
+  const count = dialog.get<HTMLInputElement>('input[inputmode="numeric"]')
+  const amount = dialog.get<HTMLInputElement>('input[inputmode="decimal"]')
+  const confirm = dialog.get('[data-testid="payment-plan-dialog-confirm"]')
+  await count.setValue('999999999999999')
+  expect(amount.element.value).toBe('')
+  expect(count.attributes('aria-invalid')).toBe('true')
+  expect(dialog.get('[role="alert"]').text()).toContain('maximaal 15.000 termijnen')
+  expect(confirm.attributes('disabled')).toBeDefined()
+
+  await count.setValue('7')
+  expect(amount.element.value).toBe('')
+  expect(dialog.get('[role="alert"]').text()).toContain('niet exact over dit aantal')
+  expect(confirm.attributes('disabled')).toBeDefined()
+
+  await count.setValue('3')
+  expect(count.attributes('aria-invalid')).toBeUndefined()
+  expect(amount.element.value).toBe('50,00')
+  await amount.setValue('37,50')
+  expect(count.element.value).toBe('4')
+  await amount.setValue('50,001')
+  expect(count.element.value).toBe('')
+  expect(amount.attributes('aria-invalid')).toBe('true')
+  expect(dialog.get('[role="alert"]').text()).toContain('twee decimalen')
+
+  await amount.setValue('49,99')
+  expect(count.element.value).toBe('')
+  expect(dialog.get('[role="alert"]').text()).toContain('past niet exact')
+  expect(confirm.attributes('disabled')).toBeDefined()
+  await dialog.get('input[type="date"]').setValue('2027-02-01')
+  await confirm.trigger('click')
+  expect(invoiceService.savePaymentPlan).not.toHaveBeenCalled()
+
+  await amount.setValue('50,00')
+  expect(count.element.value).toBe('3')
+  await confirm.trigger('click')
+  await flushPromises()
+  expect(invoiceService.savePaymentPlan).toHaveBeenCalledExactlyOnceWith(8, {
+    numberOfInstallments: 3,
+    installmentAmount: 50,
+    startDate: '2027-02-01',
+    terms: null,
+  })
+  expect(wrapper.get('[role="status"]').text()).toContain('betalingsregeling is opgeslagen')
+  wrapper.unmount()
+})
+
+it.each([
+  { invoiceAmount: 60, limit: 6_000, label: '6.000', installment: '0,01' },
+  { invoiceAmount: 400, limit: 20_000, label: '20.000', installment: '0,02' },
+])(
+  'shows and accepts the highest exact installment count for €$invoiceAmount',
+  async ({ invoiceAmount, limit, label, installment }) => {
+    vi.mocked(invoiceService.getPaymentPlan).mockResolvedValue(null)
+    const wrapper = mount(PaymentPlanDialog, {
+      props: { invoiceId: draft.id, patientName: draft.patientName, invoiceAmount },
+    })
+    await flushPromises()
+    const count = wrapper.get<HTMLInputElement>('input[inputmode="numeric"]')
+    const amount = wrapper.get<HTMLInputElement>('input[inputmode="decimal"]')
+    await count.setValue(String(limit + 1))
+    expect(wrapper.get('[role="alert"]').text()).toContain(`maximaal ${label} termijnen`)
+
+    await count.setValue(String(limit))
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(amount.element.value).toBe(installment)
+    wrapper.unmount()
+  },
+)

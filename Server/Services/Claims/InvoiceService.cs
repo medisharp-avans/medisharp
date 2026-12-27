@@ -8,15 +8,57 @@ using Server.Utils;
 
 namespace Server.Services.Claims;
 
-/// <summary>Lets the administration review and confirm the delivery of draft patient invoices.</summary>
+/// <summary>Lets the administration manage patient invoices and confirm delivery of drafts.</summary>
 public sealed class InvoiceService(IInvoiceRepository repository, IEmailService email, TimeProvider clock)
 {
     private const int PaymentTermDays = 30;
     private const string Subject = "Uw nota van De Zachte Heelmeesters";
     private const string Body = "Geachte heer/mevrouw,\n\nIn de bijlage vindt u uw nota.\n\nMet vriendelijke groet,\nDe Zachte Heelmeesters";
 
-    public Task<PagedResult<InvoiceDraftDTO>> GetDraftsAsync(PagedQuery query, CancellationToken cancellationToken) =>
-        repository.GetDraftsAsync(query, cancellationToken);
+    public Task<PagedResult<InvoiceOverviewDTO>> GetOverviewAsync(
+        PagedQuery query, bool sent, CancellationToken cancellationToken) =>
+        repository.GetOverviewAsync(query, sent, cancellationToken);
+
+    public async Task<PaymentPlanDTO?> GetPaymentPlanAsync(int id, CancellationToken cancellationToken)
+    {
+        var invoice = await repository.GetWithPaymentPlanAsync(id, cancellationToken)
+            ?? throw new KeyNotFoundException("Deze nota bestaat niet.");
+        EnsureUninsuredInvoice(invoice);
+
+        return invoice.PaymentPlan is { } plan
+            ? new PaymentPlanDTO(plan.NumberOfInstallments, plan.InstallmentAmount, plan.StartDate, plan.Terms)
+            : null;
+    }
+
+    public Task SavePaymentPlanAsync(int id, SavePaymentPlanRequestDTO request, CancellationToken cancellationToken)
+    {
+        var startDate = request.StartDate ?? throw new ArgumentException("Vul de startdatum in.");
+        if (decimal.Round(request.InstallmentAmount, 2) != request.InstallmentAmount)
+            throw new ArgumentException("Vul een termijnbedrag in met maximaal twee decimalen.");
+
+        return repository.UpdatePaymentPlanAsync(id, invoice =>
+        {
+            EnsureUninsuredInvoice(invoice);
+            if (invoice.Status is not (InvoiceStatus.Draft or InvoiceStatus.Open))
+                throw new InvalidOperationException("De betalingsregeling kan alleen bij een conceptnota of onbetaalde, verstuurde nota worden gewijzigd.");
+
+            var total = invoice.InvoiceLines.Sum(line => line.Amount);
+            if (request.NumberOfInstallments * request.InstallmentAmount != total)
+                throw new ArgumentException("De termijnen moeten samen precies gelijk zijn aan het notabedrag.");
+
+            var plan = invoice.PaymentPlan ??= new PaymentPlan { InvoiceId = invoice.Id };
+            plan.NumberOfInstallments = request.NumberOfInstallments;
+            plan.InstallmentAmount = request.InstallmentAmount;
+            plan.StartDate = startDate;
+            plan.Terms = string.IsNullOrWhiteSpace(request.Terms) ? null : request.Terms.Trim();
+        }, cancellationToken);
+    }
+
+    private static void EnsureUninsuredInvoice(Invoice invoice)
+    {
+        if (invoice.Reason != InvoiceReason.NoInsurer)
+            throw new InvalidOperationException("Een betalingsregeling is beschikbaar bij een nota voor een onverzekerde patiënt.");
+    }
 
     public async Task SendAsync(int id, string confirmedEmail, CancellationToken cancellationToken)
     {

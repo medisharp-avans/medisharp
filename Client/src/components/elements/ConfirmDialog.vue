@@ -13,6 +13,8 @@ const props = withDefaults(
     confirmLabel?: string
     cancelLabel?: string
     loading?: boolean
+    confirmDisabled?: boolean
+    showConfirm?: boolean
     /** Rode bevestigknop voor een actie die niet ongedaan gemaakt kan worden. */
     danger?: boolean
     testid?: string
@@ -21,6 +23,8 @@ const props = withDefaults(
     confirmLabel: 'Bevestigen',
     cancelLabel: 'Terug',
     loading: false,
+    confirmDisabled: false,
+    showConfirm: true,
     danger: false,
     testid: 'confirm-dialog',
   },
@@ -74,9 +78,10 @@ function onCancel(event?: Event) {
         {{ cancelLabel }}
       </BaseButton>
       <BaseButton
+        v-if="showConfirm"
         :variant="danger ? 'danger' : 'primary'"
         :data-testid="`${testid}-confirm`"
-        :disabled="loading"
+        :disabled="loading || confirmDisabled"
         :aria-busy="loading"
         @click="emit('confirm')"
       >
