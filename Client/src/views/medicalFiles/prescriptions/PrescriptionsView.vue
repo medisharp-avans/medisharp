@@ -3,21 +3,29 @@ import { computed, ref, watch } from 'vue'
 import axios from 'axios'
 import BackLink from '@/components/elements/BackLink.vue'
 import PaginationControls from '@/components/elements/PaginationControls.vue'
+import ResetFiltersButton from '@/components/elements/ResetFiltersButton.vue'
 import SearchField from '@/components/elements/SearchField.vue'
 import SortableColumnHeader from '@/components/elements/SortableColumnHeader.vue'
+import SelectField from '@/components/forms/SelectField.vue'
 import PageHeader from '@/components/Layout/PageHeader.vue'
 import { useToastOnChange } from '@/composables/general/useToastOnChange'
 import { prescriptionService } from '@/services/prescriptionService'
 import type { PagedResult } from '@/types/pagination'
-import type { Prescription, PrescriptionQuery, PrescriptionSortField } from '@/types/prescription'
+import type {
+  Prescription,
+  PrescriptionQuery,
+  PrescriptionSortField,
+  PrescriptionStatusFilter,
+} from '@/types/prescription'
 
 // PAT-02a: de patiënt ziet al zijn voorschrijvingen, ook van lang geleden.
-// Zonder gekozen sortering geeft de server de nieuwste eerst.
+// Zonder gekozen sortering geeft de server de lopende voorschrijvingen eerst, daarna de nieuwste.
 const PAGE_SIZE = 20
 const SEARCH_DELAY_MS = 300
 
 const searchInput = ref('')
 const search = ref('')
+const statusFilter = ref<PrescriptionStatusFilter | ''>('')
 const sortBy = ref<PrescriptionSortField | null>(null)
 const sortDescending = ref(false)
 const page = ref(1)
@@ -29,6 +37,7 @@ useToastOnChange(loadError, 'error', { testId: 'prescriptions-error' })
 
 const query = computed<PrescriptionQuery>(() => ({
   search: search.value || undefined,
+  status: statusFilter.value || undefined,
   sortBy: sortBy.value ?? undefined,
   sortDescending: sortBy.value ? sortDescending.value : undefined,
   page: page.value,
@@ -68,21 +77,39 @@ watch(searchInput, (value) => {
   }, SEARCH_DELAY_MS)
 })
 
-// Nieuwe zoekterm of sortering begint weer op pagina 1
-watch([search, sortBy, sortDescending], () => {
+// Nieuwe zoekterm, filter of sortering begint weer op pagina 1
+watch([search, statusFilter, sortBy, sortDescending], () => {
   page.value = 1
 })
 
 // Vaste kolommen, zodat elk gegeven altijd onder dezelfde kop staat. Kolommen met een field zijn sorteerbaar.
 const columns: { label: string; field?: PrescriptionSortField; alignRight?: boolean }[] = [
-  { label: 'Status' },
+  { label: 'Status', field: 'Status' },
   { label: 'Medicijn', field: 'Medication' },
-  { label: 'Dosering' },
-  { label: 'Hoe vaak' },
-  { label: 'Aantal doses', alignRight: true },
+  { label: 'Dosering', field: 'Dosage' },
+  { label: 'Hoe vaak', field: 'Frequency' },
+  { label: 'Aantal doses', field: 'NumberOfDoses', alignRight: true },
   { label: 'Periode', field: 'StartDate' },
   { label: 'Voorgeschreven door', field: 'Specialist' },
 ]
+
+const statusOptions: { value: PrescriptionStatusFilter; label: string }[] = [
+  { value: 'Running', label: 'Lopend' },
+  { value: 'Ended', label: 'Afgelopen' },
+]
+
+const hasFilters = computed(
+  () => searchInput.value.trim() !== '' || statusFilter.value !== '' || sortBy.value !== null,
+)
+
+function resetFilters() {
+  clearTimeout(searchTimer)
+  searchInput.value = ''
+  search.value = ''
+  statusFilter.value = ''
+  sortBy.value = null
+  sortDescending.value = false
+}
 
 function toggleSort(field: PrescriptionSortField) {
   if (sortBy.value === field) {
@@ -132,15 +159,33 @@ function isRunning(prescription: Prescription): boolean {
       class="mt-2 mb-6"
       title="Mijn voorschrijvingen"
       title-id="prescriptions-title"
-      description="Alle medicijnen die u voorgeschreven heeft gekregen, de nieuwste bovenaan."
+      description="Alle medicijnen die u voorgeschreven heeft gekregen: wat nog loopt eerst, daarna de nieuwste."
     />
 
-    <div class="mb-4 max-w-md">
-      <SearchField
-        id="prescriptions-search"
-        v-model="searchInput"
-        placeholder="Medicijn of arts"
-        data-testid="prescriptions-search"
+    <div class="mb-4 flex w-full max-w-3xl flex-wrap items-end gap-2">
+      <div class="min-w-0 basis-full sm:flex-1">
+        <SearchField
+          id="prescriptions-search"
+          v-model="searchInput"
+          placeholder="Medicijn of arts"
+          data-testid="prescriptions-search"
+        />
+      </div>
+      <div class="min-w-0 flex-1 sm:w-56 sm:flex-none">
+        <SelectField
+          id="prescriptions-status-filter"
+          v-model="statusFilter"
+          label="Status"
+          :options="statusOptions"
+          empty-label="Alle statussen"
+          data-testid="prescriptions-status-filter"
+        />
+      </div>
+      <ResetFiltersButton
+        :disabled="!hasFilters"
+        label="Zoeken, statusfilter en sortering wissen"
+        data-testid="prescriptions-reset-filters"
+        @click="resetFilters"
       />
     </div>
 
@@ -155,8 +200,8 @@ function isRunning(prescription: Prescription): boolean {
       class="text-gray-700"
     >
       {{
-        search
-          ? 'Geen voorschrijvingen gevonden voor deze zoekterm.'
+        search || statusFilter
+          ? 'Geen voorschrijvingen gevonden met deze zoekterm of status.'
           : 'U heeft nog geen voorschrijvingen.'
       }}
     </p>

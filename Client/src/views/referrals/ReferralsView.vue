@@ -48,25 +48,6 @@ watch(
 
       <div v-if="canSeeOpen" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <ActionCard
-          v-if="isGp"
-          :to="{ name: 'ReferralCreate' }"
-          title="Nieuwe verwijzing"
-          description="Verwijs een patiënt door naar een specialisme in het ziekenhuis."
-        >
-          <template #icon>
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              class="size-6"
-            >
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14" />
-            </svg>
-          </template>
-        </ActionCard>
-
-        <ActionCard
           :to="{ name: 'OpenReferrals' }"
           title="Open verwijzingen"
           description="Alle verwijzingen met status Open, met specialisme, behandelcode en patiënt."
@@ -84,6 +65,25 @@ watch(
                 stroke-linejoin="round"
                 d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"
               />
+            </svg>
+          </template>
+        </ActionCard>
+        
+        <ActionCard
+          v-if="isGp"
+          :to="{ name: 'ReferralCreate' }"
+          title="Nieuwe verwijzing"
+          description="Verwijs een patiënt door naar een specialisme in het ziekenhuis."
+        >
+          <template #icon>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              class="size-6"
+            >
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14" />
             </svg>
           </template>
         </ActionCard>
