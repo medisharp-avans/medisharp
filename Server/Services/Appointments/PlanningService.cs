@@ -271,7 +271,6 @@ namespace Server.Services.Appointments
                 DutchTimeZone.GetUtcOffset(unspecifiedTime));
         }
 
-
         /// <inheritdoc />
         public async Task<string?> GetSlotUnavailableReasonAsync(
             int specialistId,

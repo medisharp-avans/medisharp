@@ -4,7 +4,7 @@ using OpenQA.Selenium.Support.UI;
 using Server.Models.Enums;
 using Server.Tests.Utils;
 
-namespace Server.Tests.PageModels.AppointmentPages
+namespace Server.Tests.PageModels.Appointments
 {
     public class SpecialistSchedulePage(IWebDriver driver) : BasePage(driver)
     {

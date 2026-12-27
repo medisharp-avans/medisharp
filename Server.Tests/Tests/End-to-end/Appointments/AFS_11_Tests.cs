@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using Server.Tests.PageModels.AppointmentPages;
+using Server.Tests.PageModels.Appointments;
 using Server.Tests.TestDb.DataInitializers;
 
 namespace Server.Tests.Tests.EndToEnd

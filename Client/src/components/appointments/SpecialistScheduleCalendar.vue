@@ -60,7 +60,7 @@ function formatDayLabel(dateKey: string): string {
   <section aria-labelledby="calendar-month" :aria-busy="loading">
     <!-- Maandnavigatie -->
     <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <h3
+      <h2
         id="calendar-month"
         class="text-lg font-semibold capitalize sm:text-xl"
         data-testid="calendar-month"
@@ -68,7 +68,7 @@ function formatDayLabel(dateKey: string): string {
         aria-live="polite"
       >
         {{ monthLabel }}
-      </h3>
+      </h2>
       <div class="flex gap-2">
         <button
           type="button"
@@ -121,7 +121,7 @@ function formatDayLabel(dateKey: string): string {
               <td
                 v-for="(cell, cellIndex) in week"
                 :key="cell?.dateKey ?? `empty-${weekIndex}-${cellIndex}`"
-                class="h-24 border-b border-r border-gray-200 bg-white p-2 align-top"
+                class="min-h-24 border-b border-r border-gray-200 bg-white p-2 align-top"
               >
                 <template v-if="cell">
                   <time :datetime="cell.dateKey" class="text-sm font-medium">
@@ -151,14 +151,14 @@ function formatDayLabel(dateKey: string): string {
 
       <!-- Mobiel: lijst -->
       <div v-if="daysWithIntervals.length" class="space-y-3 md:hidden">
-        <h4 class="font-semibold">Blokkades deze maand</h4>
+        <h3 class="font-semibold">Blokkades deze maand</h3>
         <ul class="space-y-2">
           <li
             v-for="cell in daysWithIntervals"
             :key="cell.dateKey"
             class="rounded-lg border border-gray-200 bg-white p-3"
           >
-            <h5 class="text-sm font-semibold capitalize">{{ formatDayLabel(cell.dateKey) }}</h5>
+            <h4 class="text-sm font-semibold capitalize">{{ formatDayLabel(cell.dateKey) }}</h4>
             <ul class="mt-2 space-y-2">
               <li
                 v-for="interval in cell.intervals"

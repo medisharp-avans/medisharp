@@ -1,4 +1,4 @@
-using Server.Models.DTO.Responses;
+﻿using Server.Models.DTO.Responses;
 
 namespace Server.Services.Interfaces.Appointments
 {
@@ -62,7 +62,6 @@ namespace Server.Services.Interfaces.Appointments
             int specialistId,
             DateTime startTime,
             DateTime endTime);
-
 
         /// <summary>
         /// Explains why a requested appointment time cannot be planned for a specialist, in Dutch for the user.

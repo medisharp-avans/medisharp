@@ -18,7 +18,7 @@ describe('SpecialistScheduleCalendar', () => {
     const wrapper = mountCalendar()
 
     expect(wrapper.get('[data-testid="calendar-month"]').attributes('data-month')).toBe('2026-06')
-    expect(wrapper.get('h3').text()).toBe('juni 2026')
+    expect(wrapper.get('h2').text()).toBe('juni 2026')
     expect(wrapper.get('table caption').text()).toBe('juni 2026 - rooster van de specialist')
     expect(wrapper.findAll('th[scope="col"]')).toHaveLength(7)
   })
