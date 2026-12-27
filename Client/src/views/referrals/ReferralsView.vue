@@ -68,7 +68,7 @@ watch(
             </svg>
           </template>
         </ActionCard>
-        
+
         <ActionCard
           v-if="isGp"
           :to="{ name: 'ReferralCreate' }"
