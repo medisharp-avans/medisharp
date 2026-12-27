@@ -1,5 +1,6 @@
 using Server.Services.Interfaces.Claims;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Server.Exceptions;
 using Server.Repositories.Interfaces;
 using Server.Services.Interfaces;
@@ -17,6 +18,7 @@ namespace Server.Services.Appointments
     /// <param name="claimService">The service used to administrate the claims flow</param>
     /// <param name="notificationService">The service used to email patients when appointments are created.</param>
     /// <param name="timeProvider">The clock; <see cref="TimeProvider.System"/> when omitted. Tests pass a fixed clock.</param>
+    /// <param name="notificationOptions">Holds the location of the hospital, which is shown with every appointment.</param>
     public class AppointmentService(
         IAppointmentRepository repository,
         IPlanningService planningService,
@@ -24,7 +26,8 @@ namespace Server.Services.Appointments
         ICalculateService calculateService,
         IClaimService claimService,
         IAppointmentNotificationService notificationService,
-        TimeProvider? timeProvider = null) : IAppointmentService
+        TimeProvider? timeProvider = null,
+        IOptions<AppointmentNotificationOptions>? notificationOptions = null) : IAppointmentService
     {
         private const int MaxScheduleAttempts = 3;
 
@@ -33,6 +36,8 @@ namespace Server.Services.Appointments
             CancellationToken cancellationToken) => repository.GetOverdueReferralAppointmentsAsync(query, cancellationToken);
 
         private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
+
+        private readonly string _location = notificationOptions?.Value.Location ?? string.Empty;
 
         private static readonly TimeZoneInfo DutchTimeZone =
             TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam");
@@ -74,24 +79,29 @@ namespace Server.Services.Appointments
         public async Task<List<AppointmentOverviewItemDTO>> GetAppointmentsAsync(int userId, UserRole role, DateTime? from, DateTime? to)
         {
             var now = DutchNow;
-            var periodStart = from ?? now.Date.AddDays(-OverviewDaysBack);
-            var periodEnd = to ?? now.Date.AddDays(OverviewDaysAhead + 1);
+            // A patient sees all their own appointments (PAT-02b), the others only a period.
+            var isPatient = role == UserRole.Patient;
+            var periodStart = from ?? (isPatient ? null : now.Date.AddDays(-OverviewDaysBack));
+            var periodEnd = to ?? (isPatient ? null : now.Date.AddDays(OverviewDaysAhead + 1));
 
             if (periodEnd <= periodStart)
                 throw new ArgumentException("De einddatum moet na de begindatum liggen.");
-            if ((periodEnd - periodStart).TotalDays > MaxOverviewDays)
+            if (periodEnd - periodStart > TimeSpan.FromDays(MaxOverviewDays))
                 throw new ArgumentException("Kies een periode van maximaal een jaar.");
 
             var (patientId, specialistId) = await GetOwnerFilterAsync(userId, role);
             // Appointment times are stored in UTC; the period comes from the user in Dutch time and so do the times that go back.
             var items = await repository.GetOverviewAsync(
-                patientId, specialistId, ConvertDateTimeTo.UtcTime(periodStart), ConvertDateTimeTo.UtcTime(periodEnd));
+                patientId, specialistId,
+                periodStart is { } start ? ConvertDateTimeTo.UtcTime(start) : null,
+                periodEnd is { } end ? ConvertDateTimeTo.UtcTime(end) : null);
 
             return items
                 .Select(stored => stored with
                 {
                     StartTime = ConvertDateTimeTo.DutchTime(stored.StartTime),
-                    EndTime = ConvertDateTimeTo.DutchTime(stored.EndTime)
+                    EndTime = ConvertDateTimeTo.DutchTime(stored.EndTime),
+                    Location = _location
                 })
                 .Select(item =>
                 {

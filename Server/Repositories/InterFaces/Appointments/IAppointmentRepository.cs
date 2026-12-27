@@ -68,10 +68,10 @@ namespace Server.Repositories.Interfaces.Appointments
         /// </summary>
         /// <param name="patientId">Only appointments of this patient, or <c>null</c>.</param>
         /// <param name="specialistId">Only appointments of this specialist, or <c>null</c>.</param>
-        /// <param name="from">Start of the period (Dutch local time, inclusive).</param>
-        /// <param name="to">End of the period (Dutch local time, exclusive).</param>
+        /// <param name="from">Start of the period (UTC, inclusive), or <c>null</c> for no limit.</param>
+        /// <param name="to">End of the period (UTC, exclusive), or <c>null</c> for no limit.</param>
         /// <returns>The overview rows, without the Can… flags (the service fills those in).</returns>
-        Task<List<AppointmentOverviewItemDTO>> GetOverviewAsync(int? patientId, int? specialistId, DateTime from, DateTime to);
+        Task<List<AppointmentOverviewItemDTO>> GetOverviewAsync(int? patientId, int? specialistId, DateTime? from, DateTime? to);
 
         /// <summary>
         /// Runs <paramref name="work"/> in one serializable transaction, so a check on busy times and the save that follows it
