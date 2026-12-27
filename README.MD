@@ -539,7 +539,6 @@ Rules of the fake insurer, so you can predict its answers in a demo: a policy nu
 
 Feature flags decide per environment which parts of the application are live, so you can merge unfinished work without showing it in production. The backend decides what is on; the client asks for it once at startup (`GET /api/features`).
 
-<<<<<<< HEAD
 | Flag                        | Blocks (server)                                                         | Hides (client)                                | Development, Test, Staging | Production | User story                   |
 | --------------------------- | ----------------------------------------------------------------------- | --------------------------------------------- | -------------------------- | ---------- | ---------------------------- |
 | `login`                     | `login`, `login/refresh`, `logout`, `me`                                | Login page                                    | on                         | on         | PRI-03                       |
@@ -559,29 +558,6 @@ Feature flags decide per environment which parts of the application are live, so
 | `auditTrail`                | `AuditLogsController`                                                   | Audit trail page                              | on                         | off        | PRI-02                       |
 | `claims`                    | `ClaimsController`                                                      | Claims page (Declaraties)                     | on                         | off        | DEC-03 (and the claims page) |
 | `claimsSubmit`              | `ClaimsController`: `claims/batches`                                    | Selection and submit button (DEC-01)          | on                         | off        | DEC-01                       |
-| `userManagement`            | `UsersController`                                                       | User management pages (Gebruikers)            | on                         | off        | BEH-02, BEH-04               |
-=======
-| Flag                    | Blocks (server)                                                       | Hides (client)                         | Development, Test, Staging | Production | User story                   |
-| ----------------------- | --------------------------------------------------------------------- | -------------------------------------- | -------------------------- | ---------- | ---------------------------- |
-| `login`                 | `login`, `login/refresh`, `logout`, `me`                              | Login page                             | on                         | on         | PRI-03                       |
-| `twoFactor`             | `login/verify` (verification code)                                    | (code step of the login page)          | on                         | on         | PRI-04                       |
-| `passwordReset`         | `password/forgot`, `password/reset`                                   | Password pages and the links to them   | on                         | off        | BEH-03 (reset)               |
-| `profile`               |                                                                       | Profile page and the profile menu link | on                         | on         | -                            |
-| `appointments`          | `GET appointments`                                                    | Appointment overview                   | on                         | off        | Overview for AFS-04a/04b     |
-| `appointmentPlanning`   | `appointments/manual`, `PlanningController`                          | New appointment page                   | on                         | off        | AFS-03                       |
-| `appointmentAutoScheduling` | Automatic planning on referral intake, `appointments/overdue-referrals` | Overdue notices and referral planning reasons | on                  | off        | AFS-06                       |
-| `appointmentCancel`     | `appointments/{id}/cancel`                                            | Cancel button                          | on                         | off        | AFS-04a                      |
-| `appointmentReschedule` | `appointments/{id}/available-slots` and `reschedule`                  | Reschedule button                      | on                         | off        | AFS-04b                      |
-| `calendarSync`          | `CalendarController`                                                  | Calendar card on the profile page      | on                         | on         | AFS-07                       |
-| `referrals`             | `ReferralsController` (incl. `api/treatments`)                        | Referral pages                         | on                         | off        | AFS-01a                      |
-| `medicalFile`           |                                                                       | Medical file page                      | on                         | off        | PAT-01 (not built yet)       |
-| `prescriptions`         | `prescriptions/mine`                                                  | Prescriptions in the medical file      | on                         | off        | PAT-02a                      |
-| `patients`              |                                                                       | Patients page                          | on                         | off        | -                            |
-| `medicalResults`        |                                                                       | Medical results page                   | on                         | off        | HUI-02 (not built yet)       |
-| `auditTrail`            | `AuditLogsController`                                                 | Audit trail page                       | on                         | off        | PRI-02                       |
-| `claims`                | `ClaimsController`                                                    | Claims page (Declaraties)              | on                         | off        | DEC-03 (and the claims page) |
-| `claimsSubmit`          | `ClaimsController`: `claims/batches`                                  | Selection and submit button (DEC-01)   | on                         | off        | DEC-01                       |
->>>>>>> origin/development
 
 `login` and `twoFactor` belong together: login only works when both are on.
 
