@@ -36,4 +36,15 @@ public class PlanningScheduleAuthorizationTests : DatabaseTestBase
         Assert.AreEqual(HttpStatusCode.Forbidden, patientDenied.StatusCode);
         Assert.AreEqual(HttpStatusCode.Unauthorized, anonymousDenied.StatusCode);
     }
+
+    [TestMethod]
+    public async Task SearchSpecialists_ZonderToken_GeeftUnauthorized()
+    {
+        await using var api = await ReferralTestApi.StartAsync();
+        using var client = api.CreateClient();
+
+        using var response = await client.GetAsync("/api/planning/search/specialists?specialism=KNO");
+
+        Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
 }

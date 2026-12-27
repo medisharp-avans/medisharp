@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Server.Extensions;
-using Server.Services.Interfaces;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Server.Models.DTO.Responses;
 
 namespace Server.Controllers
@@ -96,8 +96,8 @@ namespace Server.Controllers
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<ActionResult<List<SpecialistScheduleResponseDTO>>> GetSpecialistSchedule(
             [FromRoute] int specialistId,
-            [FromQuery] DateOnly startDate,
-            [FromQuery] DateOnly endDate)
+            [FromQuery, BindRequired] DateOnly startDate,
+            [FromQuery, BindRequired] DateOnly endDate)
         {
             if (!User.TryGetUserId(out _))
                 return Unauthorized();
