@@ -70,5 +70,26 @@ namespace Server.Services.Interfaces.PatientPortal
             UpdateResearchResultRequestDTO dto,
             int userId,
             CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Deletes a draft (<see cref="ResearchResultStatus.Concept"/>) research result owned by the acting specialist,
+        /// removes its database record and attachments, and cleans up associated files on disk after commit.
+        /// </summary>
+        /// <param name="id">The identifier of the research result to delete.</param>
+        /// <param name="userId">The identifier of the authenticated user requesting deletion.</param>
+        /// <param name="cancellationToken">A token to observe while waiting for the async operation to complete.</param>
+        /// <exception cref="KeyNotFoundException">
+        /// Thrown when the acting specialist or target research result does not exist.
+        /// </exception>
+        /// <exception cref="UnauthorizedAccessException">
+        /// Thrown when the research result was created by a different user.
+        /// </exception>
+        /// <exception cref="InvalidOperationException">
+        /// Thrown when the research result is already finalized (<see cref="ResearchResultStatus.Definitief"/>).
+        /// </exception>
+        Task DeleteResearchResultAsync(
+            int id,
+            int userId,
+            CancellationToken cancellationToken = default);
     }
 }

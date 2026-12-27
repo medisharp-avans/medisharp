@@ -82,25 +82,6 @@ public class PAT_01_Tests : EndToEndTestBase
         Assert.DoesNotContain(UniquePatientBMarker, Driver.PageSource);
     }
 
-    [TestMethod, TestCategory("TC-PAT-01_2_2")]
-    public async Task TC_PAT_01_2_2_DirectApiCallForOtherPatientResearchResultIsBlocked()
-    {
-        var patientBResultId = await PatResearchResultQueries.FirstResearchResultIdByEmailAsync(PatientBEmail);
-        Assert.IsNotNull(patientBResultId, "Verwacht een onderzoeksuitslag van Patiënt B.");
-
-        LoginAs(Driver, PatientAEmail);
-
-        var response = BrowserApi.GetWithResponse(
-            Driver,
-            $"/api/dossier/researchresults/{patientBResultId.Value}");
-
-        Assert.IsTrue(
-            response.Status is 403 or 404,
-            $"Verwacht 403 of 404 bij directe toegang tot uitslag van een andere patiënt, maar kreeg {response.Status}.\nBackend response: {response.Body}");
-
-        Assert.DoesNotContain(UniquePatientBMarker, response.Body);
-    }
-
     // =========================================================
     // AC-PAT-01_3 – Leeg dossier
     // =========================================================

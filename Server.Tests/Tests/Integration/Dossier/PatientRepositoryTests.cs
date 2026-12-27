@@ -10,7 +10,7 @@ using Server.Utils;
 namespace Server.Tests.Tests.Integration.Dossier
 {
     [TestClass]
-    public class PatientViewRepositoryTests : DatabaseTestBase
+    public class PatientRepositoryTests : DatabaseTestBase
     {
         private PatientRepository _sut = null!;
 
@@ -455,6 +455,88 @@ namespace Server.Tests.Tests.Integration.Dossier
 
             Assert.HasCount(1, remainingAttachments);
             Assert.AreEqual("nieuw.pdf", remainingAttachments[0].FileName);
+        }
+
+        [TestMethod]
+        public async Task DeleteResearchResultAsync_RemovesResultAndAttachmentsFromDatabase()
+        {
+            var patientId = await GetPatientIdByEmailAsync("piet.pietersen@test.nl");
+            var specialistUserId = await GetUserIdByEmailAsync("devries@test.nl");
+            var uploadedAt = new DateTime(2026, 12, 10, 14, 0, 0, DateTimeKind.Utc);
+
+            var attachment1 = new Attachment
+            {
+                FileName = "bijlage-1.pdf",
+                ContentType = "application/pdf",
+                StorageKey = "dir/key-1",
+                SizeInBytes = 1024,
+                UploadedAt = uploadedAt,
+                UploadedById = specialistUserId
+            };
+
+            var attachment2 = new Attachment
+            {
+                FileName = "bijlage-2.pdf",
+                ContentType = "application/pdf",
+                StorageKey = "dir/key-2",
+                SizeInBytes = 2048,
+                UploadedAt = uploadedAt,
+                UploadedById = specialistUserId
+            };
+
+            var created = await AddResearchResultAsync(
+                patientId: patientId,
+                enteredById: specialistUserId,
+                releasedAt: uploadedAt,
+                type: "Bloedonderzoek",
+                value: "Conceptwaarde",
+                note: "Te verwijderen concept",
+                status: ResearchResultStatus.Concept,
+                attachments: [attachment1, attachment2]);
+
+            var tracked = await _sut.GetResearchResultForUpdateAsync(created.Id);
+            Assert.IsNotNull(tracked);
+
+            await _sut.DeleteResearchResultAsync(tracked);
+
+            var resultExists = await DbContext.Set<ResearchResult>()
+                .AsNoTracking()
+                .AnyAsync(r => r.Id == created.Id);
+
+            var attachmentsExist = await DbContext.Set<Attachment>()
+                .AsNoTracking()
+                .AnyAsync(a => a.Id == attachment1.Id || a.Id == attachment2.Id);
+
+            Assert.IsFalse(resultExists);
+            Assert.IsFalse(attachmentsExist);
+        }
+
+        [TestMethod]
+        public async Task DeleteResearchResultAsync_WithoutAttachments_RemovesResultFromDatabase()
+        {
+            var patientId = await GetPatientIdByEmailAsync("piet.pietersen@test.nl");
+            var specialistUserId = await GetUserIdByEmailAsync("devries@test.nl");
+
+            var created = await AddResearchResultAsync(
+                patientId: patientId,
+                enteredById: specialistUserId,
+                releasedAt: new DateTime(2026, 12, 10, 14, 0, 0, DateTimeKind.Utc),
+                type: "Bloedonderzoek",
+                value: "Conceptwaarde",
+                note: "Zonder bijlagen",
+                status: ResearchResultStatus.Concept,
+                attachments: []);
+
+            var tracked = await _sut.GetResearchResultForUpdateAsync(created.Id);
+            Assert.IsNotNull(tracked);
+
+            await _sut.DeleteResearchResultAsync(tracked);
+
+            var resultExists = await DbContext.Set<ResearchResult>()
+                .AsNoTracking()
+                .AnyAsync(r => r.Id == created.Id);
+
+            Assert.IsFalse(resultExists);
         }
     }
 }

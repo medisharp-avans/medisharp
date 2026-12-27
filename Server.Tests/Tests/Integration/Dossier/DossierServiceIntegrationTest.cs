@@ -268,5 +268,77 @@ namespace Server.Tests.Tests.Integration.Dossier
                 }
             }
         }
+
+        [TestMethod]
+        public async Task DeleteResearchResultAsync_DraftWithAttachment_DeletesFromDbAndRemovesFileFromDisk()
+        {
+            var tempStorageRoot = Path.Combine(Path.GetTempPath(), "medisharp-tests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(tempStorageRoot);
+
+            try
+            {
+                var configuration = new ConfigurationBuilder()
+                    .AddInMemoryCollection(new Dictionary<string, string?>
+                    {
+                        ["Attachments:StoragePath"] = tempStorageRoot
+                    })
+                    .Build();
+
+                var patientRepository = new PatientRepository(DbContext);
+                var planningRepository = new PlanningRepository(DbContext);
+                var sut = new DossierService(patientRepository, planningRepository, configuration);
+
+                var patientId = await DbContext.Set<Patient>()
+                    .AsNoTracking()
+                    .Where(p => p.User!.Email == "piet.pietersen@test.nl")
+                    .Select(p => p.Id)
+                    .SingleAsync();
+
+                var specialistUser = await DbContext.Users
+                    .AsNoTracking()
+                    .SingleAsync(u => u.Email == "devries@test.nl");
+
+                var created = await sut.CreateResearchResultWithAttachment(
+                    new CreateResearchResultsRequestDTO
+                    {
+                        PatientId = patientId,
+                        Status = ResearchResultStatus.Concept,
+                        Type = "Bloedonderzoek",
+                        Value = "Conceptwaarde",
+                        Note = "Concept dat verwijderd wordt",
+                        Attachments = [CreatePdfFormFile("te-verwijderen.pdf")]
+                    },
+                    specialistUser.Id);
+
+                var attachment = await DbContext.Set<Attachment>()
+                    .AsNoTracking()
+                    .SingleAsync(a => a.Id == created.Attachments[0].Id);
+
+                var filePath = AttachmentStorageHelper.TryResolveSafePath(configuration, attachment.StorageKey);
+                Assert.IsNotNull(filePath);
+                Assert.IsTrue(File.Exists(filePath));
+
+                await sut.DeleteResearchResultAsync(created.Id, specialistUser.Id);
+
+                var resultExists = await DbContext.Set<ResearchResult>()
+                    .AsNoTracking()
+                    .AnyAsync(r => r.Id == created.Id);
+
+                var attachmentExists = await DbContext.Set<Attachment>()
+                    .AsNoTracking()
+                    .AnyAsync(a => a.Id == attachment.Id);
+
+                Assert.IsFalse(resultExists);
+                Assert.IsFalse(attachmentExists);
+                Assert.IsFalse(File.Exists(filePath));
+            }
+            finally
+            {
+                if (Directory.Exists(tempStorageRoot))
+                {
+                    Directory.Delete(tempStorageRoot, recursive: true);
+                }
+            }
+        }
     }
 }

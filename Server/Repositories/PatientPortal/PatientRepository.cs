@@ -167,6 +167,51 @@ namespace Server.Repositories.PatientPortal
             return MapToOverviewResponse(saved);
         }
 
+        /// <inheritdoc />
+        public async Task DeleteResearchResultAsync(
+            ResearchResult researchResult,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(researchResult);
+
+            try
+            {
+                foreach (var attachment in researchResult.Attachments.ToList())
+                {
+                    var entry = _context.ChangeTracker.Entries<Attachment>()
+                        .FirstOrDefault(e => e.Entity.Id == attachment.Id);
+
+                    if (entry is not null)
+                    {
+                        entry.State = EntityState.Deleted;
+                    }
+                    else
+                    {
+                        _context.Entry(attachment).State = EntityState.Deleted;
+                    }
+                }
+
+                _context.Set<ResearchResult>().Remove(researchResult);
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException ex)
+            {
+                var affectedEntries = string.Join(
+                    ", ",
+                    ex.Entries.Select(e => $"{e.Metadata.ClrType.Name} ({e.State})"));
+
+                throw new DbUpdateConcurrencyException(
+                    $"Concurrency-conflict bij het verwijderen van onderzoeksresultaat {researchResult.Id} ({affectedEntries}).",
+                    ex);
+            }
+            catch (DbUpdateException ex)
+            {
+                throw new DbUpdateException(
+                    $"Databasefout bij het verwijderen van onderzoeksresultaat {researchResult.Id}.",
+                    ex);
+            }
+        }
+
         private static ResearchResultOverviewResponseDTO MapToOverviewResponse(
             ResearchResult entity,
             bool includePatientInfo = false)

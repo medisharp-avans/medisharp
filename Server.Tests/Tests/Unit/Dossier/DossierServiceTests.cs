@@ -10,7 +10,7 @@ namespace Server.Tests.Tests.Unit.Dossier
     /// Unit tests voor <see cref="DossierService"/> (ophalen, aanmaken en bewerken van onderzoeksresultaten).
     /// </summary>
     [TestClass]
-    public class PatientViewServiceTests
+    public class DossierServiceTests
     {
         private Mock<IPatientRepository> _repositoryMock = null!;
         private Mock<IPlanningRepository> _planningRepositoryMock = null!;
@@ -447,6 +447,181 @@ namespace Server.Tests.Tests.Unit.Dossier
             Assert.IsNotNull(removedCapture);
             Assert.AreEqual(1, removedCapture.Count);
             Assert.AreEqual(removeId, removedCapture.Single().Id);
+        }
+
+        [TestMethod]
+        public async Task DeleteResearchResultAsync_NonSpecialistOrUnknownUser_ThrowsKeyNotFoundException()
+        {
+            const int userId = 99;
+            const int resultId = 15;
+
+            _planningRepositoryMock
+                .Setup(p => p.GetSpecialistAsync(userId))
+                .ReturnsAsync((Specialist?)null);
+
+            await Assert.ThrowsAsync<KeyNotFoundException>(
+                () => _sut.DeleteResearchResultAsync(resultId, userId));
+
+            _repositoryMock.Verify(
+                r => r.GetResearchResultForUpdateAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()),
+                Times.Never);
+            _repositoryMock.Verify(
+                r => r.DeleteResearchResultAsync(It.IsAny<ResearchResult>(), It.IsAny<CancellationToken>()),
+                Times.Never);
+        }
+
+        [TestMethod]
+        public async Task DeleteResearchResultAsync_MissingResearchResult_ThrowsKeyNotFoundException()
+        {
+            const int specialistUserId = 5;
+            const int resultId = 15;
+
+            _planningRepositoryMock
+                .Setup(p => p.GetSpecialistAsync(specialistUserId))
+                .ReturnsAsync(new Specialist { Id = 3, UserId = specialistUserId });
+
+            _repositoryMock
+                .Setup(r => r.GetResearchResultForUpdateAsync(resultId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync((ResearchResult?)null);
+
+            await Assert.ThrowsAsync<KeyNotFoundException>(
+                () => _sut.DeleteResearchResultAsync(resultId, specialistUserId));
+
+            _repositoryMock.Verify(
+                r => r.DeleteResearchResultAsync(It.IsAny<ResearchResult>(), It.IsAny<CancellationToken>()),
+                Times.Never);
+        }
+
+        [TestMethod]
+        public async Task DeleteResearchResultAsync_DifferentCreator_ThrowsUnauthorizedAccessException()
+        {
+            const int specialistUserId = 5;
+            const int otherUserId = 99;
+            const int resultId = 15;
+
+            _planningRepositoryMock
+                .Setup(p => p.GetSpecialistAsync(specialistUserId))
+                .ReturnsAsync(new Specialist { Id = 3, UserId = specialistUserId });
+
+            _repositoryMock
+                .Setup(r => r.GetResearchResultForUpdateAsync(resultId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new ResearchResult
+                {
+                    Id = resultId,
+                    EnteredById = otherUserId,
+                    Status = ResearchResultStatus.Concept,
+                    Type = "Bloedonderzoek"
+                });
+
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(
+                () => _sut.DeleteResearchResultAsync(resultId, specialistUserId));
+
+            _repositoryMock.Verify(
+                r => r.DeleteResearchResultAsync(It.IsAny<ResearchResult>(), It.IsAny<CancellationToken>()),
+                Times.Never);
+        }
+
+        [TestMethod]
+        public async Task DeleteResearchResultAsync_FinalStatus_ThrowsInvalidOperationException()
+        {
+            const int specialistUserId = 5;
+            const int resultId = 15;
+
+            _planningRepositoryMock
+                .Setup(p => p.GetSpecialistAsync(specialistUserId))
+                .ReturnsAsync(new Specialist { Id = 3, UserId = specialistUserId });
+
+            _repositoryMock
+                .Setup(r => r.GetResearchResultForUpdateAsync(resultId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new ResearchResult
+                {
+                    Id = resultId,
+                    EnteredById = specialistUserId,
+                    Status = ResearchResultStatus.Definitief,
+                    Type = "Bloedonderzoek"
+                });
+
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => _sut.DeleteResearchResultAsync(resultId, specialistUserId));
+
+            _repositoryMock.Verify(
+                r => r.DeleteResearchResultAsync(It.IsAny<ResearchResult>(), It.IsAny<CancellationToken>()),
+                Times.Never);
+        }
+
+        [TestMethod]
+        public async Task DeleteResearchResultAsync_ValidConceptWithAttachment_DeletesEntityAndRemovesFileFromDisk()
+        {
+            const int specialistUserId = 5;
+            const int resultId = 15;
+
+            var tempStorageRoot = Path.Combine(Path.GetTempPath(), "medisharp-unit-tests", Guid.NewGuid().ToString("N"));
+            var subDir = "batch-1";
+            var fileName = "bijlage.pdf";
+            var fullSubDir = Path.Combine(tempStorageRoot, subDir);
+            Directory.CreateDirectory(fullSubDir);
+            var fullFilePath = Path.Combine(fullSubDir, fileName);
+            await File.WriteAllBytesAsync(fullFilePath, "%PDF-1.4\n%%EOF"u8.ToArray());
+
+            _configuration = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["Attachments:StoragePath"] = tempStorageRoot
+                })
+                .Build();
+
+            _sut = new DossierService(
+                _repositoryMock.Object,
+                _planningRepositoryMock.Object,
+                _configuration);
+
+            var existing = new ResearchResult
+            {
+                Id = resultId,
+                EnteredById = specialistUserId,
+                Status = ResearchResultStatus.Concept,
+                Type = "Bloedonderzoek",
+                Attachments =
+                [
+                    new Attachment
+                    {
+                        Id = Guid.NewGuid(),
+                        FileName = fileName,
+                        ContentType = "application/pdf",
+                        StorageKey = Path.Combine(subDir, fileName),
+                        SizeInBytes = 15
+                    }
+                ]
+            };
+
+            _planningRepositoryMock
+                .Setup(p => p.GetSpecialistAsync(specialistUserId))
+                .ReturnsAsync(new Specialist { Id = 3, UserId = specialistUserId });
+
+            _repositoryMock
+                .Setup(r => r.GetResearchResultForUpdateAsync(resultId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(existing);
+
+            _repositoryMock
+                .Setup(r => r.DeleteResearchResultAsync(existing, It.IsAny<CancellationToken>()))
+                .Returns(Task.CompletedTask);
+
+            try
+            {
+                await _sut.DeleteResearchResultAsync(resultId, specialistUserId);
+
+                _repositoryMock.Verify(
+                    r => r.DeleteResearchResultAsync(existing, It.IsAny<CancellationToken>()),
+                    Times.Once);
+                Assert.IsFalse(File.Exists(fullFilePath));
+            }
+            finally
+            {
+                if (Directory.Exists(tempStorageRoot))
+                {
+                    Directory.Delete(tempStorageRoot, recursive: true);
+                }
+            }
         }
 
         private static IFormFile CreateDummyFormFile(string fileName)

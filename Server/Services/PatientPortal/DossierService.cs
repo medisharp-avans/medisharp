@@ -254,6 +254,35 @@ namespace Server.Services.PatientPortal
             }
         }
 
+        /// <inheritdoc />
+        public async Task DeleteResearchResultAsync(
+            int id,
+            int userId,
+            CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var specialist = await planningRepository.GetSpecialistAsync(userId);
+            if (specialist == null)
+                throw new KeyNotFoundException("De gebruiker die deze actie probeert uit te voeren bestaat niet of is geen specialist");
+
+            var existing = await repository.GetResearchResultForUpdateAsync(id, cancellationToken);
+            if (existing == null)
+                throw new KeyNotFoundException("Het opgegeven onderzoeksresultaat kon niet worden gevonden.");
+
+            if (existing.EnteredById != userId)
+                throw new UnauthorizedAccessException("Je kunt alleen onderzoeksresultaten verwijderen die je zelf hebt aangemaakt.");
+
+            if (existing.Status != ResearchResultStatus.Concept)
+                throw new InvalidOperationException("Een definitief onderzoeksresultaat kan niet meer worden verwijderd.");
+
+            var attachmentsToDelete = existing.Attachments.ToList();
+
+            await repository.DeleteResearchResultAsync(existing, cancellationToken);
+
+            AttachmentStorageHelper.DeleteRemovedFilesFromDisk(configuration, attachmentsToDelete);
+        }
+
         private static string? Optional(string? value) =>
             string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     }

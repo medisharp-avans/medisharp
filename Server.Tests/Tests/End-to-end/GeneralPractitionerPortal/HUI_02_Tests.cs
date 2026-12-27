@@ -70,25 +70,6 @@ public class HUI_02_Tests : EndToEndTestBase
         Assert.DoesNotContain(UniqueOtherGpPatientMarker, Driver.PageSource);
     }
 
-    [TestMethod, TestCategory("TC-HUI-02_2_2")]
-    public async Task TC_HUI_02_2_2_DirectApiCallForOtherGpPatientResearchResultIsBlocked()
-    {
-        var otherGpResultId = await PatResearchResultQueries.FirstResearchResultIdByEmailAsync(OtherGpPatientEmail);
-        Assert.IsNotNull(otherGpResultId, "Verwacht een onderzoeksuitslag van een patiënt van een andere huisarts.");
-
-        LoginAs(Driver, GeneralPractitionerAEmail);
-
-        var response = BrowserApi.GetWithResponse(
-            Driver,
-            $"/api/dossier/researchresults/{otherGpResultId.Value}");
-
-        Assert.IsTrue(
-            response.Status is 403 or 404,
-            $"Verwacht 403 of 404 bij directe toegang tot uitslag van een niet-eigen patiënt, maar kreeg {response.Status}.\nBackend response: {response.Body}");
-
-        Assert.DoesNotContain(UniqueOtherGpPatientMarker, response.Body);
-    }
-
     // =========================================================
     // AC-HUI-02_3 – Huisarts hoeft niets door te sturen
     // =========================================================

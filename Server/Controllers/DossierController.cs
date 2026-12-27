@@ -161,5 +161,51 @@ namespace Server.Controllers
                 return BadRequest(ex.InnerException?.Message ?? ex.Message);
             }
         }
+
+        /// <summary>
+        /// Deletes an existing draft research result and its attachments created by the authenticated specialist.
+        /// </summary>
+        /// <param name="id">The unique identifier of the research result to delete.</param>
+        /// <param name="cancellationToken">Cancellation token for the request.</param>
+        /// <returns>
+        /// A <see cref="NoContentResult"/> when the draft research result is deleted.
+        /// </returns>
+        /// <response code="204">The draft research result and its attachments were deleted.</response>
+        /// <response code="400">The research result is finalized and can no longer be deleted, or database persistence failed.</response>
+        /// <response code="401">The user is not authenticated or the user ID claim could not be resolved.</response>
+        /// <response code="403">The user is not authorized as a specialist, the required feature is disabled, or the user does not own the research result.</response>
+        /// <response code="404">The research result or specialist profile was not found.</response>
+        [HttpDelete("researchresults/{id:int}")]
+        [Authorize(Roles = nameof(UserRole.Specialist))]
+        [RequiresFeature(Feature.MedicalResults)]
+        public async Task<IActionResult> DeleteResearchResult(
+            int id,
+            CancellationToken cancellationToken)
+        {
+            if (!User.TryGetUserId(out var userId))
+                return Unauthorized();
+
+            try
+            {
+                await service.DeleteResearchResultAsync(id, userId, cancellationToken);
+                return NoContent();
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Forbid(ex.Message);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(ex.Message);
+            }
+            catch (DbUpdateException ex)
+            {
+                return BadRequest(ex.InnerException?.Message ?? ex.Message);
+            }
+        }
     }
 }

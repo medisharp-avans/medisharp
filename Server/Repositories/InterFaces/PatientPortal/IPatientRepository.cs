@@ -1,4 +1,5 @@
-﻿using Server.Models;
+﻿using Microsoft.EntityFrameworkCore;
+using Server.Models;
 using Server.Models.DTO.Common;
 using Server.Models.DTO.Responses;
 
@@ -109,13 +110,32 @@ namespace Server.Repositories.Interfaces.PatientPortal
             CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// Retrieves a tracked <see cref="ResearchResult"/> with its current <see cref="Attachment"/> collection for updating.
+        /// Retrieves a tracked <see cref="ResearchResult"/> including its <see cref="ResearchResult.Attachments"/>
+        /// for deletion or update validation.
         /// </summary>
-        /// <param name="researchResultId">The unique identifier of the research result.</param>
-        /// <param name="cancellationToken">Token used to cancel the database query.</param>
-        /// <returns>The tracked <see cref="ResearchResult"/> entity, or <see langword="null"/> if not found.</returns>
+        /// <param name="researchResultId">The identifier of the research result to retrieve.</param>
+        /// <param name="cancellationToken">A token to observe while waiting for the async operation to complete.</param>
+        /// <returns>
+        /// The matching tracked <see cref="ResearchResult"/> with attachments loaded, or <see langword="null"/> if not found.
+        /// </returns>
         Task<ResearchResult?> GetResearchResultForUpdateAsync(
             int researchResultId,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Permanently deletes the specified <see cref="ResearchResult"/> and all of its tracked attachments
+        /// from the database within a single save operation.
+        /// </summary>
+        /// <param name="researchResult">The tracked research result entity (with its attachments loaded) to delete.</param>
+        /// <param name="cancellationToken">A token to observe while waiting for the async operation to complete.</param>
+        /// <exception cref="DbUpdateConcurrencyException">
+        /// Thrown when an optimistic concurrency conflict occurs while deleting the research result or an attachment.
+        /// </exception>
+        /// <exception cref="DbUpdateException">
+        /// Thrown when a database constraint or persistence error occurs during deletion.
+        /// </exception>
+        Task DeleteResearchResultAsync(
+            ResearchResult researchResult,
             CancellationToken cancellationToken = default);
 
         /// <summary>
