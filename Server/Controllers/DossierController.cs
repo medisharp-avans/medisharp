@@ -108,5 +108,58 @@ namespace Server.Controllers
                 return BadRequest(ex.InnerException?.Message ?? ex.Message);
             }
         }
+
+        /// <summary>
+        /// Updates an existing draft research result created by the authenticated specialist,
+        /// supporting partial updates and adding or removing attachments.
+        /// </summary>
+        /// <param name="id">The unique identifier of the research result to update.</param>
+        /// <param name="dto">The form payload containing optional updated fields and attachment changes.</param>
+        /// <param name="cancellationToken">Cancellation token for the request.</param>
+        /// <returns>
+        /// An <see cref="ActionResult{T}"/> containing the updated research result.
+        /// </returns>
+        /// <response code="200">Returns the updated research result.</response>
+        /// <response code="400">The request payload, business rules, attachments, final status lock, or database persistence failed validation.</response>
+        /// <response code="401">The user is not authenticated or the user ID claim could not be resolved.</response>
+        /// <response code="403">The user is not authorized as a specialist, the required feature is disabled, or the user does not own the research result.</response>
+        /// <response code="404">The research result or specialist profile was not found.</response>
+        [HttpPut("researchresults/{id:int}")]
+        [Authorize(Roles = nameof(UserRole.Specialist))]
+        [RequiresFeature(Feature.MedicalResults)]
+        public async Task<ActionResult<ResearchResultOverviewResponseDTO>> UpdateResearchResult(
+            int id,
+            [FromForm] UpdateResearchResultRequestDTO dto,
+            CancellationToken cancellationToken)
+        {
+            if (!User.TryGetUserId(out var userId))
+                return Unauthorized();
+
+            try
+            {
+                var updated = await service.UpdateResearchResultWithAttachments(id, dto, userId, cancellationToken);
+                return Ok(updated);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Forbid(ex.Message);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(ex.Message);
+            }
+            catch (DbUpdateException ex)
+            {
+                return BadRequest(ex.InnerException?.Message ?? ex.Message);
+            }
+        }
     }
 }

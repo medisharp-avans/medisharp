@@ -6,7 +6,7 @@ namespace Server.Repositories.Interfaces.PatientPortal
 {
     /// <summary>
     /// Repository contract for querying <see cref="Patient"/> entities, patient-scoped research results, and their attachments,
-    /// as well as persisting new research results.
+    /// as well as persisting and updating research results.
     /// </summary>
     public interface IPatientRepository : IRepository<Patient>
     {
@@ -106,6 +106,30 @@ namespace Server.Repositories.Interfaces.PatientPortal
         /// <exception cref="Microsoft.EntityFrameworkCore.DbUpdateException">Thrown when persisting the entity fails.</exception>
         Task<ResearchResultOverviewResponseDTO> AddResearchResultAsync(
             ResearchResult researchResult,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Retrieves a tracked <see cref="ResearchResult"/> with its current <see cref="Attachment"/> collection for updating.
+        /// </summary>
+        /// <param name="researchResultId">The unique identifier of the research result.</param>
+        /// <param name="cancellationToken">Token used to cancel the database query.</param>
+        /// <returns>The tracked <see cref="ResearchResult"/> entity, or <see langword="null"/> if not found.</returns>
+        Task<ResearchResult?> GetResearchResultForUpdateAsync(
+            int researchResultId,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Saves changes to a tracked <see cref="ResearchResult"/>, removes specified attachments,
+        /// and returns the updated <see cref="ResearchResultOverviewResponseDTO"/>.
+        /// </summary>
+        /// <param name="researchResult">The tracked <see cref="ResearchResult"/> entity with applied changes.</param>
+        /// <param name="attachmentsToRemove">Existing <see cref="Attachment"/> entities to delete from the database.</param>
+        /// <param name="cancellationToken">Token used to cancel the database operation.</param>
+        /// <returns>The mapped <see cref="ResearchResultOverviewResponseDTO"/> for the updated research result.</returns>
+        /// <exception cref="Microsoft.EntityFrameworkCore.DbUpdateException">Thrown when persisting changes fails.</exception>
+        Task<ResearchResultOverviewResponseDTO> UpdateResearchResultAsync(
+            ResearchResult researchResult,
+            IReadOnlyCollection<Attachment> attachmentsToRemove,
             CancellationToken cancellationToken = default);
     }
 }

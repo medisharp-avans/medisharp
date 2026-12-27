@@ -7,7 +7,7 @@ using Server.Models.DTO.Responses;
 namespace Server.Tests.Tests.Unit.Dossier
 {
     /// <summary>
-    /// Unit tests voor <see cref="DossierService"/> (ophalen en aanmaken van onderzoeksresultaten).
+    /// Unit tests voor <see cref="DossierService"/> (ophalen, aanmaken en bewerken van onderzoeksresultaten).
     /// </summary>
     [TestClass]
     public class PatientViewServiceTests
@@ -259,6 +259,194 @@ namespace Server.Tests.Tests.Unit.Dossier
             Assert.AreEqual("HbA1c: 40 mmol/mol", capturedEntity.Value);
             Assert.AreEqual("Conceptnotitie", capturedEntity.Note);
             Assert.IsNull(capturedEntity.ReleasedAt);
+        }
+
+        [TestMethod]
+        public async Task UpdateResearchResultWithAttachments_DifferentCreator_ThrowsUnauthorizedAccessException()
+        {
+            const int specialistUserId = 5;
+            const int otherUserId = 99;
+            const int resultId = 15;
+
+            _planningRepositoryMock
+                .Setup(p => p.GetSpecialistAsync(specialistUserId))
+                .ReturnsAsync(new Specialist { Id = 3, UserId = specialistUserId });
+
+            _repositoryMock
+                .Setup(r => r.GetResearchResultForUpdateAsync(resultId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new ResearchResult
+                {
+                    Id = resultId,
+                    EnteredById = otherUserId,
+                    Status = ResearchResultStatus.Concept,
+                    Type = "Bloedonderzoek"
+                });
+
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(
+                () => _sut.UpdateResearchResultWithAttachments(
+                    resultId,
+                    new UpdateResearchResultRequestDTO { Note = "Nieuwe notitie" },
+                    specialistUserId));
+
+            _repositoryMock.Verify(
+                r => r.UpdateResearchResultAsync(
+                    It.IsAny<ResearchResult>(),
+                    It.IsAny<IReadOnlyCollection<Attachment>>(),
+                    It.IsAny<CancellationToken>()),
+                Times.Never);
+        }
+
+        [TestMethod]
+        public async Task UpdateResearchResultWithAttachments_FinalStatus_ThrowsInvalidOperationException()
+        {
+            const int specialistUserId = 5;
+            const int resultId = 15;
+
+            _planningRepositoryMock
+                .Setup(p => p.GetSpecialistAsync(specialistUserId))
+                .ReturnsAsync(new Specialist { Id = 3, UserId = specialistUserId });
+
+            _repositoryMock
+                .Setup(r => r.GetResearchResultForUpdateAsync(resultId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new ResearchResult
+                {
+                    Id = resultId,
+                    EnteredById = specialistUserId,
+                    Status = ResearchResultStatus.Definitief,
+                    Type = "Bloedonderzoek"
+                });
+
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => _sut.UpdateResearchResultWithAttachments(
+                    resultId,
+                    new UpdateResearchResultRequestDTO { Note = "Aanpassing na definitief" },
+                    specialistUserId));
+
+            _repositoryMock.Verify(
+                r => r.UpdateResearchResultAsync(
+                    It.IsAny<ResearchResult>(),
+                    It.IsAny<IReadOnlyCollection<Attachment>>(),
+                    It.IsAny<CancellationToken>()),
+                Times.Never);
+        }
+
+        [TestMethod]
+        public async Task UpdateResearchResultWithAttachments_ResultingAttachmentsExceedFive_ThrowsArgumentException()
+        {
+            const int specialistUserId = 5;
+            const int resultId = 15;
+
+            var existingAttachments = Enumerable.Range(1, 4)
+                .Select(_ => new Attachment
+                {
+                    Id = Guid.NewGuid(),
+                    FileName = "bestaand.pdf",
+                    ContentType = "application/pdf",
+                    StorageKey = "dir/key",
+                    SizeInBytes = 100
+                })
+                .ToList();
+
+            var newFiles = new[]
+            {
+                CreateDummyFormFile("nieuw-1.pdf"),
+                CreateDummyFormFile("nieuw-2.pdf")
+            };
+
+            _planningRepositoryMock
+                .Setup(p => p.GetSpecialistAsync(specialistUserId))
+                .ReturnsAsync(new Specialist { Id = 3, UserId = specialistUserId });
+
+            _repositoryMock
+                .Setup(r => r.GetResearchResultForUpdateAsync(resultId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new ResearchResult
+                {
+                    Id = resultId,
+                    EnteredById = specialistUserId,
+                    Status = ResearchResultStatus.Concept,
+                    Type = "Bloedonderzoek",
+                    Attachments = existingAttachments
+                });
+
+            await Assert.ThrowsAsync<ArgumentException>(
+                () => _sut.UpdateResearchResultWithAttachments(
+                    resultId,
+                    new UpdateResearchResultRequestDTO { NewAttachments = newFiles },
+                    specialistUserId));
+
+            _repositoryMock.Verify(
+                r => r.UpdateResearchResultAsync(
+                    It.IsAny<ResearchResult>(),
+                    It.IsAny<IReadOnlyCollection<Attachment>>(),
+                    It.IsAny<CancellationToken>()),
+                Times.Never);
+        }
+
+        [TestMethod]
+        public async Task UpdateResearchResultWithAttachments_PartialUpdateAndRemoveAttachment_UpdatesEntity()
+        {
+            const int specialistUserId = 5;
+            const int resultId = 15;
+            var removeId = Guid.NewGuid();
+            var keepId = Guid.NewGuid();
+
+            var existing = new ResearchResult
+            {
+                Id = resultId,
+                EnteredById = specialistUserId,
+                Status = ResearchResultStatus.Concept,
+                Type = "Bloedonderzoek",
+                Value = "Oude waarde",
+                Note = "Oude notitie",
+                Attachments =
+                [
+                    new Attachment { Id = removeId, FileName = "verwijder.pdf", ContentType = "application/pdf", StorageKey = "dir/rm", SizeInBytes = 10 },
+                    new Attachment { Id = keepId, FileName = "behoud.pdf", ContentType = "application/pdf", StorageKey = "dir/keep", SizeInBytes = 20 }
+                ]
+            };
+
+            var dto = new UpdateResearchResultRequestDTO
+            {
+                Value = "  Nieuwe waarde  ",
+                RemoveAttachmentIds = [removeId]
+            };
+
+            var expectedDto = new ResearchResultOverviewResponseDTO
+            {
+                Id = resultId,
+                Status = ResearchResultStatus.Concept,
+                Type = "Bloedonderzoek",
+                Value = "Nieuwe waarde",
+                Note = "Oude notitie",
+                EnteredByName = "Dr. De Vries",
+                Attachments = []
+            };
+
+            _planningRepositoryMock
+                .Setup(p => p.GetSpecialistAsync(specialistUserId))
+                .ReturnsAsync(new Specialist { Id = 3, UserId = specialistUserId });
+
+            _repositoryMock
+                .Setup(r => r.GetResearchResultForUpdateAsync(resultId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(existing);
+
+            IReadOnlyCollection<Attachment>? removedCapture = null;
+            _repositoryMock
+                .Setup(r => r.UpdateResearchResultAsync(
+                    existing,
+                    It.IsAny<IReadOnlyCollection<Attachment>>(),
+                    It.IsAny<CancellationToken>()))
+                .Callback<ResearchResult, IReadOnlyCollection<Attachment>, CancellationToken>((_, removed, _) => removedCapture = removed)
+                .ReturnsAsync(expectedDto);
+
+            var result = await _sut.UpdateResearchResultWithAttachments(resultId, dto, specialistUserId);
+
+            Assert.AreEqual("Nieuwe waarde", result.Value);
+            Assert.AreEqual("Bloedonderzoek", existing.Type);
+            Assert.AreEqual("Oude notitie", existing.Note);
+            Assert.IsNotNull(removedCapture);
+            Assert.AreEqual(1, removedCapture.Count);
+            Assert.AreEqual(removeId, removedCapture.Single().Id);
         }
 
         private static IFormFile CreateDummyFormFile(string fileName)

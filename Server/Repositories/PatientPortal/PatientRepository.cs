@@ -100,6 +100,16 @@ namespace Server.Repositories.PatientPortal
         }
 
         /// <inheritdoc />
+        public async Task<ResearchResult?> GetResearchResultForUpdateAsync(
+            int researchResultId,
+            CancellationToken cancellationToken = default)
+        {
+            return await _context.Set<ResearchResult>()
+                .Include(r => r.Attachments)
+                .FirstOrDefaultAsync(r => r.Id == researchResultId, cancellationToken);
+        }
+
+        /// <inheritdoc />
         public async Task<ResearchResultOverviewResponseDTO> AddResearchResultAsync(
             ResearchResult researchResult,
             CancellationToken cancellationToken = default)
@@ -113,18 +123,66 @@ namespace Server.Repositories.PatientPortal
                 .Include(r => r.Attachments)
                 .SingleAsync(r => r.Id == researchResult.Id, cancellationToken);
 
+            return MapToOverviewResponse(created);
+        }
+
+        /// <inheritdoc />
+        public async Task<ResearchResultOverviewResponseDTO> UpdateResearchResultAsync(
+            ResearchResult researchResult,
+            IReadOnlyCollection<Attachment> attachmentsToRemove,
+            CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                AttachmentStorageHelper.SyncAttachmentStates(
+                    _context,
+                    researchResult.Attachments,
+                    attachmentsToRemove);
+
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException ex)
+            {
+                var affectedEntries = string.Join(
+                    ", ",
+                    ex.Entries.Select(e => $"{e.Metadata.ClrType.Name} ({e.State})"));
+
+                throw new DbUpdateConcurrencyException(
+                    $"Concurrency-conflict bij het bijwerken van onderzoeksresultaat {researchResult.Id} ({affectedEntries}).",
+                    ex);
+            }
+            catch (DbUpdateException ex)
+            {
+                throw new DbUpdateException(
+                    $"Databasefout bij het bijwerken van onderzoeksresultaat {researchResult.Id}.",
+                    ex);
+            }
+
+            var saved = await _context.Set<ResearchResult>()
+                .AsNoTracking()
+                .Include(r => r.EnteredBy)
+                .Include(r => r.Attachments)
+                .SingleAsync(r => r.Id == researchResult.Id, cancellationToken);
+
+            return MapToOverviewResponse(saved);
+        }
+
+        private static ResearchResultOverviewResponseDTO MapToOverviewResponse(
+            ResearchResult entity,
+            bool includePatientInfo = false)
+        {
             return new ResearchResultOverviewResponseDTO
             {
-                Id = created.Id,
-                Status = created.Status,
-                Type = created.Type,
-                Value = created.Value,
-                Note = created.Note,
-                ReleasedAt = created.ReleasedAt.HasValue
-                    ? ConvertDateTimeTo.DutchTime(created.ReleasedAt.Value)
+                Id = entity.Id,
+                Status = entity.Status,
+                Type = entity.Type,
+                Value = entity.Value,
+                Note = entity.Note,
+                ReleasedAt = entity.ReleasedAt.HasValue
+                    ? ConvertDateTimeTo.DutchTime(entity.ReleasedAt.Value)
                     : null,
-                EnteredByName = ($"{created.EnteredBy.FirstName} {created.EnteredBy.LastName}").Trim(),
-                Attachments = created.Attachments
+                EnteredByName = ($"{entity.EnteredBy.FirstName} {entity.EnteredBy.LastName}").Trim(),
+                Attachments = entity.Attachments
                     .OrderByDescending(a => a.UploadedAt)
                     .Select(a => new ResearchResultAttachmentResponseDTO
                     {
@@ -135,7 +193,17 @@ namespace Server.Repositories.PatientPortal
                         UploadedAt = ConvertDateTimeTo.DutchTime(a.UploadedAt)
                     })
                     .ToList(),
-                Patient = null
+                Patient = includePatientInfo && entity.Patient != null
+                    ? new ResearchResultPatientResponseDTO
+                    {
+                        Id = entity.Patient.Id,
+                        Name = entity.Patient.User != null
+                            ? ($"{entity.Patient.User.FirstName} {entity.Patient.User.LastName}").Trim()
+                            : string.Empty,
+                        Bsn = entity.Patient.Bsn,
+                        Email = entity.Patient.User!.Email
+                    }
+                    : null,
             };
         }
 

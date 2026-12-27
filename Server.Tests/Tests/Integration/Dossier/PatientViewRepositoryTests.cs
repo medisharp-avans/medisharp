@@ -390,5 +390,71 @@ namespace Server.Tests.Tests.Integration.Dossier
             Assert.HasCount(1, created.Attachments);
             Assert.AreEqual("ecg.pdf", created.Attachments[0].FileName);
         }
+
+        [TestMethod]
+        public async Task UpdateResearchResultAsync_UpdatesFieldsAddsAndRemovesAttachments()
+        {
+            var patientId = await GetPatientIdByEmailAsync("piet.pietersen@test.nl");
+            var specialistUserId = await GetUserIdByEmailAsync("devries@test.nl");
+            var uploadedAt = new DateTime(2026, 12, 10, 14, 0, 0, DateTimeKind.Utc);
+
+            var oldAttachment = new Attachment
+            {
+                FileName = "oud.pdf",
+                ContentType = "application/pdf",
+                StorageKey = "dir/oldkey",
+                SizeInBytes = 1024,
+                UploadedAt = uploadedAt,
+                UploadedById = specialistUserId
+            };
+
+            var created = await AddResearchResultAsync(
+                patientId: patientId,
+                enteredById: specialistUserId,
+                releasedAt: uploadedAt,
+                type: "Bloedonderzoek",
+                value: "Oud",
+                note: "Conceptnotitie",
+                status: ResearchResultStatus.Concept,
+                attachments: [oldAttachment]);
+
+            var tracked = await _sut.GetResearchResultForUpdateAsync(created.Id);
+            Assert.IsNotNull(tracked);
+
+            tracked.Value = "Nieuw";
+            tracked.Note = "Bijgewerkt";
+            tracked.Status = ResearchResultStatus.Definitief;
+            tracked.Attachments.Add(new Attachment
+            {
+                FileName = "nieuw.pdf",
+                ContentType = "application/pdf",
+                StorageKey = "dir/newkey",
+                SizeInBytes = 2048,
+                UploadedAt = uploadedAt.AddMinutes(5),
+                UploadedById = specialistUserId
+            });
+
+            var updated = await _sut.UpdateResearchResultAsync(tracked, [oldAttachment]);
+
+            var removedExists = await DbContext.Set<Attachment>()
+                .AsNoTracking()
+                .AnyAsync(a => a.Id == oldAttachment.Id);
+
+            Assert.IsFalse(removedExists);
+
+            Assert.AreEqual("Nieuw", updated.Value);
+            Assert.AreEqual("Bijgewerkt", updated.Note);
+            Assert.AreEqual(ResearchResultStatus.Definitief, updated.Status);
+            Assert.HasCount(1, updated.Attachments);
+            Assert.AreEqual("nieuw.pdf", updated.Attachments[0].FileName);
+
+            var remainingAttachments = await DbContext.Set<Attachment>()
+                .AsNoTracking()
+                .Where(a => a.ResearchResultId == created.Id)
+                .ToListAsync();
+
+            Assert.HasCount(1, remainingAttachments);
+            Assert.AreEqual("nieuw.pdf", remainingAttachments[0].FileName);
+        }
     }
 }
