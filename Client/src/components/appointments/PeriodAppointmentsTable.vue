@@ -22,7 +22,8 @@ import {
 } from '@/utils/appointmentFormat'
 
 // Overview of the appointments of the last 30 and next 90 days (AFS-04a/b), with search, status
-// filter, sorting and paging. A patient gets all their own appointments (PAT-02b). The parent loads the appointments and handles cancel/reschedule.
+// filter, sorting and paging. A patient gets all their own appointments (PAT-02b).
+// The parent loads the appointments and handles cancel/reschedule.
 
 // Cancelling (AFS-04a) and rescheduling (AFS-04b) each have their own flag.
 const cancelEnabled = isFeatureEnabled(Feature.AppointmentCancel)
@@ -200,13 +201,14 @@ usePageShortcuts([
       v-if="appointments.length > 0"
       class="mb-4 flex w-full max-w-3xl flex-wrap items-end gap-2"
     >
-      <SearchField
-        id="appointments-search"
-        v-model="search"
-        :placeholder="role === 'Specialist' ? 'Patiënt of datum' : 'Naam of datum'"
-        class="min-w-0 basis-full sm:basis-auto sm:flex-1"
-        data-testid="appointments-search"
-      />
+      <div class="min-w-0 basis-full sm:flex-1">
+        <SearchField
+          id="appointments-search"
+          v-model="search"
+          :placeholder="role === 'Specialist' ? 'Patiënt of datum' : 'Naam of datum'"
+          data-testid="appointments-search"
+        />
+      </div>
       <div class="min-w-0 flex-1 sm:w-56 sm:flex-none">
         <SelectField
           id="appointments-status-filter"
