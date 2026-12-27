@@ -1,17 +1,19 @@
-﻿using Microsoft.Extensions.Configuration;
+﻿using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
 using Moq;
+using Server.Models.DTO.Requests.SpecialistPortal;
 using Server.Models.DTO.Responses;
 
 namespace Server.Tests.Tests.Unit.Dossier
 {
     /// <summary>
-    /// Unit tests voor <see cref="DossierService.GetResearchResult"/>.
-    /// <see cref="IPatientRepository"/> wordt gemockt zodat er geen databaseverbinding nodig is.
+    /// Unit tests voor <see cref="DossierService"/> (ophalen en aanmaken van onderzoeksresultaten).
     /// </summary>
     [TestClass]
     public class PatientViewServiceTests
     {
         private Mock<IPatientRepository> _repositoryMock = null!;
+        private Mock<IPlanningRepository> _planningRepositoryMock = null!;
         private IConfiguration _configuration = null!;
         private DossierService _sut = null!;
 
@@ -19,8 +21,12 @@ namespace Server.Tests.Tests.Unit.Dossier
         public void Setup()
         {
             _repositoryMock = new Mock<IPatientRepository>();
+            _planningRepositoryMock = new Mock<IPlanningRepository>();
             _configuration = new ConfigurationBuilder().Build();
-            _sut = new DossierService(_repositoryMock.Object, _configuration);
+            _sut = new DossierService(
+                _repositoryMock.Object,
+                _planningRepositoryMock.Object,
+                _configuration);
         }
 
         [TestMethod]
@@ -178,6 +184,92 @@ namespace Server.Tests.Tests.Unit.Dossier
                     It.IsAny<PagedQuery>(),
                     It.IsAny<ResearchResultStatus?>()),
                 Times.Never);
+        }
+
+        [TestMethod]
+        public async Task CreateResearchResultWithAttachment_MoreThanFiveAttachments_ThrowsArgumentException()
+        {
+            var files = Enumerable.Range(1, 6)
+                .Select(i => CreateDummyFormFile($"bijlage-{i}.pdf"))
+                .ToList();
+
+            var dto = new CreateResearchResultsRequestDTO
+            {
+                PatientId = 1,
+                Status = ResearchResultStatus.Concept,
+                Type = "Bloedonderzoek",
+                Attachments = files
+            };
+
+            await Assert.ThrowsAsync<ArgumentException>(
+                () => _sut.CreateResearchResultWithAttachment(dto, userId: 5));
+
+            _repositoryMock.Verify(
+                r => r.AddResearchResultAsync(It.IsAny<ResearchResult>(), It.IsAny<CancellationToken>()),
+                Times.Never);
+        }
+
+        [TestMethod]
+        public async Task CreateResearchResultWithAttachment_ValidConcept_CreatesResultAndReturnsDto()
+        {
+            const int specialistUserId = 5;
+            const int patientId = 12;
+
+            var dto = new CreateResearchResultsRequestDTO
+            {
+                PatientId = patientId,
+                Status = ResearchResultStatus.Concept,
+                Type = "  Bloedonderzoek  ",
+                Value = "  HbA1c: 40 mmol/mol  ",
+                Note = "  Conceptnotitie  "
+            };
+
+            var expectedDto = new ResearchResultOverviewResponseDTO
+            {
+                Id = 77,
+                Status = ResearchResultStatus.Concept,
+                Type = "Bloedonderzoek",
+                Value = "HbA1c: 40 mmol/mol",
+                Note = "Conceptnotitie",
+                ReleasedAt = null,
+                EnteredByName = "Dr. De Vries",
+                Attachments = []
+            };
+
+            _repositoryMock
+                .Setup(r => r.PatientExistsAsync(patientId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(true);
+
+            _planningRepositoryMock
+                .Setup(p => p.GetSpecialistAsync(specialistUserId))
+                .ReturnsAsync(new Specialist { Id = 3, UserId = specialistUserId });
+
+            ResearchResult? capturedEntity = null;
+            _repositoryMock
+                .Setup(r => r.AddResearchResultAsync(It.IsAny<ResearchResult>(), It.IsAny<CancellationToken>()))
+                .Callback<ResearchResult, CancellationToken>((entity, _) => capturedEntity = entity)
+                .ReturnsAsync(expectedDto);
+
+            var result = await _sut.CreateResearchResultWithAttachment(dto, specialistUserId);
+
+            Assert.AreEqual(77, result.Id);
+            Assert.AreEqual(ResearchResultStatus.Concept, result.Status);
+            Assert.IsNotNull(capturedEntity);
+            Assert.AreEqual("Bloedonderzoek", capturedEntity.Type);
+            Assert.AreEqual("HbA1c: 40 mmol/mol", capturedEntity.Value);
+            Assert.AreEqual("Conceptnotitie", capturedEntity.Note);
+            Assert.IsNull(capturedEntity.ReleasedAt);
+        }
+
+        private static IFormFile CreateDummyFormFile(string fileName)
+        {
+            var content = "%PDF-1.4\n%%EOF"u8.ToArray();
+            var stream = new MemoryStream(content);
+            return new FormFile(stream, 0, content.Length, "attachments", fileName)
+            {
+                Headers = new HeaderDictionary(),
+                ContentType = "application/pdf"
+            };
         }
     }
 }

@@ -1,12 +1,13 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Server.Extensions;
 using Server.Models.DTO.Responses;
 
 namespace Server.Controllers
 {
     /// <summary>
-    /// API endpoints for accessing a patient's medical dossier.
+    /// API endpoints for accessing and updating a patient's medical dossier.
     /// </summary>
     [Route("api/[controller]")]
     [Authorize]
@@ -18,7 +19,7 @@ namespace Server.Controllers
         /// Retrieves a paged overview of research results for the authenticated patient or general practitioner.
         /// </summary>
         /// <param name="query">Pagination, search term, and sorting parameters for the research results.</param>
-        /// <param name="status">Status to filter research results by</param>
+        /// <param name="status">Optional status filter applied to research results.</param>
         /// <returns>
         /// A <see cref="PagedResult{T}"/> containing <see cref="ResearchResultOverviewResponseDTO"/> items when authorized.
         /// </returns>
@@ -42,14 +43,14 @@ namespace Server.Controllers
         }
 
         /// <summary>
-        /// Downloads an attachment belonging to a research result of the authenticated patient.
+        /// Downloads an attachment belonging to a research result of the authenticated patient or general practitioner.
         /// </summary>
         /// <param name="attachmentId">The unique identifier of the attachment.</param>
         /// <param name="cancellationToken">Cancellation token for the request.</param>
         /// <returns>The requested file stream when authorized and found.</returns>
         /// <response code="200">Returns the attachment file.</response>
         /// <response code="401">The user is not authenticated or the user ID claim could not be resolved.</response>
-        /// <response code="403">The user is not authorized or the attachment does not belong to the patient.</response>
+        /// <response code="403">The user is not authorized or the attachment does not belong to the patient or assigned GP.</response>
         /// <response code="404">The attachment or underlying file was not found.</response>
         [HttpGet("attachments/{attachmentId:guid}/download")]
         [Authorize(Roles = nameof(UserRole.Patient) + "," + nameof(UserRole.Huisarts))]
@@ -64,6 +65,48 @@ namespace Server.Controllers
                 return NotFound();
 
             return File(download.Value.Content, download.Value.ContentType, download.Value.FileName);
+        }
+
+        /// <summary>
+        /// Creates a new research result, optionally with attachments, for the authenticated specialist.
+        /// </summary>
+        /// <param name="dto">The form payload containing the research result details and optional attachments.</param>
+        /// <param name="cancellationToken">Cancellation token for the request.</param>
+        /// <returns>
+        /// An <see cref="ActionResult{T}"/> containing the newly created research result when valid and authorized.
+        /// </returns>
+        /// <response code="200">Returns the newly created research result.</response>
+        /// <response code="400">The request payload, business rules, attachments, or database persistence failed validation.</response>
+        /// <response code="401">The user is not authenticated or the user ID claim could not be resolved.</response>
+        /// <response code="403">The user is not authorized as a specialist or the required feature is disabled.</response>
+        /// <response code="404">The referenced patient or specialist profile was not found.</response>
+        [HttpPost("researchresults")]
+        [Authorize(Roles = nameof(UserRole.Specialist))]
+        [RequiresFeature(Feature.MedicalResults)]
+        public async Task<ActionResult<ResearchResultOverviewResponseDTO>> CreateResearchResult(
+            [FromForm] CreateResearchResultsRequestDTO dto,
+            CancellationToken cancellationToken)
+        {
+            if (!User.TryGetUserId(out var userId))
+                return Unauthorized();
+
+            try
+            {
+                var created = await service.CreateResearchResultWithAttachment(dto, userId, cancellationToken);
+                return Ok(created);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(ex.Message);
+            }
+            catch (DbUpdateException ex)
+            {
+                return BadRequest(ex.InnerException?.Message ?? ex.Message);
+            }
         }
     }
 }

@@ -20,6 +20,14 @@ namespace Server.Repositories.PatientPortal
         }
 
         /// <inheritdoc />
+        public async Task<bool> PatientExistsAsync(int patientId, CancellationToken cancellationToken = default)
+        {
+            return await _context.Set<Patient>()
+                .AsNoTracking()
+                .AnyAsync(p => p.Id == patientId, cancellationToken);
+        }
+
+        /// <inheritdoc />
         public async Task<GeneralPractitioner?> GetGeneralPractitionerByUserIdAsync(int userId)
         {
             return await _context.Set<GeneralPractitioner>()
@@ -27,6 +35,7 @@ namespace Server.Repositories.PatientPortal
                 .FirstOrDefaultAsync(p => p.UserId == userId);
         }
 
+        /// <inheritdoc />
         public Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResultsPagedForPatientAsync(
             int patientId,
             PagedQuery query,
@@ -40,6 +49,7 @@ namespace Server.Repositories.PatientPortal
             return BuildPagedResearchResultsAsync(scopedQuery, query, status);
         }
 
+        /// <inheritdoc />
         public Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResultsPagedForGeneralPractitionerAsync(
             int generalPractitionerId,
             PagedQuery query,
@@ -87,6 +97,46 @@ namespace Server.Repositories.PatientPortal
                          a.ResearchResult.Patient != null &&
                          a.ResearchResult.Patient.GeneralPractitionerId == generalPractitionerId,
                     cancellationToken);
+        }
+
+        /// <inheritdoc />
+        public async Task<ResearchResultOverviewResponseDTO> AddResearchResultAsync(
+            ResearchResult researchResult,
+            CancellationToken cancellationToken = default)
+        {
+            await _context.Set<ResearchResult>().AddAsync(researchResult, cancellationToken);
+            await _context.SaveChangesAsync(cancellationToken);
+
+            var created = await _context.Set<ResearchResult>()
+                .AsNoTracking()
+                .Include(r => r.EnteredBy)
+                .Include(r => r.Attachments)
+                .SingleAsync(r => r.Id == researchResult.Id, cancellationToken);
+
+            return new ResearchResultOverviewResponseDTO
+            {
+                Id = created.Id,
+                Status = created.Status,
+                Type = created.Type,
+                Value = created.Value,
+                Note = created.Note,
+                ReleasedAt = created.ReleasedAt.HasValue
+                    ? ConvertDateTimeTo.DutchTime(created.ReleasedAt.Value)
+                    : null,
+                EnteredByName = ($"{created.EnteredBy.FirstName} {created.EnteredBy.LastName}").Trim(),
+                Attachments = created.Attachments
+                    .OrderByDescending(a => a.UploadedAt)
+                    .Select(a => new ResearchResultAttachmentResponseDTO
+                    {
+                        Id = a.Id,
+                        FileName = a.FileName,
+                        ContentType = a.ContentType,
+                        SizeInBytes = a.SizeInBytes,
+                        UploadedAt = ConvertDateTimeTo.DutchTime(a.UploadedAt)
+                    })
+                    .ToList(),
+                Patient = null
+            };
         }
 
         /// <remarks>

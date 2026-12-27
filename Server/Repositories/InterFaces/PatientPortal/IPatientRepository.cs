@@ -5,7 +5,8 @@ using Server.Models.DTO.Responses;
 namespace Server.Repositories.Interfaces.PatientPortal
 {
     /// <summary>
-    /// Repository contract for querying <see cref="Patient"/> entities, patient-scoped research results, and their attachments.
+    /// Repository contract for querying <see cref="Patient"/> entities, patient-scoped research results, and their attachments,
+    /// as well as persisting new research results.
     /// </summary>
     public interface IPatientRepository : IRepository<Patient>
     {
@@ -17,6 +18,16 @@ namespace Server.Repositories.Interfaces.PatientPortal
         /// The matching <see cref="Patient"/> entity, or <see langword="null"/> if no patient is linked to <paramref name="userId"/>.
         /// </returns>
         Task<Patient?> GetPatientByUserIdAsync(int userId);
+
+        /// <summary>
+        /// Checks whether a patient record exists for the specified patient ID.
+        /// </summary>
+        /// <param name="patientId">The unique identifier of the patient.</param>
+        /// <param name="cancellationToken">Token used to cancel the database query.</param>
+        /// <returns>
+        /// <see langword="true"/> if a patient with <paramref name="patientId"/> exists; otherwise <see langword="false"/>.
+        /// </returns>
+        Task<bool> PatientExistsAsync(int patientId, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Retrieves the GeneralPractitioner profile linked to the specified user account ID.
@@ -31,8 +42,8 @@ namespace Server.Repositories.Interfaces.PatientPortal
         /// Retrieves a filtered, sorted, and paged overview of research results for a given patient.
         /// </summary>
         /// <param name="patientId">The unique identifier of the patient whose research results are queried.</param>
-        /// <param name="query">Pagination, search term, status filter, and sorting parameters.</param>
-        /// <param name="status">The given status to filter by for patient research results</param>
+        /// <param name="query">Pagination, search term, and sorting parameters.</param>
+        /// <param name="status">Optional status filter applied to patient research results.</param>
         /// <returns>
         /// A <see cref="PagedResult{T}"/> containing the mapped <see cref="ResearchResultOverviewResponseDTO"/> items,
         /// normalized page number and page size, and total matching item count.
@@ -46,22 +57,22 @@ namespace Server.Repositories.Interfaces.PatientPortal
         /// Retrieves a filtered, sorted, and paged overview of research results for patients assigned to a given general practitioner.
         /// </summary>
         /// <param name="generalPractitionerId">The unique identifier of the general practitioner whose patients' research results are queried.</param>
-        /// <param name="query">Pagination, search term, status filter, and sorting parameters.</param>
-        /// <param name="status">The given status to filter by for general practitioners research results</param>
+        /// <param name="query">Pagination, search term, and sorting parameters.</param>
+        /// <param name="status">Optional status filter applied to general practitioners' research results.</param>
         /// <returns>
         /// A <see cref="PagedResult{T}"/> containing the mapped <see cref="ResearchResultOverviewResponseDTO"/> items,
         /// normalized page number and page size, and total matching item count.
         /// </returns>
         Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResultsPagedForGeneralPractitionerAsync(
             int generalPractitionerId,
-            PagedQuery query, 
+            PagedQuery query,
             ResearchResultStatus? status);
 
         /// <summary>
         /// Retrieves a research result attachment by ID together with its parent research result and patient ownership data.
         /// </summary>
         /// <param name="attachmentId">The unique identifier of the <see cref="Attachment"/>.</param>
-        /// <param name="patientId">The patient id to be filtered by.</param>
+        /// <param name="patientId">The patient ID to filter by.</param>
         /// <param name="cancellationToken">Token used to cancel the database query.</param>
         /// <returns>
         /// The matching <see cref="Attachment"/> entity, or <see langword="null"/> if no matching research result attachment exists.
@@ -75,7 +86,7 @@ namespace Server.Repositories.Interfaces.PatientPortal
         /// Retrieves a research result attachment by ID together with its parent research result and general practitioner ownership data.
         /// </summary>
         /// <param name="attachmentId">The unique identifier of the <see cref="Attachment"/>.</param>
-        /// <param name="generalPractitionerId">The general practitioner id to be filtered by.</param>
+        /// <param name="generalPractitionerId">The general practitioner ID to filter by.</param>
         /// <param name="cancellationToken">Token used to cancel the database query.</param>
         /// <returns>
         /// The matching <see cref="Attachment"/> entity, or <see langword="null"/> if no matching research result attachment exists.
@@ -84,5 +95,17 @@ namespace Server.Repositories.Interfaces.PatientPortal
             Guid attachmentId,
             int generalPractitionerId,
             CancellationToken cancellationToken);
+
+        /// <summary>
+        /// Saves a new <see cref="ResearchResult"/> (including any staged attachments) to the database
+        /// and returns its mapped <see cref="ResearchResultOverviewResponseDTO"/>.
+        /// </summary>
+        /// <param name="researchResult">The <see cref="ResearchResult"/> entity to persist.</param>
+        /// <param name="cancellationToken">Token used to cancel the database operation.</param>
+        /// <returns>The mapped <see cref="ResearchResultOverviewResponseDTO"/> for the created research result.</returns>
+        /// <exception cref="Microsoft.EntityFrameworkCore.DbUpdateException">Thrown when persisting the entity fails.</exception>
+        Task<ResearchResultOverviewResponseDTO> AddResearchResultAsync(
+            ResearchResult researchResult,
+            CancellationToken cancellationToken = default);
     }
 }

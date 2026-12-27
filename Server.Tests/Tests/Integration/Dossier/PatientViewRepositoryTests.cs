@@ -114,14 +114,14 @@ namespace Server.Tests.Tests.Integration.Dossier
                     PageSize = 50,
                     SortBy = "released_at",
                     SortDescending = true
-                });
+                },
+                status: null);
 
             Assert.AreEqual(12, page1.TotalCount);
             Assert.AreEqual(1, page1.Page);
             Assert.AreEqual(50, page1.PageSize);
             Assert.HasCount(12, page1.Items);
 
-            // Meest recente uitslag (uur +11) moet als eerste staan
             Assert.AreEqual("Onderzoek 12", page1.Items[0].Type);
             Assert.AreEqual("Onderzoek 3", page1.Items[9].Type);
 
@@ -133,7 +133,8 @@ namespace Server.Tests.Tests.Integration.Dossier
                     PageSize = 10,
                     SortBy = "released_at",
                     SortDescending = true
-                });
+                },
+                status: null);
 
             Assert.AreEqual(2, page2.Page);
             Assert.HasCount(2, page2.Items);
@@ -160,7 +161,7 @@ namespace Server.Tests.Tests.Integration.Dossier
                 releasedAt: new DateTime(2026, 12, 6, 10, 0, 0, DateTimeKind.Utc),
                 type: "Onderzoek Anna de Boer");
 
-            var result = await _sut.GetResearchResultsPagedForPatientAsync(targetPatientId, new PagedQuery());
+            var result = await _sut.GetResearchResultsPagedForPatientAsync(targetPatientId, new PagedQuery(), status: null);
 
             Assert.IsTrue(result.Items.Any(r => r.Id == targetResult.Id));
             Assert.IsFalse(result.Items.Any(r => r.Type == "Onderzoek Anna de Boer"));
@@ -201,7 +202,8 @@ namespace Server.Tests.Tests.Integration.Dossier
 
             var searchResult = await _sut.GetResearchResultsPagedForPatientAsync(
                 patientId,
-                new PagedQuery { Search = "HbA1c" });
+                new PagedQuery { Search = "HbA1c" },
+                status: null);
 
             Assert.AreEqual(1, searchResult.TotalCount);
 
@@ -246,7 +248,8 @@ namespace Server.Tests.Tests.Integration.Dossier
 
             var result = await _sut.GetResearchResultsPagedForPatientAsync(
                 patientId,
-                new PagedQuery { Search = "CT-scan" });
+                new PagedQuery { Search = "CT-scan" },
+                status: null);
 
             var item = result.Items.Single(r => r.Id == created.Id);
             Assert.Contains("Smit", item.EnteredByName);
@@ -282,7 +285,8 @@ namespace Server.Tests.Tests.Integration.Dossier
 
             var result = await _sut.GetResearchResultsPagedForGeneralPractitionerAsync(
                 gp1.Id,
-                new PagedQuery());
+                new PagedQuery(),
+                status: null);
 
             Assert.IsTrue(result.Items.Any(r => r.Id == ownPatientResult.Id));
             Assert.IsFalse(result.Items.Any(r => r.Type == "Uitslag andere huisarts"));
@@ -305,12 +309,12 @@ namespace Server.Tests.Tests.Integration.Dossier
                 releasedAt: new DateTime(2026, 12, 8, 9, 0, 0, DateTimeKind.Utc),
                 type: "Bloedbeeld");
 
-            // Zoeken op BSN
             if (!string.IsNullOrWhiteSpace(patient.Bsn))
             {
                 var byBsn = await _sut.GetResearchResultsPagedForGeneralPractitionerAsync(
                     gp.Id,
-                    new PagedQuery { Search = patient.Bsn });
+                    new PagedQuery { Search = patient.Bsn },
+                    status: null);
 
                 Assert.IsTrue(byBsn.Items.Any(i => i.Patient != null && i.Patient.Id == patientId));
                 var match = byBsn.Items.First(i => i.Patient?.Id == patientId);
@@ -319,12 +323,12 @@ namespace Server.Tests.Tests.Integration.Dossier
                 Assert.IsFalse(string.IsNullOrWhiteSpace(match.Patient.Name));
             }
 
-            // Zoeken op e-mailadres van de patiënt
             if (!string.IsNullOrWhiteSpace(patient.User?.Email))
             {
                 var byEmail = await _sut.GetResearchResultsPagedForGeneralPractitionerAsync(
                     gp.Id,
-                    new PagedQuery { Search = patient.User.Email });
+                    new PagedQuery { Search = patient.User.Email },
+                    status: null);
 
                 Assert.IsTrue(byEmail.Items.Any(i => i.Patient != null && i.Patient.Id == patientId));
             }
@@ -342,10 +346,49 @@ namespace Server.Tests.Tests.Integration.Dossier
                 releasedAt: new DateTime(2026, 12, 8, 10, 0, 0, DateTimeKind.Utc),
                 type: "Controle");
 
-            var result = await _sut.GetResearchResultsPagedForPatientAsync(patientId, new PagedQuery());
+            var result = await _sut.GetResearchResultsPagedForPatientAsync(patientId, new PagedQuery(), status: null);
 
             Assert.IsTrue(result.Items.Count > 0);
             Assert.IsTrue(result.Items.All(i => i.Patient == null));
+        }
+
+        [TestMethod]
+        public async Task AddResearchResultAsync_PersistsResultAndAttachments_ReturnsOverviewDto()
+        {
+            var patientId = await GetPatientIdByEmailAsync("piet.pietersen@test.nl");
+            var specialistUserId = await GetUserIdByEmailAsync("devries@test.nl");
+            var uploadedAt = new DateTime(2026, 12, 10, 14, 0, 0, DateTimeKind.Utc);
+
+            var entity = new ResearchResult
+            {
+                PatientId = patientId,
+                EnteredById = specialistUserId,
+                Status = ResearchResultStatus.Definitief,
+                Type = "ECG",
+                Value = "Sinusritme",
+                Note = "Geen afwijkingen",
+                ReleasedAt = uploadedAt,
+                Attachments =
+                [
+                    new Attachment
+                    {
+                        FileName = "ecg.pdf",
+                        ContentType = "application/pdf",
+                        StorageKey = "dir/filekey",
+                        SizeInBytes = 2048,
+                        UploadedAt = uploadedAt,
+                        UploadedById = specialistUserId
+                    }
+                ]
+            };
+
+            var created = await _sut.AddResearchResultAsync(entity);
+
+            Assert.IsTrue(created.Id > 0);
+            Assert.AreEqual("ECG", created.Type);
+            Assert.AreEqual(ResearchResultStatus.Definitief, created.Status);
+            Assert.HasCount(1, created.Attachments);
+            Assert.AreEqual("ecg.pdf", created.Attachments[0].FileName);
         }
     }
 }

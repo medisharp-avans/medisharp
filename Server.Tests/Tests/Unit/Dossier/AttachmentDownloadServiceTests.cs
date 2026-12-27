@@ -11,6 +11,7 @@ namespace Server.Tests.Tests.Unit.Dossier
     public class AttachmentDownloadServiceTests
     {
         private Mock<IPatientRepository> _repositoryMock = null!;
+        private Mock<IPlanningRepository> _planningRepositoryMock = null!;
         private string _tempStorageRoot = null!;
         private DossierService _sut = null!;
 
@@ -18,6 +19,7 @@ namespace Server.Tests.Tests.Unit.Dossier
         public void Setup()
         {
             _repositoryMock = new Mock<IPatientRepository>();
+            _planningRepositoryMock = new Mock<IPlanningRepository>();
             _tempStorageRoot = Path.Combine(Path.GetTempPath(), "MediSharpTests", Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_tempStorageRoot);
 
@@ -28,7 +30,7 @@ namespace Server.Tests.Tests.Unit.Dossier
                 })
                 .Build();
 
-            _sut = new DossierService(_repositoryMock.Object, configuration);
+            _sut = new DossierService(_repositoryMock.Object, _planningRepositoryMock.Object, configuration);
         }
 
         [TestCleanup]
