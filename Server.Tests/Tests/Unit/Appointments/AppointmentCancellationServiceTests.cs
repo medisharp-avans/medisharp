@@ -52,6 +52,7 @@ namespace Server.Tests.Tests.Unit.Appointments
                 new Mock<ICalculateService>().Object,
                 _claimServiceMock.Object,
                 new Mock<IAppointmentNotificationService>().Object,
+                TestNotificationOptions.Create(),
                 FixedTimeProvider.AtDutchTime(Now));
 
             _repositoryMock.Setup(r => r.GetPatientIdByUserIdAsync(PatientUserId)).ReturnsAsync(PatientId);

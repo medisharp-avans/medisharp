@@ -17,8 +17,8 @@ namespace Server.Services.Appointments
     /// <param name="calculateService">The service used to calculate appointment end times.</param>
     /// <param name="claimService">The service used to administrate the claims flow</param>
     /// <param name="notificationService">The service used to email patients when appointments are created.</param>
-    /// <param name="timeProvider">The clock; <see cref="TimeProvider.System"/> when omitted. Tests pass a fixed clock.</param>
     /// <param name="notificationOptions">Holds the location of the hospital, which is shown with every appointment.</param>
+    /// <param name="timeProvider">The clock; <see cref="TimeProvider.System"/> when omitted. Tests pass a fixed clock.</param>
     public class AppointmentService(
         IAppointmentRepository repository,
         IPlanningService planningService,
@@ -26,8 +26,8 @@ namespace Server.Services.Appointments
         ICalculateService calculateService,
         IClaimService claimService,
         IAppointmentNotificationService notificationService,
-        TimeProvider? timeProvider = null,
-        IOptions<AppointmentNotificationOptions>? notificationOptions = null) : IAppointmentService
+        IOptions<AppointmentNotificationOptions> notificationOptions,
+        TimeProvider? timeProvider = null) : IAppointmentService
     {
         private const int MaxScheduleAttempts = 3;
 
@@ -37,7 +37,7 @@ namespace Server.Services.Appointments
 
         private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
 
-        private readonly string _location = notificationOptions?.Value.Location ?? string.Empty;
+        private readonly string _location = notificationOptions.Value.Location;
 
         private static readonly TimeZoneInfo DutchTimeZone =
             TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam");

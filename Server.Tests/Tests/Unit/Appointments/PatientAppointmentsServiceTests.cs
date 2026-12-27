@@ -30,8 +30,8 @@ namespace Server.Tests.Tests.Unit.Appointments
 
             _sut = new AppointmentService(_repository.Object, Mock.Of<IPlanningService>(), Mock.Of<IPlanningRepository>(),
                 Mock.Of<ICalculateService>(), Mock.Of<IClaimService>(), Mock.Of<IAppointmentNotificationService>(),
-                FixedTimeProvider.AtDutchTime(Now),
-                Microsoft.Extensions.Options.Options.Create(new AppointmentNotificationOptions { Location = Location }));
+                TestNotificationOptions.Create(Location),
+                FixedTimeProvider.AtDutchTime(Now));
         }
 
         [TestMethod, TestCategory("TC-PAT-02b_2_1")]
