@@ -1,10 +1,12 @@
 using OpenQA.Selenium;
-using OpenQA.Selenium.Support.UI;
 using Server.Tests.Utils;
 
-
 namespace Server.Tests.PageModels.GeneralPractitionerPortal;
-/// <summary>Controls the referral form and opens the queue through normal portal navigation.</summary>
+
+/// <summary>
+/// Controls the referral form and opens the queue through normal portal navigation. Specialism, treatment code,
+/// medication and allergies are lists (type the text of a suggestion and it is added); urgency is a plain select.
+/// </summary>
 public class ReferralPage(IWebDriver driver) : BasePage(driver)
 {
     public void OpenForm() => Click(By.LinkText("Nieuwe verwijzing"));
@@ -19,14 +21,14 @@ public class ReferralPage(IWebDriver driver) : BasePage(driver)
         TypeIfPresent("patient-house-number", request.PatientHouseNumber);
         TypeIfPresent("patient-email", request.PatientEmailAddress);
         TypeIfPresent("patient-phone", request.PatientPhoneNumber);
-        if (request.Specialism is not null) SelectWhenAvailable("referral-specialty", request.Specialism);
+        if (request.Specialism is not null) ChooseWhenAvailable("referral-specialty", request.Specialism);
         if (request.Specialism is not null && request.TreatmentCode is not null)
-            SelectWhenAvailable("referral-treatment", request.TreatmentCode);
+            ChooseWhenAvailable("referral-treatment", request.TreatmentCode);
         TypeIfPresent("referral-reason", request.ReasonForReferral);
-        SelectWhenAvailable("referral-urgency", request.Urgency?.ToString());
+        if (request.Urgency is not null) Select(By.Id("referral-urgency"), request.Urgency.ToString()!, "Urgentie");
         TypeIfPresent("referral-medical-information", request.MedicalInformation);
-        new SelectElement(Driver.WaitForElement(By.Id("referral-medication"))).SelectByText(request.Medication!);
-        new SelectElement(Driver.WaitForElement(By.Id("referral-allergies"))).SelectByText(request.Allergies!);
+        AddToList("referral-medication", request.Medication, "Medicatie");
+        AddToList("referral-allergies", request.Allergies, "Allergieën");
     }
 
     public void Attach(string path) => Driver.WaitForElement(By.Id("referral-attachments")).SendKeys(path);
@@ -34,12 +36,12 @@ public class ReferralPage(IWebDriver driver) : BasePage(driver)
     public void Submit() => Click(By.CssSelector("form button[type='submit']"), "Verwijzing opslaan");
 
     public void WaitForConfirmation() =>
-        Driver.WaitForElement(By.XPath("//*[@role='status' and contains(., 'De verwijzing is opgeslagen')]"));
+        Driver.WaitForElement(By.XPath("//*[@data-testid='referral-saved' and contains(., 'De verwijzing is opgeslagen')]"));
 
-    public string WaitForError() => Driver.WaitForElement(By.CssSelector("form [role='alert']")).Text;
+    public string WaitForError() => Driver.WaitForElement(TestId("referral-save-error")).Text;
 
-    public string ValidationMessage(string fieldId) =>
-        Driver.WaitForElement(By.Id(fieldId)).GetDomProperty("validationMessage") ?? "";
+    // The message shown under a field; the form checks its fields itself, so there is no browser validation bubble.
+    public string FieldError(string fieldId) => Driver.WaitForElement(By.Id($"{fieldId}-error")).Text;
 
     public void OpenQueue()
     {
@@ -71,19 +73,24 @@ public class ReferralPage(IWebDriver driver) : BasePage(driver)
         if (!string.IsNullOrEmpty(value)) Type(By.Id(id), value);
     }
 
-    private void SelectWhenAvailable(string id, string? value)
+    /// <summary>
+    /// Adds an entry to a list field (medication, allergies). Typing the exact text of a suggestion adds it by itself
+    /// and empties the field, so there is no suggestion left to click: wait until the field is empty again.
+    /// </summary>
+    private void AddToList(string id, string? value, string description)
+    {
+        if (string.IsNullOrEmpty(value)) return;
+        TypeInSearch(By.Id(id), value, description);
+        new QuickWait(Driver, TestSettings.Timeout) { Message = $"'{value}' was not added to {description}." }
+            .Until(d => d.FindElement(By.Id(id)).GetDomProperty("value") == "");
+    }
+
+    /// <summary>Types in a searchable select (specialism, treatment code) once it is enabled and clicks the suggestion.</summary>
+    private void ChooseWhenAvailable(string id, string? value)
     {
         if (value is null) return;
-        var control = By.Id(id);
-        var select = new QuickWait(Driver, TestSettings.Timeout).Until(browser =>
-        {
-            var element = browser.FindElements(control).FirstOrDefault();
-            if (element is null || !element.Enabled) return null;
-            var options = new SelectElement(element);
-            return options.Options.Any(option => option.Enabled && option.GetDomProperty("value") == value)
-                ? options
-                : null;
-        });
-        select.SelectByValue(value);
+        new QuickWait(Driver, TestSettings.Timeout).Until(browser =>
+            browser.FindElements(By.Id(id)).FirstOrDefault() is { Enabled: true });
+        SelectFromSearch(By.Id(id), value, id);
     }
 }

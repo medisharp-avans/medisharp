@@ -11,7 +11,7 @@ namespace Server.Tests.Tests.Integration.Claims
 {
     /// <summary>
     /// Covers the search, sort and paging of the claims overview (DEC-01) against the test database,
-    /// with the four claims of DecOverviewTestDataInitializer (identified by their policy number).
+    /// with the four claims of TestDECDataInitializer (identified by their policy number).
     /// </summary>
     [TestClass]
     [TestCategory("DEC-01")]
@@ -123,9 +123,9 @@ namespace Server.Tests.Tests.Integration.Claims
         }
 
         [TestMethod]
-        public async Task GetOverviewPageAsync_WithoutSortColumn_PutsToReviewClaimsFirst()
+        public async Task GetOverviewPageAsync_WithoutSortColumn_PutsToReviewThenReadyToSendFirst()
         {
-            string[] expected = ["POLIS-DDD", "POLIS-BBB", "POLIS-AAA", "POLIS-CCC"];
+            string[] expected = ["POLIS-DDD", "POLIS-BBB", "POLIS-CCC", "POLIS-AAA"];
             CollectionAssert.AreEqual(expected, await PolicyNumbersAsync(new PagedQuery()));
         }
 
@@ -203,8 +203,8 @@ namespace Server.Tests.Tests.Integration.Claims
 
         [TestMethod]
         [DataRow("jansen", new[] { "POLIS-DDD", "POLIS-AAA" })]
-        [DataRow("sanne", new[] { "POLIS-AAA", "POLIS-CCC" })]
-        [DataRow("   ", new[] { "POLIS-DDD", "POLIS-BBB", "POLIS-AAA", "POLIS-CCC" })]
+        [DataRow("sanne", new[] { "POLIS-CCC", "POLIS-AAA" })]
+        [DataRow("   ", new[] { "POLIS-DDD", "POLIS-BBB", "POLIS-CCC", "POLIS-AAA" })]
         [DataRow("bestaat niet", new string[0])]
         public async Task GetOverviewPageAsync_SearchesPatientAndReviewer_CaseInsensitive(
             string search,
@@ -237,7 +237,7 @@ namespace Server.Tests.Tests.Integration.Claims
                 new PagedQuery { Page = 2, PageSize = 3 });
 
             Assert.HasCount(1, items);
-            Assert.AreEqual("POLIS-CCC", DecryptPolicyNumber(items[0].PolicyNumber));
+            Assert.AreEqual("POLIS-AAA", DecryptPolicyNumber(items[0].PolicyNumber));
             Assert.AreEqual(4, totalCount);
         }
 
@@ -252,7 +252,7 @@ namespace Server.Tests.Tests.Integration.Claims
         [TestMethod]
         public async Task GetOverviewPageAsync_UnknownSortColumn_UsesTheDefaultOrder()
         {
-            string[] expected = ["POLIS-DDD", "POLIS-BBB", "POLIS-AAA", "POLIS-CCC"];
+            string[] expected = ["POLIS-DDD", "POLIS-BBB", "POLIS-CCC", "POLIS-AAA"];
             CollectionAssert.AreEqual(
                 expected,
                 await PolicyNumbersAsync(new PagedQuery { SortBy = "bestaat-niet" }));

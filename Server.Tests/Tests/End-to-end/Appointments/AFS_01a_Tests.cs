@@ -46,7 +46,7 @@ public class AFS_01a_Tests : EndToEndTestBase
         page.Fill(AfsHelper.Valid() with { PatientPostalCode = "t" });
         page.Submit();
 
-        StringAssert.Contains(page.WaitForError(), "Vul een postcode in met 4 cijfers en 2 letters");
+        StringAssert.Contains(page.FieldError("patient-postal-code"), "Vul een postcode in met 4 cijfers en 2 letters");
         await AssertNoNewReferralAsync();
     }
 
@@ -130,7 +130,7 @@ public class AFS_01a_Tests : EndToEndTestBase
         page.Fill(request);
         page.Submit();
 
-        Assert.IsFalse(string.IsNullOrWhiteSpace(page.ValidationMessage(fieldId)));
+        Assert.IsFalse(string.IsNullOrWhiteSpace(page.FieldError(fieldId)));
         await AssertNoNewReferralAsync();
     }
 
@@ -141,7 +141,7 @@ public class AFS_01a_Tests : EndToEndTestBase
         page.Fill(AfsHelper.Valid() with { Bsn = "111222333", PatientLastName = "AndereTestnaam" });
         page.Submit();
 
-        StringAssert.Contains(page.WaitForError(), "Dit BSN hoort al bij een patiënt met andere gegevens");
+        StringAssert.Contains(page.FieldError("patient-bsn"), "Dit BSN hoort al bij een patiënt met andere gegevens");
         await AssertNoNewReferralAsync();
     }
 

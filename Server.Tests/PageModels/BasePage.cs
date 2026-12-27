@@ -1,6 +1,5 @@
 using OpenQA.Selenium;
 using Server.Tests.Utils;
-using OpenQA.Selenium.Support.UI;
 
 namespace Server.Tests.PageModels
 {
@@ -59,39 +58,53 @@ namespace Server.Tests.PageModels
             element.SendKeys(text);
         }
 
-        /// <summary>Selects an option in a dropdown by its value.</summary>
+        /// <summary>
+        /// Chooses an option in a dropdown (SelectField): opens it and clicks the option with this value.
+        /// An empty value is the "all" option.
+        /// </summary>
         protected void Select(By by, string value, string? description = null)
         {
             TestLog.Step($"Select '{value}' in {description ?? by.ToString()}");
 
-            var element = Driver.WaitForElement(by);
-            var dropdown = new SelectElement(element);
+            var button = Driver.WaitForElement(by);
+            var listId = button.GetDomAttribute("aria-controls")
+                ?? throw new InvalidOperationException($"{description ?? by.ToString()} is not a dropdown.");
 
-            dropdown.SelectByValue(value);
+            button.Click();
+            new QuickWait(Driver, TimeSpan.FromSeconds(10))
+            {
+                Message = $"'{value}' did not appear in the options of {description ?? by.ToString()}."
+            }.Until(d => d.FindElements(By.CssSelector($"#{listId} [role='option']"))
+                          .FirstOrDefault(o => o.Displayed && o.GetDomAttribute("data-value") == value))!.Click();
         }
 
         /// <summary>
-        /// Types into a search field with a datalist (DatalistInput.vue). The options are loaded from
-        /// the API, so this first waits until the list contains the text. Text that is not an option
-        /// makes the form refuse to continue to the next step.
+        /// Replaces the text of a searchable select with key presses. Not with Clear(): that sends no input
+        /// event, so Vue keeps the old text and puts it back in the field.
         /// </summary>
-        protected void TypeInDatalist(By by, string text, string? description = null)
+        protected void TypeInSearch(By by, string text, string? description = null)
         {
+            TestLog.Step($"Type '{text}' in {description ?? by.ToString()}");
             var element = Driver.WaitForElement(by);
-            element.Click();
-            var listId = element.GetDomAttribute("list")
-                ?? throw new InvalidOperationException($"{description ?? by.ToString()} has no datalist.");
+            element.SendKeys(Keys.Control + "a");
+            element.SendKeys(Keys.Delete);
+            element.SendKeys(text);
+        }
 
+        /// <summary>Types in a searchable select and clicks the suggestion with exactly this value.</summary>
+        protected void SelectFromSearch(By by, string text, string? description = null)
+        {
+            var listId = Driver.WaitForElement(by).GetDomAttribute("aria-controls")
+                ?? throw new InvalidOperationException($"{description ?? by.ToString()} is not a searchable select.");
+
+            TypeInSearch(by, text, description);
+
+            // Compared in code, so a value with a quote ("'t Hart") needs no escaping in a selector.
             new QuickWait(Driver, TimeSpan.FromSeconds(10))
             {
                 Message = $"'{text}' did not appear in the options of {description ?? by.ToString()}."
-            }.Until(d => d.FindElements(By.CssSelector($"#{listId} option"))
-                          .Any(o => o.GetDomAttribute("value") == text));
-
-            Type(by, text, description);
-
-            // Closes the browser's suggestion popup so it cannot cover the buttons below.
-            element.SendKeys(Keys.Escape);
+            }.Until(d => d.FindElements(By.CssSelector($"#{listId} [role='option']"))
+                          .FirstOrDefault(o => o.GetDomAttribute("data-value") == text))!.Click();
         }
 
         protected void TypeInDatePicker(By by, DateTime dateTime, string? description = null)

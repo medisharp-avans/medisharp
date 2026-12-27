@@ -4,6 +4,7 @@
 import AppHeader from '@/components/Layout/AppHeader.vue'
 import AppMain from '@/components/Layout/AppMain.vue'
 import AppNavigation from '@/components/Layout/AppNavigation.vue'
+import AppToaster from '@/components/Layout/AppToaster.vue'
 import { nextTick, onMounted, onUnmounted, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { RouterView, useRoute } from 'vue-router'
@@ -37,6 +38,9 @@ onUnmounted(() => largeScreen?.removeEventListener('change', closeOnLargeScreen)
 </script>
 
 <template>
+  <!-- Page-wide messages (errors, confirmations) appear here, see utils/notify.ts. -->
+  <AppToaster />
+
   <a
     href="#main-content"
     class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:bg-white focus:text-gray-900 focus:rounded-xl focus:ring-2 focus:ring-blue-600"

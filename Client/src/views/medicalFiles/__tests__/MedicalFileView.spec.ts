@@ -1,27 +1,28 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { mount, RouterLinkStub } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { createMemoryHistory, createRouter } from 'vue-router'
 import { Feature, features } from '@/features'
 import routes from '@/router/routes'
 import { useAuthStore } from '@/stores/auth'
 import type { UserRole } from '@/types/authentication'
-import MedicalFileView from '@/views/medicalFiles/MedicalFileView.vue'
+import MedicalFileView from '../MedicalFileView.vue'
 
-const LINK = '#PrescriptionsRoute-link'
+vi.mock('vue-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('vue-router')>()),
+  useRoute: () => ({ name: 'MedicalFile' }),
+}))
 
-/** Zonder de guards van de app, alleen de routes. */
-const createTestRouter = () => createRouter({ history: createMemoryHistory(), routes })
-
-async function mountAs(role: UserRole) {
-  const store = useAuthStore()
-  store.user = { role } as typeof store.user
-  const router = createTestRouter()
-  await router.push('/medisch-dossier')
-  return mount(MedicalFileView, { global: { plugins: [router], stubs: { RouterView: true } } })
+function openMedicalFile(role: UserRole) {
+  const auth = useAuthStore()
+  auth.user = { id: 1, fullName: 'Fictieve gebruiker', email: 'fictief@example.test', role }
+  return mount(MedicalFileView, {
+    global: { stubs: { RouterLink: RouterLinkStub, RouterView: true } },
+  })
 }
 
-// PAT-02a: voorschrijvingen horen bij het medisch dossier
+const prescriptionsLink = (wrapper: ReturnType<typeof openMedicalFile>) =>
+  wrapper.findAllComponents(RouterLinkStub).find((link) => link.text() === 'Voorschrijvingen')
+
 describe('MedicalFileView', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
@@ -32,29 +33,41 @@ describe('MedicalFileView', () => {
     delete features[Feature.Prescriptions]
   })
 
+  it('leads to the research results with a card, the same as the other start pages', () => {
+    const wrapper = openMedicalFile('Patient')
+
+    const link = wrapper.getComponent(RouterLinkStub)
+    expect(link.text()).toBe('Onderzoeksresultaten')
+    expect(link.props('to')).toEqual({ name: 'PatientMedicalResults' })
+    expect(wrapper.find('article').text()).toContain('Je onderzoeksuitslagen')
+  })
+
+  it('describes the results as those of the patients for a general practitioner', () => {
+    const wrapper = openMedicalFile('Huisarts')
+
+    expect(wrapper.find('article').text()).toContain('onderzoeksuitslagen van je patiënten')
+  })
+
+  // PAT-02a: voorschrijvingen horen bij het medisch dossier
   it('has the prescriptions as a page inside the medical file', () => {
-    const route = createTestRouter().resolve('/medisch-dossier/voorschrijvingen')
+    const route = routes.find((candidate) => candidate.name === 'MedicalFile')
 
-    expect(route.matched.map((match) => match.name)).toEqual(['MedicalFile', 'Prescriptions'])
+    expect(route?.children?.map((child) => child.name)).toContain('Prescriptions')
   })
 
-  it('links to the prescriptions for a patient', async () => {
-    const wrapper = await mountAs('Patient')
+  it('links to the prescriptions for a patient', () => {
+    const link = prescriptionsLink(openMedicalFile('Patient'))
 
-    expect(wrapper.find(LINK).attributes('href')).toBe('/medisch-dossier/voorschrijvingen')
+    expect(link?.props('to')).toEqual({ name: 'Prescriptions' })
   })
 
-  it('hides the link for a role that cannot open it', async () => {
-    const wrapper = await mountAs('Huisarts')
-
-    expect(wrapper.find(LINK).exists()).toBe(false)
+  it('hides the prescriptions for a role that cannot open them', () => {
+    expect(prescriptionsLink(openMedicalFile('Huisarts'))).toBeUndefined()
   })
 
-  it('hides the link when the feature is off', async () => {
+  it('hides the prescriptions when the feature is off', () => {
     features[Feature.Prescriptions] = false
 
-    const wrapper = await mountAs('Patient')
-
-    expect(wrapper.find(LINK).exists()).toBe(false)
+    expect(prescriptionsLink(openMedicalFile('Patient'))).toBeUndefined()
   })
 })

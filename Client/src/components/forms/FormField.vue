@@ -32,6 +32,6 @@ const describedBy = computed(
     </p>
 
     <slot v-bind="{ id, describedBy, invalid: !!error }" />
-    <p v-if="error" :id="errorId" role="alert" class="mt-0.5 text-sm text-red-700">{{ error }}</p>
+    <p v-if="error" :id="errorId" role="alert" class="mt-0.5 text-base text-red-700">{{ error }}</p>
   </div>
 </template>

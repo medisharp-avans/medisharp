@@ -1,11 +1,18 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import axios from 'axios'
-import ContentCard from '@/components/Layout/ContentCard.vue'
+import BackLink from '@/components/elements/BackLink.vue'
+import BaseButton from '@/components/elements/BaseButton.vue'
 import ExpandableCard from '@/components/elements/ExpandableCard.vue'
 import PaginationControls from '@/components/elements/PaginationControls.vue'
+import ResetFiltersButton from '@/components/elements/ResetFiltersButton.vue'
+import SearchField from '@/components/elements/SearchField.vue'
+import StatusBadge from '@/components/elements/StatusBadge.vue'
+import SelectField from '@/components/forms/SelectField.vue'
+import PageHeader from '@/components/Layout/PageHeader.vue'
 import { messageOf } from '@/composables/api/types'
 import { useExpandable } from '@/composables/general/useExpandable'
+import { useToastOnChange } from '@/composables/general/useToastOnChange'
 import { dossierService } from '@/services/dossierService'
 import { useAuthStore } from '@/stores/auth'
 import type { PagedResult } from '@/types/pagination'
@@ -16,6 +23,7 @@ import type {
   ResearchResultStatus,
   StatusFilter,
 } from '@/types/patient'
+import { deliverFile, openViewerTab } from '@/utils/fileDownload'
 import { formatDate, formatSize } from '@/utils/formatters'
 
 const PAGE_SIZE = 10
@@ -32,6 +40,7 @@ const page = ref(1)
 const result = ref<PagedResult<ResearchResultItem> | null>(null)
 const loading = ref(false)
 const error = ref<string | null>(null)
+useToastOnChange(error, 'error', { testId: 'research-results-error' })
 
 const statusFilter = ref<StatusFilter>('')
 
@@ -94,24 +103,19 @@ async function loadResults() {
 
 const downloadingId = ref<string | null>(null)
 const downloadError = ref<string | null>(null)
+useToastOnChange(downloadError, 'error', { testId: 'attachment-download-error' })
 
-async function downloadAttachment(attachmentId: string, fileName: string) {
+async function downloadAttachment(attachmentId: string, fileName: string, contentType: string) {
   downloadError.value = null
   downloadingId.value = attachmentId
+  // A PDF opens in a new tab so the user can choose to save it; the tab is opened right away, from the click.
+  const viewerTab = openViewerTab(contentType)
 
   try {
     const blob = await dossierService.downloadAttachment(attachmentId)
-    const objectUrl = URL.createObjectURL(blob)
-
-    const link = document.createElement('a')
-    link.href = objectUrl
-    link.download = fileName
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-
-    URL.revokeObjectURL(objectUrl)
+    deliverFile(blob, fileName, contentType, viewerTab)
   } catch (err) {
+    viewerTab?.close()
     if (axios.isCancel(err)) return
     downloadError.value = await formatDownloadError(err)
   } finally {
@@ -141,14 +145,31 @@ watch(searchInput, (value) => {
   }, SEARCH_DELAY_MS)
 })
 
-function toggleSort(field: ResearchResultSortField) {
-  if (sortBy.value === field) {
-    sortDescending.value = !sortDescending.value
-  } else {
-    sortBy.value = field
-    sortDescending.value = false
-  }
+function setSort(field: ResearchResultSortField | '') {
+  if (!field || sortBy.value === field) return
+  sortBy.value = field
+  sortDescending.value = false
 }
+
+const statusOptions: { value: Exclude<StatusFilter, ''>; label: string }[] = [
+  { value: 'Definitief', label: 'Definitief' },
+  { value: 'Concept', label: 'Concept' },
+]
+
+const sortOptions = computed<{ value: ResearchResultSortField; label: string }[]>(() => [
+  { value: 'released_at', label: 'Vrijgegeven op' },
+  { value: 'type', label: 'Onderzoekstype' },
+  ...(canFilterByStatus.value ? [{ value: 'status' as const, label: 'Status' }] : []),
+])
+
+const hasFilters = computed(
+  () =>
+    searchInput.value !== '' ||
+    search.value !== '' ||
+    (canFilterByStatus.value && statusFilter.value !== '') ||
+    sortBy.value !== 'released_at' ||
+    sortDescending.value,
+)
 
 watch([search, statusFilter, sortBy, sortDescending], () => {
   page.value = 1
@@ -181,102 +202,64 @@ const searchPlaceholder = computed(() =>
 </script>
 
 <template>
-  <ContentCard max-width="7xl">
-    <template #title>Onderzoeksresultaten</template>
-    <template #description>
-      Overzicht van de onderzoeksuitslagen. Klap een uitslag uit om de details en bijlagen te
-      bekijken.
-    </template>
+  <section class="p-2 sm:p-6 text-gray-900" aria-labelledby="research-results-title">
+    <BackLink :to="{ name: 'MedicalFile' }" data-testid="back-to-medical-file-link">
+      Terug naar medisch dossier
+    </BackLink>
 
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-      <RouterLink
-        :to="{ name: 'MedicalFile' }"
-        data-testid="back-to-medical-file-link"
-        class="inline-flex min-h-11 items-center rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-sky-900 transition-colors hover:border-sky-900 hover:bg-sky-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-800 focus-visible:ring-offset-2"
-      >
-        ← Terug naar medisch dossier
-      </RouterLink>
+    <PageHeader
+      class="mt-2 mb-6"
+      title="Onderzoeksresultaten"
+      title-id="research-results-title"
+      description="Overzicht van de onderzoeksuitslagen. Klap een uitslag uit om de details en bijlagen te bekijken."
+    />
 
-      <span data-testid="results-count" class="text-sm font-medium text-gray-700">
-        {{ totalCount }} {{ totalCount === 1 ? 'uitslag' : 'uitslagen' }}
-      </span>
-    </div>
+    <p data-testid="results-count" class="mb-3 text-sm font-medium text-gray-700">
+      {{ totalCount }} {{ totalCount === 1 ? 'uitslag' : 'uitslagen' }}
+    </p>
 
-    <div class="mb-4 flex flex-wrap items-end gap-2">
-      <div class="min-w-0 flex-1">
-        <label for="research-results-search" class="mb-1 block text-xs font-semibold text-gray-700">
-          Zoeken
-        </label>
-        <input
-          id="research-results-search"
-          v-model="searchInput"
-          type="search"
-          :placeholder="searchPlaceholder"
-          data-testid="research-results-search"
-          class="min-h-11 w-full rounded-xl border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-900 shadow-xs focus:border-blue-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
-        />
-      </div>
-
-      <div v-if="canFilterByStatus" class="w-full sm:w-44">
-        <label for="research-results-status" class="mb-1 block text-xs font-semibold text-gray-700">
-          Status
-        </label>
-        <select
+    <div class="mb-4 flex w-full flex-wrap items-end gap-2">
+      <SearchField
+        id="research-results-search"
+        v-model="searchInput"
+        :placeholder="searchPlaceholder"
+        class="min-w-0 basis-full sm:basis-auto sm:flex-1"
+        data-testid="research-results-search"
+      />
+      <div v-if="canFilterByStatus" class="min-w-0 flex-1 sm:w-48 sm:flex-none">
+        <SelectField
           id="research-results-status"
           v-model="statusFilter"
+          label="Status"
+          :options="statusOptions"
+          empty-label="Alle statussen"
           data-testid="research-results-status"
-          class="min-h-11 w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-xs focus:border-blue-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
-        >
-          <option value="">Alle statussen</option>
-          <option value="Definitief">Definitief</option>
-          <option value="Concept">Concept</option>
-        </select>
+        />
       </div>
-
-      <div class="w-full sm:w-48">
-        <label for="research-results-sort" class="mb-1 block text-xs font-semibold text-gray-700">
-          Sorteren op
-        </label>
-        <select
+      <div class="min-w-0 flex-1 sm:w-48 sm:flex-none">
+        <SelectField
           id="research-results-sort"
-          :value="sortBy"
+          :model-value="sortBy"
+          label="Sorteren op"
+          :options="sortOptions"
           data-testid="research-results-sort"
-          class="min-h-11 w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-xs focus:border-blue-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
-          @change="
-            toggleSort(($event.target as HTMLSelectElement).value as ResearchResultSortField)
-          "
-        >
-          <option value="released_at">Vrijgegeven op</option>
-          <option value="type">Onderzoekstype</option>
-          <option v-if="canFilterByStatus" value="status">Status</option>
-        </select>
+          @update:model-value="setSort"
+        />
       </div>
-
-      <button
-        type="button"
+      <BaseButton
+        variant="secondary"
         data-testid="research-results-sort-direction"
         :aria-label="sortDescending ? 'Oplopend sorteren' : 'Aflopend sorteren'"
-        class="inline-flex min-h-11 items-center rounded-xl border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-gray-900 shadow-xs hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
         @click="sortDescending = !sortDescending"
       >
         {{ sortDescending ? '↑ Oplopend' : '↓ Aflopend' }}
-      </button>
-
-      <button
-        v-if="
-          searchInput ||
-          search ||
-          (canFilterByStatus && statusFilter) ||
-          sortBy !== 'released_at' ||
-          sortDescending
-        "
-        type="button"
+      </BaseButton>
+      <ResetFiltersButton
+        :disabled="!hasFilters"
+        label="Zoek- en sorteerfilters wissen"
         data-testid="research-results-reset"
-        class="inline-flex min-h-11 items-center rounded-xl border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-gray-700 shadow-xs hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
         @click="resetFilters"
-      >
-        Wissen
-      </button>
+      />
     </div>
 
     <p
@@ -287,14 +270,8 @@ const searchPlaceholder = computed(() =>
       Onderzoeksresultaten worden geladen...
     </p>
 
-    <p
-      v-else-if="error"
-      role="alert"
-      data-testid="research-results-error"
-      class="rounded-xl border border-red-300 bg-red-50 p-4 text-sm font-medium text-red-900"
-    >
-      {{ error }}
-    </p>
+    <!-- The error itself is shown as a toast. -->
+    <template v-else-if="error"></template>
 
     <div
       v-else-if="results.length === 0"
@@ -351,17 +328,16 @@ const searchPlaceholder = computed(() =>
             </template>
 
             <template #badge>
-              <span
+              <StatusBadge
                 :data-testid="`research-result-status-${item.id}`"
-                class="inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-semibold"
-                :class="
+                :tone="
                   isDefinitief(item.status)
                     ? 'border-emerald-700/30 bg-emerald-50 text-emerald-950'
                     : 'border-amber-700/30 bg-amber-50 text-amber-950'
                 "
               >
                 {{ formatStatus(item.status) }}
-              </span>
+              </StatusBadge>
             </template>
 
             <template #details>
@@ -435,15 +411,6 @@ const searchPlaceholder = computed(() =>
                 <h3 class="text-sm font-semibold text-gray-900">Bijlagen</h3>
 
                 <p
-                  v-if="downloadError"
-                  role="alert"
-                  data-testid="attachment-download-error"
-                  class="mt-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs font-medium text-red-900"
-                >
-                  {{ downloadError }}
-                </p>
-
-                <p
                   v-if="!item.attachments || item.attachments.length === 0"
                   :data-testid="`research-result-no-attachments-${item.id}`"
                   class="mt-1 text-gray-700"
@@ -466,15 +433,15 @@ const searchPlaceholder = computed(() =>
                       </p>
                     </div>
 
-                    <button
-                      type="button"
+                    <BaseButton
+                      variant="secondary"
+                      size="sm"
                       :data-testid="`download-attachment-${file.id}`"
                       :disabled="downloadingId === file.id"
-                      class="inline-flex min-h-9 shrink-0 items-center justify-center rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-sky-900 transition-colors hover:border-sky-900 hover:bg-sky-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-800 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-                      @click="downloadAttachment(file.id, file.fileName)"
+                      @click="downloadAttachment(file.id, file.fileName, file.contentType)"
                     >
                       {{ downloadingId === file.id ? 'Downloaden...' : 'Downloaden' }}
-                    </button>
+                    </BaseButton>
                   </li>
                 </ul>
               </div>
@@ -490,5 +457,5 @@ const searchPlaceholder = computed(() =>
         label="Paginering onderzoeksresultaten"
       />
     </template>
-  </ContentCard>
+  </section>
 </template>
