@@ -67,16 +67,44 @@ public class PatientInvoiceDeliveryTests : DatabaseTestBase
         var eml = await File.ReadAllTextAsync(Directory.GetFiles(_mailDirectory, "*.eml").Single());
         StringAssert.Contains(eml, Recipient);
         StringAssert.Contains(eml, $"{invoice.InvoiceNumber}.pdf");
-        var encodedPdf = Regex.Match(eml,
-            @"Content-Type: application/pdf[^\r\n]*(?:\r?\n(?!\r?\n)[^\r\n]*)*\r?\n\r?\n([a-zA-Z0-9+/=\r\n]+)",
-            RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1)).Groups[1].Value;
-        using var pdf = PdfDocument.Open(Convert.FromBase64String(encodedPdf));
-        var text = ContentOrderTextExtractor.GetText(pdf.GetPage(1));
+        var text = ExtractPdfText(eml);
         StringAssert.Contains(text, "Patiëntnota");
         StringAssert.Contains(text, "Jan Jansen");
         StringAssert.Contains(text, invoice.InvoiceNumber!);
         StringAssert.Contains(text, invoice.DueDate!.Value.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture));
         StringAssert.Contains(text, "150,00");
+        Assert.IsFalse(text.Contains("Betalingsregeling", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    [DataRow(8, 3, "08-02-2027", "08-03-2027", "08-04-2027", "50,00")]
+    [DataRow(31, 3, "28-02-2027", "31-03-2027", "30-04-2027", "50,00")]
+    [DataRow(8, 50, "08-02-2027", "08-03-2027", "08-03-2031", "3,00")]
+    public async Task ConfirmDraft_WithPaymentPlan_SendsTheMonthlyScheduleOnThePdf(
+        int startDay, int installments, string firstDueDate, string secondDueDate, string lastDueDate, string formattedAmount)
+    {
+        var id = await CreateDraftAsync();
+        await using var api = await StartApiAsync();
+        using var admin = api.CreateClient(UserRole.Administratiemedewerker);
+        using var save = await admin.PutAsJsonAsync($"/api/invoices/{id}/payment-plan", new SavePaymentPlanRequestDTO
+        {
+            NumberOfInstallments = installments,
+            InstallmentAmount = 150m / installments,
+            StartDate = new DateOnly(2027, 1, startDay)
+        });
+        Assert.AreEqual(HttpStatusCode.NoContent, save.StatusCode, await save.Content.ReadAsStringAsync());
+
+        using var send = await ConfirmAsync(admin, id);
+        Assert.AreEqual(HttpStatusCode.NoContent, send.StatusCode, await send.Content.ReadAsStringAsync());
+
+        var eml = await File.ReadAllTextAsync(Directory.GetFiles(_mailDirectory, "*.eml").Single());
+        var text = ExtractPdfText(eml);
+        StringAssert.Contains(text, "Betalingsregeling");
+        StringAssert.Contains(text, "U mag het resterende bedrag ook eerder in één keer betalen.");
+        Assert.IsFalse(text.Contains("Vervaldatum", StringComparison.Ordinal));
+        StringAssert.Matches(text, new Regex($@"1\s*{firstDueDate}\s*€\s*{formattedAmount}", RegexOptions.None, TimeSpan.FromSeconds(1)));
+        StringAssert.Matches(text, new Regex($@"2\s*{secondDueDate}\s*€\s*{formattedAmount}", RegexOptions.None, TimeSpan.FromSeconds(1)));
+        StringAssert.Matches(text, new Regex($@"{installments}\s*{lastDueDate}\s*€\s*{formattedAmount}", RegexOptions.None, TimeSpan.FromSeconds(1)));
     }
 
     [TestMethod]
@@ -147,6 +175,15 @@ public class PatientInvoiceDeliveryTests : DatabaseTestBase
 
     private static Task<HttpResponseMessage> ConfirmAsync(HttpClient client, int id, string email = Recipient) =>
         client.PostAsJsonAsync($"/api/invoices/{id}/send", new SendPatientInvoiceRequestDTO(email));
+
+    private static string ExtractPdfText(string eml)
+    {
+        var encodedPdf = Regex.Match(eml,
+            @"Content-Type: application/pdf[^\r\n]*(?:\r?\n(?!\r?\n)[^\r\n]*)*\r?\n\r?\n([a-zA-Z0-9+/=\r\n]+)",
+            RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1)).Groups[1].Value;
+        using var pdf = PdfDocument.Open(Convert.FromBase64String(encodedPdf));
+        return string.Join('\n', pdf.GetPages().Select(page => ContentOrderTextExtractor.GetText(page)));
+    }
 
     private Task<int> CreateDraftAsync() => InvoiceTestData.CreateAsync(DbContext, recipientEmail: Recipient);
 }

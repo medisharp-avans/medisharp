@@ -18,7 +18,8 @@ internal static class InvoicePdf
         return buffer.ToArray();
     });
 
-    public static byte[] Create(string number, DateOnly invoiceDate, DateOnly dueDate, string patientName, decimal amount)
+    public static byte[] Create(string number, DateOnly invoiceDate, DateOnly dueDate, string patientName, decimal amount,
+        PaymentPlan? plan)
     {
         var document = new PdfDocumentBuilder();
         var font = document.AddTrueTypeFont(Font.Value);
@@ -40,14 +41,55 @@ internal static class InvoicePdf
         page.AddText(number, 13, new PdfPoint(54, 576), font);
         page.AddText("Notadatum", 10, new PdfPoint(249, 598), font);
         page.AddText(invoiceDate.ToString("dd-MM-yyyy", Dutch), 13, new PdfPoint(249, 576), font);
-        page.AddText("Vervaldatum", 10, new PdfPoint(411, 598), font);
-        page.AddText(dueDate.ToString("dd-MM-yyyy", Dutch), 13, new PdfPoint(411, 576), font);
+        if (plan is null)
+        {
+            page.AddText("Vervaldatum", 10, new PdfPoint(411, 598), font);
+            page.AddText(dueDate.ToString("dd-MM-yyyy", Dutch), 13, new PdfPoint(411, 576), font);
+        }
 
         page.SetStrokeColor(168, 188, 212);
         page.DrawLine(new PdfPoint(54, 540), new PdfPoint(541, 540));
         page.SetTextAndFillColor(25, 59, 104);
         page.AddText("Totaal te betalen", 14, new PdfPoint(54, 509), font);
         page.AddText(amount.ToString("C", Dutch), 24, new PdfPoint(54, 473), font);
+        if (plan is not null)
+        {
+            page.ResetColor();
+            page.AddText("Betalingsregeling", 16, new PdfPoint(54, 424), font);
+            page.AddText("U mag het resterende bedrag ook eerder in één keer betalen.", 11, new PdfPoint(54, 402), font);
+            WriteSchedule(document, page, font, number, plan);
+        }
+
         return document.Build();
+    }
+
+    private static void WriteSchedule(PdfDocumentBuilder document, PdfPageBuilder page,
+        PdfDocumentBuilder.AddedFont font, string invoiceNumber, PaymentPlan plan)
+    {
+        const int rowHeight = 16;
+        const int bottomMargin = 54;
+        var headingY = 371;
+        var installmentAmount = plan.InstallmentAmount.ToString("C", Dutch);
+        for (var installment = 1; installment <= plan.NumberOfInstallments;)
+        {
+            page.AddText("Termijn", 11, new PdfPoint(54, headingY), font);
+            page.AddText("Uiterlijk betalen op", 11, new PdfPoint(249, headingY), font);
+            page.AddText("Bedrag", 11, new PdfPoint(411, headingY), font);
+            for (var y = headingY - 21; y >= bottomMargin && installment <= plan.NumberOfInstallments; y -= rowHeight)
+            {
+                var date = plan.StartDate.AddMonths(installment);
+                page.AddText(installment.ToString(Dutch), 11, new PdfPoint(54, y), font);
+                page.AddText(date.ToString("dd-MM-yyyy", Dutch), 11, new PdfPoint(249, y), font);
+                page.AddText(installmentAmount, 11, new PdfPoint(411, y), font);
+                installment++;
+            }
+
+            if (installment <= plan.NumberOfInstallments)
+            {
+                page = document.AddPage(PageSize.A4);
+                page.AddText($"Betalingsregeling bij {invoiceNumber} (vervolg)", 16, new PdfPoint(54, 778), font);
+                headingY = 743;
+            }
+        }
     }
 }

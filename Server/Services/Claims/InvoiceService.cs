@@ -33,6 +33,8 @@ public sealed class InvoiceService(IInvoiceRepository repository, IEmailService 
     public Task SavePaymentPlanAsync(int id, SavePaymentPlanRequestDTO request, CancellationToken cancellationToken)
     {
         var startDate = request.StartDate ?? throw new ArgumentException("Vul de startdatum in.");
+        if (startDate > DateOnly.MaxValue.AddMonths(-request.NumberOfInstallments))
+            throw new ArgumentException("Kies een eerdere startdatum zodat alle termijnen een geldige betaaldatum hebben.");
         if (decimal.Round(request.InstallmentAmount, 2) != request.InstallmentAmount)
             throw new ArgumentException("Vul een termijnbedrag in met maximaal twee decimalen.");
 
@@ -89,7 +91,6 @@ public sealed class InvoiceService(IInvoiceRepository repository, IEmailService 
         var sendDate = DateOnly.FromDateTime(ConvertDateTimeTo.DutchTime(sendTime));
         var dueDate = sendDate.AddDays(PaymentTermDays);
         var number = FormattableString.Invariant($"NOTA-{sendDate.Year:D4}-{invoice.Id:D6}");
-        var pdf = InvoicePdf.Create(number, sendDate, dueDate, patientName, invoice.InvoiceLines.Sum(line => line.Amount));
 
         // Claim the send before contacting SMTP so concurrent confirmations cannot both send the invoice.
         invoice.Status = InvoiceStatus.Sending;
@@ -100,6 +101,22 @@ public sealed class InvoiceService(IInvoiceRepository repository, IEmailService 
         catch (DbUpdateConcurrencyException)
         {
             throw new InvalidOperationException("De nota is ondertussen gewijzigd. Ververs het overzicht.");
+        }
+
+        byte[] pdf;
+        try
+        {
+            // Read the latest plan after reserving the send, when it can no longer be edited.
+            var plan = invoice.Reason == InvoiceReason.NoInsurer
+                ? (await repository.GetWithPaymentPlanAsync(id, cancellationToken))?.PaymentPlan
+                : null;
+            pdf = InvoicePdf.Create(number, sendDate, dueDate, patientName, invoice.InvoiceLines.Sum(line => line.Amount), plan);
+        }
+        catch
+        {
+            invoice.Status = InvoiceStatus.Draft;
+            await repository.SaveAsync(CancellationToken.None);
+            throw;
         }
 
         try
