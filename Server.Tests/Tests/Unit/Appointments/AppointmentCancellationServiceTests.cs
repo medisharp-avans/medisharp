@@ -388,7 +388,7 @@ namespace Server.Tests.Tests.Unit.Appointments
 
         private void ArrangeOverview(params AppointmentOverviewItemDTO[] items) =>
             _repositoryMock
-                .Setup(r => r.GetOverviewAsync(It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<DateTime>(), It.IsAny<DateTime>()))
+                .Setup(r => r.GetOverviewAsync(It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<DateTime?>(), It.IsAny<DateTime?>()))
                 .ReturnsAsync(items.ToList());
 
         [TestMethod]
@@ -399,7 +399,7 @@ namespace Server.Tests.Tests.Unit.Appointments
 
             await _sut.GetAppointmentsAsync(PatientUserId, UserRole.Patient, null, null);
 
-            _repositoryMock.Verify(r => r.GetOverviewAsync(PatientId, null, It.IsAny<DateTime>(), It.IsAny<DateTime>()), Times.Once);
+            _repositoryMock.Verify(r => r.GetOverviewAsync(PatientId, null, It.IsAny<DateTime?>(), It.IsAny<DateTime?>()), Times.Once);
         }
 
         [TestMethod]
@@ -410,7 +410,7 @@ namespace Server.Tests.Tests.Unit.Appointments
 
             await _sut.GetAppointmentsAsync(SpecialistUserId, UserRole.Specialist, null, null);
 
-            _repositoryMock.Verify(r => r.GetOverviewAsync(null, SpecialistId, It.IsAny<DateTime>(), It.IsAny<DateTime>()), Times.Once);
+            _repositoryMock.Verify(r => r.GetOverviewAsync(null, SpecialistId, It.IsAny<DateTime?>(), It.IsAny<DateTime?>()), Times.Once);
         }
 
         [TestMethod]
@@ -421,7 +421,7 @@ namespace Server.Tests.Tests.Unit.Appointments
 
             await _sut.GetAppointmentsAsync(EmployeeUserId, UserRole.Ziekenhuismedewerker, null, null);
 
-            _repositoryMock.Verify(r => r.GetOverviewAsync(null, null, It.IsAny<DateTime>(), It.IsAny<DateTime>()), Times.Once);
+            _repositoryMock.Verify(r => r.GetOverviewAsync(null, null, It.IsAny<DateTime?>(), It.IsAny<DateTime?>()), Times.Once);
         }
 
         [TestMethod]
