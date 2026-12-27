@@ -12,7 +12,8 @@ namespace Server.Services.Claims
         IInsurerClient _insurer,
         TimeProvider _timeProvider,
         ILogger<ClaimProcessingService> _logger,
-        IEncryptionService _encryptionService) : IClaimProcessingService
+        IEncryptionService _encryptionService,
+        IClaimService claimService) : IClaimProcessingService
     {
 
         private const string PatientPolicyNumberPurpose = "PatientPolicyNumbers";
@@ -32,7 +33,8 @@ namespace Server.Services.Claims
                     continue;
 
                 UpdateClaim(line.Claim);
-                // Store every answer right away: a line that is stored as answered is never sent twice.
+                await claimService.StageInvoiceForPartialReimbursementAsync(line);
+                // Save the insurer's answer and its draft invoice in the same database operation.
                 await _repository.SaveChangesAsync();
                 answered++;
             }

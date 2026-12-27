@@ -137,7 +137,7 @@ namespace Server.Services.Claims
                 return;
             }
 
-            await PrepareDraftInvoiceAsync(appointment.Id, InvoiceReason.NoInsurer, GetTreatmentAmount(appointment.Amount));
+            await StageDraftInvoiceAsync(appointment.Id, InvoiceReason.NoInsurer, GetTreatmentAmount(appointment.Amount));
         }
 
         /// <inheritdoc />
@@ -149,12 +149,24 @@ namespace Server.Services.Claims
             if (appointment.Status != AppointmentStatus.TeLaatGeannuleerd)
                 throw new InvalidOperationException("Deze afspraak is niet te laat geannuleerd.");
 
-            return PrepareDraftInvoiceAsync(appointment.Id, InvoiceReason.LateCancellation,
+            return StageDraftInvoiceAsync(appointment.Id, InvoiceReason.LateCancellation,
                 GetTreatmentPrice(appointment.TreatmentCodeDetails?.Cost));
         }
 
-        private Task PrepareDraftInvoiceAsync(int appointmentId, InvoiceReason reason, decimal amount) =>
-            _repository.AddDraftInvoiceAsync(new Invoice
+        /// <inheritdoc />
+        public Task StageInvoiceForPartialReimbursementAsync(ClaimLine line)
+        {
+            if (!configuration.IsFeatureEnabled(Feature.PatientInvoicing) ||
+                line.Status != ClaimLineStatus.PartiallyReimbursed ||
+                line.ReimbursedAmount is not { } reimbursed)
+                return Task.CompletedTask;
+
+            return StageDraftInvoiceAsync(line.AppointmentId, InvoiceReason.NotReimbursed,
+                line.SubmittedAmount - reimbursed);
+        }
+
+        private Task StageDraftInvoiceAsync(int appointmentId, InvoiceReason reason, decimal amount) =>
+            _repository.StageDraftInvoiceAsync(new Invoice
             {
                 Reason = reason,
                 Status = InvoiceStatus.Draft,

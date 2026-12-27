@@ -59,6 +59,9 @@ namespace Server.Services.Interfaces.Claims
         /// <summary>Prepares a patient invoice for a confirmed late cancellation when patient invoicing is enabled.</summary>
         Task PrepareInvoiceForLateCancellationAsync(Appointment appointment);
 
+        /// <summary>Stages a patient invoice for the unpaid part of a partially reimbursed claim line.</summary>
+        Task StageInvoiceForPartialReimbursementAsync(ClaimLine line);
+
         /// <summary>
         /// Updates the status of a claim when the requested status is part of the review workflow.
         /// Resolves the hospital employee associated with the user account before updating the claim.

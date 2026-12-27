@@ -225,17 +225,16 @@ namespace Server.Repositories.Claims
                 .FirstOrDefaultAsync();
 
         /// <inheritdoc />
-        public async Task AddDraftInvoiceAsync(Invoice invoice)
+        public async Task StageDraftInvoiceAsync(Invoice invoice)
         {
             var appointmentId = invoice.InvoiceLines.Single().AppointmentId;
             if (await _context.InvoiceLines.AnyAsync(line => line.AppointmentId == appointmentId))
                 return;
 
-            if (await IsAppointmentClaimedAsync(appointmentId))
+            if (invoice.Reason != InvoiceReason.NotReimbursed && await IsAppointmentClaimedAsync(appointmentId))
                 throw new AppointmentAlreadyClaimedException(appointmentId);
 
             _context.Invoices.Add(invoice);
-            await _context.SaveChangesAsync();
         }
 
         /// <inheritdoc />

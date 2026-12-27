@@ -159,7 +159,7 @@ namespace Server.Tests.Tests.Unit.Claims
             await _sut.PrepareBillingForCompletedAppointmentAsync(AppointmentId);
 
             _repositoryMock.Verify(r => r.AddLineToOpenClaimAsync(PatientId, "POLIS-TEST", AppointmentId, 80m), Times.Once);
-            _repositoryMock.Verify(r => r.AddDraftInvoiceAsync(It.IsAny<Invoice>()), Times.Never);
+            _repositoryMock.Verify(r => r.StageDraftInvoiceAsync(It.IsAny<Invoice>()), Times.Never);
         }
 
         [TestMethod]
