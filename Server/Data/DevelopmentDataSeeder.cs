@@ -21,6 +21,7 @@ namespace Server.Data;
 /// </summary>
 public sealed class DevelopmentDataSeeder(
     IServiceScopeFactory scopeFactory,
+    IConfiguration configuration,
     ILogger<DevelopmentDataSeeder> logger) : IHostedService
 {
     // Seed users are recognised by their email address: dev-{name}@example.test
@@ -45,7 +46,7 @@ public sealed class DevelopmentDataSeeder(
         await RemoveSeedDataAsync(db, cancellationToken);
 
         var encryption = scope.ServiceProvider.GetRequiredService<IEncryptionService>();
-        var summary = await new DevelopmentSeedBuilder(db, encryption).BuildAsync(cancellationToken);
+        var summary = await new DevelopmentSeedBuilder(db, encryption, configuration).BuildAsync(cancellationToken);
         logger.LogInformation("Development data created: {Summary}", summary);
     }
 

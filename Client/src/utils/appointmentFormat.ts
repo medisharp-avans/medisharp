@@ -12,10 +12,10 @@ export const APPOINTMENT_STATUS_LABELS: Record<AppointmentStatus, string> = {
 
 /** Kleuren van het statuslabel; alle combinaties halen het WCAG AA-contrast. */
 const STATUS_BADGE_CLASSES: Record<AppointmentStatus, string> = {
-  Ingepland: 'bg-blue-100 text-blue-900',
-  Geannuleerd: 'bg-gray-200 text-gray-900',
-  Voltooid: 'bg-green-100 text-green-900',
-  TeLaatGeannuleerd: 'bg-red-100 text-red-900',
+  Ingepland: 'bg-blue-100 text-blue-900 border-blue-300',
+  Geannuleerd: 'bg-gray-200 text-gray-900 border-gray-400',
+  Voltooid: 'bg-green-100 text-green-900 border-green-300',
+  TeLaatGeannuleerd: 'bg-red-100 text-red-900 border-red-300',
 }
 
 export function statusLabel(status: AppointmentStatus): string {

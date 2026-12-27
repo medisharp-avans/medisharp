@@ -25,7 +25,7 @@ namespace Server.Tests.Tests.EndToEnd.Privacy
         private const string Jan = "Jan Jansen";
         private const string Piet = "Piet Pietersen";
 
-        private const string MsgEmpty = "Geen regels gevonden voor deze filters.";
+        private const string MsgEmpty = "Geen regels gevonden voor deze zoekopdracht.";
 
         /// <summary>Vaste momenten midden op de dag (UTC), zodat de lokale datum in elke tijdzone van Europa gelijk blijft.</summary>
         private static readonly DateTime Day1 = new(2026, 11, 2, 11, 0, 0, DateTimeKind.Utc);
@@ -217,8 +217,9 @@ namespace Server.Tests.Tests.EndToEnd.Privacy
 
             // Assert
             var views = await AuditTrailQueries.AuditTrailViewsAsync();
-            Assert.AreEqual(2, views.Count, "Zowel het openen als het zoeken moet zijn vastgelegd.");
-            Assert.AreEqual("Filters: patiënt 'Piet', actie Verwijderen (pagina 1)", views[1].Details);
+            // The page searches by itself while the filters are filled in one by one, so there can be more than one search
+            Assert.IsTrue(views.Count >= 2, "Zowel het openen als het zoeken moet zijn vastgelegd.");
+            Assert.AreEqual("Filters: patiënt 'Piet', actie Verwijderen (pagina 1)", views[^1].Details);
         }
 
         // =========================================================
@@ -292,9 +293,10 @@ namespace Server.Tests.Tests.EndToEnd.Privacy
         }
 
         [TestMethod, TestCategory("TC-PRI-02_5_6")]
-        public async Task TC_PRI_02_5_6_Beheerder_BladertDoorMeerDan50Regels_ZietTweedePagina()
+        public async Task TC_PRI_02_5_6_Beheerder_BladertDoorMeerDan20Regels_ZietTweedePagina()
         {
-            // Arrange: 60 regels, plus het bekijken = meer dan één pagina van 50
+            // Arrange: 60 regels, plus het bekijken = meer dan twee pagina's van 20 (de pagina toont 20 regels per pagina)
+            const int pageSize = 20;
             for (var i = 0; i < 60; i++)
                 await AuditTrailQueries.InsertAsync(DeVriesEmail, AuditAction.Inzien, "Patient", Day1.AddMinutes(i), _janId.ToString(), _janId);
 
@@ -302,9 +304,9 @@ namespace Server.Tests.Tests.EndToEnd.Privacy
             var page = OpenAuditTrailAsAdmin();
             var (current, pages, total) = page.Paging;
             Assert.AreEqual(1, current);
-            Assert.AreEqual(2, pages);
+            Assert.AreEqual((int)Math.Ceiling(total / (double)pageSize), pages);
             Assert.AreEqual((await AuditTrailQueries.AllAsync()).Count, total);
-            Assert.AreEqual(50, page.RowCount);
+            Assert.AreEqual(pageSize, page.RowCount);
             Assert.IsFalse(page.IsPreviousEnabled);
             Assert.IsTrue(page.IsNextEnabled);
 
@@ -313,14 +315,14 @@ namespace Server.Tests.Tests.EndToEnd.Privacy
             (current, pages, total) = page.Paging;
             Assert.AreEqual(2, current);
             Assert.AreEqual((await AuditTrailQueries.AllAsync()).Count, total);
-            Assert.AreEqual(total - 50, page.RowCount);
+            Assert.AreEqual(pageSize, page.RowCount);
             Assert.IsTrue(page.IsPreviousEnabled);
-            Assert.IsFalse(page.IsNextEnabled);
+            Assert.IsTrue(page.IsNextEnabled);
 
             // Terug naar de eerste pagina
             page.PreviousPage();
             Assert.AreEqual(1, page.Paging.Page);
-            Assert.AreEqual(50, page.RowCount);
+            Assert.AreEqual(pageSize, page.RowCount);
         }
 
         // =========================================================

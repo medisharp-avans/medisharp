@@ -21,7 +21,6 @@ namespace Server.Models
 
         /// <summary>Internal file identifier assigned by the upload service.</summary>
         public required string StorageKey { get; set; }
-
         public long SizeInBytes { get; set; }
     }
 }

@@ -1,9 +1,5 @@
-﻿
-using Moq;
-using Server.Exceptions;
-using Server.Repositories.Interfaces;
-using Server.Services;
-using Server.Services.Interfaces;
+﻿using Moq;
+
 
 namespace Server.Tests.Tests.Unit.Appointments
 {

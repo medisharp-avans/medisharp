@@ -46,7 +46,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/afspraken',
     name: 'Appointments',
-    component: () => import('@/views/appointments/AppointmentsView.vue'),
+    component: () => import('@/views/appointments/AppointmentsStartView.vue'),
     // Een huisarts ziet de afspraak zelf niet (interview 2, 38:16–38:34).
     meta: {
       feature: 'appointments',
@@ -54,17 +54,25 @@ const routes: RouteRecordRaw[] = [
       requiresAuth: true,
       roles: ['Patient', 'Specialist', 'Ziekenhuismedewerker'],
     },
-  },
-  {
-    path: '/afspraken/nieuw-specialist',
-    name: 'NewAppointmentSpecialist',
-    component: () => import('@/views/appointments/AppointmentsFormSpecialist.vue'),
-    meta: {
-      feature: 'appointmentPlanning',
-      title: 'Eigen afspraak maken',
-      requiresAuth: true,
-      roles: ['Specialist'],
-    },
+    children: [
+      {
+        path: 'open',
+        name: 'OpenAppointments',
+        component: () => import('@/views/appointments/AppointmentsView.vue'),
+        meta: { roles: ['Specialist'] },
+      },
+      {
+        // A child of /afspraken, so the menu item stays highlighted on this page.
+        path: 'nieuw-specialist',
+        name: 'NewAppointmentSpecialist',
+        component: () => import('@/views/appointments/AppointmentsFormSpecialist.vue'),
+        meta: {
+          feature: 'appointmentPlanning',
+          title: 'Nieuwe vervolgafspraak',
+          roles: ['Specialist'],
+        },
+      },
+    ],
   },
   {
     path: '/medisch-dossier',
@@ -72,10 +80,30 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/medicalFiles/MedicalFileView.vue'),
     meta: {
       feature: 'medicalFile',
-      title: 'Medisch dossier',
       requiresAuth: true,
-      roles: ['Patient'],
+      roles: ['Patient', 'Huisarts'],
     },
+    children: [
+      {
+        path: 'onderzoeksresultaten',
+        name: 'PatientMedicalResults',
+        component: () => import('@/views/medicalFiles/medicalResults/MedicalResultsView.vue'),
+        meta: {
+          feature: 'medicalResults',
+          roles: ['Patient', 'Huisarts'],
+        },
+      },
+      {
+        path: 'voorschrijvingen',
+        name: 'Prescriptions',
+        component: () => import('@/views/medicalFiles/prescriptions/PrescriptionsView.vue'),
+        meta: {
+          feature: 'prescriptions',
+          title: 'Mijn voorschrijvingen',
+          roles: ['Patient'],
+        },
+      },
+    ],
   },
   {
     path: '/verwijsbrieven',
@@ -111,17 +139,6 @@ const routes: RouteRecordRaw[] = [
       title: 'Patiënten',
       requiresAuth: true,
       roles: ['Huisarts', 'Ziekenhuismedewerker'],
-    },
-  },
-  {
-    path: '/onderzoeksresultaten',
-    name: 'MedicalResults',
-    component: () => import('@/views/medicalResults/MedicalResultsView.vue'),
-    meta: {
-      feature: 'medicalResults',
-      title: 'Onderzoeksuitslagen',
-      requiresAuth: true,
-      roles: ['Huisarts'],
     },
   },
   {

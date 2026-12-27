@@ -22,11 +22,4 @@ namespace Server.Models.DTO.Responses.Privacy
         string? EntityId,
         int? PatientId,
         string? Details);
-
-    /// <summary>One page of audit trail lines, newest first.</summary>
-    /// <param name="Items">The lines on this page.</param>
-    /// <param name="Page">Page number, starting at 1.</param>
-    /// <param name="PageSize">Lines per page.</param>
-    /// <param name="TotalCount">Number of lines that match the filters, on all pages together.</param>
-    public record AuditLogPageResponseDTO(List<AuditLogResponseDTO> Items, int Page, int PageSize, int TotalCount);
 }

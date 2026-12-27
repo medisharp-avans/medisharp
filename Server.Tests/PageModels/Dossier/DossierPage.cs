@@ -1,0 +1,21 @@
+﻿using OpenQA.Selenium;
+using Server.Tests.Utils;
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+namespace Server.Tests.PageModels.Dossier
+{
+    public class DossierPage(IWebDriver driver) : BasePage(driver)
+    {
+        private static readonly By ResearchResultsLink = Id("PatientMedicalResults-link");
+
+        public DossierPage Open()
+        {
+            Navigate("medisch-dossier");
+            Driver.WaitForUrl("medisch-dossier");
+            Driver.WaitForElement(ResearchResultsLink);
+            return this;
+        }
+    }
+}
