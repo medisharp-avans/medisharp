@@ -84,11 +84,14 @@ namespace Server.Tests.Tests.Unit
         }
 
         [TestMethod]
-        public void CreateRequest_SpecialistWithoutSpecialism_FailsValidation()
+        [DataRow(null)]
+        [DataRow((Specialism)999)]
+        public void CreateRequest_SpecialistWithoutValidSpecialism_FailsValidation(Specialism? specialism)
         {
             var request = new CreateUserRequestDTO
             {
                 FirstName = "Sanne", LastName = "de Wit", Email = "sanne@test.nl", Role = UserRole.Specialist,
+                Specialism = specialism,
             };
 
             Assert.IsTrue(Validate(request).Any(e => e.MemberNames.Contains(nameof(CreateUserRequestDTO.Specialism))));

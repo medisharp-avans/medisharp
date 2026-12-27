@@ -53,7 +53,7 @@ namespace Server.Models.DTO.Requests
                 yield return new ValidationResult("Vul de achternaam in.", [nameof(LastName)]);
             if (Role is { } role && !Enum.IsDefined(role))
                 yield return new ValidationResult(RoleRequiredMessage, [nameof(Role)]);
-            if (Role == UserRole.Specialist && Specialism is null)
+            if (Role == UserRole.Specialist && (Specialism is not { } specialism || !Enum.IsDefined(specialism)))
                 yield return new ValidationResult("Kies het specialisme van de specialist.", [nameof(Specialism)]);
         }
     }
