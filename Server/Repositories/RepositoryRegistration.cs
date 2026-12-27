@@ -32,6 +32,7 @@ namespace Server.Repositories
 
             // DEC: claims and invoices
             repositories.AddScoped<IClaimRepository, ClaimRepository>();
+            repositories.AddScoped<IInvoiceRepository, InvoiceRepository>();
 
             // PAT: patient portal
             repositories.AddScoped<IPrescriptionRepository, PrescriptionRepository>();

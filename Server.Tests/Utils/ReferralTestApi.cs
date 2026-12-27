@@ -23,7 +23,8 @@ public class ReferralTestApi(WebApplication app) : IAsyncDisposable
     private const string SigningKey = "referral-api-tests-signing-key-for-isolated-test-hosts-only";
 
     public static async Task<ReferralTestApi> StartAsync(string environment = "Development",
-        string? attachmentPath = null, ILoggerProvider? logger = null, bool? autoSchedulingEnabled = null)
+        string? attachmentPath = null, ILoggerProvider? logger = null, bool? autoSchedulingEnabled = null,
+        IReadOnlyDictionary<string, string?>? configurationOverrides = null)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
@@ -45,6 +46,8 @@ public class ReferralTestApi(WebApplication app) : IAsyncDisposable
         if (autoSchedulingEnabled.HasValue)
             builder.Configuration[$"{FeatureFlags.SectionName}:{Feature.AppointmentAutoScheduling}"] =
                 autoSchedulingEnabled.Value.ToString();
+        if (configurationOverrides is not null)
+            builder.Configuration.AddInMemoryCollection(configurationOverrides);
         builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
         TestLog.ConfigureApiLogging(builder.Logging, logger);
         var app = await Program.BuildApplicationAsync(builder);

@@ -391,6 +391,7 @@ namespace Server.Migrations
                         .HasColumnName("reason");
 
                     b.Property<string>("Status")
+                        .IsConcurrencyToken()
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)")
@@ -405,13 +406,13 @@ namespace Server.Migrations
 
                     b.ToTable("invoices", null, t =>
                         {
-                            t.HasCheckConstraint("CK_invoices_due_date", "([status] = N'Draft' AND [due_date] IS NULL) OR ([due_date] IS NOT NULL AND [due_date] >= CAST([invoice_datetime] AS date))");
+                            t.HasCheckConstraint("CK_invoices_due_date", "([status] IN (N'Draft', N'Sending') AND [due_date] IS NULL) OR ([due_date] IS NOT NULL AND [due_date] >= CAST([invoice_datetime] AS date))");
 
-                            t.HasCheckConstraint("CK_invoices_invoice_number", "[status] = N'Draft' OR [invoice_number] IS NOT NULL");
+                            t.HasCheckConstraint("CK_invoices_invoice_number", "[status] IN (N'Draft', N'Sending') OR [invoice_number] IS NOT NULL");
 
                             t.HasCheckConstraint("CK_invoices_reason", "[reason] IN (N'NoInsurer', N'LateCancellation', N'NotReimbursed')");
 
-                            t.HasCheckConstraint("CK_invoices_status", "[status] IN (N'Open', N'Paid', N'SentToCollection', N'WrittenOff', N'Draft')");
+                            t.HasCheckConstraint("CK_invoices_status", "[status] IN (N'Open', N'Paid', N'SentToCollection', N'WrittenOff', N'Draft', N'Sending')");
                         });
                 });
 

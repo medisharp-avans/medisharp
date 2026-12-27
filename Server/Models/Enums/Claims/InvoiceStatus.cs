@@ -16,6 +16,9 @@ namespace Server.Models.Enums.Claims
         WrittenOff,
 
         /// <summary>Ready for the administration to review and send.</summary>
-        Draft
+        Draft,
+
+        /// <summary>A staff member confirmed dispatch and the delivery outcome is pending.</summary>
+        Sending
     }
 }

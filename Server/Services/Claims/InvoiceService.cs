@@ -1,0 +1,94 @@
+using System.Net.Mail;
+using System.Net.Sockets;
+using Microsoft.EntityFrameworkCore;
+using Server.Exceptions;
+using Server.Repositories.Interfaces.Claims;
+using Server.Services.Interfaces;
+using Server.Utils;
+
+namespace Server.Services.Claims;
+
+/// <summary>Lets the administration review and confirm the delivery of draft patient invoices.</summary>
+public sealed class InvoiceService(IInvoiceRepository repository, IEmailService email, TimeProvider clock)
+{
+    private const int PaymentTermDays = 30;
+    private const string Subject = "Uw nota van De Zachte Heelmeesters";
+    private const string Body = "Geachte heer/mevrouw,\n\nIn de bijlage vindt u uw nota.\n\nMet vriendelijke groet,\nDe Zachte Heelmeesters";
+
+    public Task<PagedResult<InvoiceDraftDTO>> GetDraftsAsync(PagedQuery query, CancellationToken cancellationToken) =>
+        repository.GetDraftsAsync(query, cancellationToken);
+
+    public async Task SendAsync(int id, string confirmedEmail, CancellationToken cancellationToken)
+    {
+        var invoice = await repository.GetForSendingAsync(id, cancellationToken)
+            ?? throw new KeyNotFoundException("Deze nota bestaat niet.");
+
+        if (invoice.Status == InvoiceStatus.Sending)
+            throw new InvalidOperationException("De verzending is bezig of nog niet bevestigd.");
+        if (invoice.Status != InvoiceStatus.Draft)
+            throw new InvalidOperationException("Deze nota staat niet klaar om te versturen.");
+
+        var patient = invoice.InvoiceLines.FirstOrDefault()?.Appointment.Patient;
+        if (patient is null || invoice.InvoiceLines.Any(line => line.Appointment.PatientId != patient.Id))
+            throw new InvalidOperationException("Deze nota kan niet aan één patiënt worden gekoppeld.");
+
+        var address = patient.User?.Email ?? patient.Email;
+        if (!MailAddress.TryCreate(address, out var recipient) || !string.Equals(address, recipient.Address, StringComparison.Ordinal))
+            throw new InvalidOperationException("Vul eerst een geldig e-mailadres in bij de patiënt.");
+        if (!string.Equals(recipient.Address, confirmedEmail, StringComparison.Ordinal))
+            throw new InvalidOperationException("Het e-mailadres is gewijzigd. Open de nota opnieuw en controleer de ontvanger.");
+
+        var patientName = Patient.FormatDisplayName(patient.FirstName, patient.NamePrefix, patient.LastName,
+            patient.User?.FirstName, patient.User?.NamePrefix, patient.User?.LastName);
+        if (string.IsNullOrWhiteSpace(patientName))
+            throw new InvalidOperationException("De naam van de patiënt ontbreekt. Vul deze eerst in.");
+
+        var sendTime = clock.GetUtcNow().UtcDateTime;
+        var sendDate = DateOnly.FromDateTime(ConvertDateTimeTo.DutchTime(sendTime));
+        var dueDate = sendDate.AddDays(PaymentTermDays);
+        var number = FormattableString.Invariant($"NOTA-{sendDate.Year:D4}-{invoice.Id:D6}");
+        var pdf = InvoicePdf.Create(number, sendDate, dueDate, patientName, invoice.InvoiceLines.Sum(line => line.Amount));
+
+        // Claim the send before contacting SMTP so concurrent confirmations cannot both send the invoice.
+        invoice.Status = InvoiceStatus.Sending;
+        try
+        {
+            await repository.SaveAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new InvalidOperationException("De nota is ondertussen gewijzigd. Ververs het overzicht.");
+        }
+
+        try
+        {
+            await email.SendPdfAsync(recipient.Address, Subject, Body, $"{number}.pdf", pdf);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException ||
+            ex is SmtpException { StatusCode: SmtpStatusCode.GeneralFailure } smtp &&
+            smtp.InnerException is not SocketException { SocketErrorCode: SocketError.ConnectionRefused or SocketError.HostNotFound })
+        {
+            // A timeout can occur after SMTP accepted the message. Keep the reservation for verification.
+            throw new InvalidOperationException("Verzending kon niet worden bevestigd. Controleer de verzending voordat je het opnieuw probeert.");
+        }
+        catch (Exception ex) when (ex is SmtpException or IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            invoice.Status = InvoiceStatus.Draft;
+            await repository.SaveAsync(CancellationToken.None);
+            throw new EmailDeliveryException();
+        }
+
+        invoice.InvoiceNumber = number;
+        invoice.InvoiceDateTime = sendTime;
+        invoice.DueDate = dueDate;
+        invoice.Status = InvoiceStatus.Open;
+        await repository.RecordSentEmailAsync(new EmailMessage
+        {
+            InvoiceId = invoice.Id,
+            RecipientEmail = recipient.Address,
+            Subject = Subject,
+            Type = EmailType.Invoice,
+            SentAt = clock.GetUtcNow().UtcDateTime
+        }, CancellationToken.None);
+    }
+}
