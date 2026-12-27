@@ -6,10 +6,10 @@ import PaymentPlanDialog from '@/views/invoices/PaymentPlanDialog.vue'
 
 vi.mock('@/services/invoiceService', () => ({
   invoiceService: {
-    getOverview: vi.fn(),
-    send: vi.fn(),
-    getPaymentPlan: vi.fn(),
-    savePaymentPlan: vi.fn(),
+    getOverview: vi.fn<typeof invoiceService.getOverview>(),
+    send: vi.fn<typeof invoiceService.send>(),
+    getPaymentPlan: vi.fn<typeof invoiceService.getPaymentPlan>(),
+    savePaymentPlan: vi.fn<typeof invoiceService.savePaymentPlan>(),
   },
 }))
 
