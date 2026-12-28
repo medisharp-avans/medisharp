@@ -233,6 +233,30 @@ namespace Server.Tests.Tests.Integration.Appointments
             Assert.IsEmpty(result);
         }
 
+        [TestMethod]
+        [DataRow(true, UserRole.Specialist, DisplayName = "Gedeactiveerd account")]
+        [DataRow(false, UserRole.Ziekenhuismedewerker, DisplayName = "Niet langer de rol Specialist")]
+        public async Task SpecialistLookups_FormerSpecialist_IsNotOfferedForNewAppointments(bool deactivated, UserRole role)
+        {
+            // Arrange
+            var former = await DbContext.Specialists
+                .Include(s => s.User)
+                .FirstAsync(s => s.Specialism == Specialism.KNO, TestContext.CancellationToken);
+            former.User.DeactivatedAt = deactivated ? DateTime.UtcNow : null;
+            former.User.Role = role;
+            await DbContext.SaveChangesAsync(TestContext.CancellationToken);
+
+            // Act
+            var searchResult = await _sut.GetSpecialistsBySpecialism(nameof(Specialism.KNO));
+            var forReferral = await _sut.GetSpecialistsForReferralAsync(Specialism.KNO, TestContext.CancellationToken);
+
+            // Assert: the other KNO specialist is still offered.
+            Assert.IsNotEmpty(searchResult);
+            Assert.IsNotEmpty(forReferral);
+            Assert.IsFalse(searchResult.Any(s => s.SpecialistId == former.Id));
+            Assert.IsFalse(forReferral.Any(s => s.Id == former.Id));
+        }
+
         #endregion
 
         #region GetSpecialistAsync

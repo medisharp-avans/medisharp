@@ -5,6 +5,7 @@ import type { UserRole } from '@/types/authentication'
 import router from '..'
 
 vi.mock('@/views/referrals/ReferralCreateView.vue', () => ({ default: { template: '<div />' } }))
+vi.mock('@/views/referrals/OpenReferralsView.vue', () => ({ default: { template: '<div />' } }))
 
 beforeEach(async () => {
   sessionStorage.clear()
