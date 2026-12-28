@@ -70,6 +70,21 @@ namespace Server.Repositories.Interfaces.PatientPortal
             ResearchResultStatus? status);
 
         /// <summary>
+        /// Retrieves a filtered, sorted, and paged overview of research results for specialist.
+        /// </summary>
+        /// <param name="specialistId">The unique identifier of the specialist whose patients' research results are queried.</param>
+        /// <param name="query">Pagination, search term, and sorting parameters.</param>
+        /// <param name="status">Optional status filter applied to general practitioners' research results.</param>
+        /// <returns>
+        /// A <see cref="PagedResult{T}"/> containing the mapped <see cref="ResearchResultOverviewResponseDTO"/> items,
+        /// normalized page number and page size, and total matching item count.
+        /// </returns>
+        Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResultsPagedForSpecialistAsync(
+            int specialistId,
+            PagedQuery query,
+            ResearchResultStatus? status = null);
+
+        /// <summary>
         /// Retrieves a research result attachment by ID together with its parent research result and patient ownership data.
         /// </summary>
         /// <param name="attachmentId">The unique identifier of the <see cref="Attachment"/>.</param>
@@ -95,6 +110,20 @@ namespace Server.Repositories.Interfaces.PatientPortal
         Task<Attachment?> GetResearchResultAttachmentAsyncForGeneralPractitioner(
             Guid attachmentId,
             int generalPractitionerId,
+            CancellationToken cancellationToken);
+
+        /// <summary>
+        /// Retrieves a research result attachment by ID together with its parent research result and specialist ownership data.
+        /// </summary>
+        /// <param name="attachmentId">The unique identifier of the <see cref="Attachment"/>.</param>
+        /// <param name="specialistId">The specialist ID to filter by.</param>
+        /// <param name="cancellationToken">Token used to cancel the database query.</param>
+        /// <returns>
+        /// The matching <see cref="Attachment"/> entity, or <see langword="null"/> if no matching research result attachment exists.
+        /// </returns>
+        Task<Attachment?> GetResearchResultAttachmentAsyncForSpecialist(
+            Guid attachmentId,
+            int specialistId,
             CancellationToken cancellationToken);
 
         /// <summary>

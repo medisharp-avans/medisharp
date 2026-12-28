@@ -1,8 +1,10 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Server.Authorization;
 using Server.Extensions;
 using Server.Models.DTO.Responses;
+using System.Security.Claims;
 
 namespace Server.Controllers
 {
@@ -29,7 +31,7 @@ namespace Server.Controllers
         /// <response code="404">No patient or general practitioner profile was found for the authenticated user.</response>
         // GET: api/dossier/researchresults
         [HttpGet("researchresults")]
-        [Authorize(Roles = nameof(UserRole.Patient) + "," + nameof(UserRole.Huisarts))]
+        [AuthorizeRoles(UserRole.Patient, UserRole.Huisarts, UserRole.Specialist)]
         [RequiresFeature(Feature.MedicalResults)]
         public async Task<ActionResult<PagedResult<ResearchResultOverviewResponseDTO>>> GetResearchResults(
             [FromQuery] PagedQuery query,
@@ -53,7 +55,7 @@ namespace Server.Controllers
         /// <response code="403">The user is not authorized or the attachment does not belong to the patient or assigned GP.</response>
         /// <response code="404">The attachment or underlying file was not found.</response>
         [HttpGet("attachments/{attachmentId:guid}/download")]
-        [Authorize(Roles = nameof(UserRole.Patient) + "," + nameof(UserRole.Huisarts))]
+        [AuthorizeRoles(UserRole.Patient, UserRole.Huisarts, UserRole.Specialist)]
         [RequiresFeature(Feature.MedicalResults)]
         public async Task<IActionResult> DownloadAttachment(Guid attachmentId, CancellationToken cancellationToken)
         {
@@ -81,7 +83,7 @@ namespace Server.Controllers
         /// <response code="403">The user is not authorized as a specialist or the required feature is disabled.</response>
         /// <response code="404">The referenced patient or specialist profile was not found.</response>
         [HttpPost("researchresults")]
-        [Authorize(Roles = nameof(UserRole.Specialist))]
+        [AuthorizeRoles(UserRole.Specialist)]
         [RequiresFeature(Feature.MedicalResults)]
         public async Task<ActionResult<ResearchResultOverviewResponseDTO>> CreateResearchResult(
             [FromForm] CreateResearchResultsRequestDTO dto,
@@ -125,7 +127,7 @@ namespace Server.Controllers
         /// <response code="403">The user is not authorized as a specialist, the required feature is disabled, or the user does not own the research result.</response>
         /// <response code="404">The research result or specialist profile was not found.</response>
         [HttpPut("researchresults/{id:int}")]
-        [Authorize(Roles = nameof(UserRole.Specialist))]
+        [AuthorizeRoles(UserRole.Specialist)]
         [RequiresFeature(Feature.MedicalResults)]
         public async Task<ActionResult<ResearchResultOverviewResponseDTO>> UpdateResearchResult(
             int id,
@@ -176,7 +178,7 @@ namespace Server.Controllers
         /// <response code="403">The user is not authorized as a specialist, the required feature is disabled, or the user does not own the research result.</response>
         /// <response code="404">The research result or specialist profile was not found.</response>
         [HttpDelete("researchresults/{id:int}")]
-        [Authorize(Roles = nameof(UserRole.Specialist))]
+        [AuthorizeRoles(UserRole.Specialist)]
         [RequiresFeature(Feature.MedicalResults)]
         public async Task<IActionResult> DeleteResearchResult(
             int id,

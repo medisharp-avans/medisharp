@@ -29,6 +29,11 @@ const navigationItems = [
     label: 'Onderzoeksuitslagen',
     icon: ClipboardIcon,
   },
+  {
+    routeName: 'ResearchResults',
+    label: 'Onderzoeksresultaten',
+    icon: ClipboardIcon,
+  },
   { routeName: 'Claims', label: 'Declaraties', icon: Invoice01Icon },
   { routeName: 'AuditTrail', label: 'Audit trail', icon: AuditIcon },
 ]

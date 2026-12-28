@@ -106,6 +106,35 @@ const routes: RouteRecordRaw[] = [
     ],
   },
   {
+    path: '/onderzoeksresultaten',
+    name: 'ResearchResults',
+    component: () => import('@/views/medicalFiles/ResearchResultStartView.vue'),
+    meta: {
+      feature: 'medicalResults',
+      title: 'Onderzoeksresultaten',
+      requiresAuth: true,
+      roles: ['Specialist'],
+    },
+    children: [
+      {
+        path: 'nieuw',
+        name: 'NewResearchResult',
+        component: () => import('@/views/medicalFiles/medicalResults/NewResearchResultsView.vue'),
+        meta: {
+          title: 'Nieuw onderzoeksresultaat',
+        },
+      },
+      {
+        path: 'specialist',
+        name: 'SpecialistResearchResults',
+        component: () => import('@/views/medicalFiles/medicalResults/MedicalResultsView.vue'),
+        meta: {
+          title: 'Aangemaakte onderzoeksresultaten',
+        },
+      },
+    ],
+  },
+  {
     path: '/verwijsbrieven',
     name: 'Referrals',
     component: () => import('@/views/referrals/ReferralsView.vue'),

@@ -62,6 +62,18 @@ namespace Server.Repositories.PatientPortal
             return BuildPagedResearchResultsAsync(scopedQuery, query, status, includePatientInfo: true);
         }
 
+        public Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResultsPagedForSpecialistAsync(
+            int specialistId,
+            PagedQuery query,
+            ResearchResultStatus? status = null)
+        {
+            var scopedQuery = _context.Set<ResearchResult>()
+                .AsNoTracking()
+                .Where(r => r.EnteredById == specialistId);
+
+            return BuildPagedResearchResultsAsync(scopedQuery, query, status, includePatientInfo: true);
+        }
+
         /// <inheritdoc />
         public async Task<Attachment?> GetResearchResultAttachmentAsyncForPatient(
             Guid attachmentId,
@@ -96,6 +108,26 @@ namespace Server.Repositories.PatientPortal
                          a.ResearchResult != null &&
                          a.ResearchResult.Patient != null &&
                          a.ResearchResult.Patient.GeneralPractitionerId == generalPractitionerId,
+                    cancellationToken);
+        }
+
+        /// <inheritdoc />
+        public async Task<Attachment?> GetResearchResultAttachmentAsyncForSpecialist(
+            Guid attachmentId,
+            int specialistId,
+            CancellationToken cancellationToken)
+        {
+            return await _context.Set<Attachment>()
+                .AsNoTracking()
+                .Include(a => a.ResearchResult)
+                    .ThenInclude(r => r!.Patient)
+                .FirstOrDefaultAsync(
+                    a => a.Id == attachmentId &&
+                         a.ResearchResultId != null &&
+                         a.ResearchResult != null &&
+                         a.ResearchResult.Patient != null &&
+                         a.UploadedById == specialistId &&
+                         a.ResearchResult.EnteredById == specialistId,
                     cancellationToken);
         }
 

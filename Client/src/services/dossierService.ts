@@ -29,4 +29,8 @@ export const dossierService = {
     })
     return response.data
   },
+
+  async deleteResearchResult(id: number, signal?: AbortSignal): Promise<void> {
+    await api.delete(`dossier/researchresults/${id}`, { signal })
+  },
 }

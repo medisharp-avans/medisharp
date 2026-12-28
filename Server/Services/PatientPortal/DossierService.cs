@@ -22,15 +22,21 @@ namespace Server.Services.PatientPortal
         {
             var patient = await repository.GetPatientByUserIdAsync(userId);
             var generalPractitioner = await repository.GetGeneralPractitionerByUserIdAsync(userId);
+            var specialist = await planningRepository.GetSpecialistAsync(userId);
 
-            if (patient != null && generalPractitioner == null)
+            if (patient != null && generalPractitioner == null && specialist == null)
             {
                 return await repository.GetResearchResultsPagedForPatientAsync(patient.Id, query, status);
             }
 
-            if (generalPractitioner != null)
+            if (generalPractitioner != null && specialist == null)
             {
                 return await repository.GetResearchResultsPagedForGeneralPractitionerAsync(generalPractitioner.Id, query, status);
+            }
+
+            if (specialist != null)
+            {
+                return await repository.GetResearchResultsPagedForSpecialistAsync(specialist.UserId, query, status);
             }
 
             throw new KeyNotFoundException(message: "De gebruiker die de actie wilde uitvoeren kon niet worden gevonden.");
@@ -42,21 +48,27 @@ namespace Server.Services.PatientPortal
         {
             var patient = await repository.GetPatientByUserIdAsync(userId);
             var generalPractitioner = await repository.GetGeneralPractitionerByUserIdAsync(userId);
+            var specialist = await planningRepository.GetSpecialistAsync(userId);
 
-            if (patient == null && generalPractitioner == null)
+            if (patient == null && generalPractitioner == null && specialist == null)
                 throw new KeyNotFoundException("De gebruiker die de actie wilde uitvoeren kon niet worden gevonden.");
 
             Attachment? attachment;
 
-            if (patient != null && generalPractitioner == null)
+            if (patient != null && generalPractitioner == null && specialist == null)
             {
                 attachment = await repository.GetResearchResultAttachmentAsyncForPatient(
                     attachmentId, patient.Id, cancellationToken);
             }
-            else if (generalPractitioner != null)
+            else if (generalPractitioner != null && specialist == null)
             {
                 attachment = await repository.GetResearchResultAttachmentAsyncForGeneralPractitioner(
                     attachmentId, generalPractitioner.Id, cancellationToken);
+            }
+            else if (specialist != null)
+            {
+                attachment = await repository.GetResearchResultAttachmentAsyncForSpecialist(
+                    attachmentId, specialist.UserId, cancellationToken);
             }
             else
             {

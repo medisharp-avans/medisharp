@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import axios from 'axios'
 import BackLink from '@/components/elements/BackLink.vue'
 import BaseButton from '@/components/elements/BaseButton.vue'
@@ -25,10 +26,12 @@ import type {
 } from '@/types/patient'
 import { deliverFile, openViewerTab } from '@/utils/fileDownload'
 import { formatDate, formatSize } from '@/utils/formatters'
+import ConfirmDialog from '@/components/elements/ConfirmDialog.vue'
 
 const PAGE_SIZE = 10
 const SEARCH_DELAY_MS = 300
 
+const router = useRouter()
 const authStore = useAuthStore()
 
 const searchInput = ref('')
@@ -42,17 +45,33 @@ const loading = ref(false)
 const error = ref<string | null>(null)
 useToastOnChange(error, 'error', { testId: 'research-results-error' })
 
+const deletingId = ref<number | null>(null)
+const actionError = ref<string | null>(null)
+useToastOnChange(actionError, 'error', { testId: 'research-result-action-error' })
+
 const statusFilter = ref<StatusFilter>('')
 
 const results = computed(() => result.value?.items ?? [])
 const totalCount = computed(() => result.value?.totalCount ?? 0)
 const totalPages = computed(() => result.value?.totalPages ?? 0)
 
+const isSpecialistView = computed(() => authStore.user?.role === 'Specialist')
+
 const isGeneralPractitionerView = computed(
-  () => authStore.user?.role === 'Huisarts' || results.value.some((item) => Boolean(item.patient)),
+  () =>
+    !isSpecialistView.value &&
+    (authStore.user?.role === 'Huisarts' || results.value.some((item) => Boolean(item.patient))),
 )
 
-const canFilterByStatus = computed(() => isGeneralPractitionerView.value)
+const canFilterByStatus = computed(() => isGeneralPractitionerView.value || isSpecialistView.value)
+
+const backTarget = computed(() =>
+  isSpecialistView.value ? { name: 'ResearchResults' } : { name: 'MedicalFile' },
+)
+
+const backLabel = computed(() =>
+  isSpecialistView.value ? 'Terug naar onderzoeksresultaten' : 'Terug naar medisch dossier',
+)
 
 const activeStatus = computed<StatusFilter | undefined>(() =>
   canFilterByStatus.value ? statusFilter.value || undefined : undefined,
@@ -135,6 +154,56 @@ async function formatDownloadError(err: unknown): Promise<string> {
   return messageOf(err)
 }
 
+function isDefinitief(status: ResearchResultStatus): boolean {
+  return status === 'Definitief' || status === 1
+}
+
+function canModifyItem(item: ResearchResultItem): boolean {
+  return isSpecialistView.value && !isDefinitief(item.status)
+}
+
+function editResult(item: ResearchResultItem) {
+  if (!canModifyItem(item)) return
+  // Pas de routenaam/params aan indien je een aparte Edit-route hebt gedefinieerd.
+  void router.push({
+    name: 'NewResearchResult',
+    query: { editId: String(item.id) },
+  })
+}
+
+const itemToDelete = ref<ResearchResultItem | null>(null)
+const isDeleting = computed(() => deletingId.value !== null)
+
+function requestDelete(item: ResearchResultItem) {
+  if (!canModifyItem(item) || isDeleting.value) return
+  actionError.value = null
+  itemToDelete.value = item
+}
+
+function cancelDelete() {
+  if (isDeleting.value) return
+  itemToDelete.value = null
+}
+
+async function confirmDelete() {
+  const target = itemToDelete.value
+  if (!target || !canModifyItem(target) || isDeleting.value) return
+
+  actionError.value = null
+  deletingId.value = target.id
+
+  try {
+    await dossierService.deleteResearchResult(target.id)
+    itemToDelete.value = null
+    await loadResults()
+  } catch (err) {
+    if (axios.isCancel(err)) return
+    actionError.value = messageOf(err)
+  } finally {
+    deletingId.value = null
+  }
+}
+
 watch([query, activeStatus], () => void loadResults(), { immediate: true })
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined
@@ -184,10 +253,6 @@ function resetFilters() {
   sortDescending.value = false
 }
 
-function isDefinitief(status: ResearchResultStatus): boolean {
-  return status === 'Definitief' || status === 1
-}
-
 function formatStatus(status: ResearchResultStatus): string {
   if (status === 0) return 'Concept'
   if (status === 1) return 'Definitief'
@@ -195,7 +260,7 @@ function formatStatus(status: ResearchResultStatus): string {
 }
 
 const searchPlaceholder = computed(() =>
-  isGeneralPractitionerView.value
+  isGeneralPractitionerView.value || isSpecialistView.value
     ? 'Zoek op type, uitslag, behandelaar, patiëntnaam, BSN of e-mail'
     : 'Zoek op type, uitslag, toelichting of behandelaar',
 )
@@ -203,15 +268,19 @@ const searchPlaceholder = computed(() =>
 
 <template>
   <section class="p-2 sm:p-6 text-gray-900" aria-labelledby="research-results-title">
-    <BackLink :to="{ name: 'MedicalFile' }" data-testid="back-to-medical-file-link">
-      Terug naar medisch dossier
+    <BackLink :to="backTarget" data-testid="back-to-medical-file-link">
+      {{ backLabel }}
     </BackLink>
 
     <PageHeader
       class="mt-2 mb-6"
       title="Onderzoeksresultaten"
       title-id="research-results-title"
-      description="Overzicht van de onderzoeksuitslagen. Klap een uitslag uit om de details en bijlagen te bekijken."
+      :description="
+        isSpecialistView
+          ? 'Overzicht van uw aangemaakte onderzoeksresultaten. Klap een uitslag uit voor details en bijlagen, of bewerk en verwijder concepten.'
+          : 'Overzicht van de onderzoeksuitslagen. Klap een uitslag uit om de details en bijlagen te bekijken.'
+      "
     />
 
     <p data-testid="results-count" class="mb-3 text-sm font-medium text-gray-700">
@@ -281,7 +350,9 @@ const searchPlaceholder = computed(() =>
       {{
         search || (canFilterByStatus && statusFilter)
           ? 'Geen onderzoeksuitslagen gevonden voor de gekozen filters.'
-          : 'Er zijn nog geen onderzoeksuitslagen beschikbaar in je dossier.'
+          : isSpecialistView
+            ? 'Je hebt nog geen onderzoeksresultaten aangemaakt.'
+            : 'Er zijn nog geen onderzoeksuitslagen beschikbaar in je dossier.'
       }}
     </div>
 
@@ -328,16 +399,69 @@ const searchPlaceholder = computed(() =>
             </template>
 
             <template #badge>
-              <StatusBadge
-                :data-testid="`research-result-status-${item.id}`"
-                :tone="
-                  isDefinitief(item.status)
-                    ? 'border-emerald-700/30 bg-emerald-50 text-emerald-950'
-                    : 'border-amber-700/30 bg-amber-50 text-amber-950'
-                "
-              >
-                {{ formatStatus(item.status) }}
-              </StatusBadge>
+              <div class="flex items-center gap-1.5" @click.stop>
+                <StatusBadge
+                  :data-testid="`research-result-status-${item.id}`"
+                  :tone="
+                    isDefinitief(item.status)
+                      ? 'border-emerald-700/30 bg-emerald-50 text-emerald-950'
+                      : 'border-amber-700/30 bg-amber-50 text-amber-950'
+                  "
+                >
+                  {{ formatStatus(item.status) }}
+                </StatusBadge>
+
+                <template v-if="canModifyItem(item)">
+                  <button
+                    type="button"
+                    :data-testid="`edit-research-result-${item.id}`"
+                    aria-label="Onderzoeksresultaat bewerken"
+                    title="Bewerken"
+                    class="inline-flex size-8 items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-700 transition hover:bg-gray-50 hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    @click="editResult(item)"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      class="size-4"
+                      aria-hidden="true"
+                    >
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z"
+                      />
+                    </svg>
+                  </button>
+
+                  <button
+                    type="button"
+                    :data-testid="`delete-research-result-${item.id}`"
+                    :disabled="isDeleting"
+                    aria-label="Onderzoeksresultaat verwijderen"
+                    title="Verwijderen"
+                    class="inline-flex size-8 items-center justify-center rounded-lg border border-red-200 bg-white text-red-700 transition hover:bg-red-50 hover:text-red-800 focus:outline-none focus:ring-2 focus:ring-red-500 disabled:cursor-not-allowed disabled:opacity-50"
+                    @click="requestDelete(item)"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      class="size-4"
+                      aria-hidden="true"
+                    >
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                      />
+                    </svg>
+                  </button>
+                </template>
+              </div>
             </template>
 
             <template #details>
@@ -458,4 +582,22 @@ const searchPlaceholder = computed(() =>
       />
     </template>
   </section>
+  <ConfirmDialog
+    :open="itemToDelete !== null"
+    title="Concept verwijderen"
+    confirm-label="Verwijderen"
+    cancel-label="Terug"
+    :loading="isDeleting"
+    danger
+    testid="delete-research-result-dialog"
+    @confirm="confirmDelete"
+    @cancel="cancelDelete"
+  >
+    <p v-if="itemToDelete">
+      Weet je zeker dat je het concept
+      <strong>{{ itemToDelete.type }} (#{{ itemToDelete.id }})</strong>
+      wilt verwijderen? Bijbehorende bijlagen worden ook verwijderd. Deze actie kan niet ongedaan
+      worden gemaakt.
+    </p>
+  </ConfirmDialog>
 </template>
