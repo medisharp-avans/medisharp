@@ -97,7 +97,7 @@ public class PatientInvoiceTests : DatabaseTestBase
     }
 
     private static Task<ReferralTestApi> StartCancellationApiAsync(bool invoicingEnabled = true) =>
-        ReferralTestApi.StartAsync(configurationOverrides: new Dictionary<string, string?>
+        ReferralTestApi.StartAsync(settings: new Dictionary<string, string?>
         {
             [$"{FeatureFlags.SectionName}:{Feature.PatientInvoicing}"] = invoicingEnabled.ToString(),
             [$"{FeatureFlags.SectionName}:{Feature.AppointmentCancel}"] = "true",

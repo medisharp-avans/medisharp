@@ -143,7 +143,7 @@ public class PatientInvoicePaymentPlanTests : DatabaseTestBase
     private static string PlanUrl(int id) => $"/api/invoices/{id}/payment-plan";
 
     private static Task<ReferralTestApi> StartApiAsync(bool invoicingEnabled = true) =>
-        ReferralTestApi.StartAsync(configurationOverrides: new Dictionary<string, string?>
+        ReferralTestApi.StartAsync(settings: new Dictionary<string, string?>
         {
             [$"{FeatureFlags.SectionName}:{Feature.PatientInvoicing}"] = invoicingEnabled.ToString()
         });

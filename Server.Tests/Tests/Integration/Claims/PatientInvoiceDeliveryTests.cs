@@ -167,7 +167,7 @@ public class PatientInvoiceDeliveryTests : DatabaseTestBase
     }
 
     private Task<ReferralTestApi> StartApiAsync(string? pickup = null, bool enabled = true) =>
-        ReferralTestApi.StartAsync(configurationOverrides: new Dictionary<string, string?>
+        ReferralTestApi.StartAsync(settings: new Dictionary<string, string?>
         {
             [$"{FeatureFlags.SectionName}:{Feature.PatientInvoicing}"] = enabled.ToString(),
             ["SMTP:PickupDirectory"] = pickup ?? _mailDirectory
