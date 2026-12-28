@@ -5,7 +5,7 @@ using Server.Tests.TestDb;
 using Server.Tests.TestDb.DataInitializers;
 using Server.Tests.Utils;
 
-namespace Server.Tests.Tests.EndToEnd
+namespace Server.Tests.Tests.EndToEnd.Users
 {
     /// <summary>
     /// BEH-02 (account met rol aanmaken) en BEH-04 (deactiveren, niet verwijderen) door de echte client, API en testdatabase.
