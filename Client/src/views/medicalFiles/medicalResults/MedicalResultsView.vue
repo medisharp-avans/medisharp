@@ -434,7 +434,7 @@ const searchPlaceholder = computed(() =>
                     class="inline-flex size-8 items-center justify-center rounded-lg border border-red-200 bg-white text-red-700 transition hover:bg-red-50 hover:text-red-800 focus:outline-none focus:ring-2 focus:ring-red-500 disabled:cursor-not-allowed disabled:opacity-50"
                     @click="requestDelete(item)"
                   >
-                    <TrashIcon />
+                    <TrashIcon class="size-4" />
                   </button>
                 </template>
               </div>

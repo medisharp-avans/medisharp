@@ -1,5 +1,14 @@
 export type ResearchResultStatus = 'Concept' | 'Definitief' | 0 | 1
 
+export interface CreateResearchResultPayload {
+  patientId: number
+  status: ResearchResultStatus
+  type: string
+  value?: string | null
+  note?: string | null
+  attachments?: File[]
+}
+
 export interface ResearchResultAttachment {
   id: string
   fileName: string
