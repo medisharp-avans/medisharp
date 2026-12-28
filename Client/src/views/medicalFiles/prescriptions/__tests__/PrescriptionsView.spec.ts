@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { toast } from 'vue-sonner'
+import { chooseOption } from '@/components/forms/__tests__/chooseOption'
 import type { Prescription } from '@/types/prescription'
 import type { PagedResult } from '@/types/pagination'
 
@@ -137,6 +138,45 @@ describe('PrescriptionsView', () => {
 
     await wrapper.find('[data-testid="prescriptions-sort-Medication"]').trigger('click')
     expect(params()).toMatchObject({ sortBy: 'Medication', sortDescending: true })
+  })
+
+  it('sorts on every column, also on the status', async () => {
+    getMine.mockResolvedValue(pageOf([prescription()]))
+    const wrapper = await mountView()
+
+    for (const field of ['Status', 'Dosage', 'Frequency', 'NumberOfDoses', 'StartDate']) {
+      await wrapper.find(`[data-testid="prescriptions-sort-${field}"]`).trigger('click')
+      expect(params()).toMatchObject({ sortBy: field, sortDescending: false })
+    }
+  })
+
+  it('filters on status and starts at page 1 again', async () => {
+    getMine.mockResolvedValue(pageOf([prescription()], { totalPages: 2 }))
+    const wrapper = await mountView()
+    await wrapper.find('[data-testid="pagination-next"]').trigger('click')
+    await flushPromises()
+    expect(params().page).toBe(2)
+
+    await chooseOption(wrapper, '[data-testid="prescriptions-status-filter"]', 'Running')
+    await flushPromises()
+
+    expect(params()).toMatchObject({ status: 'Running', page: 1 })
+  })
+
+  it('clears the search, status filter and sorting with the reset button', async () => {
+    getMine.mockResolvedValue(pageOf([prescription()]))
+    const wrapper = await mountView()
+    const reset = wrapper.find('[data-testid="prescriptions-reset-filters"]')
+    expect(reset.attributes('disabled')).toBeDefined()
+
+    await wrapper.find('[data-testid="prescriptions-sort-Medication"]').trigger('click')
+    expect(reset.attributes('disabled')).toBeUndefined()
+    await reset.trigger('click')
+    await flushPromises()
+
+    expect(params().sortBy).toBeUndefined()
+    expect(params().status).toBeUndefined()
+    expect(reset.attributes('disabled')).toBeDefined()
   })
 
   it('says so when there are no prescriptions', async () => {

@@ -47,6 +47,33 @@ namespace Server.Tests.PageModels.Appointments
             return this;
         }
 
+        /// <summary>Opens /afspraken as a patient, without touching the filter: all statuses are shown (PAT-02b).</summary>
+        public AppointmentsOverviewPage OpenAsPatient()
+        {
+            Navigate("afspraken");
+            Driver.WaitForElement(Table);
+            return this;
+        }
+
+        /// <summary>Chooses a status in the filter, for example "Voltooid".</summary>
+        public AppointmentsOverviewPage FilterOn(string status)
+        {
+            Select(StatusFilter, status, "Statusfilter");
+            return this;
+        }
+
+        /// <summary>The ids of the appointments, in the order of the list.</summary>
+        public List<int> RowIds =>
+            Driver.FindElements(By.CssSelector("[data-testid^='appointment-row-']"))
+                .Select(row => int.Parse(row.GetDomAttribute("data-testid")!["appointment-row-".Length..]))
+                .ToList();
+
+        /// <summary>The text of the whole row.</summary>
+        public string RowText(int id) => Driver.WaitForElement(Row(id)).Text;
+
+        /// <summary>True when the row says "Komt nog".</summary>
+        public bool IsUpcoming(int id) => Exists(TestId($"appointment-upcoming-{id}"));
+
         /// <summary>True when the appointment is in the list.</summary>
         public bool HasRow(int id) => Exists(Row(id));
 

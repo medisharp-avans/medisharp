@@ -240,3 +240,12 @@ it('toont een specialist wel de schakelaar tussen volledige tabel en dagtabel', 
   expect(wrapper.find('[data-testid="appointments-mode-period"]').exists()).toBe(true)
   expect(wrapper.find('[data-testid="appointments-mode-day"]').exists()).toBe(true)
 })
+
+it('zegt tegen een patiënt dat alle afspraken erin staan', async () => {
+  request.mockResolvedValue(Response.json([]))
+  const wrapper = openAppointments('Patient')
+  await flushPromises()
+
+  expect(wrapper.text()).toContain('Al uw afspraken')
+  expect(wrapper.text()).not.toContain('30')
+})

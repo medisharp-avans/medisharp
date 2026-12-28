@@ -237,5 +237,19 @@ namespace Server.Tests.Tests.Integration.Appointments
 
             Assert.AreEqual("Geannuleerd", items.Single().Status);
         }
+
+        [TestMethod]
+        [TestCategory("TC-PAT-02b_2_1")]
+        public async Task GetOverview_WithoutPeriod_ReturnsOldAndFutureAppointmentsSortedByStart()
+        {
+            var future = await AfsAppointmentsQueries.CreateAppointmentAsync(Jan, DeVries, Start.AddYears(1));
+            var old = await AfsAppointmentsQueries.CreateAppointmentAsync(Jan, DeVries, Start.AddYears(-5), AppointmentStatus.Voltooid);
+            await AfsAppointmentsQueries.CreateAppointmentAsync(Piet, Bakker, Start);
+            var jan = await AfsAppointmentsQueries.PatientIdAsync(Jan);
+
+            var items = await _sut.GetOverviewAsync(jan, null, null, null);
+
+            CollectionAssert.AreEqual(new[] { old, future }, items.Select(i => i.Id).ToArray());
+        }
     }
 }

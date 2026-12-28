@@ -78,8 +78,8 @@ namespace Server.Controllers
         /// Retrieves the appointments the logged-in user may see (AFS-04a): a patient and a specialist their own,
         /// a hospital employee all of them. Each row says whether the user may cancel or reschedule it now.
         /// </summary>
-        /// <param name="from">Start of the period (Dutch local time); default 30 days ago.</param>
-        /// <param name="to">End of the period (Dutch local time, exclusive); default 90 days from today.</param>
+        /// <param name="from">Start of the period (Dutch local time); default 30 days ago, for a patient no limit (PAT-02b).</param>
+        /// <param name="to">End of the period (Dutch local time, exclusive); default 90 days from today, for a patient no limit.</param>
         /// <returns>The appointments in the period, sorted by start time.</returns>
         /// <response code="200">The appointments.</response>
         /// <response code="400">The period is invalid.</response>
