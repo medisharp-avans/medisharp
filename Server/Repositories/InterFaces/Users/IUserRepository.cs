@@ -1,6 +1,12 @@
+using Server.Models.DTO.Requests;
+using Server.Models.DTO.Responses;
+using Server.Models.Users;
 
 namespace Server.Repositories.Interfaces.Users
 {
+    /// <summary>The columns of a user that decide whether a request with a JWT may continue.</summary>
+    public record UserAccessState(bool IsActive, bool IsLockedOut, UserRole Role);
+
     public interface IUserRepository : IRepository<User>
     {
         Task<User?> GetByEmailAsync(string email);
@@ -29,7 +35,14 @@ namespace Server.Repositories.Interfaces.Users
         /// <returns><c>true</c> when this call used up the token; <c>false</c> when it was already used, expired or unknown.</returns>
         Task<bool> ConsumePasswordResetTokenAsync(string tokenHash, string passwordHash, DateTime now);
 
-        /// <summary>True when the user exists and is blocked. Reads only that column.</summary>
-        Task<bool> IsLockedOutAsync(int userId);
+        Task<UserAccessState?> GetAccessStateAsync(int userId);
+
+        Task<(List<UserAccountDTO> Items, int TotalCount)> GetOverviewPageAsync(UserQueryDTO query);
+
+        /// <summary>The user with the details of its role (patient, specialist, GP, administration), tracked for changes; or <c>null</c>.</summary>
+        Task<User?> GetWithRoleDetailsAsync(int userId);
+
+        /// <summary>True when another account than <paramref name="exceptUserId"/> has this email address (case-insensitive), active or not.</summary>
+        Task<bool> EmailInUseAsync(string email, int? exceptUserId = null);
     }
 }

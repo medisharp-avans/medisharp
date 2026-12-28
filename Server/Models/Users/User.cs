@@ -1,5 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 
+using Server.Models.Claims;
+using Server.Models.Enums;
+
 namespace Server.Models.Users
 {
     public class User

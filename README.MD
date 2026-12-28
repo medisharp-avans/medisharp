@@ -15,7 +15,7 @@ There are two compose files:
 | File                      | Used for                                                                                    |
 | ------------------------- | ------------------------------------------------------------------------------------------- |
 | `docker-compose.yml`      | **Development.** Starts only SQL Server. You run the client and server on your own machine. |
-| `docker-compose.prod.yml` | **Test, staging and production (Dokploy).** Runs the database, server and client together.       |
+| `docker-compose.prod.yml` | **Test, staging and production (Dokploy).** Runs the database, server and client together.  |
 
 ---
 
@@ -25,10 +25,10 @@ The data model follows the EER diagram of the project: when code and EER differ,
 
 `Appointments`, `Claims`, `GeneralPractitionerPortal`, `SpecialistPortal`, `PatientPortal`, `Users`, `Privacy` and `Management`.
 
-| Where                    | Grouped per epic                                                                                     |
-| ------------------------ | ---------------------------------------------------------------------------------------------------- |
-| `Server/`                | `Models`, `Models/Enums`, `Models/DTO`, `Data/Configurations`, `Repositories`, `Services` (the interfaces in `Interfaces/`) |
-| `Server.Tests/`          | `PageModels`, `TestDb/DataInitializers`, `Tests/Unit`, `Tests/Integration`, `Tests/End-to-end`       |
+| Where           | Grouped per epic                                                                                                            |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `Server/`       | `Models`, `Models/Enums`, `Models/DTO`, `Data/Configurations`, `Repositories`, `Services` (the interfaces in `Interfaces/`) |
+| `Server.Tests/` | `PageModels`, `TestDb/DataInitializers`, `Tests/Unit`, `Tests/Integration`, `Tests/End-to-end`                              |
 
 The namespace equals the folder. Shared base classes stay in the root of their folder, and `Server/Controllers` is not split. You rarely need a `using` for these folders: they are global usings in `Server/GlobalUsings.cs` and `Server.Tests/GlobalUsings.Models.cs`. Add a new folder there as well.
 
@@ -122,6 +122,7 @@ What happens on startup:
 - For referral demos, search for Emma Testpersoon (`999994396`) or Daan Testpersoon (`999994931`). Both use [official RvIG test numbers](https://www.rvig.nl/aansluiting-testen-toetsen-bsn). The development seeder updates retained demo patients that still have their original demo BSNs on startup.
 
 Referral intake uses the structured name on `Patient` and falls back to the account name for older patient records without those fields. For patients without an account, `Patient.Email` is the contact and invitation address. PAT-06 should link the verified account to the existing patient record. After linking, referral intake uses `User.Email` so account email changes take effect without synchronising two columns.
+
 - **JWT:** in Development the signing key comes from `appsettings.Development.json`. That key is for local use only.
 
 **Database from an older version:** the migrations of the EER change (December 2026) were reordered by a merge. If your development database already had `AlignModelsWithEer` before that merge, delete it once and let the server create it again:
@@ -281,13 +282,13 @@ merge into master   ──► Dokploy (production) builds and deploys master
 
 The reviewer checks the change on staging before approving the PR to `master`. That approval is the acceptance step.
 
-| OTAP        | Where                            | Branch / trigger                           |
-| ----------- | -------------------------------- | ------------------------------------------ |
-| Development | your own machine (section 1)     | feature branches                           |
-| Test        | GitHub Actions CI                | every pull request                         |
-| Test        | Dokploy environment `testing`    | **Deploy** button, builds `development`    |
-| Acceptance  | Dokploy environment `staging`    | every merge into `main`                    |
-| Production  | Dokploy environment `production` | every merge into `master`, after approval  |
+| OTAP        | Where                            | Branch / trigger                          |
+| ----------- | -------------------------------- | ----------------------------------------- |
+| Development | your own machine (section 1)     | feature branches                          |
+| Test        | GitHub Actions CI                | every pull request                        |
+| Test        | Dokploy environment `testing`    | **Deploy** button, builds `development`   |
+| Acceptance  | Dokploy environment `staging`    | every merge into `main`                   |
+| Production  | Dokploy environment `production` | every merge into `master`, after approval |
 
 Rules that keep production equal to what was tested:
 
@@ -341,15 +342,16 @@ The Dokploy project `Medisharp` has three environments, `testing`, `staging` and
 
 3. **Domains** tab: leave it empty. Add a **Proxy Host** in the Nginx Proxy Manager for each environment instead:
 
-   |                       | Test                              | Staging                           | Production                      |
-   | --------------------- | --------------------------------- | --------------------------------- | ------------------------------- |
-   | Domain Names          | `test.medisharp.itsmichal.dev`    | `staging.medisharp.itsmichal.dev` | `medisharp.itsmichal.dev`       |
-   | Scheme                | `http`                            | `http`                            | `http`                          |
-   | Forward Hostname / IP | IP of the Dokploy server          | IP of the Dokploy server          | IP of the Dokploy server        |
-   | Forward Port          | `8092`                            | `8091`                            | `8090`                          |
-   | SSL                   | Let's Encrypt, **Force SSL** on   | Let's Encrypt, **Force SSL** on   | Let's Encrypt, **Force SSL** on |
+   |                       | Test                            | Staging                           | Production                      |
+   | --------------------- | ------------------------------- | --------------------------------- | ------------------------------- |
+   | Domain Names          | `test.medisharp.itsmichal.dev`  | `staging.medisharp.itsmichal.dev` | `medisharp.itsmichal.dev`       |
+   | Scheme                | `http`                          | `http`                            | `http`                          |
+   | Forward Hostname / IP | IP of the Dokploy server        | IP of the Dokploy server          | IP of the Dokploy server        |
+   | Forward Port          | `8092`                          | `8091`                            | `8090`                          |
+   | SSL                   | Let's Encrypt, **Force SSL** on | Let's Encrypt, **Force SSL** on   | Let's Encrypt, **Force SSL** on |
 
    The Forward Port must equal `CLIENT_PORT` of that environment. If the proxy manager runs in Docker, do not use `localhost` as forward host: that is the proxy's own container. Let only the proxy manager reach ports 8090, 8091 and 8092; ports published by Docker can bypass ufw.
+
 4. **Advanced** tab: leave **Run Command** empty.
 
 Dokploy reads the compose file from the branch it watches. A change to it only works on production after it has reached `master`.
@@ -456,12 +458,12 @@ Compose reads variables from a `.env` file in the same folder as the compose fil
 
 All variables are optional.
 
-| Variable            | Default                                 | Description                                                               |
-| ------------------- | --------------------------------------- | ------------------------------------------------------------------------- |
-| `MSSQL_SA_PASSWORD` | `Medisharp@123`                         | Password of the `sa` user.                                                |
-| `MSSQL_PORT`        | `1433`                                  | Port on your machine for SQL Server. Change it if 1433 is already in use. |
-| `MSSQL_IMAGE`       | `mcr.microsoft.com/mssql/server:2022-latest` | SQL Server Docker image.                                             |
-| `MSSQL_PRODUCT_ID`  | `Developer`                             | SQL Server edition (`Developer`, `Express`, ...).                         |
+| Variable            | Default                                      | Description                                                               |
+| ------------------- | -------------------------------------------- | ------------------------------------------------------------------------- |
+| `MSSQL_SA_PASSWORD` | `Medisharp@123`                              | Password of the `sa` user.                                                |
+| `MSSQL_PORT`        | `1433`                                       | Port on your machine for SQL Server. Change it if 1433 is already in use. |
+| `MSSQL_IMAGE`       | `mcr.microsoft.com/mssql/server:2022-latest` | SQL Server Docker image.                                                  |
+| `MSSQL_PRODUCT_ID`  | `Developer`                                  | SQL Server edition (`Developer`, `Express`, ...).                         |
 
 Example `.env`:
 
@@ -474,20 +476,20 @@ MSSQL_PORT=1433
 
 Used for test, staging and production on Dokploy, and locally to test the production setup (section 1.8).
 
-| Variable                 | Required | Default                                      | Description                                                                                           |
-| ------------------------ | -------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `MSSQL_SA_PASSWORD`      | **Yes**  | none, the deploy stops if it is missing      | Password of the `sa` user. Also used in the server's connection string.                               |
-| `JWT_KEY`                | **Yes**  | none, the deploy stops if it is missing      | Secret key that signs the login tokens (JWT). At least 32 characters, e.g. `openssl rand -base64 48`. |
-| `ASPNETCORE_ENVIRONMENT` | No       | `Production`                                 | `Test` on test, `Staging` on staging, `Production` on production.                                                     |
-| `MSSQL_DB_NAME`          | No       | `Medisharp`                                  | Name of the database the server connects to.                                                          |
-| `MSSQL_IMAGE`            | No       | `mcr.microsoft.com/mssql/server:2022-latest` | SQL Server Docker image.                                                                              |
-| `MSSQL_PRODUCT_ID`       | No       | `Express`                                    | SQL Server edition. Express is free for production. Other editions need a license.                    |
-| `ACCEPTANCE_EMAIL_TEMPLATE` | No    | empty                                        | Staging only: email address of the acceptance accounts, with `{role}` (section 2.8).                   |
-| `ACCEPTANCE_PASSWORD`    | No       | empty                                        | Staging only: password of the acceptance accounts (section 2.8).                                      |
-| `CLIENT_PORT`            | **Yes**  | none, the deploy stops if it is missing      | Port on the host for the website: `8092` on test, `8091` on staging, `8090` on production, `8080` locally.            |
-| `SMTP_USERNAME`          | **Yes**  | none, the deploy stops if it is missing      | Full email address of the mailbox that sends the login codes (also the sender).                       |
-| `SMTP_PASSWORD`          | **Yes**  | none, the deploy stops if it is missing      | Password of that mailbox.                                                                             |
-| `CLIENT_URL`             | **Yes**  | none, the deploy stops if it is missing      | Public address of the website, e.g. `https://medisharp.nl`. Used for the link in the password reset email. `http://localhost:8080` locally. |
+| Variable                    | Required | Default                                      | Description                                                                                                                                 |
+| --------------------------- | -------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MSSQL_SA_PASSWORD`         | **Yes**  | none, the deploy stops if it is missing      | Password of the `sa` user. Also used in the server's connection string.                                                                     |
+| `JWT_KEY`                   | **Yes**  | none, the deploy stops if it is missing      | Secret key that signs the login tokens (JWT). At least 32 characters, e.g. `openssl rand -base64 48`.                                       |
+| `ASPNETCORE_ENVIRONMENT`    | No       | `Production`                                 | `Test` on test, `Staging` on staging, `Production` on production.                                                                           |
+| `MSSQL_DB_NAME`             | No       | `Medisharp`                                  | Name of the database the server connects to.                                                                                                |
+| `MSSQL_IMAGE`               | No       | `mcr.microsoft.com/mssql/server:2022-latest` | SQL Server Docker image.                                                                                                                    |
+| `MSSQL_PRODUCT_ID`          | No       | `Express`                                    | SQL Server edition. Express is free for production. Other editions need a license.                                                          |
+| `ACCEPTANCE_EMAIL_TEMPLATE` | No       | empty                                        | Staging only: email address of the acceptance accounts, with `{role}` (section 2.8).                                                        |
+| `ACCEPTANCE_PASSWORD`       | No       | empty                                        | Staging only: password of the acceptance accounts (section 2.8).                                                                            |
+| `CLIENT_PORT`               | **Yes**  | none, the deploy stops if it is missing      | Port on the host for the website: `8092` on test, `8091` on staging, `8090` on production, `8080` locally.                                  |
+| `SMTP_USERNAME`             | **Yes**  | none, the deploy stops if it is missing      | Full email address of the mailbox that sends the login codes (also the sender).                                                             |
+| `SMTP_PASSWORD`             | **Yes**  | none, the deploy stops if it is missing      | Password of that mailbox.                                                                                                                   |
+| `CLIENT_URL`                | **Yes**  | none, the deploy stops if it is missing      | Public address of the website, e.g. `https://medisharp.nl`. Used for the link in the password reset email. `http://localhost:8080` locally. |
 
 For running locally, copy `.env.prod.example` to `.env.prod` and fill in the values. It runs as `Staging`, so the acceptance accounts are created and you can log in (see 1.8).
 
@@ -513,8 +515,8 @@ Apart from `ASPNETCORE_ENVIRONMENT`, you do not set these in `.env`. `docker-com
 | `SMTP__Username`                       | `${SMTP_USERNAME}` (the Purelymail address that sends the login codes)                                           |
 | `SMTP__Password`                       | `${SMTP_PASSWORD}`                                                                                               |
 | `PasswordReset__ClientUrl`             | `${CLIENT_URL}` (start of the link in the password reset email)                                                  |
-| `Attachments__StoragePath`             | `/app/attachments` (the `referral_attachments` volume)                                                             |
-| `AppointmentNotifications__Location`   | `Onderwijsboulevard 215, 5223 DE 's-Hertogenbosch`                                                              |
+| `Attachments__StoragePath`             | `/app/attachments` (the `referral_attachments` volume)                                                           |
+| `AppointmentNotifications__Location`   | `Onderwijsboulevard 215, 5223 DE 's-Hertogenbosch`                                                               |
 
 Locally: `dotnet user-secrets set "SMTP:Username" "..."` and `dotnet user-secrets set "SMTP:Password" "..."` in `Server/`. Without them, Development logs the login code to the console instead of mailing it.
 
@@ -524,12 +526,12 @@ In code you read the connection string with `builder.Configuration.GetConnection
 
 Submitted claims are sent to the insurer by a background worker (`InsurerBackgroundWorker`). The settings are in the `Insurer` section of `appsettings.json` and are read through `InsurerOptions`. They are checked at startup: the server does not start when a value is invalid. Override them with environment variables, for example in the `environment` of the server in `docker-compose.prod.yml`, or locally with `dotnet user-secrets set "Insurer:UseFake" "false"`.
 
-| Variable                       | Default                                 | Description                                                                                                                         |
-| ------------------------------ | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `Insurer__UseFake`             | `true`                                  | `true` uses `FakeInsurerClient`, which answers with fixed rules instead of calling the API. The real insurer API does not exist for this project, so leave it on. |
-| `Insurer__BaseUrl`             | `https://api.zorgverzekeraar.nl/v1/`    | Base URL of the insurer API (`POST declaraties`). Must be a valid URL, also when `UseFake` is `true`.                               |
-| `Insurer__PollIntervalSeconds` | `30` (`10` in Development)              | How often the worker sends the submitted claim lines that have no answer yet. Between 5 and 86400.                                  |
-| `Insurer__TimeoutSeconds`      | `10`                                    | Timeout of one request to the insurer. Between 1 and 300.                                                                           |
+| Variable                       | Default                              | Description                                                                                                                                                       |
+| ------------------------------ | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Insurer__UseFake`             | `true`                               | `true` uses `FakeInsurerClient`, which answers with fixed rules instead of calling the API. The real insurer API does not exist for this project, so leave it on. |
+| `Insurer__BaseUrl`             | `https://api.zorgverzekeraar.nl/v1/` | Base URL of the insurer API (`POST declaraties`). Must be a valid URL, also when `UseFake` is `true`.                                                             |
+| `Insurer__PollIntervalSeconds` | `30` (`10` in Development)           | How often the worker sends the submitted claim lines that have no answer yet. Between 5 and 86400.                                                                |
+| `Insurer__TimeoutSeconds`      | `10`                                 | Timeout of one request to the insurer. Between 1 and 300.                                                                                                         |
 
 Rules of the fake insurer, so you can predict its answers in a demo: a policy number containing `ONGELDIG` is rejected as an invalid policy number, an amount above € 1000 is rejected because the maximum is reached, and all other lines are reimbursed in full, partly (80%) or not at all, always the same for the same policy number and treatment code.
 
@@ -537,26 +539,25 @@ Rules of the fake insurer, so you can predict its answers in a demo: a policy nu
 
 Feature flags decide per environment which parts of the application are live, so you can merge unfinished work without showing it in production. The backend decides what is on; the client asks for it once at startup (`GET /api/features`).
 
-| Flag                    | Blocks (server)                                                       | Hides (client)                         | Development, Test, Staging | Production | User story                   |
-| ----------------------- | --------------------------------------------------------------------- | -------------------------------------- | -------------------------- | ---------- | ---------------------------- |
-| `login`                 | `login`, `login/refresh`, `logout`, `me`                              | Login page                             | on                         | on         | PRI-03                       |
-| `twoFactor`             | `login/verify` (verification code)                                    | (code step of the login page)          | on                         | on         | PRI-04                       |
-| `passwordReset`         | `password/forgot`, `password/reset`                                   | Password pages and the links to them   | on                         | off        | BEH-03 (reset)               |
-| `profile`               |                                                                       | Profile page and the profile menu link | on                         | on         | -                            |
-| `appointments`          | `GET appointments`                                                    | Appointment overview                   | on                         | off        | Overview for AFS-04a/04b     |
-| `appointmentPlanning`   | `appointments/manual`, `PlanningController`                          | New appointment page                   | on                         | off        | AFS-03                       |
-| `appointmentAutoScheduling` | Automatic planning on referral intake, `appointments/overdue-referrals` | Overdue notices and referral planning reasons | on                  | off        | AFS-06                       |
-| `appointmentCancel`     | `appointments/{id}/cancel`                                            | Cancel button                          | on                         | off        | AFS-04a                      |
-| `appointmentReschedule` | `appointments/{id}/available-slots` and `reschedule`                  | Reschedule button                      | on                         | off        | AFS-04b                      |
-| `calendarSync`          | `CalendarController`                                                  | Calendar card on the profile page      | on                         | on         | AFS-07                       |
-| `referrals`             | `ReferralsController` (incl. `api/treatments`)                        | Referral pages                         | on                         | off        | AFS-01a                      |
-| `medicalFile`           |                                                                       | Medical file page                      | on                         | off        | PAT-01 (not built yet)       |
-| `prescriptions`         | `prescriptions/mine`                                                  | Prescriptions in the medical file      | on                         | off        | PAT-02a                      |
-| `patients`              |                                                                       | Patients page                          | on                         | off        | -                            |
-| `medicalResults`        |                                                                       | Medical results page                   | on                         | off        | HUI-02 (not built yet)       |
-| `auditTrail`            | `AuditLogsController`                                                 | Audit trail page                       | on                         | off        | PRI-02                       |
-| `claims`                | `ClaimsController`                                                    | Claims page (Declaraties)              | on                         | off        | DEC-03 (and the claims page) |
-| `claimsSubmit`          | `ClaimsController`: `claims/batches`                                  | Selection and submit button (DEC-01)   | on                         | off        | DEC-01                       |
+| Flag                        | Blocks (server)                                                         | Hides (client)                                | Development, Test, Staging | Production | User story                   |
+| --------------------------- | ----------------------------------------------------------------------- | --------------------------------------------- | -------------------------- | ---------- | ---------------------------- |
+| `login`                     | `login`, `login/refresh`, `logout`, `me`                                | Login page                                    | on                         | on         | PRI-03                       |
+| `twoFactor`                 | `login/verify` (verification code)                                      | (code step of the login page)                 | on                         | on         | PRI-04                       |
+| `passwordReset`             | `password/forgot`, `password/reset`                                     | Password pages and the links to them          | on                         | off        | BEH-03 (reset)               |
+| `profile`                   |                                                                         | Profile page and the profile menu link        | on                         | on         | -                            |
+| `appointments`              | `GET appointments`                                                      | Appointment overview                          | on                         | off        | Overview for AFS-04a/04b     |
+| `appointmentPlanning`       | `appointments/manual`, `PlanningController`                             | New appointment page                          | on                         | off        | AFS-03                       |
+| `appointmentAutoScheduling` | Automatic planning on referral intake, `appointments/overdue-referrals` | Overdue notices and referral planning reasons | on                         | off        | AFS-06                       |
+| `appointmentCancel`         | `appointments/{id}/cancel`                                              | Cancel button                                 | on                         | off        | AFS-04a                      |
+| `appointmentReschedule`     | `appointments/{id}/available-slots` and `reschedule`                    | Reschedule button                             | on                         | off        | AFS-04b                      |
+| `calendarSync`              | `CalendarController`                                                    | Calendar card on the profile page             | on                         | on         | AFS-07                       |
+| `referrals`                 | `ReferralsController` (incl. `api/treatments`)                          | Referral pages                                | on                         | off        | AFS-01a                      |
+| `medicalFile`               |                                                                         | Medical file page                             | on                         | off        | PAT-01 (not built yet)       |
+| `patients`                  |                                                                         | Patients page                                 | on                         | off        | -                            |
+| `medicalResults`            |                                                                         | Medical results page                          | on                         | off        | HUI-02 (not built yet)       |
+| `auditTrail`                | `AuditLogsController`                                                   | Audit trail page                              | on                         | off        | PRI-02                       |
+| `claims`                    | `ClaimsController`                                                      | Claims page (Declaraties)                     | on                         | off        | DEC-03 (and the claims page) |
+| `claimsSubmit`              | `ClaimsController`: `claims/batches`                                    | Selection and submit button (DEC-01)          | on                         | off        | DEC-01                       |
 
 `login` and `twoFactor` belong together: login only works when both are on.
 
