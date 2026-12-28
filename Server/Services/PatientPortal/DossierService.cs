@@ -86,6 +86,20 @@ namespace Server.Services.PatientPortal
             return (stream, attachment.ContentType, attachment.FileName);
         }
 
+        public async Task<ResearchResultOverviewResponseDTO?> GetResearchResultByIdAsync(
+            int id,
+            int userId,
+            CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var specialist = await planningRepository.GetSpecialistAsync(userId);
+            if (specialist == null)
+                throw new KeyNotFoundException(message: "De gebruiker die deze actie probeert uit te voeren bestaat niet of is geen specialist");
+
+            return await repository.GetResearchResultByIdForSpecialistAsync(id, specialist.UserId, cancellationToken);
+        }
+
         /// <inheritdoc />
         public async Task<ResearchResultOverviewResponseDTO> CreateResearchResultWithAttachment(
             CreateResearchResultsRequestDTO dto,

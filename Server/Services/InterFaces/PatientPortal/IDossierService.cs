@@ -34,6 +34,11 @@ namespace Server.Services.Interfaces.PatientPortal
         Task<(Stream Content, string ContentType, string FileName)?> GetAttachmentDownloadAsync(
             Guid attachmentId, int userId, CancellationToken cancellationToken);
 
+        Task<ResearchResultOverviewResponseDTO?> GetResearchResultByIdAsync(
+            int id,
+            int userId,
+            CancellationToken cancellationToken = default);
+
         /// <summary>
         /// Validates input and attachments, stages uploaded files outside the web root,
         /// and persists a new <see cref="ResearchResult"/> (as draft or final) for a specialist.

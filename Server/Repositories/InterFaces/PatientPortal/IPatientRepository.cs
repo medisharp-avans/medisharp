@@ -39,6 +39,11 @@ namespace Server.Repositories.Interfaces.PatientPortal
         /// </returns>
         Task<GeneralPractitioner?> GetGeneralPractitionerByUserIdAsync(int userId);
 
+        Task<ResearchResultOverviewResponseDTO?> GetResearchResultByIdForSpecialistAsync(
+            int researchResultId,
+            int specialistUserId,
+            CancellationToken cancellationToken = default);
+
         /// <summary>
         /// Retrieves a filtered, sorted, and paged overview of research results for a given patient.
         /// </summary>

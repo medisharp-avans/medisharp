@@ -35,6 +35,28 @@ namespace Server.Repositories.PatientPortal
                 .FirstOrDefaultAsync(p => p.UserId == userId);
         }
 
+        public async Task<ResearchResultOverviewResponseDTO?> GetResearchResultByIdForSpecialistAsync(
+            int researchResultId,
+            int specialistUserId,
+            CancellationToken cancellationToken = default)
+        {
+            var entity = await _context.Set<ResearchResult>()
+                .AsNoTracking()
+                .Include(r => r.EnteredBy)
+                .Include(r => r.Attachments)
+                .Include(r => r.Patient!)
+                    .ThenInclude(p => p.User)
+                .FirstOrDefaultAsync(r => r.Id == researchResultId, cancellationToken);
+
+            if (entity == null)
+                return null;
+
+            if (entity.EnteredById != specialistUserId)
+                throw new UnauthorizedAccessException(message: "Je kunt alleen onderzoeksresultaten inzien die je zelf hebt aangemaakt.");
+
+            return MapToOverviewResponse(entity, includePatientInfo: true);
+        }
+
         /// <inheritdoc />
         public Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResultsPagedForPatientAsync(
             int patientId,
@@ -73,6 +95,7 @@ namespace Server.Repositories.PatientPortal
 
             return BuildPagedResearchResultsAsync(scopedQuery, query, status, includePatientInfo: true);
         }
+
 
         /// <inheritdoc />
         public async Task<Attachment?> GetResearchResultAttachmentAsyncForPatient(

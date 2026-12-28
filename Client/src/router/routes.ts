@@ -132,6 +132,14 @@ const routes: RouteRecordRaw[] = [
           title: 'Aangemaakte onderzoeksresultaten',
         },
       },
+      {
+        path: 'specialist/edit/:id',
+        name: 'EditResearchResult',
+        component: () => import('@/views/medicalFiles/medicalResults/EditResearchResultsView.vue'),
+        meta: {
+          title: 'Edit onderzoeksresultaat',
+        },
+      },
     ],
   },
   {

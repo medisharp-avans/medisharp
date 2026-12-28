@@ -166,10 +166,9 @@ function canModifyItem(item: ResearchResultItem): boolean {
 
 function editResult(item: ResearchResultItem) {
   if (!canModifyItem(item)) return
-  // Pas de routenaam/params aan indien je een aparte Edit-route hebt gedefinieerd.
   void router.push({
-    name: 'NewResearchResult',
-    query: { editId: String(item.id) },
+    name: 'EditResearchResult',
+    params: { id: item.id },
   })
 }
 

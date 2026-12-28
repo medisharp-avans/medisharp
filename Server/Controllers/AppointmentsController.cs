@@ -91,7 +91,7 @@ namespace Server.Controllers
         public async Task<ActionResult<List<AppointmentOverviewItemDTO>>> GetAppointments(
             [FromQuery] DateTime? from, [FromQuery] DateTime? to)
         {
-            if (!TryGetCaller(out var userId, out var role))
+            if (!User.TryGetCaller(out var userId, out var role))
                 return Unauthorized();
 
             try
@@ -126,7 +126,7 @@ namespace Server.Controllers
         [AuthorizeRoles(UserRole.Patient, UserRole.Specialist, UserRole.Ziekenhuismedewerker)]
         public async Task<ActionResult<CancelAppointmentResultDTO>> CancelAppointment(int id, CancelAppointmentRequestDTO? dto)
         {
-            if (!TryGetCaller(out var userId, out var role))
+            if (!User.TryGetCaller(out var userId, out var role))
                 return Unauthorized();
 
             try
@@ -166,7 +166,7 @@ namespace Server.Controllers
         [AuthorizeRoles(UserRole.Specialist, UserRole.Ziekenhuismedewerker)]
         public async Task<ActionResult<List<AvailableSlotDTO>>> GetAvailableSlots(int id)
         {
-            if (!TryGetCaller(out var userId, out var role))
+            if (!User.TryGetCaller(out var userId, out var role))
                 return Unauthorized();
 
             return await HandleRescheduleErrorsAsync(async () =>
@@ -192,7 +192,7 @@ namespace Server.Controllers
         [AuthorizeRoles(UserRole.Specialist, UserRole.Ziekenhuismedewerker)]
         public async Task<ActionResult<RescheduleAppointmentResultDTO>> RescheduleAppointment(int id, RescheduleAppointmentRequestDTO dto)
         {
-            if (!TryGetCaller(out var userId, out var role))
+            if (!User.TryGetCaller(out var userId, out var role))
                 return Unauthorized();
 
             if (!ModelState.IsValid || dto.StartTime is null)
@@ -229,19 +229,6 @@ namespace Server.Controllers
             {
                 return Conflict(ex.Message);
             }
-        }
-
-        private const string RescheduleRoles = nameof(UserRole.Specialist) + "," + nameof(UserRole.Ziekenhuismedewerker);
-
-        private const string AppointmentRoles =
-            nameof(UserRole.Patient) + "," + nameof(UserRole.Specialist) + "," + nameof(UserRole.Ziekenhuismedewerker);
-
-        /// <summary>Reads the user id and role of the logged-in user from the token.</summary>
-        private bool TryGetCaller(out int userId, out UserRole role)
-        {
-            role = default;
-            return User.TryGetUserId(out userId)
-                && Enum.TryParse(User.FindFirstValue(ClaimTypes.Role), out role);
         }
 
         /// <summary>

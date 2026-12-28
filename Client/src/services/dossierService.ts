@@ -4,6 +4,7 @@ import type {
   ResearchResultItem,
   ResearchResultQuery,
   CreateResearchResultPayload,
+  UpdateResearchResultPayload,
   StatusFilter,
 } from '@/types/patient'
 
@@ -22,6 +23,13 @@ export const dossierService = {
         page: query.page ?? 1,
         pageSize: query.pageSize ?? 10,
       },
+      signal,
+    })
+    return response.data
+  },
+
+  async getResearchResultById(id: number, signal?: AbortSignal): Promise<ResearchResultItem> {
+    const response = await api.get<ResearchResultItem>(`dossier/researchresults/${id}`, {
       signal,
     })
     return response.data
@@ -51,6 +59,46 @@ export const dossierService = {
     const response = await api.post<ResearchResultItem>('dossier/researchresults', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
       signal,
+      skipErrorRedirect: true,
+    })
+    return response.data
+  },
+
+  async updateResearchResult(
+    id: number,
+    payload: UpdateResearchResultPayload,
+    signal?: AbortSignal,
+  ): Promise<ResearchResultItem> {
+    const formData = new FormData()
+
+    if (payload.status !== undefined) {
+      formData.append('Status', String(payload.status))
+    }
+
+    if (payload.type !== undefined) {
+      formData.append('Type', payload.type.trim())
+    }
+
+    if (payload.value !== undefined) {
+      formData.append('Value', payload.value?.trim() ?? '')
+    }
+
+    if (payload.note !== undefined) {
+      formData.append('Note', payload.note?.trim() ?? '')
+    }
+
+    for (const attachmentId of payload.removeAttachmentIds ?? []) {
+      formData.append('RemoveAttachmentIds', attachmentId)
+    }
+
+    for (const file of payload.attachments ?? []) {
+      formData.append('NewAttachments', file, file.name)
+    }
+
+    const response = await api.put<ResearchResultItem>(`dossier/researchresults/${id}`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      signal,
+      skipErrorRedirect: true,
     })
     return response.data
   },
@@ -59,11 +107,12 @@ export const dossierService = {
     const response = await api.get<Blob>(`dossier/attachments/${attachmentId}/download`, {
       responseType: 'blob',
       signal,
+      skipErrorRedirect: true,
     })
     return response.data
   },
 
   async deleteResearchResult(id: number, signal?: AbortSignal): Promise<void> {
-    await api.delete(`dossier/researchresults/${id}`, { signal })
+    await api.delete(`dossier/researchresults/${id}`, { signal, skipErrorRedirect: true })
   },
 }

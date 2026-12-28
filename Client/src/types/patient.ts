@@ -9,6 +9,15 @@ export interface CreateResearchResultPayload {
   attachments?: File[]
 }
 
+export interface UpdateResearchResultPayload {
+  status?: ResearchResultStatus
+  type?: string
+  value?: string | null
+  note?: string | null
+  removeAttachmentIds?: string[]
+  attachments?: File[]
+}
+
 export interface ResearchResultAttachment {
   id: string
   fileName: string

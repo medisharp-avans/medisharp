@@ -70,6 +70,35 @@ namespace Server.Controllers
         }
 
         /// <summary>
+        /// Retrieves a single research result by its identifier for an authorized user.
+        /// </summary>
+        /// <param name="id">The unique identifier of the research result.</param>
+        /// <param name="cancellationToken">Cancellation token for the request.</param>
+        /// <returns>
+        /// An <see cref="ActionResult{T}"/> containing <see cref="ResearchResultOverviewResponseDTO"/> when found and authorized.
+        /// </returns>
+        /// <response code="200">Returns the requested research result.</response>
+        /// <response code="401">The user is not authenticated or the user ID claim could not be resolved.</response>
+        /// <response code="403">The user is not authorized to view this research result or the required feature is disabled.</response>
+        /// <response code="404">No research result with the specified ID was found.</response>
+        [HttpGet("researchresults/{id:int}")]
+        [AuthorizeRoles(UserRole.Specialist)]
+        [RequiresFeature(Feature.MedicalResults)]
+        public async Task<ActionResult<ResearchResultOverviewResponseDTO>> GetResearchResultById(
+          int id,
+          CancellationToken cancellationToken)
+        {
+            if (!User.TryGetUserId(out var userId))
+                return Unauthorized();
+
+            var result = await service.GetResearchResultByIdAsync(id, userId, cancellationToken);
+            if (result is null)
+                return NotFound();
+
+            return Ok(result);
+        }
+
+        /// <summary>
         /// Creates a new research result, optionally with attachments, for the authenticated specialist.
         /// </summary>
         /// <param name="dto">The form payload containing the research result details and optional attachments.</param>
@@ -92,23 +121,8 @@ namespace Server.Controllers
             if (!User.TryGetUserId(out var userId))
                 return Unauthorized();
 
-            try
-            {
-                var created = await service.CreateResearchResultWithAttachment(dto, userId, cancellationToken);
-                return Ok(created);
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
-            }
-            catch (KeyNotFoundException ex)
-            {
-                return NotFound(ex.Message);
-            }
-            catch (DbUpdateException ex)
-            {
-                return BadRequest(ex.InnerException?.Message ?? ex.Message);
-            }
+            var created = await service.CreateResearchResultWithAttachment(dto, userId, cancellationToken);
+            return Ok(created);
         }
 
         /// <summary>
@@ -137,31 +151,8 @@ namespace Server.Controllers
             if (!User.TryGetUserId(out var userId))
                 return Unauthorized();
 
-            try
-            {
-                var updated = await service.UpdateResearchResultWithAttachments(id, dto, userId, cancellationToken);
-                return Ok(updated);
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
-            }
-            catch (InvalidOperationException ex)
-            {
-                return BadRequest(ex.Message);
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                return Forbid(ex.Message);
-            }
-            catch (KeyNotFoundException ex)
-            {
-                return NotFound(ex.Message);
-            }
-            catch (DbUpdateException ex)
-            {
-                return BadRequest(ex.InnerException?.Message ?? ex.Message);
-            }
+            var updated = await service.UpdateResearchResultWithAttachments(id, dto, userId, cancellationToken);
+            return Ok(updated);
         }
 
         /// <summary>
@@ -187,27 +178,8 @@ namespace Server.Controllers
             if (!User.TryGetUserId(out var userId))
                 return Unauthorized();
 
-            try
-            {
-                await service.DeleteResearchResultAsync(id, userId, cancellationToken);
-                return NoContent();
-            }
-            catch (InvalidOperationException ex)
-            {
-                return BadRequest(ex.Message);
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                return Forbid(ex.Message);
-            }
-            catch (KeyNotFoundException ex)
-            {
-                return NotFound(ex.Message);
-            }
-            catch (DbUpdateException ex)
-            {
-                return BadRequest(ex.InnerException?.Message ?? ex.Message);
-            }
+            await service.DeleteResearchResultAsync(id, userId, cancellationToken);
+            return NoContent();
         }
     }
 }
