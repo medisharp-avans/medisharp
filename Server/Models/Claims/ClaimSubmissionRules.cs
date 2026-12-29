@@ -2,13 +2,13 @@
 namespace Server.Models.Claims
 {
     /// <summary>
-    /// The one place that decides whether a claim may be sent to the insurer (AC-DEC-01_5).
+    /// The one place that decides whether a claim may be sent to the insurer.
     /// ClaimService enforces it when a batch is submitted, and the claims overview sends it along,
     /// so the client only shows the outcome and never applies the rule itself.
     /// </summary>
     public static class ClaimSubmissionRules
     {
-        /// <summary>The most claims one batch may hold, as agreed with the client (DEC-01).</summary>
+        /// <summary>The most claims one batch may hold, as agreed with the client.</summary>
         public const int MaxClaimsPerBatch = 10;
 
         /// <summary>The message for a selection that is too big (Dutch, it ends up in the client).</summary>

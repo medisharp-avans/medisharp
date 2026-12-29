@@ -221,11 +221,7 @@ namespace Server.Repositories.Claims
         private Task<bool> IsAppointmentClaimedAsync(int appointmentId) =>
             _context.ClaimLines.AnyAsync(l => l.AppointmentId == appointmentId);
 
-        /// <summary>
-        /// Gets the coherent ClaimLine object based on the claimLineId, with the coherent claim it belongs to
-        /// </summary>
-        /// <param name="claimLineId"></param>
-        /// <returns>The claimline object</returns>
+        /// <summary>Reads one claim line, tracked, with its claim (the status of the claim decides whether the line may change).</summary>
         private Task<ClaimLine?> GetClaimLine(int claimLineId) =>
             _context.ClaimLines
                 .Include(cl => cl.Claim)
@@ -272,18 +268,15 @@ namespace Server.Repositories.Claims
         }
 
         /// <summary>
-        /// Attempts to add a claim line to an existing open claim or creates a new open claim if none exists
-        /// or the existing claim already contains 10 claim lines.
-        /// Retries the operation if a database update fails due to a concurrent modification.
-        /// Checks whether the appointment has already been claimed before retrying.
+        /// One attempt to add a claim line to the open claim (ToReview, fewer than 10 lines) of the patient,
+        /// or to a new claim when there is none. AddLineToOpenClaimAsync retries when this fails.
         /// </summary>
         /// <param name="patientId">The ID of the patient the claim belongs to.</param>
         /// <param name="policyNumber">The insurance policy number associated with the claim.</param>
         /// <param name="appointmentId">The ID of the appointment to add to the claim.</param>
         /// <param name="amount">The amount to submit for the appointment.</param>
         /// <returns>The claim containing the newly added claim line.</returns>
-        /// <exception cref="AppointmentAlreadyClaimedException">Thrown when the appointment has already been claimed.</exception>
-        /// <exception cref="DbUpdateException">Thrown when the database update fails after all retry attempts.</exception>
+        /// <exception cref="DbUpdateException">Another request changed the claim at the same time, or the appointment is already claimed.</exception>
         private async Task<Claim> TryAddLineAsync(int patientId, string policyNumber, int appointmentId, decimal amount)
         {
             var claim = await _context.Claims

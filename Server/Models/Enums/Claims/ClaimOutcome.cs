@@ -18,7 +18,7 @@ namespace Server.Models.Enums.Claims
         /// <summary>Nothing was reimbursed.</summary>
         Rejected,
 
-        /// <summary>A line can still be corrected and sent again (DEC-02).</summary>
+        /// <summary>A line can still be corrected and sent again.</summary>
         ActionRequired
     }
 }

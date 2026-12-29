@@ -20,7 +20,7 @@ namespace Server.Services.Interfaces.Claims
         Task<int> CountToReviewAsync();
 
         /// <summary>
-        /// Submits the selected claims to the insurer as one batch (DEC-01). Every line is sent with the fixed price
+        /// Submits the selected claims to the insurer as one batch. Every line is sent with the fixed price
         /// of its treatment code. The whole batch is refused, and nothing changes, when one of the claims cannot be sent.
         /// </summary>
         /// <param name="claimIds">The selected claims.</param>
@@ -41,7 +41,7 @@ namespace Server.Services.Interfaces.Claims
         Task<ClaimDetailsDTO?> GetDetailsAsync(int claimId);
 
         /// <summary>
-        /// Sends a processed claim to the insurer again with a corrected policy number (DEC-02). Only the lines that were
+        /// Sends a processed claim to the insurer again with a corrected policy number. Only the lines that were
         /// rejected because of the policy number (and not sent again before) go back to Pending; the claim gets status
         /// Submitted and the background worker sends them. A claim that was already sent again once cannot be corrected.
         /// </summary>

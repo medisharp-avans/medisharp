@@ -5,7 +5,7 @@ using Server.Services.Claims;
 namespace Server.Tests.Tests.Unit.Claims
 {
     /// <summary>
-    /// DEC-02: the rules that decide whether a processed claim may be corrected and sent again or must be handled
+    /// The rules that decide whether a processed claim may be corrected and sent again or must be handled
     /// by hand, and how ClaimService applies them. The reason text and the flags in the details are checked too.
     /// </summary>
     [TestClass]
@@ -53,7 +53,7 @@ namespace Server.Tests.Tests.Unit.Claims
             return claim;
         }
 
-        // AC-DEC-02_3: only a policy number problem that was not sent again before can be corrected.
+        // Only a policy number problem that was not sent again before can be corrected.
         [TestMethod]
         [DataRow(ClaimLineStatus.Rejected, RejectionReason.InvalidPolicyNumber, 1, true)]
         [DataRow(ClaimLineStatus.PartiallyReimbursed, RejectionReason.InvalidPolicyNumber, 1, true)]
@@ -90,7 +90,7 @@ namespace Server.Tests.Tests.Unit.Claims
                 Assert.IsFalse(string.IsNullOrWhiteSpace(ClaimResubmissionRules.ReasonText(reason)), reason.ToString());
         }
 
-        // AC-DEC-02_2
+        // A corrected policy number sends the claim to the insurer again.
         [TestMethod]
         public async Task ResubmitAsync_InvalidPolicyNumber_StoresNewNumberAndSetsClaimSubmitted()
         {
@@ -112,7 +112,7 @@ namespace Server.Tests.Tests.Unit.Claims
             _repositoryMock.Verify(r => r.SaveChangesAsync(), Times.Once);
         }
 
-        // AC-DEC-02_3
+        // Other reasons, or a claim that was already sent again, cannot be corrected.
         [TestMethod]
         [DataRow(RejectionReason.MaximumReached, 1)]
         [DataRow(RejectionReason.PolicyCondition, 1)]
@@ -176,7 +176,7 @@ namespace Server.Tests.Tests.Unit.Claims
             await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => _sut.HandleManuallyAsync(ClaimId));
         }
 
-        // AC-DEC-02_1: the reason in plain text, and what the client may offer.
+        // The reason in plain text, and what the client may offer.
         [TestMethod]
         public async Task GetDetailsAsync_RejectedForPolicyNumber_ShowsTextAndAllowsResubmit()
         {

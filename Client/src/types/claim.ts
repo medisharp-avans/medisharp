@@ -1,4 +1,4 @@
-/** Mirrors Server.Models.Enums.Claims_and_invoices.ClaimLineStatus. */
+/** Mirrors Server.Models.Enums.Claims.ClaimLineStatus (serialized as a number). */
 export enum ClaimLineStatus {
   Pending = 0,
   Reimbursed = 1,
@@ -6,7 +6,6 @@ export enum ClaimLineStatus {
   Rejected = 3,
 }
 
-/** Dutch labels for claim line statuses. */
 export const claimLineStatusLabels: Record<ClaimLineStatus, string> = {
   [ClaimLineStatus.Pending]: 'In afwachting',
   [ClaimLineStatus.Reimbursed]: 'Volledig vergoed',
@@ -14,7 +13,6 @@ export const claimLineStatusLabels: Record<ClaimLineStatus, string> = {
   [ClaimLineStatus.Rejected]: 'Afgewezen',
 }
 
-/** Tailwind classes for claim line status badges. */
 export const claimLineStatusClasses: Record<ClaimLineStatus, string> = {
   [ClaimLineStatus.Pending]: 'bg-amber-100 text-amber-900 border-amber-300',
   [ClaimLineStatus.Reimbursed]: 'bg-green-100 text-green-900 border-green-200',
@@ -22,7 +20,7 @@ export const claimLineStatusClasses: Record<ClaimLineStatus, string> = {
   [ClaimLineStatus.Rejected]: 'bg-red-100 text-red-900 border-red-200',
 }
 
-/** Mirrors Server.Models.Enums.ClaimStatus (serialized as a number). */
+/** Mirrors Server.Models.Enums.Claims.ClaimStatus (serialized as a number). */
 export enum ClaimStatus {
   ToReview = 0,
   ReadyToSend = 1,
@@ -31,7 +29,6 @@ export enum ClaimStatus {
   HandledManually = 4,
 }
 
-/** Dutch labels shown to the user. */
 export const claimStatusLabels: Record<ClaimStatus, string> = {
   [ClaimStatus.ToReview]: 'Te controleren',
   [ClaimStatus.ReadyToSend]: 'Klaar om te versturen',
@@ -60,7 +57,6 @@ export const claimStatusClasses: Record<ClaimStatus, string> = {
  */
 export type ClaimOutcome = 'FullyReimbursed' | 'PartiallyReimbursed' | 'Rejected' | 'ActionRequired'
 
-/** Dutch labels for the outcome of a claim. */
 export const claimOutcomeLabels: Record<ClaimOutcome, string> = {
   FullyReimbursed: 'Volledig vergoed',
   PartiallyReimbursed: 'Gedeeltelijk vergoed',
@@ -68,12 +64,10 @@ export const claimOutcomeLabels: Record<ClaimOutcome, string> = {
   ActionRequired: 'Actie nodig',
 }
 
-/** All outcomes with their label, e.g. for the outcome filter. */
 export const claimOutcomeOptions = (Object.keys(claimOutcomeLabels) as ClaimOutcome[]).map(
   (outcome) => ({ value: outcome, label: claimOutcomeLabels[outcome] }),
 )
 
-/** Tailwind classes for the outcome badge. */
 export const claimOutcomeClasses: Record<ClaimOutcome, string> = {
   FullyReimbursed: 'bg-green-100 text-green-900 border-green-200',
   PartiallyReimbursed: 'bg-blue-100 text-blue-900 border-blue-200',
@@ -191,9 +185,9 @@ export interface ClaimDetails {
   lastModifiedAt: string
   /** What the insurer did with the lines in one sentence; null while no line has an answer. */
   outcomeSummary: string | null
-  /** The claim may be corrected and sent to the insurer again (DEC-02). Decided by the server. */
+  /** The claim may be corrected and sent to the insurer again. Decided by the server. */
   canResubmit: boolean
-  /** The claim may be handled by hand (DEC-02). Decided by the server. */
+  /** The claim may be handled by hand. Decided by the server. */
   canHandleManually: boolean
   claimLines: ClaimLineDetails[]
 }
@@ -210,7 +204,7 @@ export interface ClaimLineDetails {
   status: ClaimLineStatus
   /** The reason of the insurer in plain Dutch; null when the line was reimbursed in full or is pending. */
   rejectionReason: string | null
-  /** This line is sent again after the policy number is corrected (DEC-02). */
+  /** This line is sent again after the policy number is corrected. */
   canBeCorrected: boolean
   submissionCount: number
   submittedAt: string | null

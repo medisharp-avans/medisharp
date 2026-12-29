@@ -5,7 +5,7 @@ using Server.Controllers;
 namespace Server.Tests.Tests.Unit.Claims
 {
     /// <summary>
-    /// AC-DEC-01_3: only the hospital administration (role Administratiemedewerker) may work with claims. Checks the authorization attributes on ClaimsController,
+    /// Only the hospital administration (role Administratiemedewerker) may work with claims. Checks the authorization attributes on ClaimsController,
     /// because those make the server refuse every other role (403) and anyone who is not logged in (401).
     /// </summary>
     [TestClass]

@@ -87,7 +87,7 @@ namespace Server
                 .ValidateDataAnnotations()
                 .ValidateOnStart();
 
-            // Insurer API for submitted claims (DEC-01): base URL, fake or real client, and how often lines are sent.
+            // Insurer API for submitted claims: base URL, fake or real client, and how often lines are sent.
             builder.Services.AddOptions<InsurerOptions>()
                 .Bind(builder.Configuration.GetSection(InsurerOptions.SectionName));
 

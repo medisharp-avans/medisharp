@@ -10,10 +10,10 @@ using Server.Services.Interfaces.Claims;
 namespace Server.Controllers
 {
     /// <summary>
-    /// Claims (declaraties) for the hospital administration (user story DEC-01).
+    /// Claims (declaraties) for the hospital administration.
     /// </summary>
     [Route("api/[controller]")]
-    // Only the hospital administration handles claims (AC-DEC-01_3).
+    // Only the hospital administration handles claims.
     [RequiresFeature(Feature.Claims)]
     [AuthorizeRoles(UserRole.Administratiemedewerker)]
     public class ClaimsController(IClaimService _service) : BaseApiController
@@ -110,7 +110,7 @@ namespace Server.Controllers
         }
 
         /// <summary>
-        /// Sends a processed claim to the insurer again with a corrected policy number (DEC-02). Only possible for
+        /// Sends a processed claim to the insurer again with a corrected policy number. Only possible for
         /// claims with a line rejected because of the policy number that was not sent again before.
         /// </summary>
         /// <param name="claimId">The claim number.</param>
@@ -133,7 +133,7 @@ namespace Server.Controllers
         }
 
         /// <summary>
-        /// Takes a processed claim that was not (fully) reimbursed out of the automatic flow, to handle it by hand (DEC-02).
+        /// Takes a processed claim that was not (fully) reimbursed out of the automatic flow, to handle it by hand.
         /// </summary>
         /// <param name="claimId">The claim number.</param>
         /// <response code="204">The claim is now handled manually.</response>

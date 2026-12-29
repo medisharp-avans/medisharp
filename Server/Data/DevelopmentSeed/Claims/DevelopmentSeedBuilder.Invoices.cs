@@ -1,10 +1,8 @@
 namespace Server.Data.DevelopmentSeed;
 
-// Invoices, payment plans and reminders (DEC-04).
+// Invoices, payment plans and reminders.
 internal sealed partial class DevelopmentSeedBuilder
 {
-    // ===== Invoices =====
-
     private void AddInvoices()
     {
         // 1. No insurer: the completed appointments of patients without a policy number, sometimes two on one invoice.

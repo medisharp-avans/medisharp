@@ -26,7 +26,7 @@ const emit = defineEmits<{
   close: []
   'update:status': [claimId: number, status: ClaimStatus, reviewedByName?: string]
   'update:amount': [claimId: number, amount: number]
-  /** The claim was sent again or handled by hand, so the overview has to be reloaded (DEC-02). */
+  /** The claim was sent again or handled by hand, so the overview has to be reloaded. */
   changed: []
 }>()
 
@@ -56,7 +56,7 @@ const updatingStatus = ref(false)
 const statusUpdateError = ref('')
 useToastOnChange(statusUpdateError, 'error', { testId: 'claim-details-update-error' })
 
-// DEC-02: correct the policy number and send a rejected claim again, or handle it by hand.
+// Correct the policy number and send a rejected claim again, or handle it by hand.
 const canResubmitClaims = isFeatureEnabled(Feature.ClaimsSubmit)
 const correctedPolicyNumber = ref('')
 const policyNumberError = ref('')
@@ -586,7 +586,7 @@ onBeforeUnmount(() => {
                 </tbody>
               </table>
             </div>
-            <!-- DEC-02: what the server decided is possible for a claim the insurer did not (fully) reimburse. -->
+            <!-- What the server decided is possible for a claim the insurer did not (fully) reimburse. -->
             <section
               v-if="claim.canResubmit || claim.canHandleManually"
               class="mt-6 rounded-xl border border-gray-200 bg-gray-50 p-4"

@@ -2,7 +2,7 @@
 
 namespace Server.Models.DTO.Requests.Claims
 {
-    /// <summary>The corrected policy number with which a rejected claim is sent to the insurer again (DEC-02).</summary>
+    /// <summary>The corrected policy number with which a rejected claim is sent to the insurer again.</summary>
     public record ResubmitClaimRequestDTO
     {
         // The message ends up in the client, so it is in Dutch.

@@ -63,7 +63,7 @@ namespace Server.Services.Claims
             foreach (var claim in claims)
             {
                 claim.Batch = batch;
-                // AC-DEC-01_6: "Ingediend" until the insurer answered all lines (ClaimProcessingService).
+                // "Ingediend" until the insurer answered all lines (ClaimProcessingService).
                 claim.Status = ClaimStatus.Submitted;
                 claim.LastModifiedAt = now;
 
@@ -94,7 +94,7 @@ namespace Server.Services.Claims
             if (claim is null)
                 return null;
 
-            // The reason in plain text and the DEC-02 flags are decided here, so the client only shows them.
+            // The reason in plain text and the resubmit flags are decided here, so the client only shows them.
             var lines = claim.ClaimLines
                 .Select(line => line with
                 {
@@ -136,7 +136,6 @@ namespace Server.Services.Claims
         /// <inheritdoc />
         public async Task ResubmitAsync(int claimId, string policyNumber)
         {
-            // The messages end up in the client, so they are in Dutch.
             var newPolicyNumber = policyNumber?.Trim();
             if (string.IsNullOrEmpty(newPolicyNumber))
                 throw new ArgumentException("Vul het verbeterde polisnummer in.", nameof(policyNumber));
@@ -158,7 +157,7 @@ namespace Server.Services.Claims
             var now = DateTime.UtcNow;
             claim.EncryptedPolicyNumber = _encryptionService.Encrypt(newPolicyNumber, ClaimPolicyNumberPurpose);
 
-            // AC-DEC-02_2: back to "Ingediend"; ClaimProcessingService sends the pending lines to the insurer again.
+            // back to "Ingediend"; ClaimProcessingService sends the pending lines to the insurer again.
             foreach (var line in correctable)
             {
                 line.Status = ClaimLineStatus.Pending;
@@ -287,7 +286,7 @@ namespace Server.Services.Claims
 
         /// <summary>
         /// What the insurer receives for one claim: only the policy number and per line the code, price and date
-        /// (AC-DEC-01_4: no BSN, address, referral reason or other medical details).
+        /// (no BSN, address, referral reason or other medical details).
         /// </summary>
         private ClaimSubmissionDTO ToSubmission(Claim claim) => new(
             claim.Id,

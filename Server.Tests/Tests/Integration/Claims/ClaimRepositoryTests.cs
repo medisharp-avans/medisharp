@@ -10,7 +10,7 @@ using Server.Tests.Utils;
 namespace Server.Tests.Tests.Integration.Claims
 {
     /// <summary>
-    /// Covers the search, sort and paging of the claims overview (DEC-01) against the test database,
+    /// Covers the search, sort and paging of the claims overview against the test database,
     /// with the four claims of TestDECDataInitializer (identified by their policy number).
     /// </summary>
     [TestClass]
@@ -61,7 +61,7 @@ namespace Server.Tests.Tests.Integration.Claims
         [TestMethod]
         public async Task GetOverviewPageAsync_CountsAndSumsTheLines_AndLeavesReviewerEmptyWhenNotReviewed()
         {
-            // TC-DEC-01_2_2: 300 + 120 = 420.
+            // 300 + 120 = 420.
             var (items, _) = await _sut.GetOverviewPageAsync(new PagedQuery());
             var row = items.Single(i => DecryptPolicyNumber(i.PolicyNumber) == "POLIS-BBB");
 

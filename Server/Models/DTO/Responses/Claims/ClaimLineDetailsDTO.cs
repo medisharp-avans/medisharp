@@ -20,7 +20,7 @@ namespace Server.Models.DTO.Responses.Claims
         [JsonIgnore]
         public RejectionReason? RejectionReasonCode { get; init; }
 
-        /// <summary>True when this line is sent again after the policy number is corrected (DEC-02). Decided by the server.</summary>
+        /// <summary>True when this line is sent again after the policy number is corrected. Decided by the server.</summary>
         public bool CanBeCorrected { get; init; }
         public int SubmissionCount { get; init; }
         public DateTime? SubmittedAt { get; init; }

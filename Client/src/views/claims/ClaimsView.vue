@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// Overview of all claims (DEC-01). Search, sort and paging happen on the server.
-// The table is always sorted on a visible column; the server has no hidden default order.
+// Overview of all claims. Search, sort and paging happen on the server.
 import { computed, onMounted, ref, watch } from 'vue'
 import axios from 'axios'
 import { HugeiconsIcon } from '@hugeicons/vue'
@@ -41,7 +40,7 @@ import { formatDate } from '@/utils/dateFormat'
 import { formatAmount } from '@/utils/numberformat'
 import { dismissNotification, notifyError, notifySuccess } from '@/utils/notify'
 
-// DEC-01 (submitting a batch) has its own flag; the overview itself is behind the 'claims' flag.
+// Submitting a batch has its own feature flag; the overview itself is behind the 'claims' flag.
 const canSubmit = isFeatureEnabled(Feature.ClaimsSubmit)
 
 const PAGE_SIZE = 20
@@ -55,9 +54,9 @@ const statusFilter = ref<ClaimStatus | ''>('')
 /** Only claims with this outcome; '' shows all claims. */
 const outcomeFilter = ref<ClaimOutcome | ''>('')
 const search = ref('')
-// The table is always sorted on a column the user can see (the arrow in the header), never "invisibly" by the server.
-// Without a chosen status it is sorted on status: claims to review first, then ready to send, and so on.
-// With a status that has an outcome (processed or handled manually) it is sorted on outcome: claims that need action first.
+// The server has no hidden default order, so the table is always sorted on a column with a visible arrow.
+// Without a chosen status that is status (claims to review first); with a status that has an outcome
+// (processed or handled manually) it is outcome (claims that need action first).
 const DEFAULT_SORT: ClaimSortField = 'Status'
 const sortBy = ref<ClaimSortField | null>(DEFAULT_SORT)
 const sortDescending = ref(false)
@@ -106,7 +105,6 @@ function updateClaimAmount(claimId: number, difference: number) {
   }
 }
 
-// ----- Loading the overview -----
 const result = ref<PagedResult<ClaimOverview> | null>(null)
 const loading = ref(false)
 const error = ref<string | null>(null)
@@ -208,7 +206,6 @@ watch([search, statusFilter, outcomeFilter, sortBy, sortDescending], () => {
   page.value = 1
 })
 
-// ----- Sorting -----
 const columns: { field: ClaimSortField; label: string; alignRight?: boolean }[] = [
   { field: 'Id', label: 'Nummer', alignRight: true },
   { field: 'Status', label: 'Status' },
@@ -252,7 +249,7 @@ function resetFilters() {
   sortDescending.value = false
 }
 
-// ----- Selection (for adding claims to a batch, AC-DEC-01_5) -----
+// ----- Selection (for adding claims to a batch) -----
 // Keyed by id, with the row itself, so the status of a selection on another page is still known.
 const selectedClaims = ref<Map<number, ClaimOverview>>(new Map())
 
@@ -353,7 +350,7 @@ const submitBlockedReason = computed<string | null>(() => {
   return reasons.length > 0 ? reasons.join(' ') : null
 })
 
-// ----- Submitting the selection to the insurer as one batch (AC-DEC-01_5) -----
+// ----- Submitting the selection to the insurer as one batch -----
 const submitting = ref(false)
 const submitToast = { testId: 'claims-submit-message' }
 
@@ -417,7 +414,6 @@ usePolling(() => {
   return Promise.all([loadClaims(true), loadToReviewCount()])
 }, REFRESH_INTERVAL_MS)
 
-// ----- Formatting -----
 // Weekday, date and time, e.g. "do 3 dec 2026, 11:15".
 const formatDateTime = (value: string) =>
   new Date(value).toLocaleString('nl-NL', {

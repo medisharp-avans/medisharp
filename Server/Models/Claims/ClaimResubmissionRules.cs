@@ -3,12 +3,12 @@ namespace Server.Models.Claims
 {
     /// <summary>
     /// The one place that decides whether a processed claim may be corrected and sent to the insurer again,
-    /// or must be handled by hand (DEC-02). ClaimService enforces it and the claim details send the outcome along,
+    /// or must be handled by hand. ClaimService enforces it and the claim details send the outcome along,
     /// so the client only shows the result and never applies the rule itself.
     /// </summary>
     public static class ClaimResubmissionRules
     {
-        /// <summary>A line may be sent again once: the first submission is the only one that can be corrected (AC-DEC-02_3).</summary>
+        /// <summary>A line may be sent again once: the first submission is the only one that can be corrected.</summary>
         public const int MaxSubmissionsPerLine = 1;
 
         /// <summary>
@@ -44,7 +44,7 @@ namespace Server.Models.Claims
             _ => throw new ArgumentOutOfRangeException(nameof(block), block, "Unknown resubmit block.")
         };
 
-        /// <summary>The reason of the insurer in plain Dutch (AC-DEC-02_1). Null when there is no reason.</summary>
+        /// <summary>The reason of the insurer in plain Dutch. Null when there is no reason.</summary>
         public static string? ReasonText(RejectionReason? reason) => reason switch
         {
             null => null,

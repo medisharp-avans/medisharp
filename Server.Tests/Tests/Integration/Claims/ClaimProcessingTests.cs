@@ -13,7 +13,7 @@ using Server.Tests.Utils;
 namespace Server.Tests.Tests.Integration.Claims
 {
     /// <summary>
-    /// Submitting a batch and letting the (fake) insurer answer, against the test database (DEC-01).
+    /// Submitting a batch and letting the (fake) insurer answer, against the test database.
     /// </summary>
     [TestClass]
     [TestCategory("DEC-01")]
@@ -135,7 +135,7 @@ namespace Server.Tests.Tests.Integration.Claims
             return items.SingleOrDefault(i => i.Id == claimId)?.Outcome;
         }
 
-        // AC-DEC-02_2 and AC-DEC-02_3 from submitting to the second answer, against SQL Server.
+        // A claim can be corrected once; after a second rejection only manual handling is left.
         [TestMethod]
         [TestCategory("DEC-02")]
         public async Task Resubmit_InvalidPolicyNumber_IsSentAgainOnce_ThenOnlyManualHandlingIsLeft()

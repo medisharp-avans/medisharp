@@ -34,7 +34,7 @@ namespace Server.Repositories.Interfaces.Claims
         /// <summary>Adds a new claim batch to the context. Call SaveChangesAsync to store it.</summary>
         Task AddBatchAsync(ClaimBatch batch);
 
-        /// <summary>Retrieves one claim, tracked, with all its lines, to correct and send it again (DEC-02).</summary>
+        /// <summary>Retrieves one claim, tracked, with all its lines, to correct and send it again.</summary>
         /// <returns>The claim, or null when it does not exist.</returns>
         Task<Claim?> GetForResubmissionAsync(int claimId);
 

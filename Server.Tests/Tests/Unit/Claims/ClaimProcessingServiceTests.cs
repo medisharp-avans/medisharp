@@ -12,7 +12,7 @@ using Server.Services.Interfaces.Claims;
 namespace Server.Tests.Tests.Unit.Claims
 {
     /// <summary>
-    /// Sending the submitted claim lines to the insurer and storing its answers (DEC-01).
+    /// Sending the submitted claim lines to the insurer and storing its answers.
     /// </summary>
     [TestClass]
     [TestCategory("DEC-01")]

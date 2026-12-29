@@ -6,14 +6,13 @@ using Server.Tests.TestDb.DataInitializers;
 namespace Server.Tests.TestDb
 {
     /// <summary>
-    /// Adds the test data required for the DEC-05 acceptance tests:
+    /// Adds the test data required for the tests that complete an appointment:
     /// one planned appointment today at 12:00 for Piet, with a referral for a treatment of 150 euro.
     /// </summary>
     public static class TestDEC05DataInitializer
     {
         public static async Task SeedAsync(DbContext context)
         {
-            // Start with the existing DEC test data.
             await TestDECDataInitializer.SeedAsync(context);
 
             var patient = await context.Set<Patient>().SingleAsync(p => p.Bsn == "100000003");
