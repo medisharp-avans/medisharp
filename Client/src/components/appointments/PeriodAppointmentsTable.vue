@@ -22,7 +22,8 @@ import {
 } from '@/utils/appointmentFormat'
 
 // Overview of the appointments of the last 30 and next 90 days (AFS-04a/b), with search, status
-// filter, sorting and paging. The parent loads the appointments and handles cancel/reschedule.
+// filter, sorting and paging. A patient gets all their own appointments (PAT-02b).
+// The parent loads the appointments and handles cancel/reschedule.
 
 // Cancelling (AFS-04a) and rescheduling (AFS-04b) each have their own flag.
 const cancelEnabled = isFeatureEnabled(Feature.AppointmentCancel)
@@ -40,6 +41,7 @@ const emit = defineEmits<{
 }>()
 
 const columns = computed(() => counterpartColumns(props.role))
+const isPatient = computed(() => props.role === 'Patient')
 
 /**
  * On small screens every row is shown as a card: the cells are stacked and each one gets its
@@ -55,10 +57,13 @@ const PAGE_SIZE = 20
 type SortField = 'startTime' | 'patientName' | 'specialistName' | 'specialism' | 'status'
 
 const search = ref('')
-/** Only appointments with this status; '' shows all appointments. */
-const DEFAULT_STATUS: AppointmentStatus = 'Ingepland'
-const statusFilter = ref<AppointmentStatus | ''>(DEFAULT_STATUS)
-/** Without a sort column: by status (most important first), then by date as the server sends it. */
+/** Only appointments with this status; '' shows all appointments. A patient starts with all of them. */
+const defaultStatus = computed<AppointmentStatus | ''>(() => (isPatient.value ? '' : 'Ingepland'))
+const statusFilter = ref<AppointmentStatus | ''>(defaultStatus.value)
+/**
+ * Without a sort column: by status (most important first), then by date as the server sends it.
+ * For a patient: what is still to come first, then the rest with the newest on top.
+ */
 const sortBy = ref<SortField | null>(null)
 const sortDescending = ref(false)
 const page = ref(1)
@@ -72,10 +77,26 @@ const STATUS_ORDER: AppointmentStatus[] = [
 const byStatus = (a: AppointmentOverviewItem, b: AppointmentOverviewItem) =>
   STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status)
 
-const statusOptions = Object.entries(APPOINTMENT_STATUS_LABELS).map(([value, label]) => ({
-  value: value as AppointmentStatus,
-  label,
-}))
+const isUpcoming = (item: AppointmentOverviewItem) =>
+  item.status === 'Ingepland' && new Date(item.startTime).getTime() > Date.now()
+
+function byUpcoming(a: AppointmentOverviewItem, b: AppointmentOverviewItem) {
+  if (isUpcoming(a) !== isUpcoming(b)) return isUpcoming(a) ? -1 : 1
+  const byDate = a.startTime.localeCompare(b.startTime)
+  return isUpcoming(a) ? byDate : -byDate
+}
+
+// For a patient "Geannuleerd" also covers "Te laat geannuleerd", so that one is not a separate option.
+const statusOptions = computed(() =>
+  Object.entries(APPOINTMENT_STATUS_LABELS)
+    .map(([value, label]) => ({ value: value as AppointmentStatus, label }))
+    .filter((option) => !isPatient.value || option.value !== 'TeLaatGeannuleerd'),
+)
+
+function matchesStatus(status: AppointmentStatus) {
+  if (statusFilter.value === '' || status === statusFilter.value) return true
+  return isPatient.value && statusFilter.value === 'Geannuleerd' && status === 'TeLaatGeannuleerd'
+}
 
 const sortColumns = computed(() => {
   const all: { field: SortField; label: string }[] = [
@@ -95,7 +116,7 @@ const filtered = computed(() => {
   const term = search.value.trim().toLowerCase()
   const rows = props.appointments.filter(
     (item) =>
-      (statusFilter.value === '' || item.status === statusFilter.value) &&
+      matchesStatus(item.status) &&
       [
         ...columns.value.map((column) =>
           column === 'patient' ? item.patientName : item.specialistName,
@@ -106,7 +127,7 @@ const filtered = computed(() => {
   )
 
   const field = sortBy.value
-  if (!field) return rows.sort(byStatus)
+  if (!field) return rows.sort(isPatient.value ? byUpcoming : byStatus)
   const direction = sortDescending.value ? -1 : 1
   return rows.sort(
     (a, b) =>
@@ -138,12 +159,14 @@ function toggleSort(field: SortField) {
 
 const hasFilters = computed(
   () =>
-    search.value.trim() !== '' || statusFilter.value !== DEFAULT_STATUS || sortBy.value !== null,
+    search.value.trim() !== '' ||
+    statusFilter.value !== defaultStatus.value ||
+    sortBy.value !== null,
 )
 
 function resetFilters() {
   search.value = ''
-  statusFilter.value = DEFAULT_STATUS
+  statusFilter.value = defaultStatus.value
   sortBy.value = null
   sortDescending.value = false
 }
@@ -178,13 +201,14 @@ usePageShortcuts([
       v-if="appointments.length > 0"
       class="mb-4 flex w-full max-w-3xl flex-wrap items-end gap-2"
     >
-      <SearchField
-        id="appointments-search"
-        v-model="search"
-        :placeholder="role === 'Specialist' ? 'Patiënt of datum' : 'Naam of datum'"
-        class="min-w-0 basis-full sm:basis-auto sm:flex-1"
-        data-testid="appointments-search"
-      />
+      <div class="min-w-0 basis-full sm:flex-1">
+        <SearchField
+          id="appointments-search"
+          v-model="search"
+          :placeholder="role === 'Specialist' ? 'Patiënt of datum' : 'Naam of datum'"
+          data-testid="appointments-search"
+        />
+      </div>
       <div class="min-w-0 flex-1 sm:w-56 sm:flex-none">
         <SelectField
           id="appointments-status-filter"
@@ -204,7 +228,7 @@ usePageShortcuts([
     </div>
 
     <p v-if="appointments.length === 0" data-testid="appointments-empty">
-      Er zijn geen afspraken in deze periode.
+      {{ isPatient ? 'U heeft nog geen afspraken.' : 'Er zijn geen afspraken in deze periode.' }}
     </p>
 
     <p v-else-if="filtered.length === 0" data-testid="appointments-no-results">
@@ -242,6 +266,7 @@ usePageShortcuts([
                 :data-testid="`appointments-sort-${column.field}`"
                 @sort="toggleSort(column.field)"
               />
+              <th v-if="isPatient" scope="col" class="px-4 py-3 font-semibold">Locatie</th>
               <th scope="col" class="px-4 py-3 font-semibold">Acties</th>
             </tr>
           </thead>
@@ -272,7 +297,15 @@ usePageShortcuts([
                 >
                   {{ statusLabel(item.status) }}
                 </StatusBadge>
+                <span
+                  v-if="isPatient && isUpcoming(item)"
+                  :data-testid="`appointment-upcoming-${item.id}`"
+                  class="ml-2 text-xs font-medium whitespace-nowrap text-blue-900"
+                >
+                  Komt nog
+                </span>
               </td>
+              <td v-if="isPatient" :class="cellClass" data-label="Locatie">{{ item.location }}</td>
               <td class="block pt-3 md:table-cell md:px-4 md:py-3">
                 <div class="flex flex-wrap gap-2 md:flex-nowrap">
                   <BaseButton

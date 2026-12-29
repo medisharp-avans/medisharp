@@ -66,8 +66,8 @@ namespace Server.Services.Interfaces.Appointments
         /// </summary>
         /// <param name="userId">The id of the logged-in user.</param>
         /// <param name="role">The role of the logged-in user.</param>
-        /// <param name="from">Start of the period (Dutch local time); default 30 days ago.</param>
-        /// <param name="to">End of the period (Dutch local time, exclusive); default 90 days from today.</param>
+        /// <param name="from">Start of the period (Dutch local time); default 30 days ago, for a patient no limit (PAT-02b).</param>
+        /// <param name="to">End of the period (Dutch local time, exclusive); default 90 days from today, for a patient no limit.</param>
         /// <returns>The appointments in the period, sorted by start time.</returns>
         /// <exception cref="UnauthorizedAccessException">The role may not see appointments (huisarts, systeembeheerder).</exception>
         /// <exception cref="ArgumentException">The period ends before it starts or is longer than one year.</exception>

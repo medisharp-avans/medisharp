@@ -7,9 +7,9 @@ namespace Server.Services.PatientPortal
     {
         /// <inheritdoc />
         public async Task<PagedResult<PrescriptionDTO>> GetOwnAsync(int userId, PagedQuery query,
-            CancellationToken cancellationToken)
+            PrescriptionStatus? status, CancellationToken cancellationToken)
         {
-            var page = await repository.GetPageForPatientUserAsync(userId, query, cancellationToken);
+            var page = await repository.GetPageForPatientUserAsync(userId, query, status, cancellationToken);
 
             // Medical data, so viewing it goes in the audit trail (PRI-02)
             await auditService.LogViewAsync(nameof(Prescription),

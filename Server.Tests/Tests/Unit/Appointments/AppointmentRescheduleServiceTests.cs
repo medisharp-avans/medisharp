@@ -51,6 +51,7 @@ namespace Server.Tests.Tests.Unit.Appointments
                 new Mock<ICalculateService>().Object,
                 _claimServiceMock.Object,
                 new Mock<IAppointmentNotificationService>().Object,
+                TestNotificationOptions.Create(),
                 FixedTimeProvider.AtDutchTime(Now));
 
             _appointment = new Appointment

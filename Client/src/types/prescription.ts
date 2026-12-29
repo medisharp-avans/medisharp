@@ -13,11 +13,16 @@ export interface Prescription {
 }
 
 /** Kolommen waarop het overzicht gesorteerd kan worden (zie PrescriptionRepository). */
-export type PrescriptionSortField = 'Medication' | 'StartDate' | 'Specialist'
+export type PrescriptionSortField =
+  'Status' | 'Medication' | 'Dosage' | 'Frequency' | 'NumberOfDoses' | 'StartDate' | 'Specialist'
+
+/** Alleen lopende of alleen afgelopen voorschrijvingen (PrescriptionStatus op de server). */
+export type PrescriptionStatusFilter = 'Running' | 'Ended'
 
 /** Zoeken, sorteren en pagina voor GET api/prescriptions/mine (PagedQuery op de server). */
 export interface PrescriptionQuery {
   search?: string
+  status?: PrescriptionStatusFilter
   sortBy?: PrescriptionSortField
   sortDescending?: boolean
   page: number

@@ -4,6 +4,7 @@ using Server.Exceptions;
 using Server.Repositories.Interfaces;
 using Server.Services;
 using Server.Services.Interfaces;
+using Server.Tests.Utils;
 
 namespace Server.Tests.Tests.Unit.Appointments
 {
@@ -39,7 +40,7 @@ namespace Server.Tests.Tests.Unit.Appointments
 
             _sut = new AppointmentService(_repositoryMock.Object, _planningServiceMock.Object,
                 _planningRepositoryMock.Object, _calculateServiceMock.Object,
-                _claimServiceMock.Object, _notificationServiceMock.Object);
+                _claimServiceMock.Object, _notificationServiceMock.Object, TestNotificationOptions.Create());
 
             _planningServiceMock.Setup(p => p.FindSlotForReferralAsync(It.IsAny<Referral>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new SpecialistAppointmentDTO { SpecialistId = 2, StartTime = Start, EndTime = End });

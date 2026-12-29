@@ -29,6 +29,7 @@ const item: AppointmentOverviewItem = {
   patientName: 'Jan Jansen',
   specialistName: 'Dr. De Vries',
   specialism: 'KNO',
+  location: 'Teststraat 1, Teststad',
   canCancel: true,
   canReschedule: true,
   cancellationIsLate: false,
