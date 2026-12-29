@@ -11,6 +11,8 @@ export interface AppointmentOverviewItem {
   patientName: string
   specialistName: string
   specialism: string
+  /** Adres van het ziekenhuis, hetzelfde als in de afspraakmails. */
+  location: string
   /** De ingelogde gebruiker mag deze afspraak nu annuleren. */
   canCancel: boolean
   /** De ingelogde gebruiker mag deze afspraak naar een ander tijdslot verzetten (AFS-04b). */

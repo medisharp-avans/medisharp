@@ -22,6 +22,7 @@ namespace Server.Extensions
         public const string ClaimsSubmit = "claimsSubmit";
         public const string Prescriptions = "prescriptions";
         public const string AppointmentNotifications = "appointmentNotifications";
+        public const string UserManagement = "userManagement";
     }
 
     public static class FeatureFlags

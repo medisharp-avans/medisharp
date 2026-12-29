@@ -72,7 +72,11 @@ namespace Server.Repositories.Appointments
             await SpecialistsIn(specialism).ToListAsync(cancellationToken);
 
         private IQueryable<Specialist> SpecialistsIn(Specialism specialism) =>
-            _context.Specialists.AsNoTracking().Where(s => s.Specialism == specialism).OrderBy(s => s.Id);
+            _context.Specialists.AsNoTracking()
+                .Where(s => s.Specialism == specialism
+                    && s.User.DeactivatedAt == null
+                    && s.User.Role == UserRole.Specialist)
+                .OrderBy(s => s.Id);
 
         /// <inheritdoc />
         public async Task<bool> HasOverlapAsync(

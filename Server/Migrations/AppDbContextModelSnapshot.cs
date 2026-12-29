@@ -2497,7 +2497,12 @@ namespace Server.Migrations
                     b.HasIndex("Email")
                         .IsUnique();
 
-                    b.ToTable("Users", (string)null);
+                    b.ToTable("Users", (string)null, t =>
+                        {
+                            t.HasTrigger("TR_Users_PreventDelete");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("Server.Models.Appointments.Appointment", b =>

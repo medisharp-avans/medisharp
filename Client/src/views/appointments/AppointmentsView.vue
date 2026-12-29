@@ -31,8 +31,8 @@ import { dismissNotification, notifyError, notifyFail, notifySuccess } from '@/u
 import type { PagedResult } from '@/types/pagination'
 import { appointmentDescription, slotLabel } from '@/utils/appointmentFormat'
 
-// Appointments overview: the last 30 / next 90 days (AFS-04a/b, patient, specialist and hospital
-// staff) or, for a specialist, the appointments of one selected day (ZKH-03).
+// Appointments overview: the last 30 / next 90 days (AFS-04a/b, specialist and hospital staff),
+// all own appointments for a patient (PAT-02b) or, for a specialist, one selected day (ZKH-03).
 
 type ViewMode = 'period' | 'day'
 
@@ -73,6 +73,9 @@ const { selectedDate, isValidDate, changeDay } = useDateNavigation()
 const description = computed(() => {
   if (viewMode.value === 'day') {
     return 'Bekijk de afspraken van een geselecteerde dag.'
+  }
+  if (role.value === 'Patient') {
+    return 'Al uw afspraken: wat nog komt, wat geweest is en wat geannuleerd is.'
   }
   return role.value === 'Ziekenhuismedewerker'
     ? 'Alle afspraken van de afgelopen 30 en de komende 90 dagen.'

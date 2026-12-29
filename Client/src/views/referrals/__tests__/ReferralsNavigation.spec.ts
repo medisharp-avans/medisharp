@@ -20,7 +20,7 @@ beforeAll(() => {
 })
 
 it.each([
-  ['Huisarts', true, ['Nieuwe verwijzing', 'Open verwijzingen']],
+  ['Huisarts', true, ['Open verwijzingen', 'Nieuwe verwijzing']],
   ['Ziekenhuismedewerker', true, ['Open verwijzingen']],
   ['Patient', false, []],
   [undefined, false, []],

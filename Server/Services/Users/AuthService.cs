@@ -9,10 +9,14 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Server.Options;
 using Server.Exceptions;
+using Server.Models;
+using Server.Models.DTO.Requests;
+using Server.Models.DTO.Responses;
 using Server.Repositories.Interfaces;
 // Server.Models also has a Claim (an insurance claim); the JWT needs the security claim.
 using Claim = System.Security.Claims.Claim;
 using Server.Services.Interfaces;
+using Server.Models.Users;
 
 namespace Server.Services.Users
 {
@@ -218,7 +222,18 @@ namespace Server.Services.Users
             return true;
         }
 
-        public Task<bool> IsLockedOutAsync(int userId) => users.IsLockedOutAsync(userId);
+        public async Task<SessionState> GetSessionStateAsync(int userId, string? roleClaim)
+        {
+            var state = await users.GetAccessStateAsync(userId);
+            if (state is null || !state.IsActive)
+                return SessionState.Ended;
+            if (state.IsLockedOut)
+                return SessionState.Locked;
+            // The administrator changed the role: the JWT still carries the old rights, so it may not be used any more.
+            return string.Equals(roleClaim, state.Role.ToString(), StringComparison.Ordinal)
+                ? SessionState.Valid
+                : SessionState.Ended;
+        }
 
         public async Task LogoutAsync(RefreshTokenRequestDTO request)
         {
