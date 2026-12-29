@@ -8,10 +8,16 @@ namespace Server.Repositories.PatientPortal
     {
         /// <inheritdoc />
         public async Task<PagedResult<PrescriptionDTO>> GetPageForPatientUserAsync(int userId, PagedQuery query,
-            CancellationToken cancellationToken)
+            PrescriptionStatus? status, CancellationToken cancellationToken)
         {
             // No date filter on purpose: old prescriptions have to stay visible (AC-PAT-02a_2).
             var prescriptions = _dbSet.AsNoTracking().Where(p => p.Patient.UserId == userId);
+
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            if (status == PrescriptionStatus.Running)
+                prescriptions = prescriptions.Where(p => p.EndDate == null || p.EndDate >= today);
+            else if (status == PrescriptionStatus.Ended)
+                prescriptions = prescriptions.Where(p => p.EndDate != null && p.EndDate < today);
 
             var term = query.Search?.Trim();
             if (!string.IsNullOrEmpty(term))
@@ -47,8 +53,8 @@ namespace Server.Repositories.PatientPortal
         }
 
         /// <summary>
-        /// Sorts on the chosen column. Without a known column: newest first (AC-PAT-02a_1).
-        /// On a name, the running prescriptions come before the ended ones.
+        /// Running prescriptions always come before ended ones, then it sorts on the chosen column.
+        /// Without a known column: newest first (AC-PAT-02a_1).
         /// The id is always the last tie-breaker, so paging is stable.
         /// </summary>
         private static IQueryable<Prescription> Sort(IQueryable<Prescription> prescriptions, string? sortBy, bool descending)
@@ -58,14 +64,28 @@ namespace Server.Repositories.PatientPortal
 
             IOrderedQueryable<Prescription> sorted = sortBy?.ToLowerInvariant() switch
             {
+                // Sorting on the status itself: running ones first (or last when descending), then the newest.
+                "status" => descending
+                    ? prescriptions.OrderByDescending(p => p.EndDate == null || p.EndDate >= today ? 0 : 1)
+                        .ThenByDescending(p => p.StartDate).ThenByDescending(p => p.CreatedAt)
+                    : runningFirst.ThenByDescending(p => p.StartDate).ThenByDescending(p => p.CreatedAt),
                 "medication" => descending
                     ? runningFirst.ThenByDescending(p => p.Medication.Name)
                     : runningFirst.ThenBy(p => p.Medication.Name),
+                "dosage" => descending
+                    ? runningFirst.ThenByDescending(p => p.Dosage)
+                    : runningFirst.ThenBy(p => p.Dosage),
+                "frequency" => descending
+                    ? runningFirst.ThenByDescending(p => p.Frequency)
+                    : runningFirst.ThenBy(p => p.Frequency),
+                "numberofdoses" => descending
+                    ? runningFirst.ThenByDescending(p => p.NumberOfDoses)
+                    : runningFirst.ThenBy(p => p.NumberOfDoses),
                 "specialist" => descending
                     ? runningFirst.ThenByDescending(p => p.Specialist.User.LastName)
                     : runningFirst.ThenBy(p => p.Specialist.User.LastName),
-                "startdate" when !descending => prescriptions.OrderBy(p => p.StartDate).ThenBy(p => p.CreatedAt),
-                _ => prescriptions.OrderByDescending(p => p.StartDate).ThenByDescending(p => p.CreatedAt)
+                "startdate" when !descending => runningFirst.ThenBy(p => p.StartDate).ThenBy(p => p.CreatedAt),
+                _ => runningFirst.ThenByDescending(p => p.StartDate).ThenByDescending(p => p.CreatedAt)
             };
 
             return sorted.ThenBy(p => p.Id);

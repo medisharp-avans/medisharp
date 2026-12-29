@@ -51,8 +51,9 @@ namespace Server.Tests.Tests.Integration.PatientPortal
             await DbContext.SaveChangesAsync();
         }
 
-        private Task<PagedResult<PrescriptionDTO>> PageAsync(Patient patient, PagedQuery? query = null) =>
-            _sut.GetPageForPatientUserAsync(patient.UserId!.Value, query ?? new PagedQuery(), CancellationToken.None);
+        private Task<PagedResult<PrescriptionDTO>> PageAsync(Patient patient, PagedQuery? query = null,
+            PrescriptionStatus? status = null) =>
+            _sut.GetPageForPatientUserAsync(patient.UserId!.Value, query ?? new PagedQuery(), status, CancellationToken.None);
 
         // AC-PAT-02a_1 – Nieuwste bovenaan
         [TestMethod]
@@ -183,6 +184,76 @@ namespace Server.Tests.Tests.Integration.PatientPortal
             CollectionAssert.AreEqual(
                 new[] { "Omeprazol", "Paracetamol", "Amoxicilline" },
                 result.Items.Select(p => p.Medication).ToArray());
+        }
+
+        [TestMethod]
+        public async Task GetPage_DefaultSort_RunningOnesFirstThenNewestFirst()
+        {
+            var jan = await PatientAsync("jan.jansen@test.nl");
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            await AddPrescriptionAsync(jan, "Amoxicilline", DateTime.Today.AddDays(-5), today.AddDays(-1));
+            await AddPrescriptionAsync(jan, "Paracetamol", DateTime.Today.AddDays(-40));
+            await AddPrescriptionAsync(jan, "Omeprazol", DateTime.Today.AddDays(-10), today);
+
+            var result = await PageAsync(jan);
+
+            CollectionAssert.AreEqual(
+                new[] { "Omeprazol", "Paracetamol", "Amoxicilline" },
+                result.Items.Select(p => p.Medication).ToArray());
+        }
+
+        [TestMethod]
+        public async Task GetPage_StatusFilter_OnlyShowsRunningOrOnlyEnded()
+        {
+            var jan = await PatientAsync("jan.jansen@test.nl");
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            await AddPrescriptionAsync(jan, "Amoxicilline", DateTime.Today.AddDays(-20), today.AddDays(-1));
+            await AddPrescriptionAsync(jan, "Paracetamol", DateTime.Today.AddDays(-20));
+            await AddPrescriptionAsync(jan, "Omeprazol", DateTime.Today.AddDays(-20), today);
+
+            var running = await PageAsync(jan, status: PrescriptionStatus.Running);
+            var ended = await PageAsync(jan, status: PrescriptionStatus.Ended);
+
+            CollectionAssert.AreEquivalent(new[] { "Paracetamol", "Omeprazol" }, running.Items.Select(p => p.Medication).ToArray());
+            Assert.AreEqual(2, running.TotalCount);
+            CollectionAssert.AreEqual(new[] { "Amoxicilline" }, ended.Items.Select(p => p.Medication).ToArray());
+        }
+
+        [TestMethod]
+        public async Task GetPage_SortOnStatus_DescendingShowsEndedFirst()
+        {
+            var jan = await PatientAsync("jan.jansen@test.nl");
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            await AddPrescriptionAsync(jan, "Amoxicilline", DateTime.Today.AddDays(-20), today.AddDays(-1));
+            await AddPrescriptionAsync(jan, "Paracetamol", DateTime.Today.AddDays(-20));
+
+            var ascending = await PageAsync(jan, new PagedQuery { SortBy = "status" });
+            var descending = await PageAsync(jan, new PagedQuery { SortBy = "status", SortDescending = true });
+
+            CollectionAssert.AreEqual(new[] { "Paracetamol", "Amoxicilline" }, ascending.Items.Select(p => p.Medication).ToArray());
+            CollectionAssert.AreEqual(new[] { "Amoxicilline", "Paracetamol" }, descending.Items.Select(p => p.Medication).ToArray());
+        }
+
+        [TestMethod]
+        public async Task GetPage_SortOnNumberOfDoses_Ascending()
+        {
+            var jan = await PatientAsync("jan.jansen@test.nl");
+            await AddPrescriptionAsync(jan, "Paracetamol", new DateTime(2024, 1, 1)); // 21 doses
+            var specialist = await DbContext.Set<Specialist>().FirstAsync();
+            DbContext.Set<Prescription>().Add(new Prescription
+            {
+                PatientId = jan.Id,
+                SpecialistId = specialist.Id,
+                Medication = await MedicationAsync("Ibuprofen"),
+                Frequency = "1x per dag",
+                NumberOfDoses = 7,
+                StartDate = new DateOnly(2024, 2, 1)
+            });
+            await DbContext.SaveChangesAsync();
+
+            var result = await PageAsync(jan, new PagedQuery { SortBy = "numberofdoses" });
+
+            CollectionAssert.AreEqual(new[] { "Ibuprofen", "Paracetamol" }, result.Items.Select(p => p.Medication).ToArray());
         }
     }
 }

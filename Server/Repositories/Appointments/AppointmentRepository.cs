@@ -214,10 +214,15 @@ namespace Server.Repositories.Appointments
                 .FirstOrDefaultAsync();
 
         /// <inheritdoc />
-        public Task<List<AppointmentOverviewItemDTO>> GetOverviewAsync(int? patientId, int? specialistId, DateTime from, DateTime to)
+        public Task<List<AppointmentOverviewItemDTO>> GetOverviewAsync(int? patientId, int? specialistId, DateTime? from, DateTime? to)
         {
-            var query = _context.Appointments.AsNoTracking()
-                .Where(a => a.StartTime >= from && a.StartTime < to);
+            var query = _context.Appointments.AsNoTracking();
+
+            if (from.HasValue)
+                query = query.Where(a => a.StartTime >= from.Value);
+
+            if (to.HasValue)
+                query = query.Where(a => a.StartTime < to.Value);
 
             if (patientId.HasValue)
                 query = query.Where(a => a.PatientId == patientId.Value);

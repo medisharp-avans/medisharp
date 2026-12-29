@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { chooseOption } from '@/components/forms/__tests__/chooseOption'
 import PeriodAppointmentsTable from '../PeriodAppointmentsTable.vue'
 import type { AppointmentOverviewItem } from '@/types/appointmentOverview'
 
@@ -11,6 +12,7 @@ function makeItem(overrides: Partial<AppointmentOverviewItem> = {}): Appointment
     patientName: 'Jan Jansen',
     specialistName: 'Dr. Bakker',
     specialism: 'Cardiologie',
+    location: 'Teststraat 1, Teststad',
     status: 'Ingepland',
     canCancel: false,
     canReschedule: false,
@@ -122,6 +124,72 @@ describe('PeriodAppointmentsTable', () => {
     expect(wrapper.find('[data-testid="appointment-reschedule-9"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="appointment-row-9"]').text()).toContain(
       'Geen acties mogelijk',
+    )
+  })
+})
+
+describe('PeriodAppointmentsTable voor een patiënt (PAT-02b)', () => {
+  const appointments = [
+    makeItem({ id: 1, startTime: '2024-03-01T09:00:00', status: 'Voltooid' }),
+    makeItem({ id: 2, startTime: '2026-11-02T09:00:00', status: 'TeLaatGeannuleerd' }),
+    makeItem({ id: 3, startTime: '2026-12-01T09:00:00', status: 'Ingepland' }),
+    makeItem({ id: 4, startTime: '2027-01-10T09:00:00', status: 'Ingepland' }),
+    makeItem({ id: 5, startTime: '2027-02-01T09:00:00', status: 'Geannuleerd' }),
+    makeItem({ id: 6, startTime: '2027-06-15T09:00:00', status: 'Ingepland' }),
+  ]
+
+  function mountFor(role: 'Patient' | 'Specialist', items = appointments) {
+    return mount(PeriodAppointmentsTable, { props: { appointments: items, role } })
+  }
+  const ids = (wrapper: ReturnType<typeof mountFor>) =>
+    wrapper
+      .findAll('tbody tr')
+      .map((row) => Number(row.attributes('data-testid')?.replace('appointment-row-', '')))
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date('2026-12-27T12:00:00'), toFake: ['Date'] })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('toont alles: eerst wat nog komt, daarna de rest met de nieuwste bovenaan', () => {
+    expect(ids(mountFor('Patient'))).toEqual([4, 6, 5, 3, 2, 1])
+  })
+
+  it('zet alleen bij komende afspraken "Komt nog"', () => {
+    const wrapper = mountFor('Patient')
+    const upcoming = appointments
+      .map((item) => item.id)
+      .filter((id) => wrapper.find(`[data-testid="appointment-upcoming-${id}"]`).exists())
+    expect(upcoming).toEqual([4, 6])
+  })
+
+  it('toont de locatie bij de patiënt, niet bij de specialist', () => {
+    expect(mountFor('Patient').get('[data-label="Locatie"]').text()).toBe('Teststraat 1, Teststad')
+    expect(mountFor('Specialist').find('[data-label="Locatie"]').exists()).toBe(false)
+  })
+
+  it.each([
+    ['Ingepland', [4, 6, 3]],
+    ['Voltooid', [1]],
+    ['Geannuleerd', [5, 2]],
+  ])('filtert op %s', async (status, expected) => {
+    const wrapper = mountFor('Patient')
+    await chooseOption(wrapper, '[data-testid="appointments-status-filter"]', status)
+    expect(ids(wrapper)).toEqual(expected)
+  })
+
+  it('zet de filters terug op alle statussen', async () => {
+    const wrapper = mountFor('Patient')
+    await chooseOption(wrapper, '[data-testid="appointments-status-filter"]', 'Voltooid')
+    await wrapper.get('[data-testid="appointments-reset-filters"]').trigger('click')
+    expect(ids(wrapper)).toHaveLength(6)
+  })
+
+  it('zegt dat er nog geen afspraken zijn', () => {
+    expect(mountFor('Patient', []).get('[data-testid="appointments-empty"]').text()).toBe(
+      'U heeft nog geen afspraken.',
     )
   })
 })

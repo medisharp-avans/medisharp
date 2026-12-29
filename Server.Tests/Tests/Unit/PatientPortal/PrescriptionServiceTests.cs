@@ -37,10 +37,10 @@ namespace Server.Tests.Tests.Unit.PatientPortal
                 PageSize = 20,
                 TotalCount = 2
             };
-            _repositoryMock.Setup(r => r.GetPageForPatientUserAsync(7, query, It.IsAny<CancellationToken>()))
+            _repositoryMock.Setup(r => r.GetPageForPatientUserAsync(7, query, null, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(page);
 
-            var result = await _sut.GetOwnAsync(7, query, CancellationToken.None);
+            var result = await _sut.GetOwnAsync(7, query, null, CancellationToken.None);
 
             CollectionAssert.AreEqual(new[] { "Omeprazol", "Paracetamol" }, result.Items.Select(p => p.Medication).ToArray());
             Assert.AreEqual(2, result.TotalCount);
@@ -49,10 +49,10 @@ namespace Server.Tests.Tests.Unit.PatientPortal
         [TestMethod]
         public async Task GetOwn_LogsThatThePrescriptionsWereViewed()
         {
-            _repositoryMock.Setup(r => r.GetPageForPatientUserAsync(7, It.IsAny<PagedQuery>(), It.IsAny<CancellationToken>()))
+            _repositoryMock.Setup(r => r.GetPageForPatientUserAsync(7, It.IsAny<PagedQuery>(), It.IsAny<PrescriptionStatus?>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new PagedResult<PrescriptionDTO>());
 
-            await _sut.GetOwnAsync(7, new PagedQuery(), CancellationToken.None);
+            await _sut.GetOwnAsync(7, new PagedQuery(), null, CancellationToken.None);
 
             _auditServiceMock.Verify(a => a.LogViewAsync(
                 nameof(Prescription), null, It.IsAny<int?>(), It.IsAny<string?>()), Times.Once);
