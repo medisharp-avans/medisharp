@@ -20,11 +20,12 @@ namespace Server.Controllers
     {
         /// <summary>
         /// Retrieves one page of the claims overview, with optional search, status filter and sort.
-        /// SortBy: Id, Patient, PolicyNumber, Status, LineCount, TotalAmount, ReviewedBy, CreatedAt or LastModifiedAt.
+        /// SortBy: Id, Patient, PolicyNumber, Status, Outcome, LineCount, TotalAmount, ReviewedBy, CreatedAt or LastModifiedAt.
         /// Without a sort column, claims with status ToReview come first, then ReadyToSend.
         /// </summary>
         /// <param name="query">Search term, sort column and direction, page and page size.</param>
         /// <param name="status">Only claims with this status; all claims when empty.</param>
+        /// <param name="outcome">Only claims with this outcome (FullyReimbursed, PartiallyReimbursed, Rejected or ActionRequired); all claims when empty.</param>
         /// <response code="200">Returns one page of the claims overview.</response>
         /// <response code="400">Invalid search or paging values.</response>
         [HttpGet]
@@ -32,9 +33,10 @@ namespace Server.Controllers
         [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
         public async Task<ActionResult<PagedResult<ClaimOverviewDTO>>> GetOverview(
             [FromQuery] PagedQuery query,
-            [FromQuery] ClaimStatus? status = null)
+            [FromQuery] ClaimStatus? status = null,
+            [FromQuery] ClaimOutcome? outcome = null)
         {
-            return Ok(await _service.GetOverviewPageAsync(query, status));
+            return Ok(await _service.GetOverviewPageAsync(query, status, outcome));
         }
 
         /// <summary>
@@ -105,6 +107,46 @@ namespace Server.Controllers
 
             // ArgumentException (400), KeyNotFoundException (404) and InvalidOperationException (409) are handled by ApiExceptionHandler.
             return Ok(await _service.SubmitBatchAsync(request.ClaimIds, userId));
+        }
+
+        /// <summary>
+        /// Sends a processed claim to the insurer again with a corrected policy number (DEC-02). Only possible for
+        /// claims with a line rejected because of the policy number that was not sent again before.
+        /// </summary>
+        /// <param name="claimId">The claim number.</param>
+        /// <param name="request">The corrected policy number.</param>
+        /// <response code="204">The claim is submitted again.</response>
+        /// <response code="400">The policy number is empty or equal to the rejected one.</response>
+        /// <response code="404">The claim does not exist.</response>
+        /// <response code="409">The claim is not processed or cannot be corrected (rejected for another reason, or sent again before).</response>
+        [RequiresFeature(Feature.ClaimsSubmit)]
+        [HttpPost("{claimId:int}/resubmit")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+        public async Task<ActionResult> Resubmit(int claimId, ResubmitClaimRequestDTO request)
+        {
+            // ArgumentException (400), KeyNotFoundException (404) and InvalidOperationException (409) are handled by ApiExceptionHandler.
+            await _service.ResubmitAsync(claimId, request.PolicyNumber);
+            return NoContent();
+        }
+
+        /// <summary>
+        /// Takes a processed claim that was not (fully) reimbursed out of the automatic flow, to handle it by hand (DEC-02).
+        /// </summary>
+        /// <param name="claimId">The claim number.</param>
+        /// <response code="204">The claim is now handled manually.</response>
+        /// <response code="404">The claim does not exist.</response>
+        /// <response code="409">The claim is not processed, or everything was reimbursed.</response>
+        [HttpPost("{claimId:int}/handle-manually")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+        public async Task<ActionResult> HandleManually(int claimId)
+        {
+            await _service.HandleManuallyAsync(claimId);
+            return NoContent();
         }
 
         /// <summary>

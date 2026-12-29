@@ -31,6 +31,7 @@ const claim = (
   status,
   lineCount: 1,
   totalAmount: 75,
+  outcome: null,
   reviewedByName: null,
   createdAt: '2026-11-20T09:00:00Z',
   submittedAt: null,
@@ -459,5 +460,25 @@ describe('ClaimsView', () => {
 
     expect(toast.error).not.toHaveBeenCalled()
     expect(wrapper.find('[data-testid="claims-table"]').text()).toContain('Klaar om te versturen')
+  })
+
+  it('shows the outcome next to the status and filters on it', async () => {
+    getOverview.mockResolvedValue(
+      pageOf([
+        claim(1, ClaimStatus.Processed, { outcome: 'ActionRequired' }),
+        claim(2, ClaimStatus.ToReview),
+      ]),
+    )
+    const wrapper = await mountView()
+
+    expect(wrapper.find('[data-testid="claim-outcome-1"]').text()).toBe('Actie nodig')
+    expect(wrapper.find('[data-testid="claim-outcome-2"]').exists()).toBe(false)
+    expect(params().outcome).toBeUndefined()
+
+    await chooseOption(wrapper, '[data-testid="claims-outcome-filter"]', 'ActionRequired')
+    expect(params()).toMatchObject({ outcome: 'ActionRequired', page: 1 })
+
+    await wrapper.find('[data-testid="claims-reset-filters"]').trigger('click')
+    expect(params().outcome).toBeUndefined()
   })
 })

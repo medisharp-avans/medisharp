@@ -16,12 +16,13 @@ namespace Server.Repositories.Claims
         private readonly string _purpose = "ClaimPolicyNumbers";
 
         /// <inheritdoc />
-        public async Task<(List<ClaimOverviewDTO> Items, int TotalCount)> GetOverviewPageAsync(PagedQuery query, ClaimStatus? status = null)
+        public async Task<(List<ClaimOverviewDTO> Items, int TotalCount)> GetOverviewPageAsync(PagedQuery query, ClaimStatus? status = null, ClaimOutcome? outcome = null)
         {
             var claims = _context.Claims.AsNoTracking();
             if (status is { } wanted) claims = claims.Where(c => c.Status == wanted);
 
             var rows = ApplySearch(ToOverview(claims), query.Search);
+            if (outcome is { } wantedOutcome) rows = rows.Where(r => r.Outcome == wantedOutcome);
 
             var totalCount = await rows.CountAsync();
             var items = await ApplySort(rows, query.SortBy, query.SortDescending)
@@ -65,7 +66,7 @@ namespace Server.Repositories.Claims
                             SubmittedAmount = l.SubmittedAmount,
                             ReimbursedAmount = l.ReimbursedAmount,
                             Status = l.Status,
-                            RejectionReason = l.RejectionReason.ToString(),
+                            RejectionReasonCode = l.RejectionReason,
                             SubmissionCount = l.SubmissionCount,
                             SubmittedAt = l.SubmittedAt
                         })
@@ -92,6 +93,12 @@ namespace Server.Repositories.Claims
             _context.AdministrationEmployee
                 .Include(e => e.User)
                 .SingleOrDefaultAsync(e => e.UserId == userId);
+
+        /// <inheritdoc />
+        public Task<Claim?> GetForResubmissionAsync(int claimId) =>
+            _context.Claims
+                .Include(c => c.ClaimLines)
+                .FirstOrDefaultAsync(c => c.Id == claimId);
 
         /// <inheritdoc />
         public Task<List<ClaimLine>> GetLinesAwaitingInsurerAsync() =>
@@ -129,6 +136,20 @@ namespace Server.Repositories.Claims
                 Status = c.Status,
                 LineCount = c.ClaimLines.Count,
                 TotalAmount = c.ClaimLines.Sum(l => l.SubmittedAmount),
+                // The outcome is only known once the insurer answered (Processed) or the claim is handled by hand.
+                // The first condition repeats ClaimResubmissionRules.IsCorrectable; it has to be written out for SQL.
+                Outcome = (c.Status != ClaimStatus.Processed && c.Status != ClaimStatus.HandledManually) || !c.ClaimLines.Any()
+                    ? (ClaimOutcome?)null
+                    : c.Status == ClaimStatus.Processed && c.ClaimLines.Any(l =>
+                        (l.Status == ClaimLineStatus.Rejected || l.Status == ClaimLineStatus.PartiallyReimbursed)
+                        && l.RejectionReason == RejectionReason.InvalidPolicyNumber
+                        && l.SubmissionCount <= ClaimResubmissionRules.MaxSubmissionsPerLine)
+                        ? ClaimOutcome.ActionRequired
+                        : c.ClaimLines.All(l => l.Status == ClaimLineStatus.Reimbursed)
+                            ? ClaimOutcome.FullyReimbursed
+                            : c.ClaimLines.All(l => l.Status == ClaimLineStatus.Rejected)
+                                ? ClaimOutcome.Rejected
+                                : ClaimOutcome.PartiallyReimbursed,
                 ReviewedByName = c.ReviewedBy != null ? c.ReviewedBy.User.FirstName + " " + (c.ReviewedBy.User.NamePrefix == null ? "" : c.ReviewedBy.User.NamePrefix + " ") + c.ReviewedBy.User.LastName : null,
                 CreatedAt = c.CreatedAt,
                 SubmittedAt = c.Batch != null ? c.Batch.SubmittedAt : (DateTime?)null,
@@ -169,6 +190,12 @@ namespace Server.Repositories.Claims
                     r.Status == ClaimStatus.ReadyToSend ? 1 :
                     r.Status == ClaimStatus.Submitted ? 2 :
                     r.Status == ClaimStatus.Processed ? 3 : 4, descending),
+                // Needs action first, then rejected, partly and fully reimbursed; claims without an outcome come last.
+                "outcome" => Order(rows, r =>
+                    r.Outcome == ClaimOutcome.ActionRequired ? 0 :
+                    r.Outcome == ClaimOutcome.Rejected ? 1 :
+                    r.Outcome == ClaimOutcome.PartiallyReimbursed ? 2 :
+                    r.Outcome == ClaimOutcome.FullyReimbursed ? 3 : 4, descending),
                 "linecount" => Order(rows, r => r.LineCount, descending),
                 "totalamount" => Order(rows, r => r.TotalAmount, descending),
                 "reviewedby" => Order(rows, r => r.ReviewedByName, descending),

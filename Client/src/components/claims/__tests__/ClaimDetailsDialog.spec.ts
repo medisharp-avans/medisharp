@@ -3,6 +3,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { defineComponent, ref } from 'vue'
 import ClaimDetailsDialog from '@/components/claims/ClaimDetailsDialog.vue'
 import { claimService } from '@/services/claimService'
+import { Feature, features } from '@/features'
 import { ClaimStatus, ClaimLineStatus, type ClaimDetails } from '@/types/claim'
 
 vi.mock('@/services/claimService', () => ({
@@ -10,6 +11,8 @@ vi.mock('@/services/claimService', () => ({
     getClaimDetails: vi.fn<(id: number) => Promise<ClaimDetails>>(),
     updateClaimStatus: vi.fn<(id: number, status: ClaimStatus) => Promise<void>>(),
     updateAmount: vi.fn<(claimId: number, lineId: number, amount: number) => Promise<void>>(),
+    resubmit: vi.fn<(claimId: number, policyNumber: string) => Promise<void>>(),
+    handleManually: vi.fn<(claimId: number) => Promise<void>>(),
   },
 }))
 
@@ -22,6 +25,9 @@ const mockClaim: ClaimDetails = {
   createdAt: '2026-05-01T10:00:00Z',
   submittedAt: null,
   lastModifiedAt: '2026-05-01T10:00:00Z',
+  outcomeSummary: null,
+  canResubmit: false,
+  canHandleManually: false,
   claimLines: [
     {
       id: 101,
@@ -33,6 +39,7 @@ const mockClaim: ClaimDetails = {
       reimbursedAmount: null,
       status: ClaimLineStatus.Pending,
       rejectionReason: null,
+      canBeCorrected: false,
       submissionCount: 0,
       submittedAt: null,
     },
@@ -144,5 +151,143 @@ describe('ClaimDetailsDialog', () => {
     expect(document.activeElement).toBe(triggerBtn)
 
     wrapper.unmount()
+  })
+
+  describe('rejected claim (DEC-02)', () => {
+    const rejectedClaim = (overrides: Partial<ClaimDetails> = {}): ClaimDetails => {
+      const claim = structuredClone(mockClaim)
+      claim.status = ClaimStatus.Processed
+      claim.submittedAt = '2026-05-02T10:00:00Z'
+      claim.canResubmit = true
+      claim.canHandleManually = true
+      claim.claimLines[0] = {
+        ...claim.claimLines[0]!,
+        status: ClaimLineStatus.Rejected,
+        reimbursedAmount: 0,
+        rejectionReason: 'Het polisnummer is ongeldig of onbekend bij de zorgverzekeraar.',
+        canBeCorrected: true,
+        submissionCount: 1,
+      }
+      return { ...claim, ...overrides }
+    }
+
+    beforeEach(() => {
+      features[Feature.ClaimsSubmit] = true
+    })
+
+    afterEach(() => {
+      features[Feature.ClaimsSubmit] = false
+    })
+
+    it('shows the reason in plain text with the submitted and reimbursed amount (AC-DEC-02_1)', async () => {
+      vi.mocked(claimService.getClaimDetails).mockResolvedValue(rejectedClaim())
+
+      const wrapper = mount(ClaimDetailsDialog, { props: { claimId: 42 }, attachTo: document.body })
+      await flushPromises()
+
+      expect(wrapper.find('[data-testid="claim-details-rejection-reason-101"]').text()).toBe(
+        'Het polisnummer is ongeldig of onbekend bij de zorgverzekeraar.',
+      )
+      expect(wrapper.find('[data-testid="claim-details-submitted-amount-101"]').text()).toContain(
+        '150',
+      )
+      expect(wrapper.find('[data-testid="claim-details-reimbursed-amount-101"]').text()).toContain(
+        '0',
+      )
+      wrapper.unmount()
+    })
+
+    it('shows what the insurer did with the lines in one sentence', async () => {
+      vi.mocked(claimService.getClaimDetails).mockResolvedValue(
+        rejectedClaim({ outcomeSummary: '0 van 1 behandeling volledig vergoed, 1 afgewezen' }),
+      )
+
+      const wrapper = mount(ClaimDetailsDialog, { props: { claimId: 42 }, attachTo: document.body })
+      await flushPromises()
+
+      expect(wrapper.find('[data-testid="claim-details-outcome-summary"]').text()).toBe(
+        '0 van 1 behandeling volledig vergoed, 1 afgewezen',
+      )
+      wrapper.unmount()
+    })
+
+    it('shows the reason of a partly reimbursed line too', async () => {
+      const claim = rejectedClaim()
+      claim.claimLines[0]!.status = ClaimLineStatus.PartiallyReimbursed
+      claim.claimLines[0]!.reimbursedAmount = 100
+      vi.mocked(claimService.getClaimDetails).mockResolvedValue(claim)
+
+      const wrapper = mount(ClaimDetailsDialog, { props: { claimId: 42 }, attachTo: document.body })
+      await flushPromises()
+
+      expect(wrapper.find('[data-testid="claim-details-rejection-reason-101"]').exists()).toBe(true)
+      wrapper.unmount()
+    })
+
+    it('sends the claim again with the corrected policy number (AC-DEC-02_2)', async () => {
+      vi.mocked(claimService.getClaimDetails)
+        .mockResolvedValueOnce(rejectedClaim())
+        .mockResolvedValueOnce({
+          ...rejectedClaim(),
+          status: ClaimStatus.Submitted,
+          canResubmit: false,
+          canHandleManually: false,
+        })
+      vi.mocked(claimService.resubmit).mockResolvedValue()
+
+      const wrapper = mount(ClaimDetailsDialog, { props: { claimId: 42 }, attachTo: document.body })
+      await flushPromises()
+
+      await wrapper
+        .find('[data-testid="claim-details-policy-number-input"] input')
+        .setValue(' POL-OK ')
+      await wrapper.find('[data-testid="claim-details-resubmit"]').trigger('click')
+      await flushPromises()
+
+      expect(claimService.resubmit).toHaveBeenCalledWith(42, 'POL-OK')
+      expect(wrapper.emitted('changed')).toBeTruthy()
+      expect(wrapper.find('[data-testid="claim-details-correction"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="claim-details-status"]').text()).toContain('Ingediend')
+      wrapper.unmount()
+    })
+
+    it('does not send an empty policy number', async () => {
+      vi.mocked(claimService.getClaimDetails).mockResolvedValue(rejectedClaim())
+
+      const wrapper = mount(ClaimDetailsDialog, { props: { claimId: 42 }, attachTo: document.body })
+      await flushPromises()
+
+      await wrapper.find('[data-testid="claim-details-resubmit"]').trigger('click')
+      await flushPromises()
+
+      expect(claimService.resubmit).not.toHaveBeenCalled()
+      expect(wrapper.text()).toContain('Vul het verbeterde polisnummer in.')
+      wrapper.unmount()
+    })
+
+    it('offers only manual handling when the claim cannot be sent again (AC-DEC-02_3)', async () => {
+      vi.mocked(claimService.getClaimDetails)
+        .mockResolvedValueOnce(rejectedClaim({ canResubmit: false }))
+        .mockResolvedValueOnce({
+          ...rejectedClaim({ canResubmit: false }),
+          status: ClaimStatus.HandledManually,
+          canHandleManually: false,
+        })
+      vi.mocked(claimService.handleManually).mockResolvedValue()
+
+      const wrapper = mount(ClaimDetailsDialog, { props: { claimId: 42 }, attachTo: document.body })
+      await flushPromises()
+
+      expect(wrapper.find('[data-testid="claim-details-resubmit"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="claim-details-not-correctable"]').exists()).toBe(true)
+
+      await wrapper.find('[data-testid="claim-details-handle-manually"]').trigger('click')
+      await flushPromises()
+
+      expect(claimService.handleManually).toHaveBeenCalledWith(42)
+      expect(wrapper.emitted('changed')).toBeTruthy()
+      expect(wrapper.find('[data-testid="claim-details-status"]').text()).toContain('Handmatig')
+      wrapper.unmount()
+    })
   })
 })

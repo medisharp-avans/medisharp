@@ -8,12 +8,13 @@ namespace Server.Repositories.Interfaces.Claims
     {
         /// <summary>
         /// Retrieves one page of the claims overview, after the search and the sort of <paramref name="query"/>.
-        /// SortBy accepts Id, Patient, PolicyNumber, Status, LineCount, TotalAmount, ReviewedBy, CreatedAt and LastModifiedAt.
+        /// SortBy accepts Id, Patient, PolicyNumber, Status, Outcome, LineCount, TotalAmount, ReviewedBy, CreatedAt and LastModifiedAt.
         /// </summary>
         /// <param name="query">Search, sort and paging options.</param>
         /// <param name="status">Only claims with this status; all claims when null.</param>
+        /// <param name="outcome">Only claims with this outcome; all claims when null.</param>
         /// <returns>The rows of the page and the number of rows matching the search and status.</returns>
-        Task<(List<ClaimOverviewDTO> Items, int TotalCount)> GetOverviewPageAsync(PagedQuery query, ClaimStatus? status = null);
+        Task<(List<ClaimOverviewDTO> Items, int TotalCount)> GetOverviewPageAsync(PagedQuery query, ClaimStatus? status = null, ClaimOutcome? outcome = null);
 
         /// <summary>Counts all claims with status ToReview.</summary>
         Task<int> CountToReviewAsync();
@@ -32,6 +33,10 @@ namespace Server.Repositories.Interfaces.Claims
 
         /// <summary>Adds a new claim batch to the context. Call SaveChangesAsync to store it.</summary>
         Task AddBatchAsync(ClaimBatch batch);
+
+        /// <summary>Retrieves one claim, tracked, with all its lines, to correct and send it again (DEC-02).</summary>
+        /// <returns>The claim, or null when it does not exist.</returns>
+        Task<Claim?> GetForResubmissionAsync(int claimId);
 
         /// <summary>
         /// Retrieves the submitted claim lines that the insurer has not answered yet (status Pending, with a SubmittedAt),

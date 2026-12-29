@@ -13,6 +13,7 @@ import SearchField from '@/components/elements/SearchField.vue'
 import SelectionBar from '@/components/elements/SelectionBar.vue'
 import SortableColumnHeader from '@/components/elements/SortableColumnHeader.vue'
 import ClaimStatusBadge from '@/components/claims/ClaimStatusBadge.vue'
+import StatusBadge from '@/components/elements/StatusBadge.vue'
 import ClaimDetailsDialog from '@/components/claims/ClaimDetailsDialog.vue'
 import SelectField from '@/components/forms/SelectField.vue'
 import PageHeader from '@/components/Layout/PageHeader.vue'
@@ -24,8 +25,12 @@ import { Feature, isFeatureEnabled } from '@/features'
 import { claimService } from '@/services/claimService'
 import {
   ClaimStatus,
+  claimOutcomeClasses,
+  claimOutcomeLabels,
+  claimOutcomeOptions,
   claimStatusOptions,
   claimSubmitBlockTexts,
+  type ClaimOutcome,
   type ClaimOverview,
   type ClaimOverviewQuery,
   type ClaimSortField,
@@ -47,6 +52,8 @@ const REFRESH_INTERVAL_MS = 15_000
 const searchInput = ref('')
 /** Only claims with this status; '' shows all claims. */
 const statusFilter = ref<ClaimStatus | ''>('')
+/** Only claims with this outcome; '' shows all claims. */
+const outcomeFilter = ref<ClaimOutcome | ''>('')
 const search = ref('')
 const sortBy = ref<ClaimSortField | null>(null)
 const sortDescending = ref(false)
@@ -109,6 +116,7 @@ useToastOnChange(
 const query = computed<ClaimOverviewQuery>(() => ({
   search: search.value || undefined,
   status: statusFilter.value === '' ? undefined : statusFilter.value,
+  outcome: outcomeFilter.value === '' ? undefined : outcomeFilter.value,
   sortBy: sortBy.value ?? undefined,
   sortDescending: sortBy.value ? sortDescending.value : undefined,
   page: page.value,
@@ -183,7 +191,7 @@ watch(searchInput, (value) => {
 })
 
 // A new search or sort starts at page 1 again.
-watch([search, statusFilter, sortBy, sortDescending], () => {
+watch([search, statusFilter, outcomeFilter, sortBy, sortDescending], () => {
   page.value = 1
 })
 
@@ -191,6 +199,7 @@ watch([search, statusFilter, sortBy, sortDescending], () => {
 const columns: { field: ClaimSortField; label: string; alignRight?: boolean }[] = [
   { field: 'Id', label: 'Nummer', alignRight: true },
   { field: 'Status', label: 'Status' },
+  { field: 'Outcome', label: 'Uitkomst' },
   { field: 'Patient', label: 'Patiënt' },
   { field: 'PolicyNumber', label: 'Polisnummer' },
   { field: 'LineCount', label: 'Behandelingen', alignRight: true },
@@ -212,13 +221,18 @@ function toggleSort(field: ClaimSortField) {
 
 // ----- Reset search, status filter and sort -----
 const hasFilters = computed(
-  () => searchInput.value.trim() !== '' || statusFilter.value !== '' || sortBy.value !== null,
+  () =>
+    searchInput.value.trim() !== '' ||
+    statusFilter.value !== '' ||
+    outcomeFilter.value !== '' ||
+    sortBy.value !== null,
 )
 
 function resetFilters() {
   clearTimeout(searchTimer)
   searchInput.value = ''
   statusFilter.value = ''
+  outcomeFilter.value = ''
   search.value = ''
   sortBy.value = null
   sortDescending.value = false
@@ -414,9 +428,19 @@ const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToRevi
           data-testid="claims-status-filter"
         />
       </div>
+      <div class="min-w-0 flex-1 sm:w-56 sm:flex-none">
+        <SelectField
+          id="claims-outcome-filter"
+          v-model="outcomeFilter"
+          label="Uitkomst"
+          :options="claimOutcomeOptions"
+          empty-label="Alle uitkomsten"
+          data-testid="claims-outcome-filter"
+        />
+      </div>
       <ResetFiltersButton
         :disabled="!hasFilters"
-        label="Zoeken, statusfilter en sortering wissen"
+        label="Zoeken, filters en sortering wissen"
         data-testid="claims-reset-filters"
         @click="resetFilters"
       />
@@ -429,8 +453,8 @@ const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToRevi
       {{
         search
           ? 'Geen declaraties gevonden voor deze zoekterm.'
-          : statusFilter !== null
-            ? 'Geen declaraties met deze status.'
+          : statusFilter !== '' || outcomeFilter !== ''
+            ? 'Geen declaraties met deze filters.'
             : 'Er zijn nog geen declaraties.'
       }}
     </p>
@@ -533,6 +557,15 @@ const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToRevi
                   :data-testid="`claim-status-${claim.id}`"
                 />
               </td>
+              <td class="px-4 py-3">
+                <StatusBadge
+                  v-if="claim.outcome"
+                  :tone="claimOutcomeClasses[claim.outcome]"
+                  :data-testid="`claim-outcome-${claim.id}`"
+                >
+                  {{ claimOutcomeLabels[claim.outcome] }}
+                </StatusBadge>
+              </td>
               <td class="px-4 py-3">{{ claim.patientName }}</td>
               <td class="px-4 py-3">{{ claim.policyNumber }}</td>
               <td class="px-4 py-3 text-right tabular-nums">{{ claim.lineCount }}</td>
@@ -572,6 +605,7 @@ const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToRevi
       @close="closeClaimDetails"
       @update:status="updateClaimStatus"
       @update:amount="updateClaimAmount"
+      @changed="loadClaims(true)"
     />
   </section>
 </template>

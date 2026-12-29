@@ -197,7 +197,7 @@ function toggle() {
       <!-- mousedown.prevent keeps the focus on the button, so the list does not close before the click. -->
       <div
         v-show="open"
-        class="absolute z-20 mt-1 w-full overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg"
+        class="absolute z-30 mt-1 w-full overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg"
         @mousedown.prevent
       >
         <ul

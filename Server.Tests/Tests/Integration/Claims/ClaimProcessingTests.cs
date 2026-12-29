@@ -19,6 +19,7 @@ namespace Server.Tests.Tests.Integration.Claims
     [TestCategory("DEC-01")]
     public class ClaimProcessingTests : DatabaseTestBase
     {
+        private ClaimRepository _repository = null!;
         private ClaimService _claims = null!;
         private ClaimProcessingService _sut = null!;
         private Patient _patient = null!;
@@ -35,9 +36,9 @@ namespace Server.Tests.Tests.Integration.Claims
         [TestInitialize]
         public async Task CreateSut()
         {
-            var repository = new ClaimRepository(DbContext, TestEncryptionService.Instance);
-            _claims = new ClaimService(repository, TestEncryptionService.Instance);
-            _sut = new ClaimProcessingService(repository, new FakeInsurerClient(), TimeProvider.System,
+            _repository = new ClaimRepository(DbContext, TestEncryptionService.Instance);
+            _claims = new ClaimService(_repository, TestEncryptionService.Instance);
+            _sut = new ClaimProcessingService(_repository, new FakeInsurerClient(), TimeProvider.System,
                 NullLogger<ClaimProcessingService>.Instance,
                 TestEncryptionService.Instance);
 
@@ -126,6 +127,96 @@ namespace Server.Tests.Tests.Integration.Claims
             var answeredAgain = await _sut.ProcessAwaitingLinesAsync(TestContext.CancellationToken);
 
             Assert.AreEqual(0, answeredAgain);
+        }
+
+        private async Task<ClaimOutcome?> OutcomeOfAsync(int claimId, ClaimOutcome? filter = null)
+        {
+            var (items, _) = await _repository.GetOverviewPageAsync(new PagedQuery(), outcome: filter);
+            return items.SingleOrDefault(i => i.Id == claimId)?.Outcome;
+        }
+
+        // AC-DEC-02_2 and AC-DEC-02_3 from submitting to the second answer, against SQL Server.
+        [TestMethod]
+        [TestCategory("DEC-02")]
+        public async Task Resubmit_InvalidPolicyNumber_IsSentAgainOnce_ThenOnlyManualHandlingIsLeft()
+        {
+            var id = await CreateReadyClaimAsync("POLIS-ONGELDIG");
+            Assert.IsNull(await OutcomeOfAsync(id), "Not processed yet, so no outcome.");
+            await _claims.SubmitBatchAsync([id], _staff.UserId);
+            await _sut.ProcessAwaitingLinesAsync(TestContext.CancellationToken);
+
+            // Rejected because of the policy number: the employee can correct it.
+            Assert.AreEqual(ClaimOutcome.ActionRequired, await OutcomeOfAsync(id));
+            Assert.AreEqual(id, (await _repository.GetOverviewPageAsync(new PagedQuery(), outcome: ClaimOutcome.ActionRequired)).Items.Single(i => i.Id == id).Id);
+            var details = await _claims.GetDetailsAsync(id);
+            Assert.IsTrue(details!.CanResubmit);
+
+            // Still wrong: rejected again, and now it cannot be corrected a second time.
+            await _claims.ResubmitAsync(id, "ANDER-ONGELDIG");
+            Assert.AreEqual(ClaimStatus.Submitted, (await StoredClaimAsync(id)).Status);
+            await _sut.ProcessAwaitingLinesAsync(TestContext.CancellationToken);
+
+            var line = (await StoredClaimAsync(id)).ClaimLines.Single();
+            Assert.AreEqual(2, line.SubmissionCount);
+            Assert.AreEqual(ClaimOutcome.Rejected, await OutcomeOfAsync(id));
+            details = await _claims.GetDetailsAsync(id);
+            Assert.IsFalse(details!.CanResubmit);
+            Assert.IsTrue(details.CanHandleManually);
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => _claims.ResubmitAsync(id, "NOG-EEN-KEER"));
+
+            await _claims.HandleManuallyAsync(id);
+            Assert.AreEqual(ClaimStatus.HandledManually, (await StoredClaimAsync(id)).Status);
+            Assert.AreEqual(ClaimOutcome.Rejected, await OutcomeOfAsync(id));
+        }
+
+        [TestMethod]
+        [TestCategory("DEC-02")]
+        public async Task Resubmit_CorrectedPolicyNumber_ReachesTheInsurerAgain()
+        {
+            var id = await CreateReadyClaimAsync("POLIS-ONGELDIG");
+            await _claims.SubmitBatchAsync([id], _staff.UserId);
+            await _sut.ProcessAwaitingLinesAsync(TestContext.CancellationToken);
+
+            await _claims.ResubmitAsync(id, "ABC123456");
+            Assert.AreEqual(1, await _sut.ProcessAwaitingLinesAsync(TestContext.CancellationToken));
+
+            var claim = await StoredClaimAsync(id);
+            Assert.AreEqual(ClaimStatus.Processed, claim.Status);
+            Assert.AreNotEqual(RejectionReason.InvalidPolicyNumber, claim.ClaimLines.Single().RejectionReason);
+            Assert.AreNotEqual(ClaimOutcome.ActionRequired, await OutcomeOfAsync(id));
+        }
+
+        [TestMethod]
+        [TestCategory("DEC-02")]
+        public async Task Overview_Outcome_FilterKeepsOnlyClaimsWithThatOutcome()
+        {
+            var invalid = await CreateReadyClaimAsync("POLIS-ONGELDIG");
+            var valid = await CreateReadyClaimAsync("ABC123456");
+            await _claims.SubmitBatchAsync([invalid, valid], _staff.UserId);
+            await _sut.ProcessAwaitingLinesAsync(TestContext.CancellationToken);
+
+            var (actionRequired, _) = await _repository.GetOverviewPageAsync(new PagedQuery(), outcome: ClaimOutcome.ActionRequired);
+
+            CollectionAssert.Contains(actionRequired.Select(i => i.Id).ToList(), invalid);
+            CollectionAssert.DoesNotContain(actionRequired.Select(i => i.Id).ToList(), valid);
+        }
+
+        [TestMethod]
+        [TestCategory("DEC-02")]
+        public async Task Overview_SortOnOutcome_PutsClaimsThatNeedActionFirstAndUnprocessedLast()
+        {
+            var unprocessed = await CreateReadyClaimAsync("ABC123456");
+            var invalid = await CreateReadyClaimAsync("POLIS-ONGELDIG");
+            await _claims.SubmitBatchAsync([invalid], _staff.UserId);
+            await _sut.ProcessAwaitingLinesAsync(TestContext.CancellationToken);
+
+            var (ascending, _) = await _repository.GetOverviewPageAsync(new PagedQuery { SortBy = "Outcome" });
+            var (descending, _) = await _repository.GetOverviewPageAsync(new PagedQuery { SortBy = "outcome", SortDescending = true });
+
+            var ids = ascending.Select(i => i.Id).ToList();
+            Assert.IsTrue(ids.IndexOf(invalid) < ids.IndexOf(unprocessed));
+            var reversed = descending.Select(i => i.Id).ToList();
+            Assert.IsTrue(reversed.IndexOf(unprocessed) < reversed.IndexOf(invalid));
         }
     }
 }
