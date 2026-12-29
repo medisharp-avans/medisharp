@@ -597,9 +597,20 @@ onBeforeUnmount(() => {
                 Declaratie niet (volledig) vergoed
               </h3>
 
+              <div v-if="claim.canHandleManually" class="mt-3">
+                <BaseButton
+                  variant="secondary"
+                  :disabled="resubmitting || handlingManually"
+                  data-testid="claim-details-handle-manually"
+                  @click="handleManually"
+                >
+                  {{ handlingManually ? 'Bezig...' : 'Handmatig afhandelen' }}
+                </BaseButton>
+              </div>
+
               <form
                 v-if="claim.canResubmit && canResubmitClaims"
-                class="mt-3 flex flex-col gap-3 sm:max-w-md"
+                class="mt-5 flex flex-col gap-3 sm:max-w-md"
                 novalidate
                 @submit.prevent="resubmit"
               >
@@ -625,24 +636,13 @@ onBeforeUnmount(() => {
 
               <p
                 v-else
-                class="mt-2 text-sm text-gray-700"
+                class="mt-4 text-sm text-gray-700"
                 data-testid="claim-details-not-correctable"
               >
                 Deze declaratie kan niet (meer) opnieuw worden ingediend, bijvoorbeeld omdat het
                 maximum is bereikt, de polisvoorwaarden de behandeling niet dekken, of de declaratie
                 al eerder opnieuw is ingediend.
               </p>
-
-              <div v-if="claim.canHandleManually" class="mt-4">
-                <BaseButton
-                  variant="secondary"
-                  :disabled="resubmitting || handlingManually"
-                  data-testid="claim-details-handle-manually"
-                  @click="handleManually"
-                >
-                  {{ handlingManually ? 'Bezig...' : 'Handmatig afhandelen' }}
-                </BaseButton>
-              </div>
             </section>
             <!-- Reserved height, so the table does not jump when an error appears -->
             <div class="mt-2 min-h-6">
