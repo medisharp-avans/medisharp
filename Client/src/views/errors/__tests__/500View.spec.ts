@@ -4,7 +4,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import ServerErrorView from '../500View.vue'
 import { isServerReachable } from '@/services/serverStatus'
 
-vi.mock('@/services/serverStatus', () => ({ isServerReachable: vi.fn() }))
+vi.mock('@/services/serverStatus', () => ({ isServerReachable: vi.fn<() => Promise<boolean>>() }))
 
 const Stub = { template: '<div />' }
 
