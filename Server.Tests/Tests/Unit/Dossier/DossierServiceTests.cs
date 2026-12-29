@@ -12,19 +12,22 @@ namespace Server.Tests.Tests.Unit.Dossier
     [TestClass]
     public class DossierServiceTests
     {
-        private Mock<IPatientRepository> _repositoryMock = null!;
+        private Mock<IResearchResultRepository> _repositoryMock = null!;
         private Mock<IPlanningRepository> _planningRepositoryMock = null!;
+        private Mock<IPatientRepository> _patientRepositoryMock = null!;
         private IConfiguration _configuration = null!;
         private DossierService _sut = null!;
 
         [TestInitialize]
         public void Setup()
         {
-            _repositoryMock = new Mock<IPatientRepository>();
+            _repositoryMock = new Mock<IResearchResultRepository>();
             _planningRepositoryMock = new Mock<IPlanningRepository>();
+            _patientRepositoryMock = new Mock<IPatientRepository>();
             _configuration = new ConfigurationBuilder().Build();
             _sut = new DossierService(
                 _repositoryMock.Object,
+                _patientRepositoryMock.Object,
                 _planningRepositoryMock.Object,
                 _configuration);
         }
@@ -58,11 +61,11 @@ namespace Server.Tests.Tests.Unit.Dossier
                 ]
             };
 
-            _repositoryMock
+            _patientRepositoryMock
                 .Setup(r => r.GetPatientByUserIdAsync(userId))
                 .ReturnsAsync(new Patient { Id = patientId, UserId = userId });
 
-            _repositoryMock
+            _patientRepositoryMock
                 .Setup(r => r.GetGeneralPractitionerByUserIdAsync(userId))
                 .ReturnsAsync((GeneralPractitioner?)null);
 
@@ -120,11 +123,11 @@ namespace Server.Tests.Tests.Unit.Dossier
                 ]
             };
 
-            _repositoryMock
+            _patientRepositoryMock
                 .Setup(r => r.GetPatientByUserIdAsync(userId))
                 .ReturnsAsync((Patient?)null);
 
-            _repositoryMock
+            _patientRepositoryMock
                 .Setup(r => r.GetGeneralPractitionerByUserIdAsync(userId))
                 .ReturnsAsync(new GeneralPractitioner { Id = gpId, UserId = userId });
 
@@ -157,11 +160,11 @@ namespace Server.Tests.Tests.Unit.Dossier
             const ResearchResultStatus status = ResearchResultStatus.Concept;
             var query = new PagedQuery();
 
-            _repositoryMock
+            _patientRepositoryMock
                 .Setup(r => r.GetPatientByUserIdAsync(unknownUserId))
                 .ReturnsAsync((Patient?)null);
 
-            _repositoryMock
+            _patientRepositoryMock
                 .Setup(r => r.GetGeneralPractitionerByUserIdAsync(unknownUserId))
                 .ReturnsAsync((GeneralPractitioner?)null);
 
@@ -236,7 +239,7 @@ namespace Server.Tests.Tests.Unit.Dossier
                 Attachments = []
             };
 
-            _repositoryMock
+            _patientRepositoryMock
                 .Setup(r => r.PatientExistsAsync(patientId, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(true);
 
@@ -572,6 +575,7 @@ namespace Server.Tests.Tests.Unit.Dossier
 
             _sut = new DossierService(
                 _repositoryMock.Object,
+                _patientRepositoryMock.Object,
                 _planningRepositoryMock.Object,
                 _configuration);
 

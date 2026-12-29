@@ -6,7 +6,8 @@ namespace Server.Services.PatientPortal
     /// Service implementation for retrieving and creating patient research results and attachments.
     /// </summary>
     public class DossierService(
-        IPatientRepository repository,
+        IResearchResultRepository repository,
+        IPatientRepository patientRepository,
         IPlanningRepository planningRepository,
         IConfiguration configuration) : IDossierService
     {
@@ -20,8 +21,8 @@ namespace Server.Services.PatientPortal
             int userId,
             ResearchResultStatus? status)
         {
-            var patient = await repository.GetPatientByUserIdAsync(userId);
-            var generalPractitioner = await repository.GetGeneralPractitionerByUserIdAsync(userId);
+            var patient = await patientRepository.GetPatientByUserIdAsync(userId);
+            var generalPractitioner = await patientRepository.GetGeneralPractitionerByUserIdAsync(userId);
             var specialist = await planningRepository.GetSpecialistAsync(userId);
 
             if (patient != null && generalPractitioner == null && specialist == null)
@@ -46,8 +47,8 @@ namespace Server.Services.PatientPortal
         public async Task<(Stream Content, string ContentType, string FileName)?> GetAttachmentDownloadAsync(
             Guid attachmentId, int userId, CancellationToken cancellationToken)
         {
-            var patient = await repository.GetPatientByUserIdAsync(userId);
-            var generalPractitioner = await repository.GetGeneralPractitionerByUserIdAsync(userId);
+            var patient = await patientRepository.GetPatientByUserIdAsync(userId);
+            var generalPractitioner = await patientRepository.GetGeneralPractitionerByUserIdAsync(userId);
             var specialist = await planningRepository.GetSpecialistAsync(userId);
 
             if (patient == null && generalPractitioner == null && specialist == null)
@@ -125,7 +126,7 @@ namespace Server.Services.PatientPortal
                     nameof(dto));
             }
 
-            var patientExists = await repository.PatientExistsAsync(dto.PatientId, cancellationToken);
+            var patientExists = await patientRepository.PatientExistsAsync(dto.PatientId, cancellationToken);
             if (!patientExists)
                 throw new KeyNotFoundException("De opgegeven patiënt kon niet worden gevonden.");
 

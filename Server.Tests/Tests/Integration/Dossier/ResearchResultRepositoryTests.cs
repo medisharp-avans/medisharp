@@ -10,9 +10,9 @@ using Server.Utils;
 namespace Server.Tests.Tests.Integration.Dossier
 {
     [TestClass]
-    public class PatientRepositoryTests : DatabaseTestBase
+    public class ResearchResultRepositoryTests : DatabaseTestBase
     {
-        private PatientRepository _sut = null!;
+        private ResearchResultRepository _sut = null!;
 
         protected override Func<DbContext, Task>? GetTestDataInitializer()
         {
@@ -22,7 +22,7 @@ namespace Server.Tests.Tests.Integration.Dossier
         [TestInitialize]
         public void CreateSut()
         {
-            _sut = new PatientRepository(DbContext);
+            _sut = new ResearchResultRepository(DbContext);
         }
 
         private async Task<int> GetPatientIdByEmailAsync(string email)

@@ -41,9 +41,10 @@ namespace Server.Tests.Tests.Integration.Dossier
                     })
                     .Build();
 
+                var researchResultRepository = new ResearchResultRepository(DbContext);
                 var patientRepository = new PatientRepository(DbContext);
                 var planningRepository = new PlanningRepository(DbContext);
-                var sut = new DossierService(patientRepository, planningRepository, configuration);
+                var sut = new DossierService(researchResultRepository, patientRepository, planningRepository, configuration);
 
                 var patientId = await DbContext.Set<Patient>()
                     .AsNoTracking()
@@ -115,9 +116,10 @@ namespace Server.Tests.Tests.Integration.Dossier
                     })
                     .Build();
 
+                var researchResultRepository = new ResearchResultRepository(DbContext);
                 var patientRepository = new PatientRepository(DbContext);
                 var planningRepository = new PlanningRepository(DbContext);
-                var sut = new DossierService(patientRepository, planningRepository, configuration);
+                var sut = new DossierService(researchResultRepository, patientRepository, planningRepository, configuration);
 
                 var patientId = await DbContext.Set<Patient>()
                     .AsNoTracking()
@@ -168,9 +170,10 @@ namespace Server.Tests.Tests.Integration.Dossier
                     })
                     .Build();
 
+                var researchResultRepository = new ResearchResultRepository(DbContext);
                 var patientRepository = new PatientRepository(DbContext);
                 var planningRepository = new PlanningRepository(DbContext);
-                var sut = new DossierService(patientRepository, planningRepository, configuration);
+                var sut = new DossierService(researchResultRepository, patientRepository, planningRepository, configuration);
 
                 var patientId = await DbContext.Set<Patient>()
                     .AsNoTracking()
@@ -284,9 +287,10 @@ namespace Server.Tests.Tests.Integration.Dossier
                     })
                     .Build();
 
+                var researchResultRepository = new ResearchResultRepository(DbContext);
                 var patientRepository = new PatientRepository(DbContext);
                 var planningRepository = new PlanningRepository(DbContext);
-                var sut = new DossierService(patientRepository, planningRepository, configuration);
+                var sut = new DossierService(researchResultRepository, patientRepository, planningRepository, configuration);
 
                 var patientId = await DbContext.Set<Patient>()
                     .AsNoTracking()

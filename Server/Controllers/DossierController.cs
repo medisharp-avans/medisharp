@@ -18,7 +18,7 @@ namespace Server.Controllers
     public class DossierController(IDossierService service) : ControllerBase
     {
         /// <summary>
-        /// Retrieves a paged overview of research results for the authenticated patient or general practitioner.
+        /// Retrieves a paged overview of research results for the authenticated patient, specialist or general practitioner.
         /// </summary>
         /// <param name="query">Pagination, search term, and sorting parameters for the research results.</param>
         /// <param name="status">Optional status filter applied to research results.</param>
@@ -27,8 +27,8 @@ namespace Server.Controllers
         /// </returns>
         /// <response code="200">Returns the paged list of research results for the patient or the general practitioner's patients.</response>
         /// <response code="401">The user is not authenticated or the user ID claim could not be resolved.</response>
-        /// <response code="403">The user is not authorized as a patient or general practitioner, or the required feature is disabled.</response>
-        /// <response code="404">No patient or general practitioner profile was found for the authenticated user.</response>
+        /// <response code="403">The user is not authorized as a patient, specialist or general practitioner, or the required feature is disabled.</response>
+        /// <response code="404">No patient, specialist or general practitioner profile was found for the authenticated user.</response>
         // GET: api/dossier/researchresults
         [HttpGet("researchresults")]
         [AuthorizeRoles(UserRole.Patient, UserRole.Huisarts, UserRole.Specialist)]
@@ -45,14 +45,14 @@ namespace Server.Controllers
         }
 
         /// <summary>
-        /// Downloads an attachment belonging to a research result of the authenticated patient or general practitioner.
+        /// Downloads an attachment belonging to a research result of the authenticated patient, specialist or general practitioner.
         /// </summary>
         /// <param name="attachmentId">The unique identifier of the attachment.</param>
         /// <param name="cancellationToken">Cancellation token for the request.</param>
         /// <returns>The requested file stream when authorized and found.</returns>
         /// <response code="200">Returns the attachment file.</response>
         /// <response code="401">The user is not authenticated or the user ID claim could not be resolved.</response>
-        /// <response code="403">The user is not authorized or the attachment does not belong to the patient or assigned GP.</response>
+        /// <response code="403">The user is not authorized or the attachment does not belong to the patient, specialist or assigned GP.</response>
         /// <response code="404">The attachment or underlying file was not found.</response>
         [HttpGet("attachments/{attachmentId:guid}/download")]
         [AuthorizeRoles(UserRole.Patient, UserRole.Huisarts, UserRole.Specialist)]
