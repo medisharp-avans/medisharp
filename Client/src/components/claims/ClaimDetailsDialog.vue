@@ -351,7 +351,7 @@ onBeforeUnmount(() => {
   <dialog
     ref="dialogRef"
     :aria-labelledby="`claim-dialog-title-${claimId}`"
-    class="m-auto max-h-[90vh] w-full max-w-4xl rounded-xl border border-gray-300 bg-white p-0 text-gray-900 shadow-lg backdrop:bg-black/50"
+    class="m-auto max-h-[95vh] w-full max-w-5xl rounded-xl border border-gray-300 bg-white p-0 text-gray-900 shadow-lg backdrop:bg-black/50"
     data-testid="claim-details-dialog"
     @cancel.prevent="handleDialogCancel"
     @click="handleDialogClick"

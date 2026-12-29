@@ -7,8 +7,8 @@ namespace Server.Services.Interfaces.Claims
     public interface IClaimService
     {
         /// <summary>
-        /// Retrieves one page of the claims overview. Without a sort column, claims that still need
-        /// to be reviewed come first, then the most recently changed claim.
+        /// Retrieves one page of the claims overview. Without a known sort column the claims
+        /// are ordered on claim number.
         /// </summary>
         /// <param name="query">Search, sort and paging options.</param>
         /// <param name="status">Only claims with this status; all claims when null.</param>

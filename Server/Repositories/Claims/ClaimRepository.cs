@@ -173,8 +173,7 @@ namespace Server.Repositories.Claims
         }
 
         /// <summary>
-        /// Sorts on the chosen column (case-insensitive). Without a known column: claims to review first,
-        /// then claims ready to send, then the rest, each group with the most recently changed first.
+        /// Sorts on the chosen column (case-insensitive). Without a known column: on claim number.
         /// The claim number is always the last tie-breaker, so paging is stable.
         /// </summary>
         private static IQueryable<ClaimOverviewDTO> ApplySort(IQueryable<ClaimOverviewDTO> rows, string? sortBy, bool descending)
@@ -205,9 +204,8 @@ namespace Server.Repositories.Claims
                     ? rows.OrderBy(r => r.SubmittedAt == null).ThenByDescending(r => r.SubmittedAt)
                     : rows.OrderBy(r => r.SubmittedAt == null).ThenBy(r => r.SubmittedAt),
                 "lastmodifiedat" => Order(rows, r => r.LastModifiedAt, descending),
-                _ => rows
-                    .OrderBy(r => r.Status == ClaimStatus.ToReview ? 0 : r.Status == ClaimStatus.ReadyToSend ? 1 : 2)
-                    .ThenByDescending(r => r.LastModifiedAt)
+                // No (known) column: the claim number. The client always sends the column it sorts on.
+                _ => Order(rows, r => r.Id, descending)
             };
 
             return sorted.ThenBy(r => r.Id);
