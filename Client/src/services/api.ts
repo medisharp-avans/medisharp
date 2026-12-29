@@ -14,6 +14,16 @@ declare module 'axios' {
   }
 }
 
+const ERROR_ROUTES = ['400', '401', '403', '404', '500', 'AccountLocked']
+
+/** Sends the user to the 500 page and remembers where they were, so they can return when the server is back. */
+function redirectToServerError(): void {
+  const current = router.currentRoute.value
+  if (ERROR_ROUTES.includes(String(current.name))) return
+
+  router.push({ name: '500', query: { redirect: current.fullPath } })
+}
+
 const api = axios.create({
   baseURL: `/api`,
   timeout: 10000,
@@ -45,7 +55,7 @@ api.interceptors.response.use(
 
     // Geen response: netwerkfout of server is down
     if (!error.response) {
-      if (error.request && !error.config?.skipErrorRedirect) router.push({ name: '500' })
+      if (error.request && !error.config?.skipErrorRedirect) redirectToServerError()
       return Promise.reject(error)
     }
 
@@ -86,7 +96,7 @@ api.interceptors.response.use(
         router.push({ name: 'AccountLocked' })
         break
       case 500:
-        router.push({ name: '500' })
+        redirectToServerError()
         break
       default:
         console.error(`Onbekende foutcode (${status}):`, error.response.data)
