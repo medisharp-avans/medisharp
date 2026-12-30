@@ -288,15 +288,15 @@ const searchPlaceholder = computed(() =>
       {{ totalCount }} {{ totalCount === 1 ? 'uitslag' : 'uitslagen' }}
     </p>
 
-    <div class="mb-4 flex w-full flex-wrap items-end gap-2">
+    <div class="mb-4 flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end">
       <SearchField
         id="research-results-search"
         v-model="searchInput"
         :placeholder="searchPlaceholder"
-        class="min-w-0 basis-full sm:basis-auto sm:flex-1"
+        class="w-full min-w-0 sm:flex-1"
         data-testid="research-results-search"
       />
-      <div v-if="canFilterByStatus" class="min-w-0 flex-1 sm:w-48 sm:flex-none">
+      <div v-if="canFilterByStatus" class="w-full min-w-0 sm:w-48">
         <SelectField
           id="research-results-status"
           v-model="statusFilter"
@@ -306,7 +306,7 @@ const searchPlaceholder = computed(() =>
           data-testid="research-results-status"
         />
       </div>
-      <div class="min-w-0 flex-1 sm:w-48 sm:flex-none">
+      <div class="w-full min-w-0 sm:w-48">
         <SelectField
           id="research-results-sort"
           :model-value="sortBy"
@@ -318,6 +318,7 @@ const searchPlaceholder = computed(() =>
       </div>
       <BaseButton
         variant="secondary"
+        class="w-full sm:w-auto"
         data-testid="research-results-sort-direction"
         :aria-label="sortDescending ? 'Oplopend sorteren' : 'Aflopend sorteren'"
         @click="sortDescending = !sortDescending"
@@ -326,6 +327,7 @@ const searchPlaceholder = computed(() =>
       </BaseButton>
       <ResetFiltersButton
         :disabled="!hasFilters"
+        class="w-full sm:w-auto sm:min-w-20 sm:px-3.5"
         label="Zoek- en sorteerfilters wissen"
         data-testid="research-results-reset"
         @click="resetFilters"
