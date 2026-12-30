@@ -20,9 +20,8 @@ vi.mock('vue-router', async (importOriginal) => ({
 vi.mock('@/services/dossierService', () => ({
   dossierService: {
     getResearchResultById: vi.fn<(id: number) => Promise<ResearchResultItem>>(),
-    updateResearchResult: vi.fn<
-      (id: number, payload: UpdateResearchResultPayload) => Promise<ResearchResultItem>
-    >(),
+    updateResearchResult:
+      vi.fn<(id: number, payload: UpdateResearchResultPayload) => Promise<ResearchResultItem>>(),
   },
 }))
 
@@ -105,8 +104,7 @@ function mountEditView() {
         BackLink: RouterLinkStub,
         BaseButton: {
           props: ['type', 'loading', 'loadingLabel'],
-          template:
-            '<button :type="type || \'button\'" :disabled="loading"><slot /></button>',
+          template: '<button :type="type || \'button\'" :disabled="loading"><slot /></button>',
         },
         SelectField: {
           props: ['id', 'modelValue', 'error'],
@@ -181,7 +179,9 @@ describe('EditResearchResultsView', () => {
       'Sanne de Vries',
     )
     expect(wrapper.find<HTMLTextAreaElement>('#edit-type').element.value).toBe('Bloedonderzoek')
-    expect(wrapper.find('[data-testid="existing-attachment-att-1"]').text()).toContain('uitslag.pdf')
+    expect(wrapper.find('[data-testid="existing-attachment-att-1"]').text()).toContain(
+      'uitslag.pdf',
+    )
   })
 
   it('blocks saving when existing plus new attachments exceed 5', async () => {

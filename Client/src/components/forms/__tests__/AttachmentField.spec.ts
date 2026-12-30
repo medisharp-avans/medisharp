@@ -40,9 +40,7 @@ describe('AttachmentField', () => {
   })
 
   it('emits validation error when merging exceeds 5 files', async () => {
-    const currentFiles = Array.from({ length: 5 }, (_, i) =>
-      makeFile(`bestand-${i + 1}.pdf`, 1024),
-    )
+    const currentFiles = Array.from({ length: 5 }, (_, i) => makeFile(`bestand-${i + 1}.pdf`, 1024))
     const wrapper = mount(AttachmentField, {
       props: {
         modelValue: currentFiles,

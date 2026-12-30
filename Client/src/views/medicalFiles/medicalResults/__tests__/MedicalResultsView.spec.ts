@@ -152,7 +152,7 @@ describe('MedicalResultsView', () => {
     })
   })
 
- it('opens confirmation dialog and deletes a draft research result, then reloads list', async () => {
+  it('opens confirmation dialog and deletes a draft research result, then reloads list', async () => {
     const remainingItem = sampleItems[1]
     expect(remainingItem).toBeDefined()
 

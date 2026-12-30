@@ -20,10 +20,7 @@ vi.mock('@/composables/general/useToastOnChange', () => ({
   },
 }))
 
-function openResearchResultsStart(
-  role?: UserRole,
-  options?: { hasChildComponent?: boolean },
-) {
+function openResearchResultsStart(role?: UserRole, options?: { hasChildComponent?: boolean }) {
   const auth = useAuthStore()
   auth.user = role
     ? { id: 1, fullName: 'Fictieve specialist', email: 'specialist@example.test', role }
