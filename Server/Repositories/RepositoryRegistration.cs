@@ -41,6 +41,7 @@ namespace Server.Repositories
 
             // BEH: System controls
             repositories.AddScoped<IAuditLogRepository, AuditLogRepository>();
+            repositories.AddScoped<IBackupRepository, BackupRepository>();
 
             // PAT: patient portal
             repositories.AddScoped<IPatientRepository, PatientRepository>();

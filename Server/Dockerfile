@@ -27,8 +27,8 @@ RUN dotnet publish "./Server.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:
 FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
-# Set the permissions inherited by a new named volume at this mount point.
+# Set the permissions inherited by a new named volume at these mount points.
 USER root
-RUN install -d -m 0700 -o "$APP_UID" /app/attachments
+RUN install -d -m 0700 -o "$APP_UID" /app/attachments /app/backups
 USER $APP_UID
 ENTRYPOINT ["dotnet", "Server.dll"]

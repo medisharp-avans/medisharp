@@ -104,4 +104,39 @@ namespace Server.Services
             }
         }
     }
+
+    /// <summary>
+    /// Background worker that regularly asks the backup schedule whether a new backup is needed.
+    /// It checks right after the start and then often, so a missed or failed backup is made up for quickly.
+    /// </summary>
+    public class BackupBackgroundWorker(
+        IServiceScopeFactory scopeFactory,
+        ILogger<BackupBackgroundWorker> logger) : BackgroundService
+    {
+        private static readonly TimeSpan CheckInterval = TimeSpan.FromMinutes(15);
+
+        protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+        {
+            using var timer = new PeriodicTimer(CheckInterval);
+
+            do
+            {
+                try
+                {
+                    // New scope per cycle: the DbContext and the repositories are scoped.
+                    using var scope = scopeFactory.CreateScope();
+                    await scope.ServiceProvider.GetRequiredService<IBackupService>().RunScheduleAsync(stoppingToken);
+                }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                {
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    // Keep the worker alive, for example when the database is down or the disk is full.
+                    logger.LogError(ex, "The backup failed. The next attempt is in {Minutes} minutes.", CheckInterval.TotalMinutes);
+                }
+            } while (await timer.WaitForNextTickAsync(stoppingToken));
+        }
+    }
 }
