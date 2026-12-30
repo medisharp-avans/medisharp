@@ -8,7 +8,7 @@ import type { PagedResult } from '@/types/pagination'
 import type { ResearchResultItem } from '@/types/patient'
 import MedicalResultsView from '../MedicalResultsView.vue'
 
-const pushMock = vi.fn().mockResolvedValue(undefined)
+const pushMock = vi.fn<() => Promise<undefined>>().mockResolvedValue(undefined)
 
 vi.mock('vue-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-router')>()),
@@ -17,9 +17,9 @@ vi.mock('vue-router', async (importOriginal) => ({
 
 vi.mock('@/services/dossierService', () => ({
   dossierService: {
-    getResearchResults: vi.fn(),
-    deleteResearchResult: vi.fn(),
-    downloadAttachment: vi.fn(),
+    getResearchResults: vi.fn<() => Promise<PagedResult<ResearchResultItem>>>(),
+    deleteResearchResult: vi.fn<(id: number) => Promise<void>>(),
+    downloadAttachment: vi.fn<(id: string) => Promise<Blob>>(),
   },
 }))
 
@@ -152,10 +152,13 @@ describe('MedicalResultsView', () => {
     })
   })
 
-  it('opens confirmation dialog and deletes a draft research result, then reloads list', async () => {
+ it('opens confirmation dialog and deletes a draft research result, then reloads list', async () => {
+    const remainingItem = sampleItems[1]
+    expect(remainingItem).toBeDefined()
+
     vi.mocked(dossierService.getResearchResults)
       .mockResolvedValueOnce(makePagedResult(sampleItems))
-      .mockResolvedValueOnce(makePagedResult([sampleItems[1]]))
+      .mockResolvedValueOnce(makePagedResult([remainingItem!]))
     vi.mocked(dossierService.deleteResearchResult).mockResolvedValue(undefined)
 
     const wrapper = mountResultsView('Specialist')

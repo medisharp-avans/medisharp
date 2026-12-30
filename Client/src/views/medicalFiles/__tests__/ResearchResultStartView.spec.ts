@@ -8,7 +8,7 @@ import type { UserRole } from '@/types/authentication'
 import ResearchResultStartView from '../ResearchResultStartView.vue'
 
 const savedMessage = ref<string | null>(null)
-const toastSpy = vi.fn()
+const toastSpy = vi.fn<(message: unknown, tone: string, options: unknown) => void>()
 
 vi.mock('@/composables/general/useHistoryNotice', () => ({
   useHistoryNotice: () => savedMessage,
@@ -63,11 +63,15 @@ describe('ResearchResultStartView', () => {
     const links = wrapper.findAllComponents(RouterLinkStub)
     expect(links).toHaveLength(2)
 
-    expect(links[0].text()).toContain('Aangemaakte onderzoeksresultaten')
-    expect(links[0].props('to')).toEqual({ name: 'SpecialistResearchResults' })
+    const [firstLink, secondLink] = links
+    expect(firstLink).toBeDefined()
+    expect(secondLink).toBeDefined()
 
-    expect(links[1].text()).toContain('Nieuw onderzoeksresultaat')
-    expect(links[1].props('to')).toEqual({ name: 'NewResearchResult' })
+    expect(firstLink!.text()).toContain('Aangemaakte onderzoeksresultaten')
+    expect(firstLink!.props('to')).toEqual({ name: 'SpecialistResearchResults' })
+
+    expect(secondLink!.text()).toContain('Nieuw onderzoeksresultaat')
+    expect(secondLink!.props('to')).toEqual({ name: 'NewResearchResult' })
   })
 
   it('hides the start cards when the user is not a specialist', () => {

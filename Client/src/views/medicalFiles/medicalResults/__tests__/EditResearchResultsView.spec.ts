@@ -2,14 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { defineComponent, ref } from 'vue'
 import { dossierService } from '@/services/dossierService'
-import type { ResearchResultItem } from '@/types/patient'
+import type { ResearchResultItem, UpdateResearchResultPayload } from '@/types/patient'
 import EditResearchResultsView from '../EditResearchResultsView.vue'
 
 const routeParams = ref<Record<string, string | string[]>>({ id: '42' })
-const pushMock = vi.fn().mockResolvedValue(undefined)
-const notifyErrorMock = vi.fn()
-const notifyFailMock = vi.fn()
-const dismissNotificationMock = vi.fn()
+const pushMock = vi.fn<() => Promise<undefined>>().mockResolvedValue(undefined)
+const notifyErrorMock = vi.fn<(message: string, target?: unknown) => void>()
+const notifyFailMock = vi.fn<(err: unknown, fallback: string, target?: unknown) => void>()
+const dismissNotificationMock = vi.fn<() => void>()
 
 vi.mock('vue-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-router')>()),
@@ -19,15 +19,17 @@ vi.mock('vue-router', async (importOriginal) => ({
 
 vi.mock('@/services/dossierService', () => ({
   dossierService: {
-    getResearchResultById: vi.fn(),
-    updateResearchResult: vi.fn(),
+    getResearchResultById: vi.fn<(id: number) => Promise<ResearchResultItem>>(),
+    updateResearchResult: vi.fn<
+      (id: number, payload: UpdateResearchResultPayload) => Promise<ResearchResultItem>
+    >(),
   },
 }))
 
 vi.mock('@/utils/notify', () => ({
   dismissNotification: () => dismissNotificationMock(),
-  notifyError: (...args: unknown[]) => notifyErrorMock(...args),
-  notifyFail: (...args: unknown[]) => notifyFailMock(...args),
+  notifyError: (...args: Parameters<typeof notifyErrorMock>) => notifyErrorMock(...args),
+  notifyFail: (...args: Parameters<typeof notifyFailMock>) => notifyFailMock(...args),
 }))
 
 function makeMockFile(name: string, size = 1024): File {
