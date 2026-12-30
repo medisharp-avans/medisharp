@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Server.Authorization;
 using Server.Extensions;
@@ -90,11 +89,13 @@ namespace Server.Controllers
         /// <returns>Unavailable appointment and calendar intervals.</returns>
         /// <response code="200">Returns the unavailable intervals, or an empty list.</response>
         /// <response code="400">The specialist ID or date range is invalid.</response>
+        /// <response code="404">The specialist does not exist.</response>
         [RequiresFeature(Feature.SpecialistSchedules)]
         [HttpGet("schedule/specialist/{specialistId:int}")]
-        [Authorize(Roles = nameof(UserRole.Ziekenhuismedewerker))]
+        [AuthorizeRoles(UserRole.Ziekenhuismedewerker)]
         [ProducesResponseType(typeof(List<SpecialistScheduleResponseDTO>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<ActionResult<List<SpecialistScheduleResponseDTO>>> GetSpecialistSchedule(
             [FromRoute] int specialistId,
             [FromQuery, BindRequired] DateOnly startDate,
@@ -105,6 +106,12 @@ namespace Server.Controllers
 
             if (specialistId <= 0 || endDate < startDate || endDate == DateOnly.MaxValue)
                 return BadRequest("Een geldige specialist en periode zijn verplicht.");
+
+            if (endDate.DayNumber - startDate.DayNumber > 62)
+                return BadRequest("De periode mag maximaal twee maanden zijn.");
+
+            if (!await service.SpecialistExistsAsync(specialistId))
+                return NotFound("Specialist niet gevonden.");
 
             var start = startDate.ToDateTime(TimeOnly.MinValue);
             var end = endDate.AddDays(1).ToDateTime(TimeOnly.MinValue);

@@ -7,7 +7,7 @@ import { appointmentService } from '@/services/appointmentService'
 import { useFetch } from '@/composables/api/useFetch'
 import { messageOf } from '@/composables/api/types'
 import { Specialism, type Specialist, type SpecialistScheduleInterval } from '@/types/appointment'
-import { toDateInputValue } from '@/utils/DateTime'
+import { toDateInputValue } from '@/utils/dateFormat'
 import { enumToOptions } from '@/utils/enumToOptions'
 
 const specialism = ref<number | ''>('')

@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using Server.Exceptions;
 using Server.Models.DTO.Responses;
 using Server.Repositories.Interfaces;
@@ -22,8 +22,6 @@ namespace Server.Services.Appointments
     {
         /// <summary>Dates in messages for the user are written in Dutch, whatever the server's culture.</summary>
         private static readonly CultureInfo Dutch = CultureInfo.GetCultureInfo("nl-NL");
-        private static readonly TimeZoneInfo DutchTimeZone =
-            TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam");
 
         /// <summary>Appointments are planned from tomorrow until this many days later: about three weeks (interview 2).</summary>
         public const int PlanningWindowDays = 21;
@@ -226,22 +224,8 @@ namespace Server.Services.Appointments
         }
 
         /// <inheritdoc />
-        public async Task<bool> IsSlotAvailableAsync(
-            int specialistId,
-            DateTime startTime,
-            DateTime endTime)
-        {
-            var (windowStart, windowEnd) = GetPlanningWindow(
-                TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, DutchTimeZone));
-
-            if (!IsValidAppointmentTime(startTime, endTime, windowStart, windowEnd))
-                return false;
-
-            return !await repository.HasOverlapAsync(
-                specialistId,
-                startTime,
-                endTime);
-        }
+        public Task<bool> SpecialistExistsAsync(int specialistId) =>
+            repository.SpecialistExistsAsync(specialistId);
 
         /// <inheritdoc />
         public async Task<List<SpecialistScheduleResponseDTO>> GetSpecialistScheduleAsync(
@@ -257,18 +241,9 @@ namespace Server.Services.Appointments
             return intervals
                 .OrderBy(interval => interval.Start)
                 .Select(interval => new SpecialistScheduleResponseDTO(
-                    ToDutchDateTimeOffset(interval.Start),
-                    ToDutchDateTimeOffset(interval.End)))
+                    ConvertDateTimeTo.DutchOffset(interval.Start),
+                    ConvertDateTimeTo.DutchOffset(interval.End)))
                 .ToList();
-        }
-
-        private static DateTimeOffset ToDutchDateTimeOffset(DateTime localTime)
-        {
-            var unspecifiedTime = DateTime.SpecifyKind(localTime, DateTimeKind.Unspecified);
-
-            return new DateTimeOffset(
-                unspecifiedTime,
-                DutchTimeZone.GetUtcOffset(unspecifiedTime));
         }
 
         /// <inheritdoc />

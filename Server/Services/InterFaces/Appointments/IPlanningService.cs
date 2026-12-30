@@ -1,4 +1,4 @@
-﻿using Server.Models.DTO.Responses;
+using Server.Models.DTO.Responses;
 
 namespace Server.Services.Interfaces.Appointments
 {
@@ -43,13 +43,11 @@ namespace Server.Services.Interfaces.Appointments
         Task<Specialist?> GetSpecialismByUserId(int userId);
 
         /// <summary>
-        /// Checks whether a requested appointment time is valid and available for a specialist.
+        /// Checks whether a specialist with the specified ID exists.
         /// </summary>
         /// <param name="specialistId">The ID of the specialist.</param>
-        /// <param name="startTime">The requested appointment start time in Dutch local time.</param>
-        /// <param name="endTime">The requested appointment end time in Dutch local time.</param>
-        /// <returns><c>true</c> if the complete appointment fits within the planning rules and no conflicts exist; otherwise, <c>false</c>.</returns>
-        Task<bool> IsSlotAvailableAsync(int specialistId, DateTime startTime, DateTime endTime);
+        /// <returns><c>true</c> if the specialist exists; otherwise, <c>false</c>.</returns>
+        Task<bool> SpecialistExistsAsync(int specialistId);
 
         /// <summary>
         /// Retrieves unavailable appointment and calendar intervals within a specified time range.

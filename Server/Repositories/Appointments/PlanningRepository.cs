@@ -128,6 +128,10 @@ namespace Server.Repositories.Appointments
             return await _context.Specialists.FirstOrDefaultAsync(x => x.UserId == userId);
         }
 
+        /// <inheritdoc />
+        public Task<bool> SpecialistExistsAsync(int specialistId) =>
+            _context.Specialists.AnyAsync(s => s.Id == specialistId);
+
         /// <summary>
         /// Retrieves the intervals of non-cancelled appointments for a specialist
         /// that overlap with the specified search window.

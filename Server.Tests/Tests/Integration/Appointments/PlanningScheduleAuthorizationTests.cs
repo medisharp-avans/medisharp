@@ -38,6 +38,37 @@ public class PlanningScheduleAuthorizationTests : DatabaseTestBase
     }
 
     [TestMethod]
+    public async Task GetSpecialistSchedule_PeriodeLangerDan62Dagen_GeeftBadRequest()
+    {
+        await using var api = await ReferralTestApi.StartAsync();
+        var specialistId = await DbContext.Specialists
+            .OrderBy(specialist => specialist.Id)
+            .Select(specialist => specialist.Id)
+            .FirstAsync();
+        var url = $"/api/planning/schedule/specialist/{specialistId}?startDate=2027-01-01&endDate=2027-03-05";
+
+        using var hospitalStaff = api.CreateClient(UserRole.Ziekenhuismedewerker);
+        using var response = await hospitalStaff.GetAsync(url);
+
+        Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [TestMethod]
+    public async Task GetSpecialistSchedule_OnbekendeSpecialist_GeeftNotFound()
+    {
+        await using var api = await ReferralTestApi.StartAsync();
+        var maxSpecialistId = await DbContext.Specialists
+            .Select(specialist => (int?)specialist.Id)
+            .MaxAsync() ?? 0;
+        var url = $"/api/planning/schedule/specialist/{maxSpecialistId + 999}?startDate=2027-01-01&endDate=2027-01-31";
+
+        using var hospitalStaff = api.CreateClient(UserRole.Ziekenhuismedewerker);
+        using var response = await hospitalStaff.GetAsync(url);
+
+        Assert.AreEqual(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [TestMethod]
     public async Task SearchSpecialists_ZonderToken_GeeftUnauthorized()
     {
         await using var api = await ReferralTestApi.StartAsync();

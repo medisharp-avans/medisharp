@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import type { SpecialistScheduleInterval } from '@/types/appointment'
 import { buildCalendarCells, type CalendarCell } from '@/utils/calendarCells'
-import { formatTime } from '@/utils/DateTime'
+import { formatDutchTime } from '@/utils/dateFormat'
 
 const props = defineProps<{
   visibleMonth: Date
@@ -29,6 +29,7 @@ const dayLabelFormatter = new Intl.DateTimeFormat('nl-NL', {
   weekday: 'long',
   day: 'numeric',
   month: 'long',
+  timeZone: 'Europe/Amsterdam',
 })
 
 const monthLabel = computed(() => monthFormatter.format(props.visibleMonth))
@@ -52,7 +53,18 @@ const daysWithIntervals = computed(() =>
 )
 
 function formatDayLabel(dateKey: string): string {
-  return dayLabelFormatter.format(new Date(`${dateKey}T12:00:00`))
+  return dayLabelFormatter.format(new Date(`${dateKey}T12:00:00Z`))
+}
+
+function formatIntervalTime(interval: SpecialistScheduleInterval): string {
+  const start = formatDutchTime(interval.startTime)
+  const end = formatDutchTime(interval.endTime)
+
+  if (start === '00:00' && end === '00:00') {
+    return 'Hele dag'
+  }
+
+  return `${start} – ${end}`
 }
 </script>
 
@@ -137,8 +149,7 @@ function formatDayLabel(dateKey: string): string {
                     >
                       <p class="font-semibold">Niet beschikbaar</p>
                       <p>
-                        {{ formatTime(interval.startTime) }} –
-                        {{ formatTime(interval.endTime) }}
+                        {{ formatIntervalTime(interval) }}
                       </p>
                     </li>
                   </ul>
@@ -168,7 +179,7 @@ function formatDayLabel(dateKey: string): string {
               >
                 <span class="font-semibold text-red-800">Niet beschikbaar</span>
                 <span>
-                  {{ formatTime(interval.startTime) }} – {{ formatTime(interval.endTime) }}
+                  {{ formatIntervalTime(interval) }}
                 </span>
               </li>
             </ul>
@@ -176,7 +187,7 @@ function formatDayLabel(dateKey: string): string {
         </ul>
       </div>
 
-      <p v-if="intervals?.length === 0" class="mt-3" role="status">
+      <p v-if="intervals?.length === 0" class="mt-3 md:hidden" role="status">
         Geen blokkades gevonden deze maand.
       </p>
     </template>

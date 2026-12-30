@@ -1,5 +1,5 @@
 import type { SpecialistScheduleInterval } from '@/types/appointment'
-import { toDateInputValue, toDutchDateKey } from '@/utils/DateTime'
+import { toDutchDateKey } from '@/utils/dateFormat'
 
 const dutchTimeFormatter = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Europe/Amsterdam',
@@ -40,7 +40,7 @@ export function buildCalendarCells(
   const cells: Array<CalendarCell | null> = Array.from({ length: firstDayOffset }, () => null)
 
   for (let day = 1; day <= daysInMonth; day += 1) {
-    const dateKey = toDateInputValue(new Date(year, month, day))
+    const dateKey = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
     const dayIntervals = datedIntervals
       .filter(
         ({ startDate, endDate, endAtMidnight }) =>

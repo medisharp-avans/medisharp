@@ -49,6 +49,22 @@ describe('SpecialistScheduleCalendar', () => {
     }
   })
 
+  it('toont "Hele dag" wanneer een blokkade van 00:00 tot 00:00 loopt', () => {
+    const interval: SpecialistScheduleInterval = {
+      startTime: '2026-06-02T00:00:00+02:00',
+      endTime: '2026-06-03T00:00:00+02:00',
+    }
+    const wrapper = mountCalendar([interval])
+
+    const desktopInterval = wrapper.get('[data-testid="unavailable-interval"]')
+    const mobileInterval = wrapper.get('[data-testid="mobile-unavailable-interval"]')
+
+    for (const renderedInterval of [desktopInterval, mobileInterval]) {
+      expect(renderedInterval.text()).toContain('Hele dag')
+      expect(renderedInterval.text()).not.toContain('00:00')
+    }
+  })
+
   it('toont een laadstatus en verbergt de kalender zolang het rooster laadt', () => {
     const wrapper = mountCalendar(null, true)
 
@@ -57,9 +73,11 @@ describe('SpecialistScheduleCalendar', () => {
     expect(wrapper.find('table').exists()).toBe(false)
   })
 
-  it('meldt wanneer er deze maand geen blokkades zijn', () => {
+  it('meldt alleen op mobiel wanneer er deze maand geen blokkades zijn', () => {
     const wrapper = mountCalendar([])
+    const message = wrapper.get('[role="status"]')
 
-    expect(wrapper.get('[role="status"]').text()).toBe('Geen blokkades gevonden deze maand.')
+    expect(message.text()).toBe('Geen blokkades gevonden deze maand.')
+    expect(message.classes()).toContain('md:hidden')
   })
 })
