@@ -17,6 +17,7 @@ import { useToastOnChange } from '@/composables/general/useToastOnChange'
 import { dossierService } from '@/services/dossierService'
 import { useAuthStore } from '@/stores/auth'
 import type { PagedResult } from '@/types/pagination'
+import { Feature, isFeatureEnabled } from '@/features'
 import type {
   ResearchResultItem,
   ResearchResultQuery,
@@ -416,6 +417,7 @@ const searchPlaceholder = computed(() =>
 
                 <template v-if="canModifyItem(item)">
                   <button
+                    v-if="isFeatureEnabled(Feature.MedicalResultsEdit)"
                     type="button"
                     :data-testid="`edit-research-result-${item.id}`"
                     aria-label="Onderzoeksresultaat bewerken"
@@ -427,6 +429,7 @@ const searchPlaceholder = computed(() =>
                   </button>
 
                   <button
+                    v-if="isFeatureEnabled(Feature.MedicalResultsDelete)"
                     type="button"
                     :data-testid="`delete-research-result-${item.id}`"
                     :disabled="isDeleting"
@@ -535,6 +538,7 @@ const searchPlaceholder = computed(() =>
                     </div>
 
                     <BaseButton
+                      v-if="isFeatureEnabled(Feature.MedicalResultsDownload)"
                       variant="secondary"
                       size="sm"
                       :data-testid="`download-attachment-${file.id}`"
@@ -560,6 +564,7 @@ const searchPlaceholder = computed(() =>
     </template>
   </section>
   <ConfirmDialog
+    v-if="isFeatureEnabled(Feature.MedicalResultsDelete)"
     :open="itemToDelete !== null"
     title="Concept verwijderen"
     confirm-label="Verwijderen"

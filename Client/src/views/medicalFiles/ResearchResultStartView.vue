@@ -6,6 +6,7 @@ import PageHeader from '@/components/Layout/PageHeader.vue'
 import { useHistoryNotice } from '@/composables/general/useHistoryNotice'
 import { useToastOnChange } from '@/composables/general/useToastOnChange'
 import { useAuthStore } from '@/stores/auth'
+import { Feature, isFeatureEnabled } from '@/features'
 
 const auth = useAuthStore()
 const isSpecialist = computed(() => auth.user?.role === 'Specialist')
@@ -30,6 +31,7 @@ useToastOnChange(() => savedMessage.value, 'success', { testId: 'message' })
 
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <ActionCard
+          v-if="isFeatureEnabled(Feature.MedicalResults)"
           :to="{ name: 'SpecialistResearchResults' }"
           title="Aangemaakte onderzoeksresultaten"
           description="Uw concept- en definitieve onderzoeksresultaten, met aanpassen en verwijderen."
@@ -52,6 +54,7 @@ useToastOnChange(() => savedMessage.value, 'success', { testId: 'message' })
         </ActionCard>
 
         <ActionCard
+          v-if="isFeatureEnabled(Feature.MedicalResultsCreate)"
           :to="{ name: 'NewResearchResult' }"
           title="Nieuw onderzoeksresultaat"
           description="Schrijf een nieuw onderzoeksresultaat uit voor een patiënt."

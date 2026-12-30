@@ -56,7 +56,7 @@ namespace Server.Controllers
         /// <response code="404">The attachment or underlying file was not found.</response>
         [HttpGet("attachments/{attachmentId:guid}/download")]
         [AuthorizeRoles(UserRole.Patient, UserRole.Huisarts, UserRole.Specialist)]
-        [RequiresFeature(Feature.MedicalResults)]
+        [RequiresFeature(Feature.MedicalResultsDownload)]
         public async Task<IActionResult> DownloadAttachment(Guid attachmentId, CancellationToken cancellationToken)
         {
             if (!User.TryGetUserId(out var userId))
@@ -83,7 +83,7 @@ namespace Server.Controllers
         /// <response code="404">No research result with the specified ID was found.</response>
         [HttpGet("researchresults/{id:int}")]
         [AuthorizeRoles(UserRole.Specialist)]
-        [RequiresFeature(Feature.MedicalResults)]
+        [RequiresFeature(Feature.MedicalResultsEdit)]
         public async Task<ActionResult<ResearchResultOverviewResponseDTO>> GetResearchResultById(
           int id,
           CancellationToken cancellationToken)
@@ -113,7 +113,7 @@ namespace Server.Controllers
         /// <response code="404">The referenced patient or specialist profile was not found.</response>
         [HttpPost("researchresults")]
         [AuthorizeRoles(UserRole.Specialist)]
-        [RequiresFeature(Feature.MedicalResults)]
+        [RequiresFeature(Feature.MedicalResultsCreate)]
         public async Task<ActionResult<ResearchResultOverviewResponseDTO>> CreateResearchResult(
             [FromForm] CreateResearchResultsRequestDTO dto,
             CancellationToken cancellationToken)
@@ -142,7 +142,7 @@ namespace Server.Controllers
         /// <response code="404">The research result or specialist profile was not found.</response>
         [HttpPut("researchresults/{id:int}")]
         [AuthorizeRoles(UserRole.Specialist)]
-        [RequiresFeature(Feature.MedicalResults)]
+        [RequiresFeature(Feature.MedicalResultsEdit)]
         public async Task<ActionResult<ResearchResultOverviewResponseDTO>> UpdateResearchResult(
             int id,
             [FromForm] UpdateResearchResultRequestDTO dto,
@@ -170,7 +170,7 @@ namespace Server.Controllers
         /// <response code="404">The research result or specialist profile was not found.</response>
         [HttpDelete("researchresults/{id:int}")]
         [AuthorizeRoles(UserRole.Specialist)]
-        [RequiresFeature(Feature.MedicalResults)]
+        [RequiresFeature(Feature.MedicalResultsDelete)]
         public async Task<IActionResult> DeleteResearchResult(
             int id,
             CancellationToken cancellationToken)

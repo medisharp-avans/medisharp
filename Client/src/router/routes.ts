@@ -121,6 +121,7 @@ const routes: RouteRecordRaw[] = [
         name: 'NewResearchResult',
         component: () => import('@/views/medicalFiles/medicalResults/NewResearchResultsView.vue'),
         meta: {
+          feature: 'medicalResultsCreate',
           title: 'Nieuw onderzoeksresultaat',
         },
       },
@@ -129,6 +130,7 @@ const routes: RouteRecordRaw[] = [
         name: 'SpecialistResearchResults',
         component: () => import('@/views/medicalFiles/medicalResults/MedicalResultsView.vue'),
         meta: {
+          feature: 'medicalResults',
           title: 'Aangemaakte onderzoeksresultaten',
         },
       },
@@ -137,6 +139,7 @@ const routes: RouteRecordRaw[] = [
         name: 'EditResearchResult',
         component: () => import('@/views/medicalFiles/medicalResults/EditResearchResultsView.vue'),
         meta: {
+          feature: 'medicalResultsEdit',
           title: 'Edit onderzoeksresultaat',
         },
       },
