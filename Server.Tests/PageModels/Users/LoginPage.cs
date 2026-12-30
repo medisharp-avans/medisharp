@@ -3,6 +3,7 @@ using OpenQA.Selenium.Support.UI;
 using Server.Tests.TestDb;
 using Server.Tests.Utils;
 
+
 namespace Server.Tests.PageModels.Users
 {
     /// <summary>The login page: email and password, then the code from the email (PRI-03 and PRI-04).</summary>
@@ -93,7 +94,16 @@ namespace Server.Tests.PageModels.Users
         public bool HasResetPasswordButton => Exists(ResetPasswordButton);
 
         /// <summary>The confirmation above the form, or null when there is none.</summary>
-        public string? SuccessMessage => Driver.FindElements(SuccessBox).FirstOrDefault()?.Text;
+        public string? SuccessMessage
+        {
+            get
+            {
+                // The confirmation is a toast that slides in, so wait for it instead of reading it at once.
+                try { Driver.WaitForElement(SuccessBox); }
+                catch (WebDriverTimeoutException) { return null; }
+                return Driver.TextWhenFilled(SuccessBox);
+            }
+        }
 
         public bool IsOnLoginPage => new Uri(Driver.Url).AbsolutePath.StartsWith("/login");
         public bool IsOnCredentialsStep => Exists(EmailField) && Exists(PasswordField) && !Exists(CodeField);
@@ -103,7 +113,7 @@ namespace Server.Tests.PageModels.Users
         public string SubtitleText => Driver.WaitForElement(Subtitle).Text;
 
         /// <summary>The general error above the form, or null when there is none.</summary>
-        public string? ErrorMessage => Driver.FindElements(ErrorBox).FirstOrDefault()?.Text;
+        public string? ErrorMessage => Driver.TextWhenFilled(ErrorBox);
 
         public string? EmailError => FieldError("login-email");
         public string? PasswordError => FieldError("login-password");

@@ -27,15 +27,16 @@
     "@hugeicons/core-free-icons": "^4.4.0",
     "@hugeicons/vue": "^1.0.8",
     "@vuepic/vue-datepicker": "^14.1.0",
-    "axios": "^1.21.1",
+    "axios": "^1.22.0",
     "date-fns": "^4.4.0",
     "pinia": "^4.0.3",
     "vue": "^3.5.42",
-    "vue-router": "^5.3.1"
+    "vue-router": "^5.3.1",
+    "vue-sonner": "^2.1.0"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
-    "@lhci/cli": "^0.16.1",
+    "@lhci/cli": "^0.17.0",
     "@tailwindcss/vite": "^4.3.5",
     "@tsconfig/node24": "^24.0.5",
     "@types/jsdom": "^30.0.0",

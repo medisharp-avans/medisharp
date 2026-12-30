@@ -18,6 +18,9 @@ namespace Server.Models.DTO.Responses.Appointments
         public string SpecialistName { get; init; } = string.Empty;
         public string Specialism { get; init; } = string.Empty;
 
+        /// <summary>Address of the hospital, the same one as in the appointment emails.</summary>
+        public string Location { get; init; } = string.Empty;
+
         /// <summary>True when the caller may cancel this appointment now (planned and not started yet).</summary>
         public bool CanCancel { get; init; }
 

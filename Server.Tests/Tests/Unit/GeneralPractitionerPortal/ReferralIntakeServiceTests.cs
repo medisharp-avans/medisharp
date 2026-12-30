@@ -17,7 +17,7 @@ public class ReferralIntakeServiceTests
     private readonly Mock<ITreatmentCodeRepository> _treatments = new(MockBehavior.Strict);
     private readonly Mock<IAppointmentService> _appointments = new();
     private ReferralIntakeService CreateService(bool autoSchedulingEnabled = true) =>
-        new(_repository.Object, _treatments.Object, _appointments.Object, new ConfigurationBuilder()
+        new(_repository.Object, _treatments.Object, _appointments.Object, Mock.Of<IPlanningRepository>(), new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 [$"{FeatureFlags.SectionName}:{Feature.AppointmentAutoScheduling}"] = autoSchedulingEnabled.ToString()

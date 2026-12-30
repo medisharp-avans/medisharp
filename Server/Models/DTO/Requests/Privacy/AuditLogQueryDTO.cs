@@ -2,11 +2,14 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Server.Models.DTO.Requests.Privacy
 {
-    /// <summary>Filters and page for searching the audit trail (PRI-02). Every filter is optional.</summary>
-    public class AuditLogQueryDTO : IValidatableObject
+    /// <summary>
+    /// Filters, search, sort and page for the audit trail (PRI-02). Every option is optional.
+    /// <see cref="PagedQuery.Search"/> looks at the user, the kind of data and the details; without a sort
+    /// column the newest lines come first. <see cref="PagedQuery.SortBy"/> accepts Timestamp, User, Role,
+    /// Action, Entity and Patient.
+    /// </summary>
+    public class AuditLogQueryDTO : PagedQuery, IValidatableObject
     {
-        public const int MaxPageSize = 200;
-
         /// <summary>Only lines about this patient.</summary>
         public int? PatientId { get; set; }
 
@@ -36,14 +39,6 @@ namespace Server.Models.DTO.Requests.Privacy
 
         /// <summary>Only lines before this moment (UTC), exclusive.</summary>
         public DateTime? To { get; set; }
-
-        /// <summary>Page number, starting at 1.</summary>
-        [Range(1, int.MaxValue)]
-        public int Page { get; set; } = 1;
-
-        /// <summary>Lines per page, at most <see cref="MaxPageSize"/>.</summary>
-        [Range(1, MaxPageSize)]
-        public int PageSize { get; set; } = 50;
 
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {

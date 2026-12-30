@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Server.Authorization;
 using Server.Exceptions;
 using Server.Extensions;
 using Server.Services.Interfaces;
@@ -27,7 +28,7 @@ namespace Server.Controllers
         /// <response code="401">The authenticated user could not be identified.</response>
         /// <response code="404">The specialist could not be found.</response>
         [HttpGet("today")]
-        [Authorize(Roles = nameof(UserRole.Specialist))]
+        [AuthorizeRoles(UserRole.Specialist)]
         public async Task<ActionResult<IEnumerable<AppointmentResponseDTO>>> GetAppointments(
             [FromQuery, Required] DateOnly? date)
         {
@@ -62,7 +63,7 @@ namespace Server.Controllers
         [RequiresFeature(Feature.Appointments)]
         [RequiresFeature(Feature.AppointmentAutoScheduling)]
         [HttpGet("overdue-referrals")]
-        [Authorize(Roles = nameof(UserRole.Ziekenhuismedewerker))]
+        [AuthorizeRoles(UserRole.Ziekenhuismedewerker)]
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         [ProducesResponseType<PagedResult<OverdueReferralAppointmentDTO>>(StatusCodes.Status200OK)]
         [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -77,8 +78,8 @@ namespace Server.Controllers
         /// Retrieves the appointments the logged-in user may see (AFS-04a): a patient and a specialist their own,
         /// a hospital employee all of them. Each row says whether the user may cancel or reschedule it now.
         /// </summary>
-        /// <param name="from">Start of the period (Dutch local time); default 30 days ago.</param>
-        /// <param name="to">End of the period (Dutch local time, exclusive); default 90 days from today.</param>
+        /// <param name="from">Start of the period (Dutch local time); default 30 days ago, for a patient no limit (PAT-02b).</param>
+        /// <param name="to">End of the period (Dutch local time, exclusive); default 90 days from today, for a patient no limit.</param>
         /// <returns>The appointments in the period, sorted by start time.</returns>
         /// <response code="200">The appointments.</response>
         /// <response code="400">The period is invalid.</response>
@@ -86,7 +87,7 @@ namespace Server.Controllers
         /// <response code="403">The role may not see appointments.</response>
         [RequiresFeature(Feature.Appointments)]
         [HttpGet]
-        [Authorize(Roles = AppointmentRoles)]
+        [AuthorizeRoles(UserRole.Patient, UserRole.Specialist, UserRole.Ziekenhuismedewerker)]
         public async Task<ActionResult<List<AppointmentOverviewItemDTO>>> GetAppointments(
             [FromQuery] DateTime? from, [FromQuery] DateTime? to)
         {
@@ -122,7 +123,7 @@ namespace Server.Controllers
         /// <response code="409">The appointment already started or was cancelled, or a late cancellation must be confirmed first.</response>
         [RequiresFeature(Feature.AppointmentCancel)]
         [HttpPost("{id:int}/cancel")]
-        [Authorize(Roles = AppointmentRoles)]
+        [AuthorizeRoles(UserRole.Patient, UserRole.Specialist, UserRole.Ziekenhuismedewerker)]
         public async Task<ActionResult<CancelAppointmentResultDTO>> CancelAppointment(int id, CancelAppointmentRequestDTO? dto)
         {
             if (!TryGetCaller(out var userId, out var role))
@@ -162,7 +163,7 @@ namespace Server.Controllers
         /// <response code="409">The appointment already started or is not planned any more.</response>
         [RequiresFeature(Feature.AppointmentReschedule)]
         [HttpGet("{id:int}/available-slots")]
-        [Authorize(Roles = RescheduleRoles)]
+        [AuthorizeRoles(UserRole.Specialist, UserRole.Ziekenhuismedewerker)]
         public async Task<ActionResult<List<AvailableSlotDTO>>> GetAvailableSlots(int id)
         {
             if (!TryGetCaller(out var userId, out var role))
@@ -188,7 +189,7 @@ namespace Server.Controllers
         /// <response code="409">The new slot is taken, or the appointment can no longer be moved.</response>
         [RequiresFeature(Feature.AppointmentReschedule)]
         [HttpPost("{id:int}/reschedule")]
-        [Authorize(Roles = RescheduleRoles)]
+        [AuthorizeRoles(UserRole.Specialist, UserRole.Ziekenhuismedewerker)]
         public async Task<ActionResult<RescheduleAppointmentResultDTO>> RescheduleAppointment(int id, RescheduleAppointmentRequestDTO dto)
         {
             if (!TryGetCaller(out var userId, out var role))
@@ -255,7 +256,7 @@ namespace Server.Controllers
         /// <response code="404">The specialist or treatment code could not be found.</response>
         [RequiresFeature(Feature.AppointmentPlanning)]
         [HttpGet("manual/check")]
-        [Authorize(Roles = nameof(UserRole.Specialist))]
+        [AuthorizeRoles(UserRole.Specialist)]
         public async Task<ActionResult<AppointmentTimeCheckDTO>> CheckManualAppointmentTime(
             [FromQuery] DateTime startTime,
             [FromQuery] string treatmentCode)
@@ -290,7 +291,7 @@ namespace Server.Controllers
         /// <response code="409">The requested time slot is unavailable.</response>
         [RequiresFeature(Feature.AppointmentPlanning)]
         [HttpPost("manual")]
-        [Authorize(Roles = nameof(UserRole.Specialist))]
+        [AuthorizeRoles(UserRole.Specialist)]
         public async Task<ActionResult<AppointmentResponseDTO>> PostManualAppointment(CreateManualAppointmentRequestDTO dto)
         {
             if (!User.TryGetUserId(out var userId))
@@ -319,7 +320,7 @@ namespace Server.Controllers
         /// <response code="404">The specified appointment could not be found.</response>
         /// <response code="409">The appointment has already been claimed.</response>
         [HttpPut("status")]
-        [Authorize(Roles = nameof(UserRole.Specialist))]
+        [AuthorizeRoles(UserRole.Specialist)]
         public async Task<ActionResult> CreateClaimLine([FromBody] AppointmentUpdateStatusRequestDTO dto)
         {
             if (!User.TryGetUserId(out var userId))

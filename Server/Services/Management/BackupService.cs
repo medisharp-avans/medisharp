@@ -151,7 +151,7 @@ namespace Server.Services.Management
 
         private async Task AddAttachmentsAsync(ZipArchive archive, CancellationToken cancellationToken)
         {
-            var root = AttachmentStorage.GetRoot(configuration);
+            var root = AttachmentStorageHelper.GetStorageRoot(configuration);
             if (!Directory.Exists(root)) return;
 
             foreach (var path in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).ToList())

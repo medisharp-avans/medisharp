@@ -28,7 +28,8 @@ public class ReferralSchedulingTests : DatabaseTestBase
         var planningService = new PlanningService(planningRepository, calculateService,
             agendaService ?? Mock.Of<IAgendaService>(), Mock.Of<IAuditService>());
         return new AppointmentService(new AppointmentRepository(DbContext), planningService,
-            planningRepository, calculateService, Mock.Of<IClaimService>(), Mock.Of<IAppointmentNotificationService>());
+            planningRepository, calculateService, Mock.Of<IClaimService>(), Mock.Of<IAppointmentNotificationService>(),
+            TestNotificationOptions.Create());
     }
 
     [TestMethod]
@@ -152,7 +153,8 @@ public class ReferralSchedulingTests : DatabaseTestBase
                     return slot;
                 });
             var service = new AppointmentService(new AppointmentRepository(context), synchronizedPlanner.Object,
-                planningRepository, calculator, Mock.Of<IClaimService>(), Mock.Of<IAppointmentNotificationService>());
+                planningRepository, calculator, Mock.Of<IClaimService>(), Mock.Of<IAppointmentNotificationService>(),
+                TestNotificationOptions.Create());
             var referral = await context.Referrals.SingleAsync(r => r.Id == referralId);
             Assert.IsNotNull(await service.ScheduleReferralAsync(referral));
         }
@@ -483,11 +485,11 @@ public class ReferralSchedulingTests : DatabaseTestBase
         await using var api = await ReferralTestApi.StartAsync();
         using var administration = api.CreateClient(UserRole.Ziekenhuismedewerker);
         using var gp = api.CreateClient(UserRole.Huisarts);
-        var administrationRows = await administration.GetFromJsonAsync<ReferralListItemDTO[]>("/api/referrals/open");
-        var gpRows = await gp.GetFromJsonAsync<ReferralListItemDTO[]>("/api/referrals/open");
+        var administrationRows = await administration.GetFromJsonAsync<PagedResult<ReferralListItemDTO>>("/api/referrals/open");
+        var gpRows = await gp.GetFromJsonAsync<PagedResult<ReferralListItemDTO>>("/api/referrals/open");
         Assert.AreEqual("ExternalCalendarUnavailable",
-            administrationRows!.Single(r => r.Id == referral.Id).SchedulingIssue);
-        Assert.IsNull(gpRows!.Single(r => r.Id == referral.Id).SchedulingIssue);
+            administrationRows!.Items.Single(r => r.Id == referral.Id).SchedulingIssue);
+        Assert.IsNull(gpRows!.Items.Single(r => r.Id == referral.Id).SchedulingIssue);
     }
 
     [TestMethod]

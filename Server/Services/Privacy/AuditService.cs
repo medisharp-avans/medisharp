@@ -29,7 +29,7 @@ namespace Server.Services.Privacy
         }
 
         /// <inheritdoc />
-        public async Task<AuditLogPageResponseDTO> GetLogsAsync(AuditLogQueryDTO query)
+        public async Task<PagedResult<AuditLogResponseDTO>> GetLogsAsync(AuditLogQueryDTO query)
         {
             query.From = ToUtc(query.From);
             query.To = ToUtc(query.To);
@@ -37,7 +37,13 @@ namespace Server.Services.Privacy
             await LogViewAsync(nameof(AuditLog), patientId: query.PatientId, details: DescribeFilters(query));
 
             var (items, totalCount) = await repository.SearchAsync(query);
-            return new AuditLogPageResponseDTO(items.Select(ToDto).ToList(), query.Page, query.PageSize, totalCount);
+            return new PagedResult<AuditLogResponseDTO>
+            {
+                Items = items.Select(ToDto).ToList(),
+                Page = query.Page,
+                PageSize = query.PageSize,
+                TotalCount = totalCount
+            };
         }
 
         /// <summary>
@@ -60,6 +66,7 @@ namespace Server.Services.Privacy
         {
             var filters = new List<string>();
             if (query.PatientId is not null) filters.Add($"patiënt {query.PatientId}");
+            if (!string.IsNullOrWhiteSpace(query.Search)) filters.Add($"zoekterm '{query.Search.Trim()}'");
             if (!string.IsNullOrWhiteSpace(query.Patient)) filters.Add($"patiënt '{query.Patient.Trim()}'");
             if (query.UserId is not null) filters.Add($"gebruiker {query.UserId}");
             if (!string.IsNullOrWhiteSpace(query.User)) filters.Add($"gebruiker '{query.User.Trim()}'");

@@ -7,13 +7,13 @@ import AppNavigationItem from '@/components/Layout/AppNavigationItem.vue'
 import {
   Home01Icon,
   Calendar03Icon,
-  CalendarCheckIn01Icon,
   MedicalFileIcon,
   FileExportIcon,
   UserGroupIcon,
   ClipboardIcon,
   Invoice01Icon,
   AuditIcon,
+  UserSettings01Icon,
 } from '@hugeicons/core-free-icons'
 
 const router = useRouter()
@@ -21,11 +21,6 @@ const authStore = useAuthStore()
 
 const navigationItems = [
   { routeName: 'Home', label: 'Home', icon: Home01Icon },
-  {
-    routeName: 'NewAppointmentSpecialist',
-    label: 'Eigen afspraak maken',
-    icon: CalendarCheckIn01Icon,
-  },
   { routeName: 'Appointments', label: 'Afspraken', icon: Calendar03Icon },
   { routeName: 'MedicalFile', label: 'Medisch Dossier', icon: MedicalFileIcon },
   { routeName: 'Referrals', label: 'Verwijsbrieven', icon: FileExportIcon },
@@ -36,6 +31,7 @@ const navigationItems = [
     icon: ClipboardIcon,
   },
   { routeName: 'Claims', label: 'Declaraties', icon: Invoice01Icon },
+  { routeName: 'Users', label: 'Gebruikers', icon: UserSettings01Icon },
   { routeName: 'AuditTrail', label: 'Audit trail', icon: AuditIcon },
 ]
 
@@ -58,7 +54,7 @@ const visibleNavigationItems = computed(() =>
 
 <template>
   <nav id="main-navigation" aria-label="Hoofdnavigatie" class="h-full py-4 text-gray-900">
-    <ul class="flex flex-col gap-1 px-2">
+    <ul class="flex flex-col gap-1 px-1">
       <AppNavigationItem
         v-for="item in visibleNavigationItems"
         :key="item.routeName"

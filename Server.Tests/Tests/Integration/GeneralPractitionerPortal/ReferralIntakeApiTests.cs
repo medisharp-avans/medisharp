@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Server.Tests.TestDb;
 using Server.Tests.TestDb.DataInitializers;
@@ -19,6 +20,7 @@ public class ReferralIntakeApiTests : DatabaseTestBase
     private const string CreateUrl = "/api/referrals";
     private const string OpenUrl = "/api/referrals/open";
     private const string LookupUrl = "/api/referrals/patient-lookup";
+    private const string SpecialistsUrl = "/api/referrals/specialists";
     private const string UploadUrl = "/api/referrals/with-attachments";
 
     [TestMethod]
@@ -38,6 +40,7 @@ public class ReferralIntakeApiTests : DatabaseTestBase
         var stored = await DbContext.Referrals.Include(r => r.Patient).SingleAsync(r => r.Patient.Bsn == request.Bsn);
         Assert.AreEqual(ReferralStatus.Ingepland, stored.Status);
         Assert.AreEqual(1, stored.GeneralPractitionerId);
+        Assert.IsNull(stored.PreferredSpecialistId);
         Assert.AreEqual(request.ReasonForReferral, stored.Reason);
         Assert.AreEqual(request.MedicalInformation, stored.MedicalInformation);
         Assert.AreEqual(request.Medication, stored.Medication);
@@ -71,6 +74,76 @@ public class ReferralIntakeApiTests : DatabaseTestBase
         Assert.AreEqual($"{request.PatientFirstName} {request.PatientNamePrefix} {request.PatientLastName}", row.PatientName);
         Assert.IsTrue(row.CanCancel);
         Assert.IsTrue(row.CanReschedule);
+    }
+
+    [TestMethod]
+    public async Task CreateReferral_SavesPreferredSpecialistSelectedByGp()
+    {
+        var preferredSpecialistId = await DbContext.Specialists
+            .Where(specialist => specialist.Specialism == Specialism.KNO)
+            .OrderBy(specialist => specialist.Id)
+            .Select(specialist => specialist.Id)
+            .FirstAsync();
+        await using var api = await ReferralTestApi.StartAsync(autoSchedulingEnabled: false);
+        using var gp = api.CreateClient(UserRole.Huisarts);
+        var request = JsonSerializer.SerializeToNode(AfsHelper.Valid(), JsonSerializerOptions.Web)!
+            .AsObject();
+        request["preferredSpecialistId"] = preferredSpecialistId;
+
+        using var result = await gp.PostAsJsonAsync(CreateUrl, request);
+
+        Assert.AreEqual(HttpStatusCode.Created, result.StatusCode, await result.Content.ReadAsStringAsync());
+        var reply = await result.Content.ReadFromJsonAsync<CreatedReferralDTO>();
+        Assert.IsNotNull(reply);
+        var stored = await DbContext.Referrals.AsNoTracking().SingleAsync(referral => referral.Id == reply.Id);
+        Assert.AreEqual(preferredSpecialistId, stored.PreferredSpecialistId);
+    }
+
+    [TestMethod]
+    [DataRow(true, DisplayName = "Voorkeursspecialist van een ander specialisme")]
+    [DataRow(false, DisplayName = "Onbekende voorkeursspecialist")]
+    public async Task CreateReferral_RejectsInvalidPreferredSpecialist(bool specialistExists)
+    {
+        var preferredSpecialistId = specialistExists
+            ? await DbContext.Specialists.Where(specialist => specialist.Specialism == Specialism.Cardiologie)
+                .Select(specialist => specialist.Id).SingleAsync()
+            : int.MaxValue;
+        await using var api = await ReferralTestApi.StartAsync();
+        using var gp = api.CreateClient(UserRole.Huisarts);
+        var request = AfsHelper.Valid() with { PreferredSpecialistId = preferredSpecialistId };
+
+        using var result = await gp.PostAsJsonAsync(CreateUrl, request);
+
+        Assert.AreEqual(HttpStatusCode.BadRequest, result.StatusCode);
+        var problem = await result.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+        Assert.IsNotNull(problem);
+        Assert.IsTrue(problem.Errors.ContainsKey("preferredSpecialistId"));
+        Assert.IsFalse(await DbContext.Patients.AnyAsync(patient => patient.Bsn == request.Bsn));
+        Assert.AreEqual(2, await DbContext.Referrals.CountAsync());
+    }
+
+    [TestMethod]
+    public async Task GpCanListOnlySpecialistsFromTheRequestedSpecialism()
+    {
+        var expectedIds = await DbContext.Specialists.Where(specialist => specialist.Specialism == Specialism.KNO)
+            .OrderBy(specialist => specialist.Id).Select(specialist => specialist.Id).ToArrayAsync();
+        await using var api = await ReferralTestApi.StartAsync();
+        using var gp = api.CreateClient(UserRole.Huisarts);
+
+        var choices = await gp.GetFromJsonAsync<SpecialistOptionDTO[]>(SpecialistsUrl + "?specialism=KNO");
+
+        Assert.IsNotNull(choices);
+        Assert.IsNotEmpty(choices);
+        CollectionAssert.AreEqual(expectedIds, choices.Select(specialist => specialist.Id).ToArray());
+        Assert.IsTrue(choices.All(specialist => !string.IsNullOrWhiteSpace(specialist.Name)));
+
+        var empty = await gp.GetFromJsonAsync<SpecialistOptionDTO[]>(SpecialistsUrl + "?specialism=Oogheelkunde");
+        Assert.IsNotNull(empty);
+        Assert.IsEmpty(empty);
+        using var invalid = await gp.GetAsync(SpecialistsUrl + "?specialism=Onbekend");
+        using var missing = await gp.GetAsync(SpecialistsUrl);
+        Assert.AreEqual(HttpStatusCode.BadRequest, invalid.StatusCode);
+        Assert.AreEqual(HttpStatusCode.BadRequest, missing.StatusCode);
     }
 
     [TestMethod]
@@ -205,7 +278,8 @@ public class ReferralIntakeApiTests : DatabaseTestBase
     [DataRow("Development", UserRole.Ziekenhuismedewerker, HttpStatusCode.Forbidden)]
     [DataRow("Production", UserRole.Patient, HttpStatusCode.Forbidden)]
     [DataRow("Staging", null, HttpStatusCode.Unauthorized)]
-    public async Task CreateLookupAndUploadRequireTheGpRole(string environment, UserRole? role, HttpStatusCode expected)
+    public async Task CreateLookupUploadAndSpecialistOptionsRequireTheGpRole(
+        string environment, UserRole? role, HttpStatusCode expected)
     {
         await using var api = await ReferralTestApi.StartAsync(environment);
         using var client = api.CreateClient(role);
@@ -213,9 +287,11 @@ public class ReferralIntakeApiTests : DatabaseTestBase
         using var lookup = await client.PostAsJsonAsync(LookupUrl, new { query = "Dalen" });
         using var form = AfsHelper.Upload("test.pdf", AfsHelper.FileBytes("pdf"));
         using var upload = await client.PostAsync(UploadUrl, form);
+        using var specialists = await client.GetAsync(SpecialistsUrl + "?specialism=KNO");
         Assert.AreEqual(expected, create.StatusCode);
         Assert.AreEqual(expected, lookup.StatusCode);
         Assert.AreEqual(expected, upload.StatusCode);
+        Assert.AreEqual(expected, specialists.StatusCode);
         Assert.AreEqual(2, await DbContext.Referrals.CountAsync());
     }
 
@@ -242,16 +318,33 @@ public class ReferralIntakeApiTests : DatabaseTestBase
 
         using var gpReply = await gp.GetAsync(OpenUrl);
         Assert.IsTrue(gpReply.Headers.CacheControl?.NoStore == true);
-        var own = await gpReply.Content.ReadFromJsonAsync<ReferralListItemDTO[]>();
+        var own = await gpReply.Content.ReadFromJsonAsync<PagedResult<ReferralListItemDTO>>();
         Assert.IsNotNull(own);
-        Assert.AreEqual(AfsHelper.Bsn, own.Single().Bsn);
-        var otherRows = await originalGp.GetFromJsonAsync<ReferralListItemDTO[]>(OpenUrl);
+        Assert.AreEqual(AfsHelper.Bsn, own.Items.Single().Bsn);
+        Assert.AreEqual(1, own.TotalCount);
+        var otherRows = await originalGp.GetFromJsonAsync<PagedResult<ReferralListItemDTO>>(OpenUrl);
         Assert.IsNotNull(otherRows);
-        Assert.AreEqual(2, otherRows.Length);
-        Assert.IsTrue(otherRows.All(row => row.Bsn != AfsHelper.Bsn));
-        var all = await staff.GetFromJsonAsync<ReferralListItemDTO[]>(OpenUrl);
+        Assert.HasCount(2, otherRows.Items);
+        Assert.IsTrue(otherRows.Items.All(row => row.Bsn != AfsHelper.Bsn));
+        var all = await staff.GetFromJsonAsync<PagedResult<ReferralListItemDTO>>(OpenUrl);
         Assert.IsNotNull(all);
-        Assert.AreEqual(3, all.Length);
+        Assert.HasCount(3, all.Items);
+        Assert.AreEqual(3, all.TotalCount);
+
+        // Search, sort and the urgency filter work on top of the role rule
+        var searched = await staff.GetFromJsonAsync<PagedResult<ReferralListItemDTO>>(OpenUrl + "?search=" + AfsHelper.Bsn);
+        var searchedBySpecialism = await staff.GetFromJsonAsync<PagedResult<ReferralListItemDTO>>(OpenUrl + "?search=oogheel");
+        var sortedByBsn = await staff.GetFromJsonAsync<PagedResult<ReferralListItemDTO>>(OpenUrl + "?sortBy=Bsn&sortDescending=true");
+        var firstPage = await staff.GetFromJsonAsync<PagedResult<ReferralListItemDTO>>(OpenUrl + "?pageSize=2");
+        var spoedOnly = await staff.GetFromJsonAsync<PagedResult<ReferralListItemDTO>>(OpenUrl + "?urgency=Spoed");
+        Assert.AreEqual(AfsHelper.Bsn, searched!.Items.Single().Bsn);
+        Assert.AreEqual("Oogheelkunde", searchedBySpecialism!.Items.Single().Specialism.ToString());
+        CollectionAssert.AreEqual(
+            all.Items.Select(row => row.Bsn).OrderByDescending(bsn => bsn, StringComparer.Ordinal).ToList(),
+            sortedByBsn!.Items.Select(row => row.Bsn).ToList());
+        Assert.HasCount(2, firstPage!.Items);
+        Assert.AreEqual(2, firstPage.TotalPages);
+        Assert.IsTrue(spoedOnly!.Items.All(row => row.Urgency == "Spoed"));
         using var denied = await patient.GetAsync(OpenUrl);
         using var notLoggedIn = await anonymous.GetAsync(OpenUrl);
         using var invalidPage = await staff.GetAsync(OpenUrl + "?page=0");

@@ -44,6 +44,8 @@ namespace Server.Models.DTO.Requests.GeneralPractitionerPortal
         [StringLength(100, ErrorMessage = "Het specialisme mag maximaal 100 tekens bevatten")]
         public string? Specialism { get; set; }
 
+        public int? PreferredSpecialistId { get; set; }
+
         [Required(ErrorMessage = "Kies een behandelcode")]
         [StringLength(50, ErrorMessage = "De behandelcode mag maximaal 50 tekens bevatten")]
         public string? TreatmentCode { get; set; }
