@@ -1,5 +1,6 @@
 ﻿using Server.Models.Claims;
 using Microsoft.EntityFrameworkCore;
+using System.Net;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -16,7 +17,7 @@ using Server.Tests.Utils;
 namespace Server.Tests.Tests.Integration.Claims
 {
     /// <summary>
-    /// Submitting a batch and letting the (fake) insurer answer, against the test database (DEC-01).
+    /// Submitting a batch and letting the (fake) insurer answer, against the test database.
     /// </summary>
     [TestClass]
     [TestCategory("DEC-01")]
@@ -93,13 +94,13 @@ namespace Server.Tests.Tests.Integration.Claims
             new(_repository, insurer, TimeProvider.System, NullLogger<ClaimProcessingService>.Instance,
                 TestEncryptionService.Instance, _claims);
 
-        private ClaimProcessingService ProcessorWithReimbursement(decimal reimbursedAmount)
+        private ClaimProcessingService ProcessorWithReimbursement(decimal reimbursedAmount, RejectionReason? reason = null)
         {
             var insurer = new Mock<IInsurerClient>();
             insurer.Setup(client => client.SubmitAsync(It.IsAny<InsurerClaimRequestDTO>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync((InsurerClaimRequestDTO request, CancellationToken _) =>
                     new InsurerClaimResponseDTO(request.PolicyNumber, request.TreatmentCode, request.Amount,
-                        reimbursedAmount, null));
+                        reimbursedAmount, reason));
             return CreateProcessor(insurer.Object);
         }
 
@@ -213,6 +214,219 @@ namespace Server.Tests.Tests.Integration.Claims
             var answeredAgain = await _sut.ProcessAwaitingLinesAsync(TestContext.CancellationToken);
 
             Assert.AreEqual(0, answeredAgain);
+        }
+
+        private async Task<ClaimOutcome?> OutcomeOfAsync(int claimId, ClaimOutcome? filter = null)
+        {
+            var (items, _) = await _repository.GetOverviewPageAsync(new PagedQuery(), outcome: filter);
+            return items.SingleOrDefault(i => i.Id == claimId)?.Outcome;
+        }
+
+        [TestMethod]
+        [TestCategory("DEC-02")]
+        [TestCategory("DEC-04")]
+        [DataRow(90, 60)]
+        [DataRow(150, 0)]
+        public async Task Resubmit_CorrectedPolicy_PreparesDraftOnlyForTheFinalDifference(int reimbursed, int expectedAmount)
+        {
+            var cancellationToken = TestContext.CancellationToken;
+            var claimId = await CreateReadyClaimAsync("POLIS-ONGELDIG", submittedAmount: 150m);
+            await _claims.SubmitBatchAsync([claimId], _staff.UserId);
+
+            Assert.AreEqual(1, await _sut.ProcessAwaitingLinesAsync(cancellationToken));
+            var rejected = (await StoredClaimAsync(claimId)).ClaimLines.Single();
+            Assert.AreEqual(RejectionReason.InvalidPolicyNumber, rejected.RejectionReason);
+            Assert.IsEmpty(await FindInvoiceLinesAsync(rejected.AppointmentId));
+
+            await _claims.ResubmitAsync(claimId, "ABC123456");
+            Assert.AreEqual(ClaimLineStatus.Pending, (await StoredClaimAsync(claimId)).ClaimLines.Single().Status);
+            Assert.IsEmpty(await FindInvoiceLinesAsync(rejected.AppointmentId));
+
+            var processor = ProcessorWithReimbursement(reimbursed);
+            Assert.AreEqual(1, await processor.ProcessAwaitingLinesAsync(cancellationToken));
+            Assert.AreEqual(0, await processor.ProcessAwaitingLinesAsync(cancellationToken));
+            var settled = (await StoredClaimAsync(claimId)).ClaimLines.Single();
+            Assert.AreEqual(2, settled.SubmissionCount);
+            Assert.AreEqual((decimal)reimbursed, settled.ReimbursedAmount);
+            var invoiceLines = await FindInvoiceLinesAsync(settled.AppointmentId);
+            if (expectedAmount == 0)
+            {
+                Assert.IsEmpty(invoiceLines);
+                return;
+            }
+
+            var line = invoiceLines.Single();
+            Assert.AreEqual((decimal)expectedAmount, line.Amount);
+            Assert.AreEqual(InvoiceStatus.Draft, line.Invoice.Status);
+            Assert.AreEqual(InvoiceReason.NotReimbursed, line.Invoice.Reason);
+            Assert.IsFalse(await DbContext.EmailMessages.AnyAsync(message => message.InvoiceId == line.InvoiceId, cancellationToken));
+        }
+
+        [TestMethod]
+        [TestCategory("DEC-02")]
+        [TestCategory("DEC-04")]
+        [DataRow(RejectionReason.PolicyCondition)]
+        [DataRow(RejectionReason.MaximumReached)]
+        public async Task HandleManually_WithZeroReimbursed_DoesNotAutomaticallyPrepareADraft(RejectionReason reason)
+        {
+            var claimId = await CreateReadyClaimAsync("ABC123456", submittedAmount: 150m);
+            await _claims.SubmitBatchAsync([claimId], _staff.UserId);
+            await ProcessorWithReimbursement(0m, reason).ProcessAwaitingLinesAsync(TestContext.CancellationToken);
+            var line = (await StoredClaimAsync(claimId)).ClaimLines.Single();
+            Assert.IsEmpty(await FindInvoiceLinesAsync(line.AppointmentId));
+
+            await _claims.HandleManuallyAsync(claimId);
+
+            Assert.AreEqual(ClaimStatus.HandledManually, (await StoredClaimAsync(claimId)).Status);
+            Assert.IsEmpty(await FindInvoiceLinesAsync(line.AppointmentId));
+        }
+
+        [TestMethod]
+        [TestCategory("DEC-02")]
+        [TestCategory("DEC-04")]
+        [DataRow(RejectionReason.PolicyCondition)]
+        [DataRow(RejectionReason.MaximumReached)]
+        public async Task PreparePatientInvoice_ConfirmedZeroReimbursement_PreparesOneUnsentDraft(RejectionReason reason)
+        {
+            var cancellationToken = TestContext.CancellationToken;
+            var claimId = await CreateReadyClaimAsync("ABC123456", submittedAmount: 150m);
+            await _claims.SubmitBatchAsync([claimId], _staff.UserId);
+            await ProcessorWithReimbursement(0m, reason).ProcessAwaitingLinesAsync(cancellationToken);
+            var rejected = (await StoredClaimAsync(claimId)).ClaimLines.Single();
+            Assert.AreEqual(ClaimLineStatus.Rejected, rejected.Status);
+            Assert.AreEqual(0m, rejected.ReimbursedAmount);
+            Assert.IsEmpty(await FindInvoiceLinesAsync(rejected.AppointmentId));
+
+            await using var api = await StartInvoiceApiAsync();
+            using var admin = api.CreateClient(UserRole.Administratiemedewerker, _staff.UserId);
+            using var response = await PreparePatientInvoiceAsync(admin, rejected.Id);
+            Assert.IsTrue(response.IsSuccessStatusCode, $"Expected the draft to be created, got {(int)response.StatusCode}.");
+
+            using var retry = await PreparePatientInvoiceAsync(admin, rejected.Id);
+            Assert.IsTrue(retry.IsSuccessStatusCode || retry.StatusCode == HttpStatusCode.Conflict);
+            var line = (await FindInvoiceLinesAsync(rejected.AppointmentId)).Single();
+            Assert.AreEqual(150m, line.Amount);
+            Assert.AreEqual(InvoiceStatus.Draft, line.Invoice.Status);
+            Assert.AreEqual(InvoiceReason.NotReimbursed, line.Invoice.Reason);
+            Assert.IsFalse(await DbContext.EmailMessages.AnyAsync(message => message.InvoiceId == line.InvoiceId, cancellationToken));
+        }
+
+        [TestMethod]
+        [TestCategory("DEC-02")]
+        [TestCategory("DEC-04")]
+        [DataRow(RejectionReason.InvalidPolicyNumber)]
+        [DataRow(RejectionReason.InvalidRequest)]
+        public async Task PreparePatientInvoice_WithAdministrativeRejection_DoesNotPrepareADraft(RejectionReason reason)
+        {
+            var claimId = await CreateReadyClaimAsync("ABC123456", submittedAmount: 150m);
+            await _claims.SubmitBatchAsync([claimId], _staff.UserId);
+            await ProcessorWithReimbursement(0m, reason).ProcessAwaitingLinesAsync(TestContext.CancellationToken);
+            var rejected = (await StoredClaimAsync(claimId)).ClaimLines.Single();
+            Assert.AreEqual(reason, rejected.RejectionReason);
+
+            await using var api = await StartInvoiceApiAsync();
+            using var admin = api.CreateClient(UserRole.Administratiemedewerker, _staff.UserId);
+            using var response = await PreparePatientInvoiceAsync(admin, rejected.Id);
+            Assert.AreEqual(HttpStatusCode.Conflict, response.StatusCode);
+            Assert.IsEmpty(await FindInvoiceLinesAsync(rejected.AppointmentId));
+        }
+
+        private Task<List<InvoiceLine>> FindInvoiceLinesAsync(int appointmentId) =>
+            DbContext.InvoiceLines.AsNoTracking().Include(line => line.Invoice)
+                .Where(line => line.AppointmentId == appointmentId).ToListAsync(TestContext.CancellationToken);
+
+        private static Task<ReferralTestApi> StartInvoiceApiAsync() => ReferralTestApi.StartAsync(settings: new Dictionary<string, string?>
+        {
+            [$"{FeatureFlags.SectionName}:{Feature.PatientInvoicing}"] = "true",
+            [$"{FeatureFlags.SectionName}:{Feature.Claims}"] = "true",
+            ["Database:SeedDemoData"] = "false"
+        });
+
+        private static Task<HttpResponseMessage> PreparePatientInvoiceAsync(HttpClient client, int claimLineId) =>
+            client.PostAsync($"/api/claims/lines/{claimLineId}/prepare-patient-invoice", null);
+
+        // A claim can be corrected once; after a second rejection only manual handling is left.
+        [TestMethod]
+        [TestCategory("DEC-02")]
+        public async Task Resubmit_InvalidPolicyNumber_IsSentAgainOnce_ThenOnlyManualHandlingIsLeft()
+        {
+            var id = await CreateReadyClaimAsync("POLIS-ONGELDIG");
+            Assert.IsNull(await OutcomeOfAsync(id), "Not processed yet, so no outcome.");
+            await _claims.SubmitBatchAsync([id], _staff.UserId);
+            await _sut.ProcessAwaitingLinesAsync(TestContext.CancellationToken);
+
+            // Rejected because of the policy number: the employee can correct it.
+            Assert.AreEqual(ClaimOutcome.ActionRequired, await OutcomeOfAsync(id));
+            Assert.AreEqual(id, (await _repository.GetOverviewPageAsync(new PagedQuery(), outcome: ClaimOutcome.ActionRequired)).Items.Single(i => i.Id == id).Id);
+            var details = await _claims.GetDetailsAsync(id);
+            Assert.IsTrue(details!.CanResubmit);
+
+            // Still wrong: rejected again, and now it cannot be corrected a second time.
+            await _claims.ResubmitAsync(id, "ANDER-ONGELDIG");
+            Assert.AreEqual(ClaimStatus.Submitted, (await StoredClaimAsync(id)).Status);
+            await _sut.ProcessAwaitingLinesAsync(TestContext.CancellationToken);
+
+            var line = (await StoredClaimAsync(id)).ClaimLines.Single();
+            Assert.AreEqual(2, line.SubmissionCount);
+            Assert.AreEqual(ClaimOutcome.Rejected, await OutcomeOfAsync(id));
+            details = await _claims.GetDetailsAsync(id);
+            Assert.IsFalse(details!.CanResubmit);
+            Assert.IsTrue(details.CanHandleManually);
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => _claims.ResubmitAsync(id, "NOG-EEN-KEER"));
+
+            await _claims.HandleManuallyAsync(id);
+            Assert.AreEqual(ClaimStatus.HandledManually, (await StoredClaimAsync(id)).Status);
+            Assert.AreEqual(ClaimOutcome.Rejected, await OutcomeOfAsync(id));
+        }
+
+        [TestMethod]
+        [TestCategory("DEC-02")]
+        public async Task Resubmit_CorrectedPolicyNumber_ReachesTheInsurerAgain()
+        {
+            var id = await CreateReadyClaimAsync("POLIS-ONGELDIG");
+            await _claims.SubmitBatchAsync([id], _staff.UserId);
+            await _sut.ProcessAwaitingLinesAsync(TestContext.CancellationToken);
+
+            await _claims.ResubmitAsync(id, "ABC123456");
+            Assert.AreEqual(1, await _sut.ProcessAwaitingLinesAsync(TestContext.CancellationToken));
+
+            var claim = await StoredClaimAsync(id);
+            Assert.AreEqual(ClaimStatus.Processed, claim.Status);
+            Assert.AreNotEqual(RejectionReason.InvalidPolicyNumber, claim.ClaimLines.Single().RejectionReason);
+            Assert.AreNotEqual(ClaimOutcome.ActionRequired, await OutcomeOfAsync(id));
+        }
+
+        [TestMethod]
+        [TestCategory("DEC-02")]
+        public async Task Overview_Outcome_FilterKeepsOnlyClaimsWithThatOutcome()
+        {
+            var invalid = await CreateReadyClaimAsync("POLIS-ONGELDIG");
+            var valid = await CreateReadyClaimAsync("ABC123456");
+            await _claims.SubmitBatchAsync([invalid, valid], _staff.UserId);
+            await _sut.ProcessAwaitingLinesAsync(TestContext.CancellationToken);
+
+            var (actionRequired, _) = await _repository.GetOverviewPageAsync(new PagedQuery(), outcome: ClaimOutcome.ActionRequired);
+
+            CollectionAssert.Contains(actionRequired.Select(i => i.Id).ToList(), invalid);
+            CollectionAssert.DoesNotContain(actionRequired.Select(i => i.Id).ToList(), valid);
+        }
+
+        [TestMethod]
+        [TestCategory("DEC-02")]
+        public async Task Overview_SortOnOutcome_PutsClaimsThatNeedActionFirstAndUnprocessedLast()
+        {
+            var unprocessed = await CreateReadyClaimAsync("ABC123456");
+            var invalid = await CreateReadyClaimAsync("POLIS-ONGELDIG");
+            await _claims.SubmitBatchAsync([invalid], _staff.UserId);
+            await _sut.ProcessAwaitingLinesAsync(TestContext.CancellationToken);
+
+            var (ascending, _) = await _repository.GetOverviewPageAsync(new PagedQuery { SortBy = "Outcome" });
+            var (descending, _) = await _repository.GetOverviewPageAsync(new PagedQuery { SortBy = "outcome", SortDescending = true });
+
+            var ids = ascending.Select(i => i.Id).ToList();
+            Assert.IsTrue(ids.IndexOf(invalid) < ids.IndexOf(unprocessed));
+            var reversed = descending.Select(i => i.Id).ToList();
+            Assert.IsTrue(reversed.IndexOf(unprocessed) < reversed.IndexOf(invalid));
         }
     }
 }

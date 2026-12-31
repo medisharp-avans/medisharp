@@ -1,4 +1,4 @@
-/** Mirrors Server.Models.Enums.Claims_and_invoices.ClaimLineStatus. */
+/** Mirrors Server.Models.Enums.Claims.ClaimLineStatus (serialized as a number). */
 export enum ClaimLineStatus {
   Pending = 0,
   Reimbursed = 1,
@@ -6,7 +6,6 @@ export enum ClaimLineStatus {
   Rejected = 3,
 }
 
-/** Dutch labels for claim line statuses. */
 export const claimLineStatusLabels: Record<ClaimLineStatus, string> = {
   [ClaimLineStatus.Pending]: 'In afwachting',
   [ClaimLineStatus.Reimbursed]: 'Volledig vergoed',
@@ -14,7 +13,6 @@ export const claimLineStatusLabels: Record<ClaimLineStatus, string> = {
   [ClaimLineStatus.Rejected]: 'Afgewezen',
 }
 
-/** Tailwind classes for claim line status badges. */
 export const claimLineStatusClasses: Record<ClaimLineStatus, string> = {
   [ClaimLineStatus.Pending]: 'bg-amber-100 text-amber-900 border-amber-300',
   [ClaimLineStatus.Reimbursed]: 'bg-green-100 text-green-900 border-green-200',
@@ -22,7 +20,7 @@ export const claimLineStatusClasses: Record<ClaimLineStatus, string> = {
   [ClaimLineStatus.Rejected]: 'bg-red-100 text-red-900 border-red-200',
 }
 
-/** Mirrors Server.Models.Enums.ClaimStatus (serialized as a number). */
+/** Mirrors Server.Models.Enums.Claims.ClaimStatus (serialized as a number). */
 export enum ClaimStatus {
   ToReview = 0,
   ReadyToSend = 1,
@@ -31,7 +29,6 @@ export enum ClaimStatus {
   HandledManually = 4,
 }
 
-/** Dutch labels shown to the user. */
 export const claimStatusLabels: Record<ClaimStatus, string> = {
   [ClaimStatus.ToReview]: 'Te controleren',
   [ClaimStatus.ReadyToSend]: 'Klaar om te versturen',
@@ -54,12 +51,37 @@ export const claimStatusClasses: Record<ClaimStatus, string> = {
   [ClaimStatus.HandledManually]: 'bg-gray-100 text-gray-800 border-gray-200',
 }
 
+/**
+ * What the insurer's answers say about a claim as a whole (Server.Models.Enums.Claims.ClaimOutcome, serialized as text).
+ * Worked out by the server from the claim lines; null while the claim is not processed.
+ */
+export type ClaimOutcome = 'FullyReimbursed' | 'PartiallyReimbursed' | 'Rejected' | 'ActionRequired'
+
+export const claimOutcomeLabels: Record<ClaimOutcome, string> = {
+  FullyReimbursed: 'Volledig vergoed',
+  PartiallyReimbursed: 'Gedeeltelijk vergoed',
+  Rejected: 'Afgewezen',
+  ActionRequired: 'Actie nodig',
+}
+
+export const claimOutcomeOptions = (Object.keys(claimOutcomeLabels) as ClaimOutcome[]).map(
+  (outcome) => ({ value: outcome, label: claimOutcomeLabels[outcome] }),
+)
+
+export const claimOutcomeClasses: Record<ClaimOutcome, string> = {
+  FullyReimbursed: 'bg-green-100 text-green-900 border-green-200',
+  PartiallyReimbursed: 'bg-blue-100 text-blue-900 border-blue-200',
+  Rejected: 'bg-red-100 text-red-900 border-red-200',
+  ActionRequired: 'bg-amber-100 text-amber-900 border-amber-300',
+}
+
 /** Columns the server can sort GET api/Claims on (PagedQuery.SortBy, case-insensitive text). */
 export type ClaimSortField =
   | 'Id'
   | 'Patient'
   | 'PolicyNumber'
   | 'Status'
+  | 'Outcome'
   | 'LineCount'
   | 'TotalAmount'
   | 'ReviewedBy'
@@ -71,6 +93,7 @@ export type ClaimSortField =
 export interface ClaimOverviewQuery {
   search?: string
   status?: ClaimStatus
+  outcome?: ClaimOutcome
   sortBy?: ClaimSortField
   sortDescending?: boolean
   page: number
@@ -86,6 +109,8 @@ export interface ClaimOverview {
   status: ClaimStatus
   lineCount: number
   totalAmount: number
+  /** Null while the claim is not processed. Decided by the server. */
+  outcome: ClaimOutcome | null
   /** Null while the claim is not reviewed yet. */
   reviewedByName: string | null
   createdAt: string
@@ -143,6 +168,11 @@ export interface ClaimBatchResult {
   claims: ClaimSubmission[]
 }
 
+/** POST api/Claims/{id}/resubmit (Server.Models.DTO.Requests.Claims.ResubmitClaimRequestDTO). */
+export interface ResubmitClaimRequest {
+  policyNumber: string
+}
+
 /** Details of GET api/Claims/{id} (ClaimDetailsDTO). */
 export interface ClaimDetails {
   id: number
@@ -153,6 +183,12 @@ export interface ClaimDetails {
   createdAt: string
   submittedAt: string | null
   lastModifiedAt: string
+  /** What the insurer did with the lines in one sentence; null while no line has an answer. */
+  outcomeSummary: string | null
+  /** The claim may be corrected and sent to the insurer again. Decided by the server. */
+  canResubmit: boolean
+  /** The claim may be handled by hand. Decided by the server. */
+  canHandleManually: boolean
   claimLines: ClaimLineDetails[]
 }
 
@@ -166,7 +202,10 @@ export interface ClaimLineDetails {
   submittedAmount: number
   reimbursedAmount: number | null
   status: ClaimLineStatus
+  /** The reason of the insurer in plain Dutch; null when the line was reimbursed in full or is pending. */
   rejectionReason: string | null
+  /** This line is sent again after the policy number is corrected. */
+  canBeCorrected: boolean
   submissionCount: number
   submittedAt: string | null
 }

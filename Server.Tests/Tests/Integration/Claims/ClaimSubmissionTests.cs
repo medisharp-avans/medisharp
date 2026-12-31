@@ -13,7 +13,7 @@ using System.Text.Json;
 namespace Server.Tests.Tests.Integration.Claims
 {
     /// <summary>
-    /// Integration tests for submitting claims to the insurer (DEC-01), with ClaimService and ClaimRepository
+    /// Integration tests for submitting claims to the insurer, with ClaimService and ClaimRepository
     /// against the test database. Each test has the TC number of document "Testcases - DEC" as category.
     /// The shared base data is used; the claims of each test are created by the helpers below.
     /// </summary>

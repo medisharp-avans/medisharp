@@ -14,9 +14,9 @@ namespace Server.Services.Claims
         private const string PatientPolicyNumberPurpose = "PatientPolicyNumbers";
         private const string ClaimPolicyNumberPurpose = "ClaimPolicyNumbers";
         /// <inheritdoc />
-        public async Task<PagedResult<ClaimOverviewDTO>> GetOverviewPageAsync(PagedQuery query, ClaimStatus? status = null)
+        public async Task<PagedResult<ClaimOverviewDTO>> GetOverviewPageAsync(PagedQuery query, ClaimStatus? status = null, ClaimOutcome? outcome = null)
         {
-            var (items, totalCount) = await _repository.GetOverviewPageAsync(query, status);
+            var (items, totalCount) = await _repository.GetOverviewPageAsync(query, status, outcome);
 
             var decryptedItems = items.Select(item => item with
             {
@@ -67,7 +67,7 @@ namespace Server.Services.Claims
             foreach (var claim in claims)
             {
                 claim.Batch = batch;
-                // AC-DEC-01_6: "Ingediend" until the insurer answered all lines (ClaimProcessingService).
+                // "Ingediend" until the insurer answered all lines (ClaimProcessingService).
                 claim.Status = ClaimStatus.Submitted;
                 claim.LastModifiedAt = now;
 
@@ -98,8 +98,22 @@ namespace Server.Services.Claims
             if (claim is null)
                 return null;
 
+            // The reason in plain text and the resubmit flags are decided here, so the client only shows them.
+            var lines = claim.ClaimLines
+                .Select(line => line with
+                {
+                    RejectionReason = ClaimResubmissionRules.ReasonText(line.RejectionReasonCode),
+                    CanBeCorrected = claim.Status == ClaimStatus.Processed
+                        && ClaimResubmissionRules.IsCorrectable(line.Status, line.RejectionReasonCode, line.SubmissionCount)
+                })
+                .ToList();
+
             return claim with
             {
+                OutcomeSummary = Claim.SummarizeOutcome(lines.Select(l => l.Status).ToList()),
+                CanResubmit = ClaimResubmissionRules.BlockOf(claim.Status, lines.Any(l => l.CanBeCorrected)) is null,
+                CanHandleManually = ClaimResubmissionRules.CanHandleManually(
+                    claim.Status, lines.Any(l => ClaimResubmissionRules.IsNotFullyReimbursed(l.Status))),
                 CreatedAt = ConvertDateTimeTo.DutchTime(claim.CreatedAt),
                 LastModifiedAt = ConvertDateTimeTo.DutchTime(claim.LastModifiedAt),
                 SubmittedAt = claim.SubmittedAt.HasValue
@@ -110,7 +124,7 @@ namespace Server.Services.Claims
                     : _encryptionService.Decrypt(
                         claim.PolicyNumber,
                         ClaimPolicyNumberPurpose),
-                ClaimLines = claim.ClaimLines
+                ClaimLines = lines
                     .Select(line => line with
                     {
                         AppointmentStartTime = ConvertDateTimeTo.DutchTime(line.AppointmentStartTime),
@@ -121,6 +135,63 @@ namespace Server.Services.Claims
                     })
                     .ToList()
             };
+        }
+
+        /// <inheritdoc />
+        public async Task ResubmitAsync(int claimId, string policyNumber)
+        {
+            var newPolicyNumber = policyNumber?.Trim();
+            if (string.IsNullOrEmpty(newPolicyNumber))
+                throw new ArgumentException("Vul het verbeterde polisnummer in.", nameof(policyNumber));
+
+            var claim = await _repository.GetForResubmissionAsync(claimId)
+                ?? throw new KeyNotFoundException($"Declaratie {claimId} bestaat niet.");
+
+            var correctable = claim.ClaimLines
+                .Where(l => ClaimResubmissionRules.IsCorrectable(l.Status, l.RejectionReason, l.SubmissionCount))
+                .ToList();
+
+            if (ClaimResubmissionRules.BlockOf(claim.Status, correctable.Count > 0) is { } block)
+                throw new InvalidOperationException(ClaimResubmissionRules.MessageFor(claim.Id, block));
+
+            var currentPolicyNumber = _encryptionService.Decrypt(claim.EncryptedPolicyNumber, ClaimPolicyNumberPurpose);
+            if (string.Equals(currentPolicyNumber, newPolicyNumber, StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("Vul een ander polisnummer in dan het polisnummer dat is afgewezen.", nameof(policyNumber));
+
+            var now = DateTime.UtcNow;
+            claim.EncryptedPolicyNumber = _encryptionService.Encrypt(newPolicyNumber, ClaimPolicyNumberPurpose);
+
+            // back to "Ingediend"; ClaimProcessingService sends the pending lines to the insurer again.
+            foreach (var line in correctable)
+            {
+                line.Status = ClaimLineStatus.Pending;
+                line.ReimbursedAmount = null;
+                line.RejectionReason = null;
+                line.SubmittedAt = now;
+                line.SubmissionCount++;
+            }
+
+            claim.Status = ClaimStatus.Submitted;
+            claim.LastModifiedAt = now;
+
+            await _repository.SaveChangesAsync();
+        }
+
+        /// <inheritdoc />
+        public async Task HandleManuallyAsync(int claimId)
+        {
+            var claim = await _repository.GetForResubmissionAsync(claimId)
+                ?? throw new KeyNotFoundException($"Declaratie {claimId} bestaat niet.");
+
+            if (!ClaimResubmissionRules.CanHandleManually(
+                    claim.Status, claim.ClaimLines.Any(l => ClaimResubmissionRules.IsNotFullyReimbursed(l.Status))))
+                throw new InvalidOperationException(
+                    $"Declaratie {claimId} kan niet handmatig worden afgehandeld: de zorgverzekeraar heeft nog niet geantwoord of alles is vergoed.");
+
+            claim.Status = ClaimStatus.HandledManually;
+            claim.LastModifiedAt = DateTime.UtcNow;
+
+            await _repository.SaveChangesAsync();
         }
 
         /// <inheritdoc />
@@ -285,7 +356,7 @@ namespace Server.Services.Claims
 
         /// <summary>
         /// What the insurer receives for one claim: only the policy number and per line the code, price and date
-        /// (AC-DEC-01_4: no BSN, address, referral reason or other medical details).
+        /// (no BSN, address, referral reason or other medical details).
         /// </summary>
         private ClaimSubmissionDTO ToSubmission(Claim claim) => new(
             claim.Id,

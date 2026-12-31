@@ -2,7 +2,7 @@
 
 namespace Server.Models.DTO.Requests.Claims
 {
-    /// <summary>The claims the administration selected to submit to the insurer as one batch (DEC-01).</summary>
+    /// <summary>The claims the administration selected to submit to the insurer as one batch.</summary>
     public class SubmitClaimBatchRequestDTO
     {
         [Required]

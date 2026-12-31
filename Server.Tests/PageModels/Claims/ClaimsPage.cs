@@ -4,7 +4,7 @@ using Server.Tests.Utils;
 
 namespace Server.Tests.PageModels.Claims
 {
-    /// <summary>The claims overview /declaraties (DEC-01): select claims and submit them as one batch.</summary>
+    /// <summary>The claims overview /declaraties: select claims and submit them as one batch.</summary>
     public class ClaimsPage(IWebDriver driver) : BasePage(driver)
     {
         private static readonly By Table = TestId("claims-table");

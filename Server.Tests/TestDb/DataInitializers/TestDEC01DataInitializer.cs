@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Server.Tests.TestDb.DataInitializers.Claims
 {
     /// <summary>
-    /// Test data for the end-to-end tests of DEC-01: the shared base data plus an administration employee who can log in
+    /// Test data for the end-to-end tests of submitting claims: the shared base data plus an administration employee who can log in
     /// (Sanne Medewerker) and three claims of Jan Jansen, each with one consult cardiology (ABC123):
     /// POLIS-EEN and POLIS-TWEE are ready to send, POLIS-DRIE still has to be reviewed.
     /// </summary>

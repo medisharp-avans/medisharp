@@ -25,7 +25,6 @@ namespace Server.Tests.Tests.EndToEnd.Claims
             return TestDEC05DataInitializer.SeedAsync;
         }
 
-        // AC-DEC-05_1
 
         [TestMethod]
         public async Task TC_DEC_05_1_1_ClaimAppearsAfterCompletedAppointment()
@@ -90,7 +89,6 @@ namespace Server.Tests.Tests.EndToEnd.Claims
             Assert.AreEqual("Te controleren", detailsPage.ClaimStatus);
         }
 
-        // AC-DEC-05_2
 
         [TestMethod]
         public async Task TC_DEC_05_2_1_SubmittedAmountCanBeCorrected()
@@ -214,8 +212,6 @@ namespace Server.Tests.Tests.EndToEnd.Claims
             Assert.IsTrue(errorPage.IsOpen);
             Assert.AreEqual("404 - Pagina niet gevonden", errorPage.TitleText);
         }
-
-        // Helpers
 
         private async Task<int> CompleteTestAppointmentAsync()
         {

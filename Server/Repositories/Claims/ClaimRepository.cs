@@ -16,12 +16,13 @@ namespace Server.Repositories.Claims
         private readonly string _purpose = "ClaimPolicyNumbers";
 
         /// <inheritdoc />
-        public async Task<(List<ClaimOverviewDTO> Items, int TotalCount)> GetOverviewPageAsync(PagedQuery query, ClaimStatus? status = null)
+        public async Task<(List<ClaimOverviewDTO> Items, int TotalCount)> GetOverviewPageAsync(PagedQuery query, ClaimStatus? status = null, ClaimOutcome? outcome = null)
         {
             var claims = _context.Claims.AsNoTracking();
             if (status is { } wanted) claims = claims.Where(c => c.Status == wanted);
 
             var rows = ApplySearch(ToOverview(claims), query.Search);
+            if (outcome is { } wantedOutcome) rows = rows.Where(r => r.Outcome == wantedOutcome);
 
             var totalCount = await rows.CountAsync();
             var items = await ApplySort(rows, query.SortBy, query.SortDescending)
@@ -65,7 +66,7 @@ namespace Server.Repositories.Claims
                             SubmittedAmount = l.SubmittedAmount,
                             ReimbursedAmount = l.ReimbursedAmount,
                             Status = l.Status,
-                            RejectionReason = l.RejectionReason.ToString(),
+                            RejectionReasonCode = l.RejectionReason,
                             SubmissionCount = l.SubmissionCount,
                             SubmittedAt = l.SubmittedAt
                         })
@@ -92,6 +93,12 @@ namespace Server.Repositories.Claims
             _context.AdministrationEmployee
                 .Include(e => e.User)
                 .SingleOrDefaultAsync(e => e.UserId == userId);
+
+        /// <inheritdoc />
+        public Task<Claim?> GetForResubmissionAsync(int claimId) =>
+            _context.Claims
+                .Include(c => c.ClaimLines)
+                .FirstOrDefaultAsync(c => c.Id == claimId);
 
         /// <inheritdoc />
         public Task<List<ClaimLine>> GetLinesAwaitingInsurerAsync() =>
@@ -129,6 +136,20 @@ namespace Server.Repositories.Claims
                 Status = c.Status,
                 LineCount = c.ClaimLines.Count,
                 TotalAmount = c.ClaimLines.Sum(l => l.SubmittedAmount),
+                // The outcome is only known once the insurer answered (Processed) or the claim is handled by hand.
+                // The first condition repeats ClaimResubmissionRules.IsCorrectable; it has to be written out for SQL.
+                Outcome = (c.Status != ClaimStatus.Processed && c.Status != ClaimStatus.HandledManually) || !c.ClaimLines.Any()
+                    ? (ClaimOutcome?)null
+                    : c.Status == ClaimStatus.Processed && c.ClaimLines.Any(l =>
+                        (l.Status == ClaimLineStatus.Rejected || l.Status == ClaimLineStatus.PartiallyReimbursed)
+                        && l.RejectionReason == RejectionReason.InvalidPolicyNumber
+                        && l.SubmissionCount <= ClaimResubmissionRules.MaxSubmissionsPerLine)
+                        ? ClaimOutcome.ActionRequired
+                        : c.ClaimLines.All(l => l.Status == ClaimLineStatus.Reimbursed)
+                            ? ClaimOutcome.FullyReimbursed
+                            : c.ClaimLines.All(l => l.Status == ClaimLineStatus.Rejected)
+                                ? ClaimOutcome.Rejected
+                                : ClaimOutcome.PartiallyReimbursed,
                 ReviewedByName = c.ReviewedBy != null ? c.ReviewedBy.User.FirstName + " " + (c.ReviewedBy.User.NamePrefix == null ? "" : c.ReviewedBy.User.NamePrefix + " ") + c.ReviewedBy.User.LastName : null,
                 CreatedAt = c.CreatedAt,
                 SubmittedAt = c.Batch != null ? c.Batch.SubmittedAt : (DateTime?)null,
@@ -152,8 +173,7 @@ namespace Server.Repositories.Claims
         }
 
         /// <summary>
-        /// Sorts on the chosen column (case-insensitive). Without a known column: claims to review first,
-        /// then claims ready to send, then the rest, each group with the most recently changed first.
+        /// Sorts on the chosen column (case-insensitive). Without a known column: on claim number.
         /// The claim number is always the last tie-breaker, so paging is stable.
         /// </summary>
         private static IQueryable<ClaimOverviewDTO> ApplySort(IQueryable<ClaimOverviewDTO> rows, string? sortBy, bool descending)
@@ -169,6 +189,12 @@ namespace Server.Repositories.Claims
                     r.Status == ClaimStatus.ReadyToSend ? 1 :
                     r.Status == ClaimStatus.Submitted ? 2 :
                     r.Status == ClaimStatus.Processed ? 3 : 4, descending),
+                // Needs action first, then rejected, partly and fully reimbursed; claims without an outcome come last.
+                "outcome" => Order(rows, r =>
+                    r.Outcome == ClaimOutcome.ActionRequired ? 0 :
+                    r.Outcome == ClaimOutcome.Rejected ? 1 :
+                    r.Outcome == ClaimOutcome.PartiallyReimbursed ? 2 :
+                    r.Outcome == ClaimOutcome.FullyReimbursed ? 3 : 4, descending),
                 "linecount" => Order(rows, r => r.LineCount, descending),
                 "totalamount" => Order(rows, r => r.TotalAmount, descending),
                 "reviewedby" => Order(rows, r => r.ReviewedByName, descending),
@@ -178,9 +204,8 @@ namespace Server.Repositories.Claims
                     ? rows.OrderBy(r => r.SubmittedAt == null).ThenByDescending(r => r.SubmittedAt)
                     : rows.OrderBy(r => r.SubmittedAt == null).ThenBy(r => r.SubmittedAt),
                 "lastmodifiedat" => Order(rows, r => r.LastModifiedAt, descending),
-                _ => rows
-                    .OrderBy(r => r.Status == ClaimStatus.ToReview ? 0 : r.Status == ClaimStatus.ReadyToSend ? 1 : 2)
-                    .ThenByDescending(r => r.LastModifiedAt)
+                // No (known) column: the claim number. The client always sends the column it sorts on.
+                _ => Order(rows, r => r.Id, descending)
             };
 
             return sorted.ThenBy(r => r.Id);
@@ -196,11 +221,7 @@ namespace Server.Repositories.Claims
         private Task<bool> IsAppointmentClaimedAsync(int appointmentId) =>
             _context.ClaimLines.AnyAsync(l => l.AppointmentId == appointmentId);
 
-        /// <summary>
-        /// Gets the coherent ClaimLine object based on the claimLineId, with the coherent claim it belongs to
-        /// </summary>
-        /// <param name="claimLineId"></param>
-        /// <returns>The claimline object</returns>
+        /// <summary>Reads one claim line, tracked, with its claim (the status of the claim decides whether the line may change).</summary>
         private Task<ClaimLine?> GetClaimLine(int claimLineId) =>
             _context.ClaimLines
                 .Include(cl => cl.Claim)
@@ -263,18 +284,15 @@ namespace Server.Repositories.Claims
         }
 
         /// <summary>
-        /// Attempts to add a claim line to an existing open claim or creates a new open claim if none exists
-        /// or the existing claim already contains 10 claim lines.
-        /// Retries the operation if a database update fails due to a concurrent modification.
-        /// Checks whether the appointment has already been claimed before retrying.
+        /// One attempt to add a claim line to the open claim (ToReview, fewer than 10 lines) of the patient,
+        /// or to a new claim when there is none. AddLineToOpenClaimAsync retries when this fails.
         /// </summary>
         /// <param name="patientId">The ID of the patient the claim belongs to.</param>
         /// <param name="policyNumber">The insurance policy number associated with the claim.</param>
         /// <param name="appointmentId">The ID of the appointment to add to the claim.</param>
         /// <param name="amount">The amount to submit for the appointment.</param>
         /// <returns>The claim containing the newly added claim line.</returns>
-        /// <exception cref="AppointmentAlreadyClaimedException">Thrown when the appointment has already been claimed.</exception>
-        /// <exception cref="DbUpdateException">Thrown when the database update fails after all retry attempts.</exception>
+        /// <exception cref="DbUpdateException">Another request changed the claim at the same time, or the appointment is already claimed.</exception>
         private async Task<Claim> TryAddLineAsync(int patientId, string policyNumber, int appointmentId, decimal amount)
         {
             var claim = await _context.Claims

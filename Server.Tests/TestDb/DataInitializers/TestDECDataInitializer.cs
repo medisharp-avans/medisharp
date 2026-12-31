@@ -23,7 +23,6 @@ namespace Server.Tests.TestDb.DataInitializers
         public static async Task SeedAsync(DbContext context)
         {
             var db = (AppDbContext)context;
-            // Users
             var janUser = CreateUser("jan.jansen", "Jan", "Jansen", UserRole.Patient);
             var emmaUser = CreateUser("emma.devries", "Emma", "de Vries", UserRole.Patient);
             var pietUser = CreateUser("piet.bakker", "Piet", "Bakker", UserRole.Patient);
@@ -44,7 +43,6 @@ namespace Server.Tests.TestDb.DataInitializers
             context.Set<AdministrationEmployee>().Add(staff);
             await context.SaveChangesAsync();
 
-            // Patients
             var jan = CreatePatient(db, janUser, gp, "100000001", "PATIENT-JAN");
             var emma = CreatePatient(db, emmaUser, gp, "100000002", "PATIENT-EMMA");
             var piet = CreatePatient(db, pietUser, gp, "100000003", "PATIENT-PIET");
