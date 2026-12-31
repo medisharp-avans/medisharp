@@ -1,5 +1,6 @@
-﻿using System.Globalization;
+using System.Globalization;
 using Server.Exceptions;
+using Server.Models.DTO.Responses;
 using Server.Repositories.Interfaces;
 using Server.Services.Interfaces;
 
@@ -220,6 +221,29 @@ namespace Server.Services.Appointments
             }
 
             return null;
+        }
+
+        /// <inheritdoc />
+        public Task<bool> SpecialistExistsAsync(int specialistId) =>
+            repository.SpecialistExistsAsync(specialistId);
+
+        /// <inheritdoc />
+        public async Task<List<SpecialistScheduleResponseDTO>> GetSpecialistScheduleAsync(
+            int specialistId,
+            DateTime startTime,
+            DateTime endTime)
+        {
+            var intervals = await repository.GetBusyIntervalsAsync(
+                specialistId,
+                startTime,
+                endTime);
+
+            return intervals
+                .OrderBy(interval => interval.Start)
+                .Select(interval => new SpecialistScheduleResponseDTO(
+                    ConvertDateTimeTo.DutchOffset(interval.Start),
+                    ConvertDateTimeTo.DutchOffset(interval.End)))
+                .ToList();
         }
 
         /// <inheritdoc />

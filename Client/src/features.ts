@@ -28,6 +28,7 @@ export const Feature = {
   ClaimsSubmit: 'claimsSubmit',
   UserManagement: 'userManagement',
   Prescriptions: 'prescriptions',
+  SpecialistSchedules: 'specialistSchedules',
 } as const
 
 export type FeatureName = (typeof Feature)[keyof typeof Feature]

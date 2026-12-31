@@ -1,4 +1,4 @@
-﻿namespace Server.Utils
+namespace Server.Utils
 {
     public class ConvertDateTimeTo
     {
@@ -17,6 +17,15 @@
             var dutchDateTime = DateTime.SpecifyKind(dateTime, DateTimeKind.Unspecified);
 
             return TimeZoneInfo.ConvertTimeToUtc(dutchDateTime, DutchTimeZone);
+        }
+
+        public static DateTimeOffset DutchOffset(DateTime localTime)
+        {
+            var unspecifiedTime = DateTime.SpecifyKind(localTime, DateTimeKind.Unspecified);
+
+            return new DateTimeOffset(
+                unspecifiedTime,
+                DutchTimeZone.GetUtcOffset(unspecifiedTime));
         }
     }
 }

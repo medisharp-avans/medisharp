@@ -23,6 +23,16 @@ export interface Patient {
   houseNumber?: string | null
 }
 
+export interface Specialist {
+  specialistId: number | null
+  specialistFullName: string | null
+}
+
+export interface SpecialistScheduleInterval {
+  startTime: string
+  endTime: string
+}
+
 export interface TreatmentCode {
   code: string
   description: string

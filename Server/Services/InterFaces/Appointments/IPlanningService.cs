@@ -1,4 +1,4 @@
-﻿
+using Server.Models.DTO.Responses;
 
 namespace Server.Services.Interfaces.Appointments
 {
@@ -41,6 +41,25 @@ namespace Server.Services.Interfaces.Appointments
         /// <param name="userId">The ID of the user whose specialist record should be retrieved.</param>
         /// <returns>The associated <see cref="Specialist"/> entity, or <see langword="null"/> if no specialist exists.</returns>
         Task<Specialist?> GetSpecialismByUserId(int userId);
+
+        /// <summary>
+        /// Checks whether a specialist with the specified ID exists.
+        /// </summary>
+        /// <param name="specialistId">The ID of the specialist.</param>
+        /// <returns><c>true</c> if the specialist exists; otherwise, <c>false</c>.</returns>
+        Task<bool> SpecialistExistsAsync(int specialistId);
+
+        /// <summary>
+        /// Retrieves unavailable appointment and calendar intervals within a specified time range.
+        /// </summary>
+        /// <param name="specialistId">The ID of the specialist.</param>
+        /// <param name="startTime">The start time of the time range to check.</param>
+        /// <param name="endTime">The end time of the time range to check.</param>
+        /// <returns>Unavailable intervals without private calendar details.</returns>
+        Task<List<SpecialistScheduleResponseDTO>> GetSpecialistScheduleAsync(
+            int specialistId,
+            DateTime startTime,
+            DateTime endTime);
 
         /// <summary>
         /// Explains why a requested appointment time cannot be planned for a specialist, in Dutch for the user.

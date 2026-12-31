@@ -75,7 +75,11 @@ namespace Server.Tests.PageModels.Claims
             var editButton = TestId($"claim-details-amount-edit-{claimLineId}");
             var errorPageTitle = TestId("error-page-title");
 
-            new WebDriverWait(Driver, TestSettings.Timeout).Until(_ =>
+            // The dialog can re-render (or be replaced by the error page) between finding an element and reading
+            // Displayed, which throws a stale element exception. Treat that as 'not yet' and poll again.
+            var wait = new WebDriverWait(Driver, TestSettings.Timeout);
+            wait.IgnoreExceptionTypes(typeof(StaleElementReferenceException));
+            wait.Until(_ =>
                 Driver.FindElements(editButton).Any(element => element.Displayed)
                 || Driver.FindElements(ErrorMessage).Any(element => element.Displayed)
                 || Driver.FindElements(errorPageTitle).Any(element => element.Displayed));

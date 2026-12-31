@@ -9,6 +9,7 @@ namespace Server.Extensions
         public const string Appointments = "appointments";
         public const string AppointmentAutoScheduling = "appointmentAutoScheduling";
         public const string AppointmentPlanning = "appointmentPlanning";
+        public const string SpecialistSchedules = "specialistSchedules";
         public const string AppointmentCancel = "appointmentCancel";
         public const string AppointmentReschedule = "appointmentReschedule";
         public const string CalendarSync = "calendarSync";

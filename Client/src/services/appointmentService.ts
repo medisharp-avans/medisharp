@@ -5,6 +5,7 @@ import type {
   OverdueReferralAppointment,
   Patient,
   TreatmentCode,
+  SpecialistScheduleInterval,
 } from '@/types/appointment'
 import type { PagedResult } from '@/types/pagination'
 import type {
@@ -42,6 +43,23 @@ export const appointmentService = {
 
   async getPatients(): Promise<Patient[]> {
     const response = await api.get('planning/search/patients')
+    return response.data
+  },
+
+  async getSpecialistSchedule(
+    specialistId: number,
+    startDate: string,
+    endDate: string,
+    signal?: AbortSignal,
+  ): Promise<SpecialistScheduleInterval[]> {
+    const response = await api.get<SpecialistScheduleInterval[]>(
+      `planning/schedule/specialist/${specialistId}`,
+      {
+        params: { startDate, endDate },
+        signal,
+        skipErrorRedirect: true,
+      },
+    )
     return response.data
   },
 

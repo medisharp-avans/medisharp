@@ -1,4 +1,4 @@
-﻿
+
 namespace Server.Repositories.Interfaces.Appointments
 {
     /// <summary>
@@ -70,5 +70,12 @@ namespace Server.Repositories.Interfaces.Appointments
         /// <param name="userId">The unique identifier of the user.</param>
         /// <returns>The matching <see cref="Specialist"/>, or <c>null</c> if no specialist is associated with the user.</returns>
         Task<Specialist?> GetSpecialistAsync(int userId);
+
+        /// <summary>
+        /// Checks whether a specialist with the specified ID exists.
+        /// </summary>
+        /// <param name="specialistId">The unique identifier of the specialist.</param>
+        /// <returns><c>true</c> if the specialist exists; otherwise, <c>false</c>.</returns>
+        Task<bool> SpecialistExistsAsync(int specialistId);
     }
 }
