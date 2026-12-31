@@ -7,12 +7,12 @@ using Server.Models.Enums.Claims;
 
 namespace Server.Tests.TestDb.QueryHelpers
 {
-    /// <summary>Database queries used by the DEC-05 end-to-end tests.</summary>
+    /// <summary>Database queries used by the end-to-end tests that complete an appointment.</summary>
     public static class DecQueries
     {
         private const string TreatmentCode = "DEC05-001";
 
-        /// <summary>Gets the appointment ID of the DEC-05 test appointment.</summary>
+        /// <summary>Gets the appointment ID of the test appointment.</summary>
         public static async Task<int> AppointmentIdAsync(string patient)
         {
             var result = await TestDatabase.QueryAsync(@"

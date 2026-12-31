@@ -31,6 +31,7 @@ const claim = (
   status,
   lineCount: 1,
   totalAmount: 75,
+  outcome: null,
   reviewedByName: null,
   createdAt: '2026-11-20T09:00:00Z',
   submittedAt: null,
@@ -218,7 +219,7 @@ describe('ClaimsView', () => {
     ).toBeUndefined()
   })
 
-  it('disables the submit button when more claims are selected than the server allows in one batch', async () => {
+  it('selects no more claims than the server allows in one batch', async () => {
     getMaxBatchSize.mockResolvedValue(2)
     getOverview.mockResolvedValue(
       pageOf([
@@ -228,18 +229,33 @@ describe('ClaimsView', () => {
       ]),
     )
     const wrapper = await mountView()
+    const checkbox = (id: number) =>
+      wrapper.find<HTMLInputElement>(`[data-testid="claim-select-${id}"]`)
 
+    // Select all stops at the maximum, from the top of the page.
     await wrapper.find('[data-testid="claims-select-page"]').trigger('change')
-
-    expect(wrapper.find('[data-testid="claims-submit-batch"]').attributes('disabled')).toBeDefined()
-    expect(wrapper.find('[data-testid="tooltip"]').text()).toBe(
-      'Een batch mag maximaal 2 declaraties bevatten; er zijn er 3 geselecteerd.',
-    )
-
-    await wrapper.find('[data-testid="claim-select-3"]').trigger('change')
+    expect(checkbox(1).element.checked).toBe(true)
+    expect(checkbox(2).element.checked).toBe(true)
+    expect(checkbox(3).element.checked).toBe(false)
+    expect(checkbox(3).attributes('disabled')).toBeDefined()
+    expect(checkbox(1).attributes('disabled')).toBeUndefined()
+    expect(
+      wrapper.find<HTMLInputElement>('[data-testid="claims-select-page"]').element.checked,
+    ).toBe(true)
     expect(
       wrapper.find('[data-testid="claims-submit-batch"]').attributes('disabled'),
     ).toBeUndefined()
+
+    // A place opens up when one is unselected.
+    await checkbox(1).trigger('change')
+    expect(checkbox(3).attributes('disabled')).toBeUndefined()
+    await checkbox(3).trigger('change')
+    expect(checkbox(3).element.checked).toBe(true)
+
+    // Clicking select all again clears the selection of this page.
+    await wrapper.find('[data-testid="claims-select-page"]').trigger('change')
+    expect(checkbox(2).element.checked).toBe(false)
+    expect(checkbox(3).element.checked).toBe(false)
   })
 
   it('submits the selected claims as one batch, then clears the selection and reloads', async () => {
@@ -321,7 +337,14 @@ describe('ClaimsView', () => {
     getOverview.mockResolvedValue(pageOf([claim(1, ClaimStatus.ToReview)]))
     const wrapper = await mountView()
 
-    expect(params().sortBy).toBeUndefined()
+    // Opens sorted on status, with the arrow of that column active.
+    expect(params()).toMatchObject({ sortBy: 'Status', sortDescending: false })
+    expect(
+      wrapper
+        .find('[data-testid="claims-sort-Status"]')
+        .element.closest('th')!
+        .getAttribute('aria-sort'),
+    ).toBe('ascending')
 
     await wrapper.find('[data-testid="claims-sort-Patient"]').trigger('click')
     expect(params()).toMatchObject({ sortBy: 'Patient', sortDescending: false })
@@ -347,7 +370,7 @@ describe('ClaimsView', () => {
 
     await reset().trigger('click')
     expect(params().search).toBeUndefined()
-    expect(params().sortBy).toBeUndefined()
+    expect(params().sortBy).toBe('Status')
     expect((wrapper.find('[data-testid="claims-search"]').element as HTMLInputElement).value).toBe(
       '',
     )
@@ -459,5 +482,51 @@ describe('ClaimsView', () => {
 
     expect(toast.error).not.toHaveBeenCalled()
     expect(wrapper.find('[data-testid="claims-table"]').text()).toContain('Klaar om te versturen')
+  })
+
+  it('sorts on outcome when a processed status is chosen and on status otherwise', async () => {
+    getOverview.mockResolvedValue(pageOf([claim(1, ClaimStatus.Processed)]))
+    const wrapper = await mountView()
+    const sortHeader = (field: string) =>
+      wrapper.find(`[data-testid="claims-sort-${field}"]`).element.closest('th')!
+
+    await chooseOption(
+      wrapper,
+      '[data-testid="claims-status-filter"]',
+      String(ClaimStatus.Processed),
+    )
+    expect(params()).toMatchObject({
+      status: ClaimStatus.Processed,
+      sortBy: 'Outcome',
+      sortDescending: false,
+    })
+    expect(sortHeader('Outcome').getAttribute('aria-sort')).toBe('ascending')
+
+    await chooseOption(
+      wrapper,
+      '[data-testid="claims-status-filter"]',
+      String(ClaimStatus.ReadyToSend),
+    )
+    expect(params()).toMatchObject({ status: ClaimStatus.ReadyToSend, sortBy: 'Status' })
+  })
+
+  it('shows the outcome next to the status and filters on it', async () => {
+    getOverview.mockResolvedValue(
+      pageOf([
+        claim(1, ClaimStatus.Processed, { outcome: 'ActionRequired' }),
+        claim(2, ClaimStatus.ToReview),
+      ]),
+    )
+    const wrapper = await mountView()
+
+    expect(wrapper.find('[data-testid="claim-outcome-1"]').text()).toBe('Actie nodig')
+    expect(wrapper.find('[data-testid="claim-outcome-2"]').exists()).toBe(false)
+    expect(params().outcome).toBeUndefined()
+
+    await chooseOption(wrapper, '[data-testid="claims-outcome-filter"]', 'ActionRequired')
+    expect(params()).toMatchObject({ outcome: 'ActionRequired', page: 1 })
+
+    await wrapper.find('[data-testid="claims-reset-filters"]').trigger('click')
+    expect(params().outcome).toBeUndefined()
   })
 })

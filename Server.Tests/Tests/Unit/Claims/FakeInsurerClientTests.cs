@@ -7,7 +7,7 @@ using Server.Services.Interfaces.Claims;
 namespace Server.Tests.Tests.Unit.Claims
 {
     /// <summary>
-    /// The rules of the stand-in insurer (DEC-01), so its answers are predictable in a demo.
+    /// The rules of the stand-in insurer, so its answers are predictable in a demo.
     /// </summary>
     [TestClass]
     [TestCategory("DEC-01")]

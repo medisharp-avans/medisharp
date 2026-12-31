@@ -4,7 +4,7 @@ using Server.Tests.Utils;
 
 namespace Server.Tests.TestDb.QueryHelpers
 {
-    /// <summary>Arrange and assert via the database for the end-to-end tests of DEC-01. Claims are found by policy number.</summary>
+    /// <summary>Arrange and assert via the database for the end-to-end tests of submitting claims. Claims are found by policy number.</summary>
     public static class DecClaimsQueries
     {
         private const string Purpose = "ClaimPolicyNumbers";

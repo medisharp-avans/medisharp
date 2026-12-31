@@ -2,7 +2,7 @@
 namespace Server.Tests.Tests.Unit.Claims
 {
     /// <summary>
-    /// AC-DEC-01_4: the claim sent to the insurer holds no medical details. Every field of the sent claim is on an
+    /// The claim sent to the insurer holds no medical details. Every field of the sent claim is on an
     /// allow-list, so a new field (for example a diagnosis or the BSN) makes this test fail until it is reviewed.
     /// </summary>
     [TestClass]
