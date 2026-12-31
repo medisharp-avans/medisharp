@@ -55,7 +55,7 @@ namespace Server.Tests.Tests.Unit.Claims
         {
             var query = new PagedQuery { Page = 2, PageSize = 10 };
             List<ClaimOverviewDTO> items = [new() { Id = 11 }, new() { Id = 12 }];
-            _repositoryMock.Setup(r => r.GetOverviewPageAsync(query, null)).ReturnsAsync((items, 12));
+            _repositoryMock.Setup(r => r.GetOverviewPageAsync(query, null, null)).ReturnsAsync((items, 12));
 
             var result = await _sut.GetOverviewPageAsync(query);
 
@@ -73,7 +73,7 @@ namespace Server.Tests.Tests.Unit.Claims
         {
             var query = new PagedQuery();
             List<ClaimOverviewDTO> noItems = [];
-            _repositoryMock.Setup(r => r.GetOverviewPageAsync(query, null)).ReturnsAsync((noItems, 0));
+            _repositoryMock.Setup(r => r.GetOverviewPageAsync(query, null, null)).ReturnsAsync((noItems, 0));
 
             var result = await _sut.GetOverviewPageAsync(query);
 
@@ -86,14 +86,14 @@ namespace Server.Tests.Tests.Unit.Claims
         {
             var query = new PagedQuery();
             List<ClaimOverviewDTO> items = [new() { Id = 1, Status = ClaimStatus.ReadyToSend }];
-            _repositoryMock.Setup(r => r.GetOverviewPageAsync(query, ClaimStatus.ReadyToSend)).ReturnsAsync((items, 1));
+            _repositoryMock.Setup(r => r.GetOverviewPageAsync(query, ClaimStatus.ReadyToSend, null)).ReturnsAsync((items, 1));
 
             var result = await _sut.GetOverviewPageAsync(query, ClaimStatus.ReadyToSend);
 
             Assert.AreEqual(1, result.Items.Count);
             Assert.AreEqual(1, result.Items[0].Id);
             Assert.AreEqual(ClaimStatus.ReadyToSend, result.Items[0].Status);
-            _repositoryMock.Verify(r => r.GetOverviewPageAsync(query, ClaimStatus.ReadyToSend), Times.Once);
+            _repositoryMock.Verify(r => r.GetOverviewPageAsync(query, ClaimStatus.ReadyToSend, null), Times.Once);
         }
 
         [TestMethod]
@@ -106,7 +106,7 @@ namespace Server.Tests.Tests.Unit.Claims
             ];
 
             _repositoryMock
-                .Setup(r => r.GetOverviewPageAsync(query, null))
+                .Setup(r => r.GetOverviewPageAsync(query, null, null))
                 .ReturnsAsync((items, 1));
 
             _encryptionServiceMock

@@ -7,7 +7,7 @@ using Server.Tests.Utils;
 namespace Server.Tests.Tests.EndToEnd.Claims
 {
     /// <summary>
-    /// End-to-end tests of DEC-01 (declaratie indienen) through the claims overview in the browser.
+    /// End-to-end tests of submitting claims through the claims overview in the browser.
     /// The service rules themselves are covered by ClaimSubmissionTests; these tests check that the screen,
     /// the API and the database work together. Each test has the TC number of document "Testcases - DEC" as category.
     /// </summary>
@@ -29,9 +29,7 @@ namespace Server.Tests.Tests.EndToEnd.Claims
             return new ClaimsPage(Driver).Open();
         }
 
-        // =========================================================
-        // AC-DEC-01_3 – Only the administration submits claims
-        // =========================================================
+        // Only the administration submits claims
 
         [TestMethod, TestCategory("TC-DEC-01_3_1")]
         public async Task TC_DEC_01_3_1_Administratiemedewerker_DientDeclaratieIn_DeclaratieIsIngediend()
@@ -60,9 +58,7 @@ namespace Server.Tests.Tests.EndToEnd.Claims
                 "A general practitioner can reach the submit button.");
         }
 
-        // =========================================================
-        // AC-DEC-01_5 – Claims are submitted in batches
-        // =========================================================
+        // Claims are submitted in batches
 
         [TestMethod, TestCategory("TC-DEC-01_5_1")]
         public async Task TC_DEC_01_5_1_TweeKlaarstaandeDeclaraties_AlsEenBatchIngediend()
@@ -96,9 +92,7 @@ namespace Server.Tests.Tests.EndToEnd.Claims
             Assert.AreEqual(0, await DecClaimsQueries.CountBatchesAsync());
         }
 
-        // =========================================================
-        // AC-DEC-01_6 – Status of submitted claims
-        // =========================================================
+        // Status of submitted claims
 
         [TestMethod, TestCategory("TC-DEC-01_6_3")]
         public async Task TC_DEC_01_6_3_IngediendeDeclaratie_KanNietMeerWordenGeselecteerd()

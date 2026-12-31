@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch, nextTick } from 'vue'
+import { messageOf } from '@/composables/api/types'
 import { useToastOnChange } from '@/composables/general/useToastOnChange'
+import { Feature, isFeatureEnabled } from '@/features'
 import { claimService } from '@/services/claimService'
 import { formatTime, formatDate, formatDateTime } from '@/utils/dateFormat'
 import {
   ClaimStatus,
-  ClaimLineStatus,
   claimLineStatusLabels,
   claimLineStatusClasses,
   type ClaimDetails,
 } from '@/types/claim'
 import BaseButton from '../elements/BaseButton.vue'
+import BaseInput from '../elements/BaseInput.vue'
 import ClaimStatusBadge from '@/components/claims/ClaimStatusBadge.vue'
 import { formatAmount } from '@/utils/numberformat'
 import { HugeiconsIcon } from '@hugeicons/vue'
@@ -24,6 +26,8 @@ const emit = defineEmits<{
   close: []
   'update:status': [claimId: number, status: ClaimStatus, reviewedByName?: string]
   'update:amount': [claimId: number, amount: number]
+  /** The claim was sent again or handled by hand, so the overview has to be reloaded. */
+  changed: []
 }>()
 
 const dialogRef = ref<HTMLDialogElement | null>(null)
@@ -52,6 +56,15 @@ const updatingStatus = ref(false)
 const statusUpdateError = ref('')
 useToastOnChange(statusUpdateError, 'error', { testId: 'claim-details-update-error' })
 
+// Correct the policy number and send a rejected claim again, or handle it by hand.
+const canResubmitClaims = isFeatureEnabled(Feature.ClaimsSubmit)
+const correctedPolicyNumber = ref('')
+const policyNumberError = ref('')
+const resubmitting = ref(false)
+const handlingManually = ref(false)
+const correctionError = ref('')
+useToastOnChange(correctionError, 'error', { testId: 'claim-details-correction-error' })
+
 const amountUpdateError = ref('')
 const updatingAmount = ref(false)
 
@@ -72,11 +85,11 @@ const nextStatus = computed<ClaimStatus | null>(() => {
 
 const nextStatusLabel = computed(() => {
   if (nextStatus.value === ClaimStatus.ReadyToSend) {
-    return 'Markeer als versturen'
+    return 'Klaarzetten om te versturen'
   }
 
   if (nextStatus.value === ClaimStatus.ToReview) {
-    return 'Markeer als controleren'
+    return 'Terugzetten naar te controleren'
   }
 
   return ''
@@ -110,6 +123,48 @@ async function updateStatus() {
     statusUpdateError.value = 'De status kon niet worden bijgewerkt. Probeer het opnieuw.'
   } finally {
     updatingStatus.value = false
+  }
+}
+
+async function resubmit() {
+  if (!claim.value || resubmitting.value || handlingManually.value) return
+
+  const policyNumber = correctedPolicyNumber.value.trim()
+  if (!policyNumber) {
+    policyNumberError.value = 'Vul het verbeterde polisnummer in.'
+    return
+  }
+
+  resubmitting.value = true
+  policyNumberError.value = ''
+  correctionError.value = ''
+
+  try {
+    await claimService.resubmit(claim.value.id, policyNumber)
+    correctedPolicyNumber.value = ''
+    claim.value = await claimService.getClaimDetails(claim.value.id)
+    emit('changed')
+  } catch (err) {
+    correctionError.value = messageOf(err)
+  } finally {
+    resubmitting.value = false
+  }
+}
+
+async function handleManually() {
+  if (!claim.value || resubmitting.value || handlingManually.value) return
+
+  handlingManually.value = true
+  correctionError.value = ''
+
+  try {
+    await claimService.handleManually(claim.value.id)
+    claim.value = await claimService.getClaimDetails(claim.value.id)
+    emit('changed')
+  } catch (err) {
+    correctionError.value = messageOf(err)
+  } finally {
+    handlingManually.value = false
   }
 }
 
@@ -296,7 +351,7 @@ onBeforeUnmount(() => {
   <dialog
     ref="dialogRef"
     :aria-labelledby="`claim-dialog-title-${claimId}`"
-    class="m-auto max-h-[90vh] w-full max-w-4xl rounded-xl border border-gray-300 bg-white p-0 text-gray-900 shadow-lg backdrop:bg-black/50"
+    class="m-auto max-h-[95vh] w-full max-w-5xl rounded-xl border border-gray-300 bg-white p-0 text-gray-900 shadow-lg backdrop:bg-black/50"
     data-testid="claim-details-dialog"
     @cancel.prevent="handleDialogCancel"
     @click="handleDialogClick"
@@ -384,6 +439,14 @@ onBeforeUnmount(() => {
               </p>
             </div>
           </div>
+
+          <p
+            v-if="claim.outcomeSummary"
+            class="mt-6 rounded-lg bg-gray-50 px-4 py-3 text-sm font-medium text-gray-900"
+            data-testid="claim-details-outcome-summary"
+          >
+            {{ claim.outcomeSummary }}
+          </p>
 
           <div class="mt-8">
             <h3
@@ -512,8 +575,8 @@ onBeforeUnmount(() => {
                       </span>
 
                       <p
-                        v-if="line.status === ClaimLineStatus.Rejected && line.rejectionReason"
-                        class="mt-1 max-w-52 text-xs text-red-700"
+                        v-if="line.rejectionReason"
+                        class="mt-1 max-w-64 text-xs text-red-700"
                         :data-testid="`claim-details-rejection-reason-${line.id}`"
                       >
                         {{ line.rejectionReason }}
@@ -523,6 +586,64 @@ onBeforeUnmount(() => {
                 </tbody>
               </table>
             </div>
+            <!-- What the server decided is possible for a claim the insurer did not (fully) reimburse. -->
+            <section
+              v-if="claim.canResubmit || claim.canHandleManually"
+              class="mt-6 rounded-xl border border-gray-200 bg-gray-50 p-4"
+              aria-labelledby="claim-correction-title"
+              data-testid="claim-details-correction"
+            >
+              <h3 id="claim-correction-title" class="text-lg font-semibold text-gray-900">
+                Declaratie niet (volledig) vergoed
+              </h3>
+
+              <div v-if="claim.canHandleManually" class="mt-3">
+                <BaseButton
+                  variant="secondary"
+                  :disabled="resubmitting || handlingManually"
+                  data-testid="claim-details-handle-manually"
+                  @click="handleManually"
+                >
+                  {{ handlingManually ? 'Bezig...' : 'Handmatig afhandelen' }}
+                </BaseButton>
+              </div>
+
+              <form
+                v-if="claim.canResubmit && canResubmitClaims"
+                class="mt-5 flex flex-col gap-3 sm:max-w-md"
+                novalidate
+                @submit.prevent="resubmit"
+              >
+                <BaseInput
+                  v-model="correctedPolicyNumber"
+                  label="Verbeterd polisnummer"
+                  :hint="`Het afgewezen polisnummer was ${claim.policyNumber}.`"
+                  :maxlength="100"
+                  :error="policyNumberError"
+                  :disabled="resubmitting"
+                  data-testid="claim-details-policy-number-input"
+                />
+                <div>
+                  <BaseButton
+                    type="submit"
+                    :disabled="resubmitting || handlingManually"
+                    data-testid="claim-details-resubmit"
+                  >
+                    {{ resubmitting ? 'Bezig...' : 'Opnieuw indienen' }}
+                  </BaseButton>
+                </div>
+              </form>
+
+              <p
+                v-else
+                class="mt-4 text-sm text-gray-700"
+                data-testid="claim-details-not-correctable"
+              >
+                Deze declaratie kan niet (meer) opnieuw worden ingediend, bijvoorbeeld omdat het
+                maximum is bereikt, de polisvoorwaarden de behandeling niet dekken, of de declaratie
+                al eerder opnieuw is ingediend.
+              </p>
+            </section>
             <!-- Reserved height, so the table does not jump when an error appears -->
             <div class="mt-2 min-h-6">
               <p

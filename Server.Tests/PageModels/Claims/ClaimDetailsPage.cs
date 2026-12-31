@@ -5,7 +5,7 @@ using Server.Tests.Utils;
 
 namespace Server.Tests.PageModels.Claims
 {
-    /// <summary>The claim details dialog, including submitted amount corrections (DEC-05).</summary>
+    /// <summary>The claim details dialog, including submitted amount corrections.</summary>
     public class ClaimDetailsPage(IWebDriver driver) : BasePage(driver)
     {
         private static readonly By Dialog = TestId("claim-details-dialog");

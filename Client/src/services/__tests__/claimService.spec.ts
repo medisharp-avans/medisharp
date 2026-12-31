@@ -56,4 +56,24 @@ describe('claimService', () => {
       { skipErrorRedirect: true },
     )
   })
+
+  it('resubmits a claim with the corrected policy number without the error redirect', async () => {
+    post.mockResolvedValue({ data: undefined })
+
+    await claimService.resubmit(4, 'POL-OK')
+    expect(post).toHaveBeenCalledWith(
+      'Claims/4/resubmit',
+      { policyNumber: 'POL-OK' },
+      { skipErrorRedirect: true },
+    )
+  })
+
+  it('hands a claim over to manual handling without the error redirect', async () => {
+    post.mockResolvedValue({ data: undefined })
+
+    await claimService.handleManually(4)
+    expect(post).toHaveBeenCalledWith('Claims/4/handle-manually', undefined, {
+      skipErrorRedirect: true,
+    })
+  })
 })

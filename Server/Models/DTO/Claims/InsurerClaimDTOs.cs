@@ -3,8 +3,8 @@
 namespace Server.Models.DTO.Claims
 {
     /// <summary>
-    /// Body of POST /declaraties of the insurer API: one treatment of one patient. Holds no medical details
-    /// (AC-DEC-01_4): only the policy number, the treatment code and the amount.
+    /// Body of POST /declaraties of the insurer API: one treatment of one patient. Holds no medical details:
+    /// only the policy number, the treatment code and the amount.
     /// </summary>
     public record InsurerClaimRequestDTO(
         [property: JsonPropertyName("polisnummer")] string PolicyNumber,

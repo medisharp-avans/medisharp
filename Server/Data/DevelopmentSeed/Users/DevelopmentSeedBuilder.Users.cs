@@ -69,7 +69,7 @@ internal sealed partial class DevelopmentSeedBuilder
         AddSpecialist("specialist-7", "Hendriks", null, Specialism.Chirurgie);
         AddSpecialist("specialist-8", "Dekker", null, Specialism.Algemeen, isEmergencySpecialist: true);
 
-        // The administration employees review claims and send batches (DEC-01).
+        // The administration employees review claims and send batches.
         foreach (var (key, firstName) in new[] { ("administratie", "Anna"), ("administratie-2", "Mark") })
         {
             var user = NewUser(key, UserRole.Administratiemedewerker, firstName, null, "Administratie");

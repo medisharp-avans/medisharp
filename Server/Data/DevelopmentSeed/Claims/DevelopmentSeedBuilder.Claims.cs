@@ -1,6 +1,6 @@
 namespace Server.Data.DevelopmentSeed;
 
-// Claims, claim lines and batches (DEC-01).
+// Claims, claim lines and batches.
 internal sealed partial class DevelopmentSeedBuilder
 {
     // Number of treatments per claim, repeated over all claims.
@@ -32,8 +32,7 @@ internal sealed partial class DevelopmentSeedBuilder
         var insured = _patients.Where(p => p.HasInsurance).ToList();
 
         // 100 claims. The oldest appointments go to the claims that are furthest in the process,
-        // the newest to the claims that still wait for a review. 30 are ready to send, so batches of 10 can be sent three times
-        // (TC-DEC-01_5, "10 of 25").
+        // the newest to the claims that still wait for a review. 30 are ready to send, so batches of 10 can be sent three times.
         (ClaimStatus Status, int Count, bool Oldest, int BatchSize)[] plan =
         [
             (ClaimStatus.Processed, 30, true, 8),
@@ -146,7 +145,7 @@ internal sealed partial class DevelopmentSeedBuilder
         SubmissionCount = submissionCount
     };
 
-    /// <summary>Puts the claims in batches (max 10 per batch, DEC-01) that were sent after the claims were created.</summary>
+    /// <summary>Puts the claims in batches (max 10 per batch) that were sent after the claims were created.</summary>
     private void SendInBatches(List<Claim> claims, int batchSize, ClaimStatus status)
     {
         foreach (var (chunk, index) in claims.Chunk(batchSize).Select((chunk, index) => (chunk, index)))

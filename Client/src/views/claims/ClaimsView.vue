@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// Overview of all claims (DEC-01). Search, sort and paging happen on the server.
-// Without a sort column the server puts the claims to review first, then the claims ready to send.
+// Overview of all claims. Search, sort and paging happen on the server.
 import { computed, onMounted, ref, watch } from 'vue'
 import axios from 'axios'
 import { HugeiconsIcon } from '@hugeicons/vue'
@@ -13,6 +12,7 @@ import SearchField from '@/components/elements/SearchField.vue'
 import SelectionBar from '@/components/elements/SelectionBar.vue'
 import SortableColumnHeader from '@/components/elements/SortableColumnHeader.vue'
 import ClaimStatusBadge from '@/components/claims/ClaimStatusBadge.vue'
+import StatusBadge from '@/components/elements/StatusBadge.vue'
 import ClaimDetailsDialog from '@/components/claims/ClaimDetailsDialog.vue'
 import SelectField from '@/components/forms/SelectField.vue'
 import PageHeader from '@/components/Layout/PageHeader.vue'
@@ -24,8 +24,12 @@ import { Feature, isFeatureEnabled } from '@/features'
 import { claimService } from '@/services/claimService'
 import {
   ClaimStatus,
+  claimOutcomeClasses,
+  claimOutcomeLabels,
+  claimOutcomeOptions,
   claimStatusOptions,
   claimSubmitBlockTexts,
+  type ClaimOutcome,
   type ClaimOverview,
   type ClaimOverviewQuery,
   type ClaimSortField,
@@ -36,7 +40,7 @@ import { formatDate } from '@/utils/dateFormat'
 import { formatAmount } from '@/utils/numberformat'
 import { dismissNotification, notifyError, notifySuccess } from '@/utils/notify'
 
-// DEC-01 (submitting a batch) has its own flag; the overview itself is behind the 'claims' flag.
+// Submitting a batch has its own feature flag; the overview itself is behind the 'claims' flag.
 const canSubmit = isFeatureEnabled(Feature.ClaimsSubmit)
 
 const PAGE_SIZE = 20
@@ -47,8 +51,14 @@ const REFRESH_INTERVAL_MS = 15_000
 const searchInput = ref('')
 /** Only claims with this status; '' shows all claims. */
 const statusFilter = ref<ClaimStatus | ''>('')
+/** Only claims with this outcome; '' shows all claims. */
+const outcomeFilter = ref<ClaimOutcome | ''>('')
 const search = ref('')
-const sortBy = ref<ClaimSortField | null>(null)
+// The server has no hidden default order, so the table is always sorted on a column with a visible arrow.
+// Without a chosen status that is status (claims to review first); with a status that has an outcome
+// (processed or handled manually) it is outcome (claims that need action first).
+const DEFAULT_SORT: ClaimSortField = 'Status'
+const sortBy = ref<ClaimSortField | null>(DEFAULT_SORT)
 const sortDescending = ref(false)
 const page = ref(1)
 const selectedClaimId = ref<number | null>(null)
@@ -95,7 +105,6 @@ function updateClaimAmount(claimId: number, difference: number) {
   }
 }
 
-// ----- Loading the overview -----
 const result = ref<PagedResult<ClaimOverview> | null>(null)
 const loading = ref(false)
 const error = ref<string | null>(null)
@@ -109,6 +118,7 @@ useToastOnChange(
 const query = computed<ClaimOverviewQuery>(() => ({
   search: search.value || undefined,
   status: statusFilter.value === '' ? undefined : statusFilter.value,
+  outcome: outcomeFilter.value === '' ? undefined : outcomeFilter.value,
   sortBy: sortBy.value ?? undefined,
   sortDescending: sortBy.value ? sortDescending.value : undefined,
   page: page.value,
@@ -182,15 +192,24 @@ watch(searchInput, (value) => {
   }, SEARCH_DELAY_MS)
 })
 
+// Picking a status sorts on the column that tells most about it, with the same button the user can click.
+watch(statusFilter, (status) => {
+  sortBy.value =
+    status === ClaimStatus.Processed || status === ClaimStatus.HandledManually
+      ? 'Outcome'
+      : DEFAULT_SORT
+  sortDescending.value = false
+})
+
 // A new search or sort starts at page 1 again.
-watch([search, statusFilter, sortBy, sortDescending], () => {
+watch([search, statusFilter, outcomeFilter, sortBy, sortDescending], () => {
   page.value = 1
 })
 
-// ----- Sorting -----
 const columns: { field: ClaimSortField; label: string; alignRight?: boolean }[] = [
   { field: 'Id', label: 'Nummer', alignRight: true },
   { field: 'Status', label: 'Status' },
+  { field: 'Outcome', label: 'Uitkomst' },
   { field: 'Patient', label: 'Patiënt' },
   { field: 'PolicyNumber', label: 'Polisnummer' },
   { field: 'LineCount', label: 'Behandelingen', alignRight: true },
@@ -212,19 +231,25 @@ function toggleSort(field: ClaimSortField) {
 
 // ----- Reset search, status filter and sort -----
 const hasFilters = computed(
-  () => searchInput.value.trim() !== '' || statusFilter.value !== '' || sortBy.value !== null,
+  () =>
+    searchInput.value.trim() !== '' ||
+    statusFilter.value !== '' ||
+    outcomeFilter.value !== '' ||
+    sortBy.value !== DEFAULT_SORT ||
+    sortDescending.value,
 )
 
 function resetFilters() {
   clearTimeout(searchTimer)
   searchInput.value = ''
   statusFilter.value = ''
+  outcomeFilter.value = ''
   search.value = ''
-  sortBy.value = null
+  sortBy.value = DEFAULT_SORT
   sortDescending.value = false
 }
 
-// ----- Selection (for adding claims to a batch, AC-DEC-01_5) -----
+// ----- Selection (for adding claims to a batch) -----
 // Keyed by id, with the row itself, so the status of a selection on another page is still known.
 const selectedClaims = ref<Map<number, ClaimOverview>>(new Map())
 
@@ -234,23 +259,46 @@ const isSelectable = (claim: ClaimOverview) => claim.status === ClaimStatus.Read
 
 const selectableOnPage = computed(() => claims.value.filter(isSelectable))
 
+// A batch holds at most maxBatchSize claims, so no more can be selected than that (set by the server).
+const selectionFull = computed(
+  () => maxBatchSize.value !== null && selectedClaims.value.size >= maxBatchSize.value,
+)
+
+const anyOnPageSelected = computed(() =>
+  selectableOnPage.value.some((c) => selectedClaims.value.has(c.id)),
+)
+
+// "All" is checked when every claim on the page is selected, or when the batch is full and the page has a selection:
+// the select-all button then fills the batch as far as it goes.
 const allOnPageSelected = computed(
   () =>
     selectableOnPage.value.length > 0 &&
-    selectableOnPage.value.every((c) => selectedClaims.value.has(c.id)),
+    (selectableOnPage.value.every((c) => selectedClaims.value.has(c.id)) ||
+      (selectionFull.value && anyOnPageSelected.value)),
 )
+
+/** A claim that is not selected yet cannot be selected once the batch is full. */
+const isSelectDisabled = (claim: ClaimOverview) =>
+  selectionFull.value && !selectedClaims.value.has(claim.id)
 
 function toggleSelected(claim: ClaimOverview) {
   const next = new Map(selectedClaims.value)
   if (next.has(claim.id)) next.delete(claim.id)
-  else next.set(claim.id, claim)
+  else if (!isSelectDisabled(claim)) next.set(claim.id, claim)
   selectedClaims.value = next
 }
 
 function toggleAllOnPage() {
   const next = new Map(selectedClaims.value)
-  if (allOnPageSelected.value) selectableOnPage.value.forEach((c) => next.delete(c.id))
-  else selectableOnPage.value.forEach((c) => next.set(c.id, c))
+  if (allOnPageSelected.value) {
+    selectableOnPage.value.forEach((c) => next.delete(c.id))
+  } else {
+    // Select from the top of the page until the batch is full.
+    for (const claim of selectableOnPage.value) {
+      if (maxBatchSize.value !== null && next.size >= maxBatchSize.value) break
+      next.set(claim.id, claim)
+    }
+  }
   selectedClaims.value = next
 }
 
@@ -302,7 +350,7 @@ const submitBlockedReason = computed<string | null>(() => {
   return reasons.length > 0 ? reasons.join(' ') : null
 })
 
-// ----- Submitting the selection to the insurer as one batch (AC-DEC-01_5) -----
+// ----- Submitting the selection to the insurer as one batch -----
 const submitting = ref(false)
 const submitToast = { testId: 'claims-submit-message' }
 
@@ -366,7 +414,6 @@ usePolling(() => {
   return Promise.all([loadClaims(true), loadToReviewCount()])
 }, REFRESH_INTERVAL_MS)
 
-// ----- Formatting -----
 // Weekday, date and time, e.g. "do 3 dec 2026, 11:15".
 const formatDateTime = (value: string) =>
   new Date(value).toLocaleString('nl-NL', {
@@ -414,9 +461,19 @@ const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToRevi
           data-testid="claims-status-filter"
         />
       </div>
+      <div class="min-w-0 flex-1 sm:w-56 sm:flex-none">
+        <SelectField
+          id="claims-outcome-filter"
+          v-model="outcomeFilter"
+          label="Uitkomst"
+          :options="claimOutcomeOptions"
+          empty-label="Alle uitkomsten"
+          data-testid="claims-outcome-filter"
+        />
+      </div>
       <ResetFiltersButton
         :disabled="!hasFilters"
-        label="Zoeken, statusfilter en sortering wissen"
+        label="Zoeken, filters en sortering wissen"
         data-testid="claims-reset-filters"
         @click="resetFilters"
       />
@@ -429,8 +486,8 @@ const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToRevi
       {{
         search
           ? 'Geen declaraties gevonden voor deze zoekterm.'
-          : statusFilter !== null
-            ? 'Geen declaraties met deze status.'
+          : statusFilter !== '' || outcomeFilter !== ''
+            ? 'Geen declaraties met deze filters.'
             : 'Er zijn nog geen declaraties.'
       }}
     </p>
@@ -476,7 +533,12 @@ const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToRevi
                   class="h-5 w-5 cursor-pointer accent-blue-600"
                   name="claims-select-page"
                   :checked="allOnPageSelected"
-                  :disabled="selectableOnPage.length === 0"
+                  :disabled="selectableOnPage.length === 0 || (selectionFull && !anyOnPageSelected)"
+                  :title="
+                    selectionFull && !anyOnPageSelected
+                      ? `Een batch mag maximaal ${maxBatchSize} declaraties bevatten.`
+                      : undefined
+                  "
                   aria-label="Alle declaraties op deze pagina selecteren"
                   data-testid="claims-select-page"
                   @change="toggleAllOnPage"
@@ -516,6 +578,12 @@ const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToRevi
                   name="selected-claims"
                   :value="claim.id"
                   :checked="selectedClaims.has(claim.id)"
+                  :disabled="isSelectDisabled(claim)"
+                  :title="
+                    isSelectDisabled(claim)
+                      ? `Een batch mag maximaal ${maxBatchSize} declaraties bevatten.`
+                      : undefined
+                  "
                   :aria-label="`Declaratie ${claim.id} selecteren`"
                   :data-testid="`claim-select-${claim.id}`"
                   @change="toggleSelected(claim)"
@@ -532,6 +600,15 @@ const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToRevi
                   :status="claim.status"
                   :data-testid="`claim-status-${claim.id}`"
                 />
+              </td>
+              <td class="px-4 py-3">
+                <StatusBadge
+                  v-if="claim.outcome"
+                  :tone="claimOutcomeClasses[claim.outcome]"
+                  :data-testid="`claim-outcome-${claim.id}`"
+                >
+                  {{ claimOutcomeLabels[claim.outcome] }}
+                </StatusBadge>
               </td>
               <td class="px-4 py-3">{{ claim.patientName }}</td>
               <td class="px-4 py-3">{{ claim.policyNumber }}</td>
@@ -572,6 +649,7 @@ const isToReview = (claim: ClaimOverview) => claim.status === ClaimStatus.ToRevi
       @close="closeClaimDetails"
       @update:status="updateClaimStatus"
       @update:amount="updateClaimAmount"
+      @changed="loadClaims(true)"
     />
   </section>
 </template>

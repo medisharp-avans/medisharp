@@ -7,19 +7,20 @@ namespace Server.Services.Interfaces.Claims
     public interface IClaimService
     {
         /// <summary>
-        /// Retrieves one page of the claims overview. Without a sort column, claims that still need
-        /// to be reviewed come first, then the most recently changed claim.
+        /// Retrieves one page of the claims overview. Without a known sort column the claims
+        /// are ordered on claim number.
         /// </summary>
         /// <param name="query">Search, sort and paging options.</param>
         /// <param name="status">Only claims with this status; all claims when null.</param>
+        /// <param name="outcome">Only claims with this outcome; all claims when null.</param>
         /// <returns>The page, with the paging numbers.</returns>
-        Task<PagedResult<ClaimOverviewDTO>> GetOverviewPageAsync(PagedQuery query, ClaimStatus? status = null);
+        Task<PagedResult<ClaimOverviewDTO>> GetOverviewPageAsync(PagedQuery query, ClaimStatus? status = null, ClaimOutcome? outcome = null);
 
         /// <summary>Counts all claims that still need to be reviewed.</summary>
         Task<int> CountToReviewAsync();
 
         /// <summary>
-        /// Submits the selected claims to the insurer as one batch (DEC-01). Every line is sent with the fixed price
+        /// Submits the selected claims to the insurer as one batch. Every line is sent with the fixed price
         /// of its treatment code. The whole batch is refused, and nothing changes, when one of the claims cannot be sent.
         /// </summary>
         /// <param name="claimIds">The selected claims.</param>
@@ -38,6 +39,26 @@ namespace Server.Services.Interfaces.Claims
         /// <param name="claimId">The claim number.</param>
         /// <returns>The claim details, or null when the claim does not exist.</returns>
         Task<ClaimDetailsDTO?> GetDetailsAsync(int claimId);
+
+        /// <summary>
+        /// Sends a processed claim to the insurer again with a corrected policy number. Only the lines that were
+        /// rejected because of the policy number (and not sent again before) go back to Pending; the claim gets status
+        /// Submitted and the background worker sends them. A claim that was already sent again once cannot be corrected.
+        /// </summary>
+        /// <param name="claimId">The claim number.</param>
+        /// <param name="policyNumber">The corrected policy number; must differ from the current one.</param>
+        /// <exception cref="ArgumentException">The policy number is empty or equal to the current one.</exception>
+        /// <exception cref="KeyNotFoundException">The claim does not exist.</exception>
+        /// <exception cref="InvalidOperationException">The claim is not processed, or has no line that can be corrected.</exception>
+        Task ResubmitAsync(int claimId, string policyNumber);
+
+        /// <summary>
+        /// Takes a processed claim, of which not everything was reimbursed, out of the automatic flow (status HandledManually).
+        /// </summary>
+        /// <param name="claimId">The claim number.</param>
+        /// <exception cref="KeyNotFoundException">The claim does not exist.</exception>
+        /// <exception cref="InvalidOperationException">The claim is not processed, or everything was reimbursed.</exception>
+        Task HandleManuallyAsync(int claimId);
 
         /// <summary>
         /// Puts a fulfilled appointment on a claim as a new claim line: on the open claim of the patient
