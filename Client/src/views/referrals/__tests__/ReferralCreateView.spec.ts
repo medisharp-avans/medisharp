@@ -524,7 +524,7 @@ it('weigert een ongeldige bijlage en laat herstel met een PDF toe', async () => 
     value: [new File(['test'], 'test.txt')],
   })
   await input.trigger('change')
-  expect(wrapper.get('#attachment-error').text()).toContain('PDF-, JPG- of PNG-bestanden')
+  expect(wrapper.get('#referral-attachments-error').text()).toContain('PDF-, JPG- of PNG-bestanden')
   await wrapper.get('form').trigger('submit')
   expect(post).not.toHaveBeenCalled()
 

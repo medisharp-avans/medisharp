@@ -26,8 +26,8 @@ const navigationItems = [
   { routeName: 'Referrals', label: 'Verwijsbrieven', icon: FileExportIcon },
   { routeName: 'Patients', label: 'Patiënten', icon: UserGroupIcon },
   {
-    routeName: 'MedicalResults',
-    label: 'Onderzoeksuitslagen',
+    routeName: 'ResearchResults',
+    label: 'Onderzoeksresultaten',
     icon: ClipboardIcon,
   },
   { routeName: 'Claims', label: 'Declaraties', icon: Invoice01Icon },

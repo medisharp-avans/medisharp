@@ -34,6 +34,7 @@ import SelectField from '@/components/forms/SelectField.vue'
 import TextAreaField from '@/components/forms/TextAreaField.vue'
 import SearchableMultiSelect from '@/components/forms/SearchableMultiSelect.vue'
 import PageHeader from '@/components/Layout/PageHeader.vue'
+import AttachmentField from '@/components/forms/AttachmentField.vue'
 
 const draft = reactive({
   specialism: '',
@@ -221,27 +222,6 @@ function selectPatient(bsn: string) {
 }
 
 const attachmentError = ref('')
-/** Valideert de selectie lokaal, zodat de gebruiker een fout direct kan corrigeren. */
-function selectAttachments(event: Event) {
-  const input = event.target as HTMLInputElement
-  const selected = Array.from(input.files ?? [])
-  attachmentError.value = ''
-  if (
-    selected.length > 5 ||
-    selected.some(
-      (file) =>
-        file.size === 0 || file.size > 10 * 1024 * 1024 || !/\.(pdf|jpe?g|png)$/i.test(file.name),
-    ) ||
-    selected.reduce((sum, file) => sum + file.size, 0) > 25 * 1024 * 1024
-  ) {
-    attachments.value = []
-    input.value = ''
-    attachmentError.value =
-      'Kies maximaal 5 PDF-, JPG- of PNG-bestanden, maximaal 10 MB per bestand en 25 MB samen.'
-    return
-  }
-  attachments.value = selected
-}
 const saving = ref(false)
 const saved = ref(false)
 const router = useRouter()
@@ -705,32 +685,16 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
           </div>
         </fieldset>
 
-        <fieldset :class="fieldsetClasses">
-          <legend class="px-2 text-lg font-semibold">Bijlagen (optioneel)</legend>
-          <label for="referral-attachments" class="mb-2 block font-medium"
-            >Afbeeldingen of pdf’s toevoegen</label
-          >
-          <input
-            id="referral-attachments"
-            type="file"
-            multiple
-            accept=".pdf,.jpg,.jpeg,.png"
-            aria-describedby="attachment-hint attachment-error"
-            :aria-invalid="!!attachmentError"
-            @change="selectAttachments"
-            class="block w-full min-w-0 rounded-lg border border-gray-500 p-3 focus:outline-2 focus:outline-blue-600"
-          />
-          <p id="attachment-hint" class="mt-2 text-sm">
-            PDF, JPG/JPEG of PNG. Maximaal 5 bestanden, 10 MB per bestand en 25 MB samen. Opnieuw
-            kiezen vervangt de selectie.
-          </p>
-          <p id="attachment-error" role="status" class="mt-2 text-base text-red-800">
-            {{ attachmentError }}
-          </p>
-          <ul class="mt-2 list-disc pl-5">
-            <li v-for="(file, index) in attachments" :key="index">{{ file.name }}</li>
-          </ul>
-        </fieldset>
+        <AttachmentField
+          ref="attachmentFieldRef"
+          id="referral-attachments"
+          v-model="attachments"
+          v-model:error="attachmentError"
+          :fieldset-class="fieldsetClasses"
+          :show-file-size="false"
+          hint="PDF, JPG/JPEG of PNG. Maximaal 5 bestanden, 10 MB per bestand en 25 MB samen."
+          testid="referral-attachments"
+        />
         <div
           class="flex flex-col gap-4 border-t border-gray-200 pt-5 sm:flex-row sm:items-center sm:justify-end"
         >

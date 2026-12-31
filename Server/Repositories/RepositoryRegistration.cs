@@ -1,7 +1,5 @@
 using Server.Repositories.Claims;
-using Server.Repositories.Interfaces;
 using Server.Repositories.Interfaces.Claims;
-using Server.Repositories.PatientPortal;
 
 namespace Server.Repositories
 {
@@ -44,6 +42,7 @@ namespace Server.Repositories
 
             // PAT: patient portal
             repositories.AddScoped<IPatientRepository, PatientRepository>();
+            repositories.AddScoped<IResearchResultRepository, ResearchResultRepository>();
             
             return repositories;
         }

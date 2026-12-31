@@ -50,6 +50,7 @@ namespace Server.Exceptions
         public static (int Status, string Title, string? Detail) Map(Exception exception) => exception switch
         {
             SlotUnavailableException => (StatusCodes.Status409Conflict, "Tijdslot niet beschikbaar", exception.Message),
+            UnauthorizedAccessException => (StatusCodes.Status403Forbidden, "Geen toegang", exception.Message),
             KeyNotFoundException => (StatusCodes.Status404NotFound, "Niet gevonden", exception.Message),
             ArgumentException => (StatusCodes.Status400BadRequest, "Ongeldige invoer", exception.Message),
             InvalidOperationException => (StatusCodes.Status409Conflict, "Niet mogelijk", exception.Message),

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import axios from 'axios'
 import BackLink from '@/components/elements/BackLink.vue'
 import BaseButton from '@/components/elements/BaseButton.vue'
@@ -10,12 +11,14 @@ import SearchField from '@/components/elements/SearchField.vue'
 import StatusBadge from '@/components/elements/StatusBadge.vue'
 import SelectField from '@/components/forms/SelectField.vue'
 import PageHeader from '@/components/Layout/PageHeader.vue'
-import { messageOf } from '@/composables/api/types'
+import { DEFAULT_ERROR_MESSAGE } from '@/composables/api/types'
+import { getApiErrorMessage } from '@/utils/apiError'
 import { useExpandable } from '@/composables/general/useExpandable'
 import { useToastOnChange } from '@/composables/general/useToastOnChange'
 import { dossierService } from '@/services/dossierService'
 import { useAuthStore } from '@/stores/auth'
 import type { PagedResult } from '@/types/pagination'
+import { Feature, isFeatureEnabled } from '@/features'
 import type {
   ResearchResultItem,
   ResearchResultQuery,
@@ -25,10 +28,14 @@ import type {
 } from '@/types/patient'
 import { deliverFile, openViewerTab } from '@/utils/fileDownload'
 import { formatDate, formatSize } from '@/utils/formatters'
+import ConfirmDialog from '@/components/elements/ConfirmDialog.vue'
+import TrashIcon from '@/components/icons/TrashIcon.vue'
+import PencilIcon from '@/components/icons/PencilIcon.vue'
 
 const PAGE_SIZE = 10
 const SEARCH_DELAY_MS = 300
 
+const router = useRouter()
 const authStore = useAuthStore()
 
 const searchInput = ref('')
@@ -42,17 +49,33 @@ const loading = ref(false)
 const error = ref<string | null>(null)
 useToastOnChange(error, 'error', { testId: 'research-results-error' })
 
+const deletingId = ref<number | null>(null)
+const actionError = ref<string | null>(null)
+useToastOnChange(actionError, 'error', { testId: 'research-result-action-error' })
+
 const statusFilter = ref<StatusFilter>('')
 
 const results = computed(() => result.value?.items ?? [])
 const totalCount = computed(() => result.value?.totalCount ?? 0)
 const totalPages = computed(() => result.value?.totalPages ?? 0)
 
+const isSpecialistView = computed(() => authStore.user?.role === 'Specialist')
+
 const isGeneralPractitionerView = computed(
-  () => authStore.user?.role === 'Huisarts' || results.value.some((item) => Boolean(item.patient)),
+  () =>
+    !isSpecialistView.value &&
+    (authStore.user?.role === 'Huisarts' || results.value.some((item) => Boolean(item.patient))),
 )
 
-const canFilterByStatus = computed(() => isGeneralPractitionerView.value)
+const canFilterByStatus = computed(() => isGeneralPractitionerView.value || isSpecialistView.value)
+
+const backTarget = computed(() =>
+  isSpecialistView.value ? { name: 'ResearchResults' } : { name: 'MedicalFile' },
+)
+
+const backLabel = computed(() =>
+  isSpecialistView.value ? 'Terug naar onderzoeksresultaten' : 'Terug naar medisch dossier',
+)
 
 const activeStatus = computed<StatusFilter | undefined>(() =>
   canFilterByStatus.value ? statusFilter.value || undefined : undefined,
@@ -95,7 +118,7 @@ async function loadResults() {
     error.value = null
   } catch (err) {
     if (axios.isCancel(err)) return
-    error.value = messageOf(err)
+    error.value = getApiErrorMessage(err) ?? DEFAULT_ERROR_MESSAGE
   } finally {
     if (!signal.aborted) loading.value = false
   }
@@ -132,7 +155,56 @@ async function formatDownloadError(err: unknown): Promise<string> {
       if (parsed.title) return parsed.title
     } catch {}
   }
-  return messageOf(err)
+  return getApiErrorMessage(err) ?? DEFAULT_ERROR_MESSAGE
+}
+
+function isDefinitief(status: ResearchResultStatus): boolean {
+  return status === 'Definitief' || status === 1
+}
+
+function canModifyItem(item: ResearchResultItem): boolean {
+  return isSpecialistView.value && !isDefinitief(item.status)
+}
+
+function editResult(item: ResearchResultItem) {
+  if (!canModifyItem(item)) return
+  void router.push({
+    name: 'EditResearchResult',
+    params: { id: item.id },
+  })
+}
+
+const itemToDelete = ref<ResearchResultItem | null>(null)
+const isDeleting = computed(() => deletingId.value !== null)
+
+function requestDelete(item: ResearchResultItem) {
+  if (!canModifyItem(item) || isDeleting.value) return
+  actionError.value = null
+  itemToDelete.value = item
+}
+
+function cancelDelete() {
+  if (isDeleting.value) return
+  itemToDelete.value = null
+}
+
+async function confirmDelete() {
+  const target = itemToDelete.value
+  if (!target || !canModifyItem(target) || isDeleting.value) return
+
+  actionError.value = null
+  deletingId.value = target.id
+
+  try {
+    await dossierService.deleteResearchResult(target.id)
+    itemToDelete.value = null
+    await loadResults()
+  } catch (err) {
+    if (axios.isCancel(err)) return
+    actionError.value = getApiErrorMessage(err) ?? DEFAULT_ERROR_MESSAGE
+  } finally {
+    deletingId.value = null
+  }
 }
 
 watch([query, activeStatus], () => void loadResults(), { immediate: true })
@@ -184,10 +256,6 @@ function resetFilters() {
   sortDescending.value = false
 }
 
-function isDefinitief(status: ResearchResultStatus): boolean {
-  return status === 'Definitief' || status === 1
-}
-
 function formatStatus(status: ResearchResultStatus): string {
   if (status === 0) return 'Concept'
   if (status === 1) return 'Definitief'
@@ -195,7 +263,7 @@ function formatStatus(status: ResearchResultStatus): string {
 }
 
 const searchPlaceholder = computed(() =>
-  isGeneralPractitionerView.value
+  isGeneralPractitionerView.value || isSpecialistView.value
     ? 'Zoek op type, uitslag, behandelaar, patiëntnaam, BSN of e-mail'
     : 'Zoek op type, uitslag, toelichting of behandelaar',
 )
@@ -203,30 +271,34 @@ const searchPlaceholder = computed(() =>
 
 <template>
   <section class="p-2 sm:p-6 text-gray-900" aria-labelledby="research-results-title">
-    <BackLink :to="{ name: 'MedicalFile' }" data-testid="back-to-medical-file-link">
-      Terug naar medisch dossier
+    <BackLink :to="backTarget" data-testid="back-to-medical-file-link">
+      {{ backLabel }}
     </BackLink>
 
     <PageHeader
       class="mt-2 mb-6"
       title="Onderzoeksresultaten"
       title-id="research-results-title"
-      description="Overzicht van de onderzoeksuitslagen. Klap een uitslag uit om de details en bijlagen te bekijken."
+      :description="
+        isSpecialistView
+          ? 'Overzicht van uw aangemaakte onderzoeksresultaten. Klap een uitslag uit voor details en bijlagen, of bewerk en verwijder concepten.'
+          : 'Overzicht van de onderzoeksuitslagen. Klap een uitslag uit om de details en bijlagen te bekijken.'
+      "
     />
 
     <p data-testid="results-count" class="mb-3 text-sm font-medium text-gray-700">
       {{ totalCount }} {{ totalCount === 1 ? 'uitslag' : 'uitslagen' }}
     </p>
 
-    <div class="mb-4 flex w-full flex-wrap items-end gap-2">
+    <div class="mb-4 flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end">
       <SearchField
         id="research-results-search"
         v-model="searchInput"
         :placeholder="searchPlaceholder"
-        class="min-w-0 basis-full sm:basis-auto sm:flex-1"
+        class="w-full min-w-0 sm:flex-1"
         data-testid="research-results-search"
       />
-      <div v-if="canFilterByStatus" class="min-w-0 flex-1 sm:w-48 sm:flex-none">
+      <div v-if="canFilterByStatus" class="w-full min-w-0 sm:w-48">
         <SelectField
           id="research-results-status"
           v-model="statusFilter"
@@ -236,7 +308,7 @@ const searchPlaceholder = computed(() =>
           data-testid="research-results-status"
         />
       </div>
-      <div class="min-w-0 flex-1 sm:w-48 sm:flex-none">
+      <div class="w-full min-w-0 sm:w-48">
         <SelectField
           id="research-results-sort"
           :model-value="sortBy"
@@ -248,6 +320,7 @@ const searchPlaceholder = computed(() =>
       </div>
       <BaseButton
         variant="secondary"
+        class="w-full sm:w-auto"
         data-testid="research-results-sort-direction"
         :aria-label="sortDescending ? 'Oplopend sorteren' : 'Aflopend sorteren'"
         @click="sortDescending = !sortDescending"
@@ -256,6 +329,7 @@ const searchPlaceholder = computed(() =>
       </BaseButton>
       <ResetFiltersButton
         :disabled="!hasFilters"
+        class="w-full sm:w-auto sm:min-w-20 sm:px-3.5"
         label="Zoek- en sorteerfilters wissen"
         data-testid="research-results-reset"
         @click="resetFilters"
@@ -281,7 +355,9 @@ const searchPlaceholder = computed(() =>
       {{
         search || (canFilterByStatus && statusFilter)
           ? 'Geen onderzoeksuitslagen gevonden voor de gekozen filters.'
-          : 'Er zijn nog geen onderzoeksuitslagen beschikbaar in je dossier.'
+          : isSpecialistView
+            ? 'Je hebt nog geen onderzoeksresultaten aangemaakt.'
+            : 'Er zijn nog geen onderzoeksuitslagen beschikbaar in je dossier.'
       }}
     </div>
 
@@ -328,16 +404,45 @@ const searchPlaceholder = computed(() =>
             </template>
 
             <template #badge>
-              <StatusBadge
-                :data-testid="`research-result-status-${item.id}`"
-                :tone="
-                  isDefinitief(item.status)
-                    ? 'border-emerald-700/30 bg-emerald-50 text-emerald-950'
-                    : 'border-amber-700/30 bg-amber-50 text-amber-950'
-                "
-              >
-                {{ formatStatus(item.status) }}
-              </StatusBadge>
+              <div class="flex items-center gap-1.5" @click.stop>
+                <StatusBadge
+                  :data-testid="`research-result-status-${item.id}`"
+                  :tone="
+                    isDefinitief(item.status)
+                      ? 'border-emerald-700/30 bg-emerald-50 text-emerald-950'
+                      : 'border-amber-700/30 bg-amber-50 text-amber-950'
+                  "
+                >
+                  {{ formatStatus(item.status) }}
+                </StatusBadge>
+
+                <template v-if="canModifyItem(item)">
+                  <button
+                    v-if="isFeatureEnabled(Feature.MedicalResultsEdit)"
+                    type="button"
+                    :data-testid="`edit-research-result-${item.id}`"
+                    aria-label="Onderzoeksresultaat bewerken"
+                    title="Bewerken"
+                    class="inline-flex size-8 items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-700 transition hover:bg-gray-50 hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    @click="editResult(item)"
+                  >
+                    <PencilIcon />
+                  </button>
+
+                  <button
+                    v-if="isFeatureEnabled(Feature.MedicalResultsDelete)"
+                    type="button"
+                    :data-testid="`delete-research-result-${item.id}`"
+                    :disabled="isDeleting"
+                    aria-label="Onderzoeksresultaat verwijderen"
+                    title="Verwijderen"
+                    class="inline-flex size-8 items-center justify-center rounded-lg border border-red-200 bg-white text-red-700 transition hover:bg-red-50 hover:text-red-800 focus:outline-none focus:ring-2 focus:ring-red-500 disabled:cursor-not-allowed disabled:opacity-50"
+                    @click="requestDelete(item)"
+                  >
+                    <TrashIcon class="size-4" />
+                  </button>
+                </template>
+              </div>
             </template>
 
             <template #details>
@@ -434,6 +539,7 @@ const searchPlaceholder = computed(() =>
                     </div>
 
                     <BaseButton
+                      v-if="isFeatureEnabled(Feature.MedicalResultsDownload)"
                       variant="secondary"
                       size="sm"
                       :data-testid="`download-attachment-${file.id}`"
@@ -458,4 +564,23 @@ const searchPlaceholder = computed(() =>
       />
     </template>
   </section>
+  <ConfirmDialog
+    v-if="isFeatureEnabled(Feature.MedicalResultsDelete)"
+    :open="itemToDelete !== null"
+    title="Concept verwijderen"
+    confirm-label="Verwijderen"
+    cancel-label="Terug"
+    :loading="isDeleting"
+    danger
+    testid="delete-research-result-dialog"
+    @confirm="confirmDelete"
+    @cancel="cancelDelete"
+  >
+    <p v-if="itemToDelete">
+      Weet je zeker dat je het concept
+      <strong>{{ itemToDelete.type }} (#{{ itemToDelete.id }})</strong>
+      wilt verwijderen? Bijbehorende bijlagen worden ook verwijderd. Deze actie kan niet ongedaan
+      worden gemaakt.
+    </p>
+  </ConfirmDialog>
 </template>

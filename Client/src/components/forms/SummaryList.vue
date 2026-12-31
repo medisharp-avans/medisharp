@@ -12,13 +12,9 @@ const emit = defineEmits<{ edit: [step: number] }>()
 </script>
 
 <template>
-  <dl class="divide-y rounded-md border" data-testid="summary">
-    <div
-      v-for="item in items"
-      :key="item.testid"
-      class="flex items-start justify-between gap-4 p-3"
-    >
-      <div class="min-w-0">
+  <ul class="divide-y rounded-md border" data-testid="summary">
+    <li v-for="item in items" :key="item.testid" class="flex items-start justify-between gap-4 p-3">
+      <dl class="min-w-0">
         <dt class="text-sm text-gray-600">{{ item.label }}</dt>
         <dd
           class="mt-0.5 whitespace-pre-line wrap-break-word font-medium"
@@ -26,7 +22,7 @@ const emit = defineEmits<{ edit: [step: number] }>()
         >
           {{ item.value || '—' }}
         </dd>
-      </div>
+      </dl>
 
       <button
         v-if="item.step !== undefined"
@@ -37,6 +33,6 @@ const emit = defineEmits<{ edit: [step: number] }>()
       >
         Wijzig<span class="sr-only"> {{ item.label.toLowerCase() }}</span>
       </button>
-    </div>
-  </dl>
+    </li>
+  </ul>
 </template>
