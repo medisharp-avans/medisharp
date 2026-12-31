@@ -692,7 +692,7 @@ const fieldsetClasses = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4
           v-model:error="attachmentError"
           :fieldset-class="fieldsetClasses"
           :show-file-size="false"
-          hint="PDF, JPG/JPEG of PNG. Maximaal 5 bestanden, 10 MB per bestand en 25 MB samen. Opnieuw kiezen vervangt de selectie."
+          hint="PDF, JPG/JPEG of PNG. Maximaal 5 bestanden, 10 MB per bestand en 25 MB samen."
           testid="referral-attachments"
         />
         <div
