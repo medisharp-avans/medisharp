@@ -149,6 +149,21 @@ namespace Server.Controllers
             return NoContent();
         }
 
+        /// <summary>Prepares a patient invoice after the administration confirms a zero reimbursement.</summary>
+        /// <response code="204">The draft invoice is ready.</response>
+        /// <response code="404">The claim line does not exist or patient invoicing is disabled.</response>
+        /// <response code="409">The insurer's outcome does not allow creating a patient invoice.</response>
+        [RequiresFeature(Feature.PatientInvoicing)]
+        [HttpPost("lines/{claimLineId:int}/prepare-patient-invoice")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+        public async Task<ActionResult> PreparePatientInvoice(int claimLineId)
+        {
+            await _service.PreparePatientInvoiceForRejectedLineAsync(claimLineId);
+            return NoContent();
+        }
+
         /// <summary>
         /// Updates the submitted amount for a specific claim line.
         /// </summary>

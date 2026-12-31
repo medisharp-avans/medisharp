@@ -195,6 +195,20 @@ namespace Server.Services.Claims
         }
 
         /// <inheritdoc />
+        public Task PreparePatientInvoiceForRejectedLineAsync(int claimLineId) =>
+            _repository.ExecuteInTransactionAsync(async () =>
+            {
+                var line = await _repository.LockClaimLineForInvoicingAsync(claimLineId)
+                    ?? throw new KeyNotFoundException("Deze declaratieregel bestaat niet.");
+
+                if (line.Status != ClaimLineStatus.Rejected || line.ReimbursedAmount != 0m || line.SubmittedAmount <= 0m ||
+                    line.RejectionReason is not (RejectionReason.PolicyCondition or RejectionReason.MaximumReached))
+                    throw new InvalidOperationException("Voor deze declaratieregel kan geen patiëntnota worden klaargezet.");
+
+                await StageDraftInvoiceAsync(line.AppointmentId, InvoiceReason.NotReimbursed, line.SubmittedAmount);
+            });
+
+        /// <inheritdoc />
         public async Task<Claim> AddClaimLineAsync(int appointmentId) =>
             await AddClaimLineAsync(await GetCompletedAppointmentAsync(appointmentId));
 

@@ -60,6 +60,9 @@ namespace Server.Services.Interfaces.Claims
         /// <exception cref="InvalidOperationException">The claim is not processed, or everything was reimbursed.</exception>
         Task HandleManuallyAsync(int claimId);
 
+        /// <summary>Prepares an unsent patient invoice for a confirmed, non-correctable zero reimbursement.</summary>
+        Task PreparePatientInvoiceForRejectedLineAsync(int claimLineId);
+
         /// <summary>
         /// Puts a fulfilled appointment on a claim as a new claim line: on the open claim of the patient
         /// when there is one, otherwise on a new claim. Patient, policy number and amount are read from

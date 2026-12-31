@@ -299,11 +299,13 @@ namespace Server.Tests.Tests.Integration.Claims
 
             await using var api = await StartInvoiceApiAsync();
             using var admin = api.CreateClient(UserRole.Administratiemedewerker, _staff.UserId);
-            using var response = await PreparePatientInvoiceAsync(admin, rejected.Id);
-            Assert.IsTrue(response.IsSuccessStatusCode, $"Expected the draft to be created, got {(int)response.StatusCode}.");
-
-            using var retry = await PreparePatientInvoiceAsync(admin, rejected.Id);
-            Assert.IsTrue(retry.IsSuccessStatusCode || retry.StatusCode == HttpStatusCode.Conflict);
+            var responses = await Task.WhenAll(
+                PreparePatientInvoiceAsync(admin, rejected.Id), PreparePatientInvoiceAsync(admin, rejected.Id));
+            using var first = responses[0];
+            using var second = responses[1];
+            Assert.IsTrue(first.IsSuccessStatusCode || second.IsSuccessStatusCode,
+                $"Expected a draft, got {(int)first.StatusCode} and {(int)second.StatusCode}.");
+            Assert.IsTrue(responses.All(response => response.IsSuccessStatusCode || response.StatusCode == HttpStatusCode.Conflict));
             var line = (await FindInvoiceLinesAsync(rejected.AppointmentId)).Single();
             Assert.AreEqual(150m, line.Amount);
             Assert.AreEqual(InvoiceStatus.Draft, line.Invoice.Status);

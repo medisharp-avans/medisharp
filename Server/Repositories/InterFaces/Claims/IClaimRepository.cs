@@ -65,6 +65,9 @@ namespace Server.Repositories.Interfaces.Claims
         /// <summary>Adds a draft invoice to the current unit of work if the appointment has not been invoiced yet.</summary>
         Task StageDraftInvoiceAsync(Invoice invoice);
 
+        /// <summary>Loads the claim line with an update lock held by the current transaction.</summary>
+        Task<ClaimLine?> LockClaimLineForInvoicingAsync(int claimLineId);
+
         /// <summary>
         /// Updates the status of a claim and records the employee who reviewed it.
         /// </summary>

@@ -260,6 +260,12 @@ namespace Server.Repositories.Claims
         }
 
         /// <inheritdoc />
+        public Task<ClaimLine?> LockClaimLineForInvoicingAsync(int claimLineId) =>
+            _context.ClaimLines
+                .FromSqlInterpolated($"SELECT * FROM dbo.claim_lines WITH (UPDLOCK) WHERE id = {claimLineId}")
+                .SingleOrDefaultAsync();
+
+        /// <inheritdoc />
         public async Task<Claim> AddLineToOpenClaimAsync(int patientId, string policyNumber, int appointmentId, decimal amount)
         {
             if (await _context.InvoiceLines.AnyAsync(line => line.AppointmentId == appointmentId))
