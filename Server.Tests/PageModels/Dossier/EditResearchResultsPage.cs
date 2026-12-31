@@ -3,7 +3,7 @@ using Server.Tests.Utils;
 
 namespace Server.Tests.PageModels.Dossier
 {
-    /// <summary>Form for editing an existing draft (/onderzoeksresultaten/specialist/bewerken/:id).</summary>
+    /// <summary>Formulier voor het bewerken van een bestaand concept (/onderzoeksresultaten/specialist/bewerken/:id).</summary>
     public class EditResearchResultsPage(IWebDriver driver) : BasePage(driver)
     {
         private static readonly By StatusSelect = TestId("edit-research-result-status");

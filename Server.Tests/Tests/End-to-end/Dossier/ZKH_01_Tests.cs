@@ -17,7 +17,7 @@ public class ZKH_01_Tests : EndToEndTestBase
         new LoginPage(driver).LoginAs(email);
 
     // =========================================================
-    // AC-ZKH-01_1 & AC-ZKH-01_2 – Recording a note & measurement
+    // AC-ZKH-01_1 & AC-ZKH-01_2 – Notitie & meting vastleggen
     // =========================================================
 
     [TestMethod, TestCategory("TC-ZKH-01_1_1")]
@@ -68,7 +68,7 @@ public class ZKH_01_Tests : EndToEndTestBase
     }
 
     // =========================================================
-    // AC-ZKH-01_3 & AC-ZKH-01_4 – Editing & attachment flow
+    // AC-ZKH-01_3 & AC-ZKH-01_4 – Bewerken & bijlagenflow
     // =========================================================
 
     [TestMethod, TestCategory("TC-ZKH-01_3_1")]
@@ -120,7 +120,7 @@ public class ZKH_01_Tests : EndToEndTestBase
     }
 
     // =========================================================
-    // AC-ZKH-01_5 – Separation, deleting & authorization
+    // AC-ZKH-01_5 – Scheiding, verwijderen & autorisatie
     // =========================================================
 
     [TestMethod, TestCategory("TC-ZKH-01_5_1")]
@@ -158,7 +158,7 @@ public class ZKH_01_Tests : EndToEndTestBase
         var (statusCode, _) = BrowserApi.GetWithResponse(Driver, $"api/dossier/researchresults/{draftId.Value}");
 
         // Assert
-        // Another specialist's result is reported as not found, so its existence is not revealed.
+        // Andermans resultaat is 'niet gevonden', zodat niet te zien is dat het ID bestaat.
         Assert.AreEqual(404, statusCode);
     }
 }

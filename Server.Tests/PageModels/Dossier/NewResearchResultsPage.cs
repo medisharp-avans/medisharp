@@ -4,7 +4,7 @@ using Server.Tests.Utils;
 
 namespace Server.Tests.PageModels.Dossier
 {
-    /// <summary>Wizard for creating a new research result (/onderzoeksresultaten/nieuw).</summary>
+    /// <summary>Wizard voor het aanmaken van een nieuw onderzoeksresultaat (/onderzoeksresultaten/nieuw).</summary>
     public class NewResearchResultsPage(IWebDriver driver) : BasePage(driver)
     {
         private static readonly By PatientSelect = TestId("patient-id");

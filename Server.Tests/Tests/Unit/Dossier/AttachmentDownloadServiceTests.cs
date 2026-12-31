@@ -5,7 +5,7 @@ using Moq;
 namespace Server.Tests.Tests.Unit.Dossier
 {
     /// <summary>
-    /// Unit tests for <see cref="DossierService.GetAttachmentDownloadAsync"/>.
+    /// Unit tests voor <see cref="DossierService.GetAttachmentDownloadAsync"/>.
     /// </summary>
     [TestClass]
     public class AttachmentDownloadServiceTests

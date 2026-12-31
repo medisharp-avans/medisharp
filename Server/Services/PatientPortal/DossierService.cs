@@ -9,7 +9,8 @@ namespace Server.Services.PatientPortal
         IResearchResultRepository repository,
         IPatientRepository patientRepository,
         IPlanningRepository planningRepository,
-        IConfiguration configuration) : IDossierService
+        IConfiguration configuration,
+        ILogger<DossierService>? logger = null) : IDossierService
     {
         private const int MaxAttachments = 5;
         private const long PerFileLimit = 10 * 1024 * 1024;
@@ -273,7 +274,7 @@ namespace Server.Services.PatientPortal
                 var updated = await repository.UpdateResearchResultAsync(existing, attachmentsToRemove, cancellationToken);
                 committed = true;
 
-                AttachmentStorageHelper.DeleteRemovedFilesFromDisk(configuration, attachmentsToRemove);
+                AttachmentStorageHelper.DeleteRemovedFilesFromDisk(configuration, attachmentsToRemove, logger);
                 return updated;
             }
             finally
@@ -310,7 +311,7 @@ namespace Server.Services.PatientPortal
 
             await repository.DeleteResearchResultAsync(existing, cancellationToken);
 
-            AttachmentStorageHelper.DeleteRemovedFilesFromDisk(configuration, attachmentsToDelete);
+            AttachmentStorageHelper.DeleteRemovedFilesFromDisk(configuration, attachmentsToDelete, logger);
         }
 
         private static string? Optional(string? value) =>

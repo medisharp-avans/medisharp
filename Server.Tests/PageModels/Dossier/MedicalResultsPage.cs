@@ -5,12 +5,12 @@ using Server.Tests.Utils;
 namespace Server.Tests.PageModels.Dossier
 {
     /// <summary>
-    /// Page object for the research results overview (patient, general practitioner and specialist),
-    /// including search, sorting, collapsible cards, editing, deleting and pagination.
+    /// Page object voor het onderzoeksresultaten-overzicht (patiënt, huisarts en specialist),
+    /// inclusief zoeken, sorteren, inklapbare kaarten, bewerken, verwijderen en paginering.
     /// </summary>
     public class MedicalResultsPage(IWebDriver driver) : BasePage(driver)
     {
-        // General & status
+        // Algemeen & status
         private static readonly By BackToMedicalFileLink = TestId("back-to-medical-file-link");
         private static readonly By ResultsCount = TestId("results-count");
         private static readonly By Loading = TestId("research-results-loading");
@@ -18,22 +18,22 @@ namespace Server.Tests.PageModels.Dossier
         private static readonly By EmptyState = TestId("empty-results-state");
         private static readonly By ResultsList = TestId("research-results-list");
 
-        // Search, sort & reset
+        // Zoeken, sorteren & resetten
         private static readonly By SearchInput = TestId("research-results-search");
         private static readonly By SortSelect = TestId("research-results-sort");
         private static readonly By SortDirectionButton = TestId("research-results-sort-direction");
         private static readonly By ResetButton = TestId("research-results-reset");
 
-        // Confirmation dialog for deleting a draft
+        // Bevestigingsdialoog verwijderen concept
         private static readonly By DeleteDialog = TestId("delete-research-result-dialog");
         private static readonly By ConfirmDeleteButton = By.CssSelector("[data-testid='delete-research-result-dialog'] button[data-testid='confirm-button'], [data-testid='delete-research-result-dialog'] [data-confirm]");
 
-        // Pagination (PaginationControls)
+        // Paginering (PaginationControls)
         private static readonly By PaginationPrevious = TestId("pagination-previous");
         private static readonly By PaginationStatus = TestId("pagination-status");
         private static readonly By PaginationNext = TestId("pagination-next");
 
-        // Dynamic locators per result, action and attachment
+        // Dynamische locators per uitslag, actie en bijlage
         private static By Item(int id) => TestId($"research-result-item-{id}");
         private static By Card(int id) => TestId($"research-result-card-{id}");
         private static By Type(int id) => TestId($"research-result-type-{id}");
@@ -51,7 +51,7 @@ namespace Server.Tests.PageModels.Dossier
         private static By AttachmentItem(string attachmentId) => TestId($"attachment-item-{attachmentId}");
         private static By DownloadAttachmentButton(string attachmentId) => TestId($"download-attachment-{attachmentId}");
 
-        /// <summary>Opens the research results overview for patient/general practitioner.</summary>
+        /// <summary>Opent het onderzoeksresultaten-overzicht voor patiënt/huisarts.</summary>
         public MedicalResultsPage Open()
         {
             Navigate("medisch-dossier/onderzoeksresultaten");
@@ -59,7 +59,7 @@ namespace Server.Tests.PageModels.Dossier
             return this;
         }
 
-        /// <summary>Opens the specialist overview of created research results.</summary>
+        /// <summary>Opent het specialist-overzicht van aangemaakte onderzoeksresultaten.</summary>
         public MedicalResultsPage OpenSpecialist()
         {
             Navigate("onderzoeksresultaten/specialist");
@@ -67,7 +67,7 @@ namespace Server.Tests.PageModels.Dossier
             return this;
         }
 
-        /// <summary>Waits until loading is done and the list, empty message or error is shown.</summary>
+        /// <summary>Wacht tot het laden klaar is en de lijst, lege melding of fout getoond wordt.</summary>
         public MedicalResultsPage WaitForLoaded()
         {
             Wait("De onderzoeksresultaten werden niet geladen.")
@@ -79,7 +79,7 @@ namespace Server.Tests.PageModels.Dossier
             return this;
         }
 
-        /// <summary>Clicks the back link at the top of the overview.</summary>
+        /// <summary>Klikt op de teruglink bovenaan het overzicht.</summary>
         public void GoBackToMedicalFile()
         {
             Click(BackToMedicalFileLink, "Teruglink");
@@ -93,7 +93,7 @@ namespace Server.Tests.PageModels.Dossier
             Driver.FindElements(By.CssSelector("[data-testid^='research-result-item-']")).Count;
 
         // =========================================================
-        // Search, sort & clear
+        // Zoeken, sorteren & wissen
         // =========================================================
 
         public MedicalResultsPage Search(string term)
@@ -123,7 +123,7 @@ namespace Server.Tests.PageModels.Dossier
         public bool HasResetButton => Exists(ResetButton) && Driver.FindElement(ResetButton).Displayed;
 
         // =========================================================
-        // Specialist actions: edit & delete
+        // Specialist-acties: bewerken & verwijderen
         // =========================================================
 
         public bool CanEdit(int id) => Exists(EditButton(id));
@@ -144,7 +144,7 @@ namespace Server.Tests.PageModels.Dossier
         }
 
         // =========================================================
-        // Cards, details & attachments
+        // Kaarten, details & bijlagen
         // =========================================================
 
         public bool HasResult(int id) => Exists(Item(id));
@@ -184,7 +184,7 @@ namespace Server.Tests.PageModels.Dossier
         }
 
         // =========================================================
-        // Pagination
+        // Paginering
         // =========================================================
 
         public bool IsPaginationVisible =>

@@ -131,7 +131,7 @@ namespace Server.Tests.Tests.Integration.Dossier
                     .AsNoTracking()
                     .SingleAsync(u => u.Email == "devries@test.nl");
 
-                // Exceed the column limit of Type (max 50 characters in ResearchResultConfiguration) to force a DbUpdateException
+                // Overtreed de kolomlimiet van Type (max 50 tekens in ResearchResultConfiguration) om een DbUpdateException af te dwingen
                 var dto = new CreateResearchResultsRequestDTO
                 {
                     PatientId = patientId,
@@ -238,7 +238,7 @@ namespace Server.Tests.Tests.Integration.Dossier
                     Assert.HasCount(1, updated.Attachments);
                     Assert.AreEqual("tweede-bijlage.pdf", updated.Attachments[0].FileName);
 
-                    // The removed file must be cleaned up from disk
+                    // Verwijderd bestand moet op schijf zijn opgeruimd
                     Assert.IsFalse(File.Exists(initialFilePath));
 
                     var newAttachment = await DbContext.Set<Attachment>()
@@ -249,7 +249,7 @@ namespace Server.Tests.Tests.Integration.Dossier
                     Assert.IsNotNull(newFilePath);
                     Assert.IsTrue(File.Exists(newFilePath));
 
-                    // A final result can no longer be changed
+                    // Een definitief resultaat mag niet meer aangepast worden
                     await Assert.ThrowsAsync<InvalidOperationException>(
                         () => sut.UpdateResearchResultWithAttachmentsAsync(
                             created.Id,

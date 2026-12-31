@@ -7,7 +7,7 @@ using Server.Models.DTO.Responses;
 namespace Server.Tests.Tests.Unit.Dossier
 {
     /// <summary>
-    /// Unit tests for <see cref="DossierService"/> (retrieving, creating and editing research results).
+    /// Unit tests voor <see cref="DossierService"/> (ophalen, aanmaken en bewerken van onderzoeksresultaten).
     /// </summary>
     [TestClass]
     public class DossierServiceTests

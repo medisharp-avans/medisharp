@@ -5,8 +5,8 @@ using Server.Models.PatientPortal;
 namespace Server.Tests.TestDb.DataInitializers.SpecialistPortal
 {
     /// <summary>
-    /// Base data plus research results (draft and final) and attachments
-    /// for the ZKH-01 E2E tests.
+    /// Basisdata plus onderzoeksresultaten (Concept en Definitief) en bijlagen
+    /// voor ZKH-01 E2E-testen.
     /// </summary>
     public class Zkh01TestDataInitializer : BaseTestDataInitializer
     {

@@ -46,26 +46,47 @@ public static class AttachmentStorageHelper
 
     /// <summary>
     /// Safely deletes the underlying files on disk for the specified removed <paramref name="removedAttachments"/>
-    /// within the configured storage root. File I/O errors are ignored so committed database changes are not blocked.
+    /// within the configured storage root, and removes the attachment folder when it is empty afterwards.
+    /// File I/O errors are logged (attachment ID and exception type only) and otherwise ignored,
+    /// so committed database changes are not blocked.
     /// </summary>
     /// <param name="configuration">The application configuration used to resolve the attachment storage root.</param>
     /// <param name="removedAttachments">The collection of removed attachments whose files should be deleted from disk.</param>
-    public static void DeleteRemovedFilesFromDisk(IConfiguration? configuration, IEnumerable<Attachment> removedAttachments)
+    /// <param name="logger">Optional logger that records files that could not be deleted.</param>
+    public static void DeleteRemovedFilesFromDisk(
+        IConfiguration? configuration,
+        IEnumerable<Attachment> removedAttachments,
+        ILogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(removedAttachments);
+
+        var root = GetStorageRoot(configuration);
 
         foreach (var attachment in removedAttachments)
         {
             var fullPath = TryResolveSafePath(configuration, attachment.StorageKey);
-            if (fullPath is not null && File.Exists(fullPath))
+            if (fullPath is null || !File.Exists(fullPath))
+                continue;
+
+            try
             {
-                try
+                File.Delete(fullPath);
+
+                var directory = Path.GetDirectoryName(fullPath);
+                if (directory is not null
+                    && !string.Equals(directory, root, StringComparison.Ordinal)
+                    && Directory.Exists(directory)
+                    && !Directory.EnumerateFileSystemEntries(directory).Any())
                 {
-                    File.Delete(fullPath);
+                    Directory.Delete(directory);
                 }
-                catch (IOException)
-                {
-                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                logger?.LogWarning(
+                    "Could not delete the file of attachment {AttachmentId} from disk ({ExceptionType}).",
+                    attachment.Id,
+                    ex.GetType().Name);
             }
         }
     }

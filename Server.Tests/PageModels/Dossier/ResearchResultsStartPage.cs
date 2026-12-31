@@ -3,7 +3,7 @@ using Server.Tests.Utils;
 
 namespace Server.Tests.PageModels.Dossier
 {
-    /// <summary>Start page of research results for the specialist (/onderzoeksresultaten).</summary>
+    /// <summary>Startpagina onderzoeksresultaten voor de specialist (/onderzoeksresultaten).</summary>
     public class ResearchResultStartPage(IWebDriver driver) : BasePage(driver)
     {
         private static readonly By SpecialistOverviewLink = By.CssSelector("a[href*='/onderzoeksresultaten/specialist']");
