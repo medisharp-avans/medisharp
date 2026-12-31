@@ -3,7 +3,7 @@ using Server.Tests.Utils;
 
 namespace Server.Tests.PageModels.Dossier
 {
-    /// <summary>Formulier voor het bewerken van een bestaand concept (/onderzoeksresultaten/specialist/edit/:id).</summary>
+    /// <summary>Form for editing an existing draft (/onderzoeksresultaten/specialist/bewerken/:id).</summary>
     public class EditResearchResultsPage(IWebDriver driver) : BasePage(driver)
     {
         private static readonly By StatusSelect = TestId("edit-research-result-status");
@@ -18,7 +18,7 @@ namespace Server.Tests.PageModels.Dossier
 
         public EditResearchResultsPage Open(int id)
         {
-            Navigate($"onderzoeksresultaten/specialist/edit/{id}");
+            Navigate($"onderzoeksresultaten/specialist/bewerken/{id}");
             return WaitForLoaded();
         }
 

@@ -5,7 +5,7 @@ using Moq;
 namespace Server.Tests.Tests.Unit.Dossier
 {
     /// <summary>
-    /// Unit tests voor <see cref="DossierService.GetAttachmentDownloadAsync"/>.
+    /// Unit tests for <see cref="DossierService.GetAttachmentDownloadAsync"/>.
     /// </summary>
     [TestClass]
     public class AttachmentDownloadServiceTests
@@ -62,10 +62,10 @@ namespace Server.Tests.Tests.Unit.Dossier
                 () => _sut.GetAttachmentDownloadAsync(attachmentId, unknownUserId, CancellationToken.None));
 
             _repositoryMock.Verify(
-                r => r.GetResearchResultAttachmentAsyncForPatient(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>()),
+                r => r.GetResearchResultAttachmentForPatientAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>()),
                 Times.Never);
             _repositoryMock.Verify(
-                r => r.GetResearchResultAttachmentAsyncForGeneralPractitioner(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>()),
+                r => r.GetResearchResultAttachmentForGeneralPractitionerAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>()),
                 Times.Never);
         }
 
@@ -85,17 +85,17 @@ namespace Server.Tests.Tests.Unit.Dossier
                 .ReturnsAsync((GeneralPractitioner?)null);
 
             _repositoryMock
-                .Setup(r => r.GetResearchResultAttachmentAsyncForPatient(attachmentId, patientId, It.IsAny<CancellationToken>()))
+                .Setup(r => r.GetResearchResultAttachmentForPatientAsync(attachmentId, patientId, It.IsAny<CancellationToken>()))
                 .ReturnsAsync((Attachment?)null);
 
             var result = await _sut.GetAttachmentDownloadAsync(attachmentId, userId, CancellationToken.None);
 
             Assert.IsNull(result);
             _repositoryMock.Verify(
-                r => r.GetResearchResultAttachmentAsyncForPatient(attachmentId, patientId, It.IsAny<CancellationToken>()),
+                r => r.GetResearchResultAttachmentForPatientAsync(attachmentId, patientId, It.IsAny<CancellationToken>()),
                 Times.Once);
             _repositoryMock.Verify(
-                r => r.GetResearchResultAttachmentAsyncForGeneralPractitioner(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>()),
+                r => r.GetResearchResultAttachmentForGeneralPractitionerAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>()),
                 Times.Never);
         }
 
@@ -115,17 +115,17 @@ namespace Server.Tests.Tests.Unit.Dossier
                 .ReturnsAsync(new GeneralPractitioner { Id = gpId, UserId = userId });
 
             _repositoryMock
-                .Setup(r => r.GetResearchResultAttachmentAsyncForGeneralPractitioner(attachmentId, gpId, It.IsAny<CancellationToken>()))
+                .Setup(r => r.GetResearchResultAttachmentForGeneralPractitionerAsync(attachmentId, gpId, It.IsAny<CancellationToken>()))
                 .ReturnsAsync((Attachment?)null);
 
             var result = await _sut.GetAttachmentDownloadAsync(attachmentId, userId, CancellationToken.None);
 
             Assert.IsNull(result);
             _repositoryMock.Verify(
-                r => r.GetResearchResultAttachmentAsyncForGeneralPractitioner(attachmentId, gpId, It.IsAny<CancellationToken>()),
+                r => r.GetResearchResultAttachmentForGeneralPractitionerAsync(attachmentId, gpId, It.IsAny<CancellationToken>()),
                 Times.Once);
             _repositoryMock.Verify(
-                r => r.GetResearchResultAttachmentAsyncForPatient(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>()),
+                r => r.GetResearchResultAttachmentForPatientAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>()),
                 Times.Never);
         }
 
@@ -158,7 +158,7 @@ namespace Server.Tests.Tests.Unit.Dossier
                     .ReturnsAsync((GeneralPractitioner?)null);
 
                 _repositoryMock
-                    .Setup(r => r.GetResearchResultAttachmentAsyncForPatient(attachmentId, patientId, It.IsAny<CancellationToken>()))
+                    .Setup(r => r.GetResearchResultAttachmentForPatientAsync(attachmentId, patientId, It.IsAny<CancellationToken>()))
                     .ReturnsAsync(attachment);
 
                 var result = await _sut.GetAttachmentDownloadAsync(attachmentId, userId, CancellationToken.None);
@@ -195,7 +195,7 @@ namespace Server.Tests.Tests.Unit.Dossier
                 .ReturnsAsync((GeneralPractitioner?)null);
 
             _repositoryMock
-                .Setup(r => r.GetResearchResultAttachmentAsyncForPatient(attachmentId, patientId, It.IsAny<CancellationToken>()))
+                .Setup(r => r.GetResearchResultAttachmentForPatientAsync(attachmentId, patientId, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(attachment);
 
             var result = await _sut.GetAttachmentDownloadAsync(attachmentId, userId, CancellationToken.None);
@@ -234,7 +234,7 @@ namespace Server.Tests.Tests.Unit.Dossier
                 .ReturnsAsync((GeneralPractitioner?)null);
 
             _repositoryMock
-                .Setup(r => r.GetResearchResultAttachmentAsyncForPatient(attachmentId, patientId, It.IsAny<CancellationToken>()))
+                .Setup(r => r.GetResearchResultAttachmentForPatientAsync(attachmentId, patientId, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(attachment);
 
             var result = await _sut.GetAttachmentDownloadAsync(attachmentId, userId, CancellationToken.None);
@@ -280,7 +280,7 @@ namespace Server.Tests.Tests.Unit.Dossier
                 .ReturnsAsync(new GeneralPractitioner { Id = gpId, UserId = userId });
 
             _repositoryMock
-                .Setup(r => r.GetResearchResultAttachmentAsyncForGeneralPractitioner(attachmentId, gpId, It.IsAny<CancellationToken>()))
+                .Setup(r => r.GetResearchResultAttachmentForGeneralPractitionerAsync(attachmentId, gpId, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(attachment);
 
             var result = await _sut.GetAttachmentDownloadAsync(attachmentId, userId, CancellationToken.None);

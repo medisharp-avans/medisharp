@@ -19,7 +19,7 @@ namespace Server.Services.Interfaces.PatientPortal
         /// <exception cref="KeyNotFoundException">
         /// Thrown when no patient or general practitioner profile is found for <paramref name="userId"/>.
         /// </exception>
-        Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResult(PagedQuery query, int userId, ResearchResultStatus? status);
+        Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResultsAsync(PagedQuery query, int userId, ResearchResultStatus? status);
 
         /// <summary>
         /// Opens a readable file stream for a research result attachment owned by the specified user.
@@ -34,6 +34,14 @@ namespace Server.Services.Interfaces.PatientPortal
         Task<(Stream Content, string ContentType, string FileName)?> GetAttachmentDownloadAsync(
             Guid attachmentId, int userId, CancellationToken cancellationToken);
 
+        /// <summary>
+        /// Retrieves a research result created by the acting specialist, including its patient and attachments.
+        /// </summary>
+        /// <param name="id">The unique identifier of the research result.</param>
+        /// <param name="userId">The user ID of the specialist requesting the research result.</param>
+        /// <param name="cancellationToken">Token used to cancel the operation.</param>
+        /// <returns>The research result, or <see langword="null"/> when it does not exist or was created by another specialist.</returns>
+        /// <exception cref="KeyNotFoundException">Thrown when the user is not a specialist.</exception>
         Task<ResearchResultOverviewResponseDTO?> GetResearchResultByIdAsync(
             int id,
             int userId,
@@ -50,7 +58,7 @@ namespace Server.Services.Interfaces.PatientPortal
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="dto"/> is <see langword="null"/>.</exception>
         /// <exception cref="ArgumentException">Thrown when required fields, status, or attachment rules are invalid.</exception>
         /// <exception cref="KeyNotFoundException">Thrown when the target patient or specialist profile does not exist.</exception>
-        Task<ResearchResultOverviewResponseDTO> CreateResearchResultWithAttachment(
+        Task<ResearchResultOverviewResponseDTO> CreateResearchResultWithAttachmentsAsync(
             CreateResearchResultsRequestDTO dto,
             int userId,
             CancellationToken cancellationToken = default);
@@ -67,10 +75,9 @@ namespace Server.Services.Interfaces.PatientPortal
         /// <returns>The updated <see cref="ResearchResultOverviewResponseDTO"/>.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="dto"/> is <see langword="null"/>.</exception>
         /// <exception cref="ArgumentException">Thrown when updated fields, status, or attachment limits/signatures are invalid.</exception>
-        /// <exception cref="UnauthorizedAccessException">Thrown when the research result was created by a different user.</exception>
         /// <exception cref="InvalidOperationException">Thrown when the research result is already finalized (<see cref="ResearchResultStatus.Definitief"/>).</exception>
-        /// <exception cref="KeyNotFoundException">Thrown when the specialist profile or target research result does not exist.</exception>
-        Task<ResearchResultOverviewResponseDTO> UpdateResearchResultWithAttachments(
+        /// <exception cref="KeyNotFoundException">Thrown when the specialist profile or target research result does not exist, or the research result was created by a different user.</exception>
+        Task<ResearchResultOverviewResponseDTO> UpdateResearchResultWithAttachmentsAsync(
             int id,
             UpdateResearchResultRequestDTO dto,
             int userId,
@@ -84,10 +91,7 @@ namespace Server.Services.Interfaces.PatientPortal
         /// <param name="userId">The identifier of the authenticated user requesting deletion.</param>
         /// <param name="cancellationToken">A token to observe while waiting for the async operation to complete.</param>
         /// <exception cref="KeyNotFoundException">
-        /// Thrown when the acting specialist or target research result does not exist.
-        /// </exception>
-        /// <exception cref="UnauthorizedAccessException">
-        /// Thrown when the research result was created by a different user.
+        /// Thrown when the acting specialist or target research result does not exist, or the research result was created by a different user.
         /// </exception>
         /// <exception cref="InvalidOperationException">
         /// Thrown when the research result is already finalized (<see cref="ResearchResultStatus.Definitief"/>).

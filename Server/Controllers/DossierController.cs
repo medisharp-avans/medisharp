@@ -1,10 +1,8 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using Server.Authorization;
 using Server.Extensions;
 using Server.Models.DTO.Responses;
-using System.Security.Claims;
 
 namespace Server.Controllers
 {
@@ -40,7 +38,7 @@ namespace Server.Controllers
             if (!User.TryGetUserId(out var userId))
                 return Unauthorized();
 
-            var result = await service.GetResearchResult(query, userId, status);
+            var result = await service.GetResearchResultsAsync(query, userId, status);
             return Ok(result);
         }
 
@@ -70,7 +68,7 @@ namespace Server.Controllers
         }
 
         /// <summary>
-        /// Retrieves a single research result by its identifier for an authorized user.
+        /// Retrieves a single research result created by the authenticated specialist.
         /// </summary>
         /// <param name="id">The unique identifier of the research result.</param>
         /// <param name="cancellationToken">Cancellation token for the request.</param>
@@ -79,8 +77,8 @@ namespace Server.Controllers
         /// </returns>
         /// <response code="200">Returns the requested research result.</response>
         /// <response code="401">The user is not authenticated or the user ID claim could not be resolved.</response>
-        /// <response code="403">The user is not authorized to view this research result or the required feature is disabled.</response>
-        /// <response code="404">No research result with the specified ID was found.</response>
+        /// <response code="403">The user is not a specialist or the required feature is disabled.</response>
+        /// <response code="404">No research result with the specified ID was found, or it was created by another specialist.</response>
         [HttpGet("researchresults/{id:int}")]
         [AuthorizeRoles(UserRole.Specialist)]
         [RequiresFeature(Feature.MedicalResultsEdit)]
@@ -106,11 +104,12 @@ namespace Server.Controllers
         /// <returns>
         /// An <see cref="ActionResult{T}"/> containing the newly created research result when valid and authorized.
         /// </returns>
-        /// <response code="200">Returns the newly created research result.</response>
-        /// <response code="400">The request payload, business rules, attachments, or database persistence failed validation.</response>
+        /// <response code="201">Returns the newly created research result.</response>
+        /// <response code="400">The request payload or the attachments are invalid.</response>
         /// <response code="401">The user is not authenticated or the user ID claim could not be resolved.</response>
         /// <response code="403">The user is not authorized as a specialist or the required feature is disabled.</response>
         /// <response code="404">The referenced patient or specialist profile was not found.</response>
+        /// <response code="500">Saving the research result failed unexpectedly.</response>
         [HttpPost("researchresults")]
         [AuthorizeRoles(UserRole.Specialist)]
         [RequiresFeature(Feature.MedicalResultsCreate)]
@@ -121,8 +120,8 @@ namespace Server.Controllers
             if (!User.TryGetUserId(out var userId))
                 return Unauthorized();
 
-            var created = await service.CreateResearchResultWithAttachment(dto, userId, cancellationToken);
-            return Ok(created);
+            var created = await service.CreateResearchResultWithAttachmentsAsync(dto, userId, cancellationToken);
+            return CreatedAtAction(nameof(GetResearchResultById), new { id = created.Id }, created);
         }
 
         /// <summary>
@@ -136,10 +135,12 @@ namespace Server.Controllers
         /// An <see cref="ActionResult{T}"/> containing the updated research result.
         /// </returns>
         /// <response code="200">Returns the updated research result.</response>
-        /// <response code="400">The request payload, business rules, attachments, final status lock, or database persistence failed validation.</response>
+        /// <response code="400">The request payload or the attachments are invalid.</response>
         /// <response code="401">The user is not authenticated or the user ID claim could not be resolved.</response>
-        /// <response code="403">The user is not authorized as a specialist, the required feature is disabled, or the user does not own the research result.</response>
-        /// <response code="404">The research result or specialist profile was not found.</response>
+        /// <response code="403">The user is not authorized as a specialist or the required feature is disabled.</response>
+        /// <response code="404">The research result or specialist profile was not found, or the research result was created by another specialist.</response>
+        /// <response code="409">The research result is final and can no longer be changed.</response>
+        /// <response code="500">Saving the research result failed unexpectedly.</response>
         [HttpPut("researchresults/{id:int}")]
         [AuthorizeRoles(UserRole.Specialist)]
         [RequiresFeature(Feature.MedicalResultsEdit)]
@@ -151,7 +152,7 @@ namespace Server.Controllers
             if (!User.TryGetUserId(out var userId))
                 return Unauthorized();
 
-            var updated = await service.UpdateResearchResultWithAttachments(id, dto, userId, cancellationToken);
+            var updated = await service.UpdateResearchResultWithAttachmentsAsync(id, dto, userId, cancellationToken);
             return Ok(updated);
         }
 
@@ -164,10 +165,11 @@ namespace Server.Controllers
         /// A <see cref="NoContentResult"/> when the draft research result is deleted.
         /// </returns>
         /// <response code="204">The draft research result and its attachments were deleted.</response>
-        /// <response code="400">The research result is finalized and can no longer be deleted, or database persistence failed.</response>
         /// <response code="401">The user is not authenticated or the user ID claim could not be resolved.</response>
-        /// <response code="403">The user is not authorized as a specialist, the required feature is disabled, or the user does not own the research result.</response>
-        /// <response code="404">The research result or specialist profile was not found.</response>
+        /// <response code="403">The user is not authorized as a specialist or the required feature is disabled.</response>
+        /// <response code="404">The research result or specialist profile was not found, or the research result was created by another specialist.</response>
+        /// <response code="409">The research result is final and can no longer be deleted.</response>
+        /// <response code="500">Deleting the research result failed unexpectedly.</response>
         [HttpDelete("researchresults/{id:int}")]
         [AuthorizeRoles(UserRole.Specialist)]
         [RequiresFeature(Feature.MedicalResultsDelete)]

@@ -11,7 +11,8 @@ import SearchField from '@/components/elements/SearchField.vue'
 import StatusBadge from '@/components/elements/StatusBadge.vue'
 import SelectField from '@/components/forms/SelectField.vue'
 import PageHeader from '@/components/Layout/PageHeader.vue'
-import { messageOf } from '@/composables/api/types'
+import { DEFAULT_ERROR_MESSAGE } from '@/composables/api/types'
+import { getApiErrorMessage } from '@/utils/apiError'
 import { useExpandable } from '@/composables/general/useExpandable'
 import { useToastOnChange } from '@/composables/general/useToastOnChange'
 import { dossierService } from '@/services/dossierService'
@@ -117,7 +118,7 @@ async function loadResults() {
     error.value = null
   } catch (err) {
     if (axios.isCancel(err)) return
-    error.value = messageOf(err)
+    error.value = getApiErrorMessage(err) ?? DEFAULT_ERROR_MESSAGE
   } finally {
     if (!signal.aborted) loading.value = false
   }
@@ -154,7 +155,7 @@ async function formatDownloadError(err: unknown): Promise<string> {
       if (parsed.title) return parsed.title
     } catch {}
   }
-  return messageOf(err)
+  return getApiErrorMessage(err) ?? DEFAULT_ERROR_MESSAGE
 }
 
 function isDefinitief(status: ResearchResultStatus): boolean {
@@ -200,7 +201,7 @@ async function confirmDelete() {
     await loadResults()
   } catch (err) {
     if (axios.isCancel(err)) return
-    actionError.value = messageOf(err)
+    actionError.value = getApiErrorMessage(err) ?? DEFAULT_ERROR_MESSAGE
   } finally {
     deletingId.value = null
   }

@@ -1,6 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
-
-namespace Server.Utils;
+﻿namespace Server.Utils;
 
 /// <summary>
 /// Provides shared path resolution, traversal-protection, and disk cleanup helpers for
@@ -68,53 +66,6 @@ public static class AttachmentStorageHelper
                 catch (IOException)
                 {
                 }
-            }
-        }
-    }
-
-    /// <summary>
-    /// Marks removed attachments as <see cref="EntityState.Deleted"/> and promotes newly attached
-    /// entries with pre-assigned IDs from <see cref="EntityState.Modified"/> to <see cref="EntityState.Added"/>.
-    /// </summary>
-    public static void SyncAttachmentStates(
-        DbContext context,
-        ICollection<Attachment> currentAttachments,
-        IEnumerable<Attachment> attachmentsToRemove)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        ArgumentNullException.ThrowIfNull(currentAttachments);
-        ArgumentNullException.ThrowIfNull(attachmentsToRemove);
-
-        var removedList = attachmentsToRemove.ToList();
-        var idsToRemove = removedList.Select(a => a.Id).ToHashSet();
-
-        foreach (var attachment in removedList)
-        {
-            currentAttachments.Remove(attachment);
-
-            var entry = context.ChangeTracker.Entries<Attachment>()
-                .FirstOrDefault(e => e.Entity.Id == attachment.Id);
-
-            if (entry is not null)
-            {
-                entry.State = EntityState.Deleted;
-            }
-            else
-            {
-                context.Attach(attachment);
-                context.Entry(attachment).State = EntityState.Deleted;
-            }
-        }
-
-        var activeAttachmentIds = currentAttachments.Select(a => a.Id).ToHashSet();
-
-        foreach (var entry in context.ChangeTracker.Entries<Attachment>())
-        {
-            if (!idsToRemove.Contains(entry.Entity.Id) &&
-                activeAttachmentIds.Contains(entry.Entity.Id) &&
-                entry.State == EntityState.Modified)
-            {
-                entry.State = EntityState.Added;
             }
         }
     }

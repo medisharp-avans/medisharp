@@ -1,6 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using OpenQA.Selenium;
-using Server.Tests.TestDb.DataInitializers.Dossier;
+using Server.Tests.TestDb.DataInitializers.SpecialistPortal;
 
 namespace Server.Tests.Tests.EndToEnd.Dossier;
 
@@ -17,7 +17,7 @@ public class ZKH_01_Tests : EndToEndTestBase
         new LoginPage(driver).LoginAs(email);
 
     // =========================================================
-    // AC-ZKH-01_1 & AC-ZKH-01_2 – Notitie & meting vastleggen
+    // AC-ZKH-01_1 & AC-ZKH-01_2 – Recording a note & measurement
     // =========================================================
 
     [TestMethod, TestCategory("TC-ZKH-01_1_1")]
@@ -68,7 +68,7 @@ public class ZKH_01_Tests : EndToEndTestBase
     }
 
     // =========================================================
-    // AC-ZKH-01_3 & AC-ZKH-01_4 – Bewerken & bijlagenflow
+    // AC-ZKH-01_3 & AC-ZKH-01_4 – Editing & attachment flow
     // =========================================================
 
     [TestMethod, TestCategory("TC-ZKH-01_3_1")]
@@ -120,7 +120,7 @@ public class ZKH_01_Tests : EndToEndTestBase
     }
 
     // =========================================================
-    // AC-ZKH-01_5 – Scheiding, verwijderen & autorisatie
+    // AC-ZKH-01_5 – Separation, deleting & authorization
     // =========================================================
 
     [TestMethod, TestCategory("TC-ZKH-01_5_1")]
@@ -147,7 +147,7 @@ public class ZKH_01_Tests : EndToEndTestBase
     }
 
     [TestMethod, TestCategory("TC-ZKH-01_5_2")]
-    public async Task TC_ZKH_01_5_2_Flow_DeleteDraftAndVerifyOtherSpecialistForbidden()
+    public async Task TC_ZKH_01_5_2_Flow_OtherSpecialistCannotSeeDraft()
     {
         // Arrange
         var draftId = await ZkhResearchResultQueries.FindResultIdByTypeAsync(Zkh01TestDataInitializer.DraftTypeForEdit);
@@ -158,6 +158,7 @@ public class ZKH_01_Tests : EndToEndTestBase
         var (statusCode, _) = BrowserApi.GetWithResponse(Driver, $"api/dossier/researchresults/{draftId.Value}");
 
         // Assert
-        Assert.AreEqual(403, statusCode);
+        // Another specialist's result is reported as not found, so its existence is not revealed.
+        Assert.AreEqual(404, statusCode);
     }
 }

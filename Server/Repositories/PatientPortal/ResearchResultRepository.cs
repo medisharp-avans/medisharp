@@ -5,10 +5,11 @@ using Server.Models.DTO.Responses;
 namespace Server.Repositories.PatientPortal
 {
     /// <summary>
-    /// Entity Framework Core repository implementation for <see cref="Patient"/> data and patient research results.
+    /// Entity Framework Core repository implementation for <see cref="ResearchResult"/> entities and their attachments.
     /// </summary>
     public class ResearchResultRepository(AppDbContext context) : Repository<ResearchResult>(context), IResearchResultRepository
     {
+        /// <inheritdoc />
         public async Task<ResearchResultOverviewResponseDTO?> GetResearchResultByIdForSpecialistAsync(
             int researchResultId,
             int specialistUserId,
@@ -20,15 +21,11 @@ namespace Server.Repositories.PatientPortal
                 .Include(r => r.Attachments)
                 .Include(r => r.Patient!)
                     .ThenInclude(p => p.User)
-                .FirstOrDefaultAsync(r => r.Id == researchResultId, cancellationToken);
+                .FirstOrDefaultAsync(
+                    r => r.Id == researchResultId && r.EnteredById == specialistUserId,
+                    cancellationToken);
 
-            if (entity == null)
-                return null;
-
-            if (entity.EnteredById != specialistUserId)
-                throw new UnauthorizedAccessException(message: "Je kunt alleen onderzoeksresultaten inzien die je zelf hebt aangemaakt.");
-
-            return MapToOverviewResponse(entity, includePatientInfo: true);
+            return entity is null ? null : MapToOverviewResponse(entity, includePatientInfo: true);
         }
 
         /// <inheritdoc />
@@ -58,6 +55,7 @@ namespace Server.Repositories.PatientPortal
             return BuildPagedResearchResultsAsync(scopedQuery, query, status, includePatientInfo: true);
         }
 
+        /// <inheritdoc />
         public Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResultsPagedForSpecialistAsync(
             int specialistId,
             PagedQuery query,
@@ -72,7 +70,7 @@ namespace Server.Repositories.PatientPortal
 
 
         /// <inheritdoc />
-        public async Task<Attachment?> GetResearchResultAttachmentAsyncForPatient(
+        public async Task<Attachment?> GetResearchResultAttachmentForPatientAsync(
             Guid attachmentId,
             int patientId,
             CancellationToken cancellationToken)
@@ -90,7 +88,7 @@ namespace Server.Repositories.PatientPortal
         }
 
         /// <inheritdoc />
-        public async Task<Attachment?> GetResearchResultAttachmentAsyncForGeneralPractitioner(
+        public async Task<Attachment?> GetResearchResultAttachmentForGeneralPractitionerAsync(
             Guid attachmentId,
             int generalPractitionerId,
             CancellationToken cancellationToken)
@@ -109,7 +107,7 @@ namespace Server.Repositories.PatientPortal
         }
 
         /// <inheritdoc />
-        public async Task<Attachment?> GetResearchResultAttachmentAsyncForSpecialist(
+        public async Task<Attachment?> GetResearchResultAttachmentForSpecialistAsync(
             Guid attachmentId,
             int specialistId,
             CancellationToken cancellationToken)
@@ -163,8 +161,7 @@ namespace Server.Repositories.PatientPortal
         {
             try
             {
-                AttachmentStorageHelper.SyncAttachmentStates(
-                    _context,
+                SyncAttachmentStates(
                     researchResult.Attachments,
                     attachmentsToRemove);
 
@@ -177,13 +174,13 @@ namespace Server.Repositories.PatientPortal
                     ex.Entries.Select(e => $"{e.Metadata.ClrType.Name} ({e.State})"));
 
                 throw new DbUpdateConcurrencyException(
-                    $"Concurrency-conflict bij het bijwerken van onderzoeksresultaat {researchResult.Id} ({affectedEntries}).",
+                    $"Concurrency conflict while updating research result {researchResult.Id} ({affectedEntries}).",
                     ex);
             }
             catch (DbUpdateException ex)
             {
                 throw new DbUpdateException(
-                    $"Databasefout bij het bijwerken van onderzoeksresultaat {researchResult.Id}.",
+                    $"Database error while updating research result {researchResult.Id}.",
                     ex);
             }
 
@@ -230,14 +227,64 @@ namespace Server.Repositories.PatientPortal
                     ex.Entries.Select(e => $"{e.Metadata.ClrType.Name} ({e.State})"));
 
                 throw new DbUpdateConcurrencyException(
-                    $"Concurrency-conflict bij het verwijderen van onderzoeksresultaat {researchResult.Id} ({affectedEntries}).",
+                    $"Concurrency conflict while deleting research result {researchResult.Id} ({affectedEntries}).",
                     ex);
             }
             catch (DbUpdateException ex)
             {
                 throw new DbUpdateException(
-                    $"Databasefout bij het verwijderen van onderzoeksresultaat {researchResult.Id}.",
+                    $"Database error while deleting research result {researchResult.Id}.",
                     ex);
+            }
+        }
+
+        private const string LikeEscape = "\\";
+
+        /// <summary>Escapes the LIKE wildcards in a search term so that <c>%</c> and <c>_</c> are matched literally.</summary>
+        private static string EscapeLikePattern(string term) =>
+            term.Replace(LikeEscape, LikeEscape + LikeEscape)
+                .Replace("%", LikeEscape + "%")
+                .Replace("_", LikeEscape + "_")
+                .Replace("[", LikeEscape + "[");
+
+        /// <summary>
+        /// Marks removed attachments as <see cref="EntityState.Deleted"/> and promotes newly attached
+        /// entries with pre-assigned IDs from <see cref="EntityState.Modified"/> to <see cref="EntityState.Added"/>.
+        /// </summary>
+        private void SyncAttachmentStates(
+            ICollection<Attachment> currentAttachments,
+            IReadOnlyCollection<Attachment> attachmentsToRemove)
+        {
+            var idsToRemove = attachmentsToRemove.Select(a => a.Id).ToHashSet();
+
+            foreach (var attachment in attachmentsToRemove)
+            {
+                currentAttachments.Remove(attachment);
+
+                var entry = _context.ChangeTracker.Entries<Attachment>()
+                    .FirstOrDefault(e => e.Entity.Id == attachment.Id);
+
+                if (entry is not null)
+                {
+                    entry.State = EntityState.Deleted;
+                }
+                else
+                {
+                    _context.Attach(attachment);
+                    _context.Entry(attachment).State = EntityState.Deleted;
+                }
+            }
+
+            var activeAttachmentIds = currentAttachments.Select(a => a.Id).ToHashSet();
+
+            foreach (var entry in _context.ChangeTracker.Entries<Attachment>())
+            {
+                if (!idsToRemove.Contains(entry.Entity.Id) &&
+                    activeAttachmentIds.Contains(entry.Entity.Id) &&
+                    entry.State == EntityState.Modified)
+                {
+                    entry.State = EntityState.Added;
+                }
             }
         }
 
@@ -301,19 +348,19 @@ namespace Server.Repositories.PatientPortal
 
             if (!string.IsNullOrWhiteSpace(query.Search))
             {
-                var term = query.Search.Trim();
+                var term = EscapeLikePattern(query.Search.Trim());
                 baseQuery = baseQuery.Where(r =>
-                    EF.Functions.Like(r.Type, $"%{term}%") ||
-                    EF.Functions.Like(r.Value ?? string.Empty, $"%{term}%") ||
-                    EF.Functions.Like(r.Note ?? string.Empty, $"%{term}%") ||
-                    EF.Functions.Like(r.EnteredBy.FirstName, $"%{term}%") ||
-                    EF.Functions.Like(r.EnteredBy.LastName, $"%{term}%") ||
+                    EF.Functions.Like(r.Type, $"%{term}%", LikeEscape) ||
+                    EF.Functions.Like(r.Value ?? string.Empty, $"%{term}%", LikeEscape) ||
+                    EF.Functions.Like(r.Note ?? string.Empty, $"%{term}%", LikeEscape) ||
+                    EF.Functions.Like(r.EnteredBy.FirstName, $"%{term}%", LikeEscape) ||
+                    EF.Functions.Like(r.EnteredBy.LastName, $"%{term}%", LikeEscape) ||
                     (r.Patient != null && (
-                        EF.Functions.Like(r.Patient.Bsn ?? string.Empty, $"%{term}%") ||
+                        EF.Functions.Like(r.Patient.Bsn ?? string.Empty, $"%{term}%", LikeEscape) ||
                         (r.Patient.User != null && (
-                            EF.Functions.Like(r.Patient.User.FirstName ?? string.Empty, $"%{term}%") ||
-                            EF.Functions.Like(r.Patient.User.LastName ?? string.Empty, $"%{term}%") ||
-                            EF.Functions.Like(r.Patient.User.Email ?? string.Empty, $"%{term}%")
+                            EF.Functions.Like(r.Patient.User.FirstName ?? string.Empty, $"%{term}%", LikeEscape) ||
+                            EF.Functions.Like(r.Patient.User.LastName ?? string.Empty, $"%{term}%", LikeEscape) ||
+                            EF.Functions.Like(r.Patient.User.Email ?? string.Empty, $"%{term}%", LikeEscape)
                         ))
                     )));
             }

@@ -4,12 +4,17 @@ using Server.Models.DTO.Responses;
 namespace Server.Repositories.Interfaces.PatientPortal
 {
     /// <summary>
-    /// Repository contract for querying <see cref="Patient"/> entities, patient-scoped research results, and their attachments,
-    /// as well as persisting and updating research results.
+    /// Repository contract for querying, persisting and updating <see cref="ResearchResult"/> entities and their attachments.
     /// </summary>
     public interface IResearchResultRepository : IRepository<ResearchResult>
     {
-
+        /// <summary>
+        /// Retrieves a research result, including its patient and attachments, when it was entered by the given specialist.
+        /// </summary>
+        /// <param name="researchResultId">The unique identifier of the research result.</param>
+        /// <param name="specialistUserId">The user ID of the specialist who entered the research result.</param>
+        /// <param name="cancellationToken">Token used to cancel the database query.</param>
+        /// <returns>The mapped research result, or <see langword="null"/> when it does not exist or was entered by someone else.</returns>
         Task<ResearchResultOverviewResponseDTO?> GetResearchResultByIdForSpecialistAsync(
             int researchResultId,
             int specialistUserId,
@@ -69,7 +74,7 @@ namespace Server.Repositories.Interfaces.PatientPortal
         /// <returns>
         /// The matching <see cref="Attachment"/> entity, or <see langword="null"/> if no matching research result attachment exists.
         /// </returns>
-        Task<Attachment?> GetResearchResultAttachmentAsyncForPatient(
+        Task<Attachment?> GetResearchResultAttachmentForPatientAsync(
             Guid attachmentId,
             int patientId,
             CancellationToken cancellationToken);
@@ -83,7 +88,7 @@ namespace Server.Repositories.Interfaces.PatientPortal
         /// <returns>
         /// The matching <see cref="Attachment"/> entity, or <see langword="null"/> if no matching research result attachment exists.
         /// </returns>
-        Task<Attachment?> GetResearchResultAttachmentAsyncForGeneralPractitioner(
+        Task<Attachment?> GetResearchResultAttachmentForGeneralPractitionerAsync(
             Guid attachmentId,
             int generalPractitionerId,
             CancellationToken cancellationToken);
@@ -97,7 +102,7 @@ namespace Server.Repositories.Interfaces.PatientPortal
         /// <returns>
         /// The matching <see cref="Attachment"/> entity, or <see langword="null"/> if no matching research result attachment exists.
         /// </returns>
-        Task<Attachment?> GetResearchResultAttachmentAsyncForSpecialist(
+        Task<Attachment?> GetResearchResultAttachmentForSpecialistAsync(
             Guid attachmentId,
             int specialistId,
             CancellationToken cancellationToken);

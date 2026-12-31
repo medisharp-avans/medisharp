@@ -123,6 +123,7 @@ const routes: RouteRecordRaw[] = [
         meta: {
           feature: 'medicalResultsCreate',
           title: 'Nieuw onderzoeksresultaat',
+          roles: ['Specialist'],
         },
       },
       {
@@ -132,15 +133,17 @@ const routes: RouteRecordRaw[] = [
         meta: {
           feature: 'medicalResults',
           title: 'Aangemaakte onderzoeksresultaten',
+          roles: ['Specialist'],
         },
       },
       {
-        path: 'specialist/edit/:id',
+        path: 'specialist/bewerken/:id',
         name: 'EditResearchResult',
         component: () => import('@/views/medicalFiles/medicalResults/EditResearchResultsView.vue'),
         meta: {
           feature: 'medicalResultsEdit',
-          title: 'Edit onderzoeksresultaat',
+          title: 'Onderzoeksresultaat bewerken',
+          roles: ['Specialist'],
         },
       },
     ],

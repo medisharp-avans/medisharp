@@ -66,7 +66,7 @@ namespace Server.Tests.Tests.Integration.Dossier
                     Attachments = [CreatePdfFormFile("bloedbeeld-uitslag.pdf")]
                 };
 
-                var created = await sut.CreateResearchResultWithAttachment(dto, specialistUser.Id);
+                var created = await sut.CreateResearchResultWithAttachmentsAsync(dto, specialistUser.Id);
 
                 Assert.IsTrue(created.Id > 0);
                 Assert.AreEqual("Bloedonderzoek", created.Type);
@@ -131,7 +131,7 @@ namespace Server.Tests.Tests.Integration.Dossier
                     .AsNoTracking()
                     .SingleAsync(u => u.Email == "devries@test.nl");
 
-                // Overtreed de kolomlimiet van Type (max 50 tekens in ResearchResultConfiguration) om een DbUpdateException af te dwingen
+                // Exceed the column limit of Type (max 50 characters in ResearchResultConfiguration) to force a DbUpdateException
                 var dto = new CreateResearchResultsRequestDTO
                 {
                     PatientId = patientId,
@@ -142,7 +142,7 @@ namespace Server.Tests.Tests.Integration.Dossier
                 };
 
                 await Assert.ThrowsAsync<DbUpdateException>(
-                    () => sut.CreateResearchResultWithAttachment(dto, specialistUser.Id));
+                    () => sut.CreateResearchResultWithAttachmentsAsync(dto, specialistUser.Id));
 
                 Assert.IsEmpty(Directory.EnumerateFileSystemEntries(tempStorageRoot));
             }
@@ -186,7 +186,7 @@ namespace Server.Tests.Tests.Integration.Dossier
                     .SingleAsync(u => u.Email == "devries@test.nl");
 
                 TestLog.Step($"Creating draft ResearchResult for patient {patientId} by user {specialistUser.Id}");
-                var created = await sut.CreateResearchResultWithAttachment(
+                var created = await sut.CreateResearchResultWithAttachmentsAsync(
                     new CreateResearchResultsRequestDTO
                     {
                         PatientId = patientId,
@@ -213,7 +213,7 @@ namespace Server.Tests.Tests.Integration.Dossier
 
                 try
                 {
-                    var updated = await sut.UpdateResearchResultWithAttachments(
+                    var updated = await sut.UpdateResearchResultWithAttachmentsAsync(
                         created.Id,
                         new UpdateResearchResultRequestDTO
                         {
@@ -238,7 +238,7 @@ namespace Server.Tests.Tests.Integration.Dossier
                     Assert.HasCount(1, updated.Attachments);
                     Assert.AreEqual("tweede-bijlage.pdf", updated.Attachments[0].FileName);
 
-                    // Verwijderd bestand moet op schijf zijn opgeruimd
+                    // The removed file must be cleaned up from disk
                     Assert.IsFalse(File.Exists(initialFilePath));
 
                     var newAttachment = await DbContext.Set<Attachment>()
@@ -249,9 +249,9 @@ namespace Server.Tests.Tests.Integration.Dossier
                     Assert.IsNotNull(newFilePath);
                     Assert.IsTrue(File.Exists(newFilePath));
 
-                    // Een definitief resultaat mag niet meer aangepast worden
+                    // A final result can no longer be changed
                     await Assert.ThrowsAsync<InvalidOperationException>(
-                        () => sut.UpdateResearchResultWithAttachments(
+                        () => sut.UpdateResearchResultWithAttachmentsAsync(
                             created.Id,
                             new UpdateResearchResultRequestDTO { Note = "Niet meer toegestaan" },
                             specialistUser.Id));
@@ -302,7 +302,7 @@ namespace Server.Tests.Tests.Integration.Dossier
                     .AsNoTracking()
                     .SingleAsync(u => u.Email == "devries@test.nl");
 
-                var created = await sut.CreateResearchResultWithAttachment(
+                var created = await sut.CreateResearchResultWithAttachmentsAsync(
                     new CreateResearchResultsRequestDTO
                     {
                         PatientId = patientId,

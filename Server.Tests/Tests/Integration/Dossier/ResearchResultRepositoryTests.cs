@@ -353,6 +353,43 @@ namespace Server.Tests.Tests.Integration.Dossier
         }
 
         [TestMethod]
+        public async Task GetResearchResultsPagedForPatientAsync_SearchWithLikeWildcards_MatchesLiterally()
+        {
+            var patientId = await GetPatientIdByEmailAsync("piet.pietersen@test.nl");
+            var enteredById = await GetUserIdByEmailAsync("devries@test.nl");
+
+            await AddResearchResultAsync(patientId, enteredById, new DateTime(2026, 12, 2, 9, 0, 0, DateTimeKind.Utc),
+                type: "Bloedonderzoek", value: "Saturatie 98%", note: "Normaal");
+            await AddResearchResultAsync(patientId, enteredById, new DateTime(2026, 12, 3, 9, 0, 0, DateTimeKind.Utc),
+                type: "ECG", value: "72 bpm", note: "Normaal");
+
+            var percentSearch = await _sut.GetResearchResultsPagedForPatientAsync(
+                patientId, new PagedQuery { Search = "%" }, status: null);
+            var underscoreSearch = await _sut.GetResearchResultsPagedForPatientAsync(
+                patientId, new PagedQuery { Search = "_" }, status: null);
+
+            Assert.AreEqual(1, percentSearch.TotalCount);
+            Assert.AreEqual(0, underscoreSearch.TotalCount);
+        }
+
+        [TestMethod]
+        public async Task GetResearchResultByIdForSpecialistAsync_OtherSpecialist_ReturnsNull()
+        {
+            var patientId = await GetPatientIdByEmailAsync("piet.pietersen@test.nl");
+            var ownerId = await GetUserIdByEmailAsync("devries@test.nl");
+            var otherId = await GetUserIdByEmailAsync("bakker@test.nl");
+
+            var entity = await AddResearchResultAsync(patientId, ownerId,
+                new DateTime(2026, 12, 2, 9, 0, 0, DateTimeKind.Utc), status: ResearchResultStatus.Concept);
+
+            var own = await _sut.GetResearchResultByIdForSpecialistAsync(entity.Id, ownerId);
+            var other = await _sut.GetResearchResultByIdForSpecialistAsync(entity.Id, otherId);
+
+            Assert.IsNotNull(own);
+            Assert.IsNull(other);
+        }
+
+        [TestMethod]
         public async Task AddResearchResultAsync_PersistsResultAndAttachments_ReturnsOverviewDto()
         {
             var patientId = await GetPatientIdByEmailAsync("piet.pietersen@test.nl");

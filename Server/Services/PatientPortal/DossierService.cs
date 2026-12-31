@@ -16,7 +16,7 @@ namespace Server.Services.PatientPortal
         private const long TotalLimit = 25 * 1024 * 1024;
 
         /// <inheritdoc />
-        public async Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResult(
+        public async Task<PagedResult<ResearchResultOverviewResponseDTO>> GetResearchResultsAsync(
             PagedQuery query,
             int userId,
             ResearchResultStatus? status)
@@ -58,17 +58,17 @@ namespace Server.Services.PatientPortal
 
             if (patient != null && generalPractitioner == null && specialist == null)
             {
-                attachment = await repository.GetResearchResultAttachmentAsyncForPatient(
+                attachment = await repository.GetResearchResultAttachmentForPatientAsync(
                     attachmentId, patient.Id, cancellationToken);
             }
             else if (generalPractitioner != null && specialist == null)
             {
-                attachment = await repository.GetResearchResultAttachmentAsyncForGeneralPractitioner(
+                attachment = await repository.GetResearchResultAttachmentForGeneralPractitionerAsync(
                     attachmentId, generalPractitioner.Id, cancellationToken);
             }
             else if (specialist != null)
             {
-                attachment = await repository.GetResearchResultAttachmentAsyncForSpecialist(
+                attachment = await repository.GetResearchResultAttachmentForSpecialistAsync(
                     attachmentId, specialist.UserId, cancellationToken);
             }
             else
@@ -87,6 +87,7 @@ namespace Server.Services.PatientPortal
             return (stream, attachment.ContentType, attachment.FileName);
         }
 
+        /// <inheritdoc />
         public async Task<ResearchResultOverviewResponseDTO?> GetResearchResultByIdAsync(
             int id,
             int userId,
@@ -102,7 +103,7 @@ namespace Server.Services.PatientPortal
         }
 
         /// <inheritdoc />
-        public async Task<ResearchResultOverviewResponseDTO> CreateResearchResultWithAttachment(
+        public async Task<ResearchResultOverviewResponseDTO> CreateResearchResultWithAttachmentsAsync(
             CreateResearchResultsRequestDTO dto,
             int userId,
             CancellationToken cancellationToken = default)
@@ -178,7 +179,7 @@ namespace Server.Services.PatientPortal
         }
 
         /// <inheritdoc />
-        public async Task<ResearchResultOverviewResponseDTO> UpdateResearchResultWithAttachments(
+        public async Task<ResearchResultOverviewResponseDTO> UpdateResearchResultWithAttachmentsAsync(
             int id,
             UpdateResearchResultRequestDTO dto,
             int userId,
@@ -195,8 +196,9 @@ namespace Server.Services.PatientPortal
             if (existing == null)
                 throw new KeyNotFoundException("Het opgegeven onderzoeksresultaat kon niet worden gevonden.");
 
+            // Another specialist's result is reported as not found, so its existence is not revealed.
             if (existing.EnteredById != userId)
-                throw new UnauthorizedAccessException("Je kunt alleen onderzoeksresultaten aanpassen die je zelf hebt aangemaakt.");
+                throw new KeyNotFoundException("Het opgegeven onderzoeksresultaat kon niet worden gevonden.");
 
             if (existing.Status != ResearchResultStatus.Concept)
                 throw new InvalidOperationException("Een definitief onderzoeksresultaat kan niet meer worden aangepast.");
@@ -297,8 +299,9 @@ namespace Server.Services.PatientPortal
             if (existing == null)
                 throw new KeyNotFoundException("Het opgegeven onderzoeksresultaat kon niet worden gevonden.");
 
+            // Another specialist's result is reported as not found, so its existence is not revealed.
             if (existing.EnteredById != userId)
-                throw new UnauthorizedAccessException("Je kunt alleen onderzoeksresultaten verwijderen die je zelf hebt aangemaakt.");
+                throw new KeyNotFoundException("Het opgegeven onderzoeksresultaat kon niet worden gevonden.");
 
             if (existing.Status != ResearchResultStatus.Concept)
                 throw new InvalidOperationException("Een definitief onderzoeksresultaat kan niet meer worden verwijderd.");

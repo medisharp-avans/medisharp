@@ -7,7 +7,7 @@ using Server.Models.DTO.Responses;
 namespace Server.Tests.Tests.Unit.Dossier
 {
     /// <summary>
-    /// Unit tests voor <see cref="DossierService"/> (ophalen, aanmaken en bewerken van onderzoeksresultaten).
+    /// Unit tests for <see cref="DossierService"/> (retrieving, creating and editing research results).
     /// </summary>
     [TestClass]
     public class DossierServiceTests
@@ -73,7 +73,7 @@ namespace Server.Tests.Tests.Unit.Dossier
                 .Setup(r => r.GetResearchResultsPagedForPatientAsync(patientId, query, status))
                 .ReturnsAsync(expectedResult);
 
-            var result = await _sut.GetResearchResult(query, userId, status);
+            var result = await _sut.GetResearchResultsAsync(query, userId, status);
 
             Assert.AreEqual(2, result.Page);
             Assert.AreEqual(10, result.PageSize);
@@ -135,7 +135,7 @@ namespace Server.Tests.Tests.Unit.Dossier
                 .Setup(r => r.GetResearchResultsPagedForGeneralPractitionerAsync(gpId, query, status))
                 .ReturnsAsync(expectedResult);
 
-            var result = await _sut.GetResearchResult(query, userId, status);
+            var result = await _sut.GetResearchResultsAsync(query, userId, status);
 
             Assert.AreEqual(1, result.TotalCount);
             Assert.AreEqual(1, result.Items.Count);
@@ -169,7 +169,7 @@ namespace Server.Tests.Tests.Unit.Dossier
                 .ReturnsAsync((GeneralPractitioner?)null);
 
             var exception = await Assert.ThrowsAsync<KeyNotFoundException>(
-                () => _sut.GetResearchResult(query, unknownUserId, status));
+                () => _sut.GetResearchResultsAsync(query, unknownUserId, status));
 
             Assert.AreEqual(
                 "De gebruiker die de actie wilde uitvoeren kon niet worden gevonden.",
@@ -205,7 +205,7 @@ namespace Server.Tests.Tests.Unit.Dossier
             };
 
             await Assert.ThrowsAsync<ArgumentException>(
-                () => _sut.CreateResearchResultWithAttachment(dto, userId: 5));
+                () => _sut.CreateResearchResultWithAttachmentsAsync(dto, userId: 5));
 
             _repositoryMock.Verify(
                 r => r.AddResearchResultAsync(It.IsAny<ResearchResult>(), It.IsAny<CancellationToken>()),
@@ -253,7 +253,7 @@ namespace Server.Tests.Tests.Unit.Dossier
                 .Callback<ResearchResult, CancellationToken>((entity, _) => capturedEntity = entity)
                 .ReturnsAsync(expectedDto);
 
-            var result = await _sut.CreateResearchResultWithAttachment(dto, specialistUserId);
+            var result = await _sut.CreateResearchResultWithAttachmentsAsync(dto, specialistUserId);
 
             Assert.AreEqual(77, result.Id);
             Assert.AreEqual(ResearchResultStatus.Concept, result.Status);
@@ -265,7 +265,7 @@ namespace Server.Tests.Tests.Unit.Dossier
         }
 
         [TestMethod]
-        public async Task UpdateResearchResultWithAttachments_DifferentCreator_ThrowsUnauthorizedAccessException()
+        public async Task UpdateResearchResultWithAttachmentsAsync_DifferentCreator_ThrowsKeyNotFoundException()
         {
             const int specialistUserId = 5;
             const int otherUserId = 99;
@@ -285,8 +285,8 @@ namespace Server.Tests.Tests.Unit.Dossier
                     Type = "Bloedonderzoek"
                 });
 
-            await Assert.ThrowsAsync<UnauthorizedAccessException>(
-                () => _sut.UpdateResearchResultWithAttachments(
+            await Assert.ThrowsAsync<KeyNotFoundException>(
+                () => _sut.UpdateResearchResultWithAttachmentsAsync(
                     resultId,
                     new UpdateResearchResultRequestDTO { Note = "Nieuwe notitie" },
                     specialistUserId));
@@ -320,7 +320,7 @@ namespace Server.Tests.Tests.Unit.Dossier
                 });
 
             await Assert.ThrowsAsync<InvalidOperationException>(
-                () => _sut.UpdateResearchResultWithAttachments(
+                () => _sut.UpdateResearchResultWithAttachmentsAsync(
                     resultId,
                     new UpdateResearchResultRequestDTO { Note = "Aanpassing na definitief" },
                     specialistUserId));
@@ -372,7 +372,7 @@ namespace Server.Tests.Tests.Unit.Dossier
                 });
 
             await Assert.ThrowsAsync<ArgumentException>(
-                () => _sut.UpdateResearchResultWithAttachments(
+                () => _sut.UpdateResearchResultWithAttachmentsAsync(
                     resultId,
                     new UpdateResearchResultRequestDTO { NewAttachments = newFiles },
                     specialistUserId));
@@ -442,7 +442,7 @@ namespace Server.Tests.Tests.Unit.Dossier
                 .Callback<ResearchResult, IReadOnlyCollection<Attachment>, CancellationToken>((_, removed, _) => removedCapture = removed)
                 .ReturnsAsync(expectedDto);
 
-            var result = await _sut.UpdateResearchResultWithAttachments(resultId, dto, specialistUserId);
+            var result = await _sut.UpdateResearchResultWithAttachmentsAsync(resultId, dto, specialistUserId);
 
             Assert.AreEqual("Nieuwe waarde", result.Value);
             Assert.AreEqual("Bloedonderzoek", existing.Type);
@@ -496,7 +496,7 @@ namespace Server.Tests.Tests.Unit.Dossier
         }
 
         [TestMethod]
-        public async Task DeleteResearchResultAsync_DifferentCreator_ThrowsUnauthorizedAccessException()
+        public async Task DeleteResearchResultAsync_DifferentCreator_ThrowsKeyNotFoundException()
         {
             const int specialistUserId = 5;
             const int otherUserId = 99;
@@ -516,7 +516,7 @@ namespace Server.Tests.Tests.Unit.Dossier
                     Type = "Bloedonderzoek"
                 });
 
-            await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            await Assert.ThrowsAsync<KeyNotFoundException>(
                 () => _sut.DeleteResearchResultAsync(resultId, specialistUserId));
 
             _repositoryMock.Verify(
