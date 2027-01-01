@@ -140,6 +140,82 @@ public class PatientInvoiceDeliveryTests : DatabaseTestBase
     }
 
     [TestMethod]
+    public async Task FirstPaymentPlanAfterSending_EmailsTheScheduleForTheSameInvoiceOnce()
+    {
+        var id = await CreateDraftAsync();
+        await using var api = await StartApiAsync();
+        using var admin = api.CreateClient(UserRole.Administratiemedewerker);
+        using var sent = await ConfirmAsync(admin, id);
+        sent.EnsureSuccessStatusCode();
+        var original = await DbContext.Invoices.AsNoTracking().SingleAsync(i => i.Id == id);
+        var plan = new SavePaymentPlanRequestDTO
+        {
+            NumberOfInstallments = 3,
+            InstallmentAmount = 50m,
+            StartDate = new DateOnly(2027, 1, 8)
+        };
+        var url = $"/api/invoices/{id}/payment-plan";
+        var responses = await Task.WhenAll(admin.PutAsJsonAsync(url, plan), admin.PutAsJsonAsync(url, plan));
+        using var first = responses[0];
+        using var second = responses[1];
+        Assert.AreEqual(HttpStatusCode.NoContent, first.StatusCode, await first.Content.ReadAsStringAsync());
+        Assert.AreEqual(HttpStatusCode.NoContent, second.StatusCode, await second.Content.ReadAsStringAsync());
+
+        var files = Directory.GetFiles(_mailDirectory, "*.eml");
+        Assert.HasCount(2, files);
+        var messages = await Task.WhenAll(files.Select(path => File.ReadAllTextAsync(path)));
+        var attachment = messages.Select(ExtractPdfText).Single(text => text.Contains("Betalingsregeling", StringComparison.Ordinal));
+        StringAssert.Contains(attachment, original.InvoiceNumber!);
+        var originalDate = DateOnly.FromDateTime(ConvertDateTimeTo.DutchTime(original.InvoiceDateTime));
+        StringAssert.Contains(attachment, originalDate.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture));
+        StringAssert.Contains(attachment, "08-02-2027");
+        StringAssert.Contains(attachment, "08-03-2027");
+        StringAssert.Contains(attachment, "08-04-2027");
+        StringAssert.Contains(attachment, "50,00");
+        StringAssert.Contains(attachment, "U mag het resterende bedrag ook eerder in één keer betalen.");
+
+        var log = await DbContext.EmailMessages.AsNoTracking().Where(message => message.InvoiceId == id)
+            .OrderBy(message => message.Id).ToListAsync();
+        Assert.HasCount(2, log);
+        Assert.AreEqual(Recipient, log[1].RecipientEmail);
+        Assert.AreEqual("Uw betalingsregeling van De Zachte Heelmeesters", log[1].Subject);
+        var after = await DbContext.Invoices.AsNoTracking().SingleAsync(i => i.Id == id);
+        Assert.AreEqual(original.InvoiceNumber, after.InvoiceNumber);
+        Assert.AreEqual(original.DueDate, after.DueDate);
+        Assert.AreEqual(InvoiceStatus.Open, after.Status);
+    }
+
+    [TestMethod]
+    public async Task PaymentPlanMailFailure_AllowsRetryingTheFirstSave()
+    {
+        var id = await InvoiceTestData.CreateAsync(DbContext, InvoiceStatus.Open, recipientEmail: Recipient);
+        var url = $"/api/invoices/{id}/payment-plan";
+        var plan = new SavePaymentPlanRequestDTO
+        {
+            NumberOfInstallments = 3,
+            InstallmentAmount = 50m,
+            StartDate = new DateOnly(2027, 1, 8)
+        };
+        var blockedPickup = Path.Combine(_mailDirectory, "blocked");
+        await File.WriteAllTextAsync(blockedPickup, "");
+        await using (var failingApi = await StartApiAsync(blockedPickup))
+        {
+            using var admin = failingApi.CreateClient(UserRole.Administratiemedewerker);
+            using var result = await admin.PutAsJsonAsync(url, plan);
+            Assert.AreEqual(HttpStatusCode.ServiceUnavailable, result.StatusCode, await result.Content.ReadAsStringAsync());
+        }
+
+        Assert.IsFalse(await DbContext.PaymentPlans.AsNoTracking().AnyAsync());
+        Assert.IsFalse(await DbContext.EmailMessages.AsNoTracking().AnyAsync());
+
+        await using var api = await StartApiAsync();
+        using var retryAdmin = api.CreateClient(UserRole.Administratiemedewerker);
+        using var retry = await retryAdmin.PutAsJsonAsync(url, plan);
+        Assert.AreEqual(HttpStatusCode.NoContent, retry.StatusCode, await retry.Content.ReadAsStringAsync());
+        Assert.HasCount(1, Directory.GetFiles(_mailDirectory, "*.eml"));
+    }
+
+    [TestMethod]
     public async Task MailFailure_KeepsTheSameDraftAvailableForRetry()
     {
         var id = await CreateDraftAsync();

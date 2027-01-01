@@ -43,12 +43,13 @@ namespace Server.Controllers
             return plan is null ? NoContent() : Ok(plan);
         }
 
-        /// <summary>Stores the terms of a payment plan on an unpaid or draft invoice for an uninsured patient.</summary>
+        /// <summary>Stores a payment plan and emails its schedule when first added to a sent invoice.</summary>
         [HttpPut("{id:int}/payment-plan")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
         public async Task<IActionResult> SavePaymentPlan(
             int id, SavePaymentPlanRequestDTO request, CancellationToken cancellationToken)
         {

@@ -23,6 +23,7 @@ const startDate = ref('')
 const terms = ref('')
 const loading = ref(true)
 const loaded = ref(false)
+const hasSavedPlan = ref(false)
 const saving = ref(false)
 const error = ref('')
 const countError = ref('')
@@ -118,6 +119,7 @@ async function loadPlan() {
   loading.value = true
   try {
     const plan = await invoiceService.getPaymentPlan(props.invoiceId)
+    hasSavedPlan.value = plan !== null
     if (plan) {
       count.value = String(plan.numberOfInstallments)
       amount.value = formatInstallment(Math.round(plan.installmentAmount * 100))
@@ -193,9 +195,11 @@ onMounted(loadPlan)
     <form v-else class="space-y-3" @submit.prevent="save">
       <p v-if="!readOnly" class="text-sm text-gray-700">
         {{
-          alreadySent
-            ? 'Na opslaan wordt er geen nieuwe PDF verstuurd. Geef de regeling apart door aan de patiënt.'
-            : 'Als je deze regeling opslaat, staat het termijnschema op de PDF die de patiënt ontvangt.'
+          !alreadySent
+            ? 'Als je deze regeling opslaat, staat het termijnschema op de PDF die de patiënt ontvangt.'
+            : hasSavedPlan
+              ? 'Geef wijzigingen in deze regeling zelf door aan de patiënt.'
+              : 'Na opslaan ontvangt de patiënt een e-mail met de nota en het termijnschema.'
         }}
       </p>
       <p v-if="!readOnly" class="text-sm text-gray-700">

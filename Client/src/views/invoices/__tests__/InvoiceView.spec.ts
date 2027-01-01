@@ -83,7 +83,7 @@ it('calculates both fields and saves the payment plan on a sent unpaid invoice',
   await flushPromises()
   expect(invoiceService.getPaymentPlan).toHaveBeenCalledWith(8)
   const dialog = wrapper.get('[data-testid="payment-plan-dialog"]')
-  expect(dialog.text()).toContain('wordt er geen nieuwe PDF verstuurd')
+  expect(dialog.text()).toContain('ontvangt de patiënt een e-mail met de nota en het termijnschema')
   const count = dialog.get<HTMLInputElement>('input[inputmode="numeric"]')
   const amount = dialog.get<HTMLInputElement>('input[inputmode="decimal"]')
   const confirm = dialog.get('[data-testid="payment-plan-dialog-confirm"]')

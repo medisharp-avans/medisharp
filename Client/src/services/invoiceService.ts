@@ -29,6 +29,9 @@ export const invoiceService = {
   },
 
   async savePaymentPlan(id: number, plan: PaymentPlan): Promise<void> {
-    await api.put(`invoices/${id}/payment-plan`, plan, { skipErrorRedirect: true })
+    await api.put(`invoices/${id}/payment-plan`, plan, {
+      timeout: 45_000,
+      skipErrorRedirect: true,
+    })
   },
 }

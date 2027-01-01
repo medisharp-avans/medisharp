@@ -13,8 +13,21 @@ public class PatientInvoicePaymentPlanTests : DatabaseTestBase
 {
     private static readonly DateOnly StartDate = new(2027, 2, 1);
     private static readonly PlanData ExamplePlan = new(3, 50m, StartDate, "Betaal vóór de eerste van de maand.");
+    private string _mailDirectory = null!;
 
     protected override Func<DbContext, Task> GetTestDataInitializer() => new BaseTestDataInitializer().SeedAsync;
+
+    [TestInitialize]
+    public void CreateMailDirectory() =>
+        _mailDirectory = Directory.CreateTempSubdirectory("MediSharp-payment-plan-mail-").FullName;
+
+    [TestCleanup]
+    public void CleanMailDirectory()
+    {
+        foreach (var file in Directory.EnumerateFiles(_mailDirectory))
+            File.Delete(file);
+        Directory.Delete(_mailDirectory);
+    }
 
     [TestMethod]
     [DataRow(InvoiceStatus.Draft, null)]
@@ -42,7 +55,9 @@ public class PatientInvoicePaymentPlanTests : DatabaseTestBase
         var stored = await DbContext.PaymentPlans.AsNoTracking().SingleAsync();
         Assert.AreEqual(id, stored.InvoiceId);
         Assert.AreEqual(terms, stored.Terms);
-        Assert.IsFalse(await DbContext.EmailMessages.AnyAsync());
+        var mailCount = status == InvoiceStatus.Open ? 1 : 0;
+        Assert.AreEqual(mailCount, await DbContext.EmailMessages.CountAsync());
+        Assert.HasCount(mailCount, Directory.GetFiles(_mailDirectory, "*.eml"));
     }
 
     [TestMethod]
@@ -61,6 +76,7 @@ public class PatientInvoicePaymentPlanTests : DatabaseTestBase
 
         Assert.AreEqual(updated, await admin.GetFromJsonAsync<PlanData>(PlanUrl(id)));
         Assert.AreEqual(originalId, await DbContext.PaymentPlans.Select(p => p.Id).SingleAsync());
+        Assert.HasCount(1, Directory.GetFiles(_mailDirectory, "*.eml"));
     }
 
     [TestMethod]
@@ -142,10 +158,11 @@ public class PatientInvoicePaymentPlanTests : DatabaseTestBase
 
     private static string PlanUrl(int id) => $"/api/invoices/{id}/payment-plan";
 
-    private static Task<ReferralTestApi> StartApiAsync(bool invoicingEnabled = true) =>
+    private Task<ReferralTestApi> StartApiAsync(bool invoicingEnabled = true) =>
         ReferralTestApi.StartAsync(settings: new Dictionary<string, string?>
         {
-            [$"{FeatureFlags.SectionName}:{Feature.PatientInvoicing}"] = invoicingEnabled.ToString()
+            [$"{FeatureFlags.SectionName}:{Feature.PatientInvoicing}"] = invoicingEnabled.ToString(),
+            ["SMTP:PickupDirectory"] = _mailDirectory
         });
 
     private sealed record PlanData(int NumberOfInstallments, decimal InstallmentAmount, DateOnly StartDate, string? Terms);

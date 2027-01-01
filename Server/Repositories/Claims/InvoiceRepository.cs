@@ -90,7 +90,7 @@ public sealed class InvoiceRepository(AppDbContext context) : IInvoiceRepository
             .SingleOrDefaultAsync(invoice => invoice.Id == id, cancellationToken);
 
     /// <inheritdoc />
-    public async Task UpdatePaymentPlanAsync(int id, Action<Invoice> update, CancellationToken cancellationToken)
+    public async Task UpdatePaymentPlanAsync(int id, Func<Invoice, Task<EmailMessage?>> update, CancellationToken cancellationToken)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         // Lock the invoice before reading the plan, so simultaneous saves cannot both add a first plan.
@@ -98,12 +98,17 @@ public sealed class InvoiceRepository(AppDbContext context) : IInvoiceRepository
             .FromSqlInterpolated($"SELECT * FROM dbo.invoices WITH (UPDLOCK) WHERE id = {id}")
             .Include(invoice => invoice.PaymentPlan)
             .Include(invoice => invoice.InvoiceLines)
+                .ThenInclude(line => line.Appointment.Patient.User)
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw new KeyNotFoundException("Deze nota bestaat niet.");
 
-        update(invoice);
-        await SaveAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
+        var delivery = await update(invoice);
+        if (delivery is not null)
+            context.EmailMessages.Add(delivery);
+
+        // Finish the save even if the request disconnects after the mail has been sent.
+        await SaveAsync(CancellationToken.None);
+        await transaction.CommitAsync(CancellationToken.None);
     }
 
     /// <inheritdoc />

@@ -8,7 +8,7 @@ public interface IInvoiceService
     /// <summary>Reads the payment plan of an uninsured patient's invoice, if one exists.</summary>
     Task<PaymentPlanDTO?> GetPaymentPlanAsync(int id, CancellationToken cancellationToken);
 
-    /// <summary>Saves a valid payment plan for a draft or unpaid invoice without an insurer.</summary>
+    /// <summary>Saves a payment plan and emails its schedule if it is new and the invoice was already sent.</summary>
     Task SavePaymentPlanAsync(int id, SavePaymentPlanRequestDTO request, CancellationToken cancellationToken);
 
     /// <summary>Sends a draft PDF to the recipient confirmed by the administration.</summary>

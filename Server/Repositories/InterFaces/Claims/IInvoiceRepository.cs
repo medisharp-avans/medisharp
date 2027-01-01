@@ -12,8 +12,8 @@ public interface IInvoiceRepository
     /// <summary>Reads the invoice and its current payment plan.</summary>
     Task<Invoice?> GetWithPaymentPlanAsync(int id, CancellationToken cancellationToken);
 
-    /// <summary>Locks the invoice and saves the payment plan change in one transaction.</summary>
-    Task UpdatePaymentPlanAsync(int id, Action<Invoice> update, CancellationToken cancellationToken);
+    /// <summary>Locks the invoice and saves the payment plan and any delivery record together.</summary>
+    Task UpdatePaymentPlanAsync(int id, Func<Invoice, Task<EmailMessage?>> update, CancellationToken cancellationToken);
 
     /// <summary>Persists changes to the tracked invoice.</summary>
     Task SaveAsync(CancellationToken cancellationToken);
