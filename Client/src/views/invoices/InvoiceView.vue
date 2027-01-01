@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { isAxiosError } from 'axios'
-import { nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import BaseButton from '@/components/elements/BaseButton.vue'
+import BaseInput from '@/components/elements/BaseInput.vue'
 import ConfirmDialog from '@/components/elements/ConfirmDialog.vue'
 import PaginationControls from '@/components/elements/PaginationControls.vue'
+import SelectField from '@/components/forms/SelectField.vue'
 import { messageOf } from '@/composables/api/types'
-import { invoiceService, type InvoiceOverview } from '@/services/invoiceService'
+import { invoiceService } from '@/services/invoiceService'
+import type { InvoiceOverview, SentInvoiceStatus } from '@/types/invoice'
 import { formatAmount } from '@/utils/numberformat'
 import PaymentPlanDialog from './PaymentPlanDialog.vue'
 
@@ -18,17 +21,28 @@ const modes = [
   { value: 'drafts', label: 'Conceptnota’s' },
   { value: 'sent', label: 'Verstuurde nota’s' },
 ] as const
-const statusLabels = {
+const statusLabels: Record<SentInvoiceStatus, string> = {
   Open: 'Onbetaald',
   Paid: 'Betaald',
   SentToCollection: 'In incasso',
   WrittenOff: 'Afgeschreven',
 }
+const statusOptions = (Object.keys(statusLabels) as SentInvoiceStatus[]).map((value) => ({
+  value,
+  label: statusLabels[value],
+}))
 
 const invoices = ref<InvoiceOverview[]>([])
 const selected = ref<InvoiceOverview | null>(null)
 const planInvoice = ref<InvoiceOverview | null>(null)
 const mode = ref<'drafts' | 'sent'>('drafts')
+const patientNameInput = ref('')
+const statusInput = ref<SentInvoiceStatus | ''>('')
+const patientName = ref('')
+const status = ref<SentInvoiceStatus | ''>('')
+const hasActiveFilters = computed(
+  () => !!patientName.value || (mode.value === 'sent' && !!status.value),
+)
 const heading = ref<HTMLHeadingElement | null>(null)
 const page = ref(1)
 const totalPages = ref(0)
@@ -42,7 +56,12 @@ async function loadInvoices(nextPage = page.value) {
   loading.value = true
   loadError.value = ''
   try {
-    const result = await invoiceService.getOverview(mode.value, nextPage)
+    const result = await invoiceService.getOverview({
+      page: nextPage,
+      sent: mode.value === 'sent',
+      search: patientName.value || undefined,
+      status: mode.value === 'sent' && status.value ? status.value : undefined,
+    })
     invoices.value = result.items
     page.value = result.page
     totalPages.value = result.totalPages
@@ -59,6 +78,18 @@ async function switchTo(nextMode: typeof mode.value) {
   success.value = ''
   sendError.value = ''
   await loadInvoices(1)
+}
+
+function applyFilters() {
+  patientName.value = patientNameInput.value.trim()
+  status.value = statusInput.value
+  return loadInvoices(1)
+}
+
+function resetFilters() {
+  patientNameInput.value = ''
+  statusInput.value = ''
+  return applyFilters()
 }
 
 function canEditPaymentPlan(invoice: InvoiceOverview): boolean {
@@ -127,6 +158,36 @@ onMounted(() => loadInvoices())
         {{ option.label }}
       </button>
     </div>
+    <form class="flex flex-col gap-3 sm:flex-row sm:items-end" @submit.prevent="applyFilters">
+      <BaseInput
+        id="invoice-patient-search"
+        v-model="patientNameInput"
+        type="search"
+        label="Patiëntnaam"
+        :maxlength="100"
+        :disabled="loading"
+        class="flex-1"
+      />
+      <SelectField
+        v-if="mode === 'sent'"
+        id="invoice-status-filter"
+        v-model="statusInput"
+        label="Betaalstatus"
+        empty-label="Alle statussen"
+        :options="statusOptions"
+        :disabled="loading"
+        class="sm:min-w-44"
+      />
+      <BaseButton type="submit" :disabled="loading">Zoeken</BaseButton>
+      <BaseButton
+        v-if="hasActiveFilters"
+        variant="secondary"
+        :disabled="loading"
+        @click="resetFilters"
+      >
+        Filters wissen
+      </BaseButton>
+    </form>
     <p v-if="success" role="status" class="text-green-800">{{ success }}</p>
     <p v-if="sendError" role="alert" class="text-red-700">{{ sendError }}</p>
     <p v-if="loading" role="status">Nota’s laden…</p>
@@ -136,9 +197,11 @@ onMounted(() => loadInvoices())
     </div>
     <p v-else-if="invoices.length === 0" class="rounded-xl border border-gray-200 bg-white p-5">
       {{
-        mode === 'drafts'
-          ? 'Er staan geen patiëntnota’s klaar.'
-          : 'Er zijn geen verstuurde patiëntnota’s.'
+        hasActiveFilters
+          ? 'Geen patiëntnota’s met deze filters.'
+          : mode === 'drafts'
+            ? 'Er staan geen patiëntnota’s klaar.'
+            : 'Er zijn geen verstuurde patiëntnota’s.'
       }}
     </p>
     <ul v-else class="divide-y divide-gray-200 rounded-xl border border-gray-200 bg-white">
@@ -203,6 +266,7 @@ onMounted(() => loadInvoices())
       :invoice-id="planInvoice.id"
       :patient-name="planInvoice.patientName"
       :invoice-amount="planInvoice.amount"
+      :already-sent="planInvoice.status !== 'Draft'"
       :read-only="!canEditPaymentPlan(planInvoice)"
       @cancel="planInvoice = null"
       @saved="onPlanSaved"
@@ -226,6 +290,9 @@ onMounted(() => loadInvoices())
         <dt class="font-medium">Bedrag</dt>
         <dd>{{ formatAmount(selected.amount) }}</dd>
       </dl>
+      <p v-if="selected?.hasPaymentPlan">
+        De opgeslagen betalingsregeling staat als termijnschema op de PDF.
+      </p>
     </ConfirmDialog>
   </section>
 </template>

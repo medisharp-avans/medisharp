@@ -55,7 +55,7 @@ namespace Server.Services
       // DEC: claims and the insurer API. InsurerOptions.UseFake picks the stand-in, because the real API does not exist yet.
       services.AddScoped<IClaimService, ClaimService>();
       services.AddScoped<IClaimProcessingService, ClaimProcessingService>();
-      services.AddScoped<InvoiceService>();
+      services.AddScoped<IInvoiceService, InvoiceService>();
       services.AddHttpClient<HttpInsurerClient>((provider, client) =>
       {
         var insurer = provider.GetRequiredService<IOptions<InsurerOptions>>().Value;

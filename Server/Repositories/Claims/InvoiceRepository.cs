@@ -7,25 +7,23 @@ namespace Server.Repositories.Claims;
 /// <summary>Reads invoices for review and persists changes to their dispatch status.</summary>
 public sealed class InvoiceRepository(AppDbContext context) : IInvoiceRepository
 {
+    /// <inheritdoc />
     public async Task<PagedResult<InvoiceOverviewDTO>> GetOverviewAsync(
-        PagedQuery query, bool sent, CancellationToken cancellationToken)
+        InvoiceSearchRequestDTO query, CancellationToken cancellationToken)
     {
         var invoices = context.Invoices.AsNoTracking().Where(invoice => invoice.InvoiceLines.Any());
-        invoices = sent
+        invoices = query.Sent
             ? invoices.Where(invoice => invoice.Status != InvoiceStatus.Draft && invoice.Status != InvoiceStatus.Sending)
             : invoices.Where(invoice => invoice.Status == InvoiceStatus.Draft || invoice.Status == InvoiceStatus.Sending);
 
-        var count = await invoices.CountAsync(cancellationToken);
-        var page = Math.Min(query.Page, Math.Max(1, (int)Math.Ceiling(count / (double)query.PageSize)));
-        var ordered = sent
-            ? invoices.OrderByDescending(invoice => invoice.InvoiceDateTime).ThenByDescending(invoice => invoice.Id)
-            : invoices.OrderBy(invoice => invoice.InvoiceDateTime).ThenBy(invoice => invoice.Id);
-        var rows = await ordered
-            .Skip((page - 1) * query.PageSize)
-            .Take(query.PageSize)
+        if (query.Status is { } status)
+            invoices = invoices.Where(invoice => invoice.Status == status);
+
+        var matches = invoices
             .Select(invoice => new
             {
                 invoice.Id,
+                invoice.InvoiceDateTime,
                 invoice.Reason,
                 invoice.Status,
                 invoice.InvoiceNumber,
@@ -42,31 +40,56 @@ public sealed class InvoiceRepository(AppDbContext context) : IInvoiceRepository
                     Email = line.Appointment.Patient.User!.Email ?? line.Appointment.Patient.Email
                 }).First()
             })
-            .ToListAsync(cancellationToken);
+            .Select(invoice => new
+            {
+                invoice.Id,
+                invoice.InvoiceDateTime,
+                invoice.Reason,
+                invoice.Status,
+                invoice.InvoiceNumber,
+                invoice.Amount,
+                invoice.HasPaymentPlan,
+                invoice.Recipient.Email,
+                PatientName = invoice.Recipient.FirstName != null && invoice.Recipient.LastName != null
+                    ? invoice.Recipient.FirstName + " " + (invoice.Recipient.NamePrefix == null ? "" : invoice.Recipient.NamePrefix + " ") + invoice.Recipient.LastName
+                    : invoice.Recipient.AccountFirstName == null
+                        ? null
+                        : invoice.Recipient.AccountFirstName + " " + (invoice.Recipient.AccountPrefix == null ? "" : invoice.Recipient.AccountPrefix + " ") + invoice.Recipient.AccountLastName
+            });
+
+        if (query.Search?.Trim() is { Length: > 0 } search)
+            matches = matches.Where(invoice => invoice.PatientName != null && invoice.PatientName.Contains(search));
+
+        var count = await matches.CountAsync(cancellationToken);
+        var page = Math.Min(query.Page, Math.Max(1, (int)Math.Ceiling(count / (double)query.PageSize)));
+        var ordered = query.Sent
+            ? matches.OrderByDescending(invoice => invoice.InvoiceDateTime).ThenByDescending(invoice => invoice.Id)
+            : matches.OrderBy(invoice => invoice.InvoiceDateTime).ThenBy(invoice => invoice.Id);
+        var rows = await ordered.Skip((page - 1) * query.PageSize).Take(query.PageSize).ToListAsync(cancellationToken);
 
         return new PagedResult<InvoiceOverviewDTO>
         {
             Page = page,
             PageSize = query.PageSize,
             TotalCount = count,
-            Items = rows.Select(row => new InvoiceOverviewDTO(row.Id,
-                Patient.FormatDisplayName(row.Recipient.FirstName, row.Recipient.NamePrefix, row.Recipient.LastName,
-                    row.Recipient.AccountFirstName, row.Recipient.AccountPrefix, row.Recipient.AccountLastName)
-                    ?? "Naam onbekend",
-                row.Recipient.Email, row.Reason, row.Status, row.Amount, row.InvoiceNumber, row.HasPaymentPlan)).ToList()
+            Items = rows.Select(row => new InvoiceOverviewDTO(row.Id, row.PatientName ?? "Naam onbekend",
+                row.Email, row.Reason, row.Status, row.Amount, row.InvoiceNumber, row.HasPaymentPlan)).ToList()
         };
     }
 
+    /// <inheritdoc />
     public Task<Invoice?> GetForSendingAsync(int id, CancellationToken cancellationToken) =>
         context.Invoices
             .Include(invoice => invoice.InvoiceLines)
                 .ThenInclude(line => line.Appointment.Patient.User)
             .SingleOrDefaultAsync(invoice => invoice.Id == id, cancellationToken);
 
+    /// <inheritdoc />
     public Task<Invoice?> GetWithPaymentPlanAsync(int id, CancellationToken cancellationToken) =>
         context.Invoices.AsNoTracking().Include(invoice => invoice.PaymentPlan)
             .SingleOrDefaultAsync(invoice => invoice.Id == id, cancellationToken);
 
+    /// <inheritdoc />
     public async Task UpdatePaymentPlanAsync(int id, Action<Invoice> update, CancellationToken cancellationToken)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
@@ -83,8 +106,10 @@ public sealed class InvoiceRepository(AppDbContext context) : IInvoiceRepository
         await transaction.CommitAsync(cancellationToken);
     }
 
+    /// <inheritdoc />
     public Task SaveAsync(CancellationToken cancellationToken) => context.SaveChangesAsync(cancellationToken);
 
+    /// <inheritdoc />
     public Task RecordSentEmailAsync(EmailMessage message, CancellationToken cancellationToken)
     {
         context.EmailMessages.Add(message);

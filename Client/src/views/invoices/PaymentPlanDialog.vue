@@ -13,6 +13,7 @@ const props = defineProps<{
   patientName: string
   invoiceAmount: number
   readOnly?: boolean
+  alreadySent?: boolean
 }>()
 const emit = defineEmits<{ cancel: []; saved: [] }>()
 const termsId = useId()
@@ -190,6 +191,13 @@ onMounted(loadPlan)
       Opnieuw laden
     </BaseButton>
     <form v-else class="space-y-3" @submit.prevent="save">
+      <p v-if="!readOnly" class="text-sm text-gray-700">
+        {{
+          alreadySent
+            ? 'Na opslaan wordt er geen nieuwe PDF verstuurd. Geef de regeling apart door aan de patiënt.'
+            : 'Als je deze regeling opslaat, staat het termijnschema op de PDF die de patiënt ontvangt.'
+        }}
+      </p>
       <p v-if="!readOnly" class="text-sm text-gray-700">
         Vul het aantal termijnen of het bedrag per termijn in. Het andere veld wordt berekend.
       </p>

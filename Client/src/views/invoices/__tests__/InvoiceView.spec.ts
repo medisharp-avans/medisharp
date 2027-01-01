@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { invoiceService, type InvoiceOverview } from '@/services/invoiceService'
+import { invoiceService } from '@/services/invoiceService'
+import type { InvoiceOverview } from '@/types/invoice'
 import InvoiceView from '@/views/invoices/InvoiceView.vue'
 import PaymentPlanDialog from '@/views/invoices/PaymentPlanDialog.vue'
 
@@ -73,13 +74,16 @@ it('calculates both fields and saves the payment plan on a sent unpaid invoice',
   await flushPromises()
   await wrapper.get('button[aria-pressed="false"]').trigger('click')
   await flushPromises()
-  expect(invoiceService.getOverview).toHaveBeenLastCalledWith('sent', 1)
+  expect(invoiceService.getOverview).toHaveBeenLastCalledWith(
+    expect.objectContaining({ sent: true, page: 1 }),
+  )
   expect(wrapper.text()).toContain('NOTA-2027-000008')
 
   await wrapper.get('li button').trigger('click')
   await flushPromises()
   expect(invoiceService.getPaymentPlan).toHaveBeenCalledWith(8)
   const dialog = wrapper.get('[data-testid="payment-plan-dialog"]')
+  expect(dialog.text()).toContain('wordt er geen nieuwe PDF verstuurd')
   const count = dialog.get<HTMLInputElement>('input[inputmode="numeric"]')
   const amount = dialog.get<HTMLInputElement>('input[inputmode="decimal"]')
   const confirm = dialog.get('[data-testid="payment-plan-dialog-confirm"]')
@@ -123,6 +127,31 @@ it('calculates both fields and saves the payment plan on a sent unpaid invoice',
     terms: null,
   })
   expect(wrapper.get('[role="status"]').text()).toContain('betalingsregeling is opgeslagen')
+  wrapper.unmount()
+})
+
+it('applies the patient name and payment status before loading the first page', async () => {
+  vi.mocked(invoiceService.getOverview).mockResolvedValue(pageOf([]))
+  const wrapper = mount(InvoiceView)
+  await flushPromises()
+  await wrapper.get('button[aria-pressed="false"]').trigger('click')
+  await flushPromises()
+
+  await wrapper.get('#invoice-patient-search').setValue(' Jan Jansen ')
+  await wrapper.get('#invoice-status-filter').trigger('click')
+  const option = wrapper.findAll('[role="option"]').find((item) => item.text() === 'Betaald')
+  if (!option) throw new Error('Expected the paid invoice filter.')
+  await option.trigger('click')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+
+  expect(invoiceService.getOverview).toHaveBeenLastCalledWith({
+    page: 1,
+    sent: true,
+    search: 'Jan Jansen',
+    status: 'Paid',
+  })
+  expect(wrapper.text()).toContain('Geen patiëntnota’s met deze filters.')
   wrapper.unmount()
 })
 

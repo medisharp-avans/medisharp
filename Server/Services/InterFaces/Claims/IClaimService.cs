@@ -63,20 +63,6 @@ namespace Server.Services.Interfaces.Claims
         /// <summary>Prepares an unsent patient invoice for a confirmed, non-correctable zero reimbursement.</summary>
         Task PreparePatientInvoiceForRejectedLineAsync(int claimLineId, decimal? confirmedAmount = null);
 
-        /// <summary>
-        /// Puts a fulfilled appointment on a claim as a new claim line: on the open claim of the patient
-        /// when there is one, otherwise on a new claim. Patient, policy number and amount are read from
-        /// the appointment itself, never supplied by the caller.
-        /// </summary>
-        /// <param name="appointmentId">The fulfilled appointment.</param>
-        /// <returns>The claim that now contains the line.</returns>
-        /// <exception cref="KeyNotFoundException">The appointment does not exist.</exception>
-        /// <exception cref="AppointmentAlreadyClaimedException">The appointment already has a claim line.</exception>
-        /// <exception cref="InvalidOperationException">
-        /// The appointment is not fulfilled, or has no referral with a treatment price to claim.
-        /// </exception>
-        Task<Claim> AddClaimLineAsync(int appointmentId);
-
         /// <summary>Routes a completed appointment to the insurer claim or prepares an uninsured patient's draft invoice.</summary>
         Task PrepareBillingForCompletedAppointmentAsync(int appointmentId);
 

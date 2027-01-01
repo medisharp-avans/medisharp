@@ -2,7 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using Server.Extensions;
-using Server.Services.Claims;
+using Server.Services.Interfaces.Claims;
 
 namespace Server.Controllers
 {
@@ -11,19 +11,25 @@ namespace Server.Controllers
     [RequiresFeature(Feature.PatientInvoicing)]
     [Authorize(Roles = nameof(UserRole.Administratiemedewerker))]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    public sealed class InvoiceController(InvoiceService service) : BaseApiController
+    public sealed class InvoiceController(IInvoiceService service) : BaseApiController
     {
         /// <summary>Lists the invoices that are ready for review or awaiting a delivery result.</summary>
         [HttpGet("drafts")]
         public async Task<ActionResult<PagedResult<InvoiceOverviewDTO>>> GetDrafts(
             [FromQuery] PagedQuery query, CancellationToken cancellationToken) =>
-            Ok(await service.GetOverviewAsync(query, sent: false, cancellationToken));
+            await Search(new InvoiceSearchRequestDTO { Page = query.Page, PageSize = query.PageSize }, cancellationToken);
 
         /// <summary>Lists patient invoices that have been sent.</summary>
         [HttpGet("sent")]
         public async Task<ActionResult<PagedResult<InvoiceOverviewDTO>>> GetSent(
             [FromQuery] PagedQuery query, CancellationToken cancellationToken) =>
-            Ok(await service.GetOverviewAsync(query, sent: true, cancellationToken));
+            await Search(new InvoiceSearchRequestDTO { Sent = true, Page = query.Page, PageSize = query.PageSize }, cancellationToken);
+
+        /// <summary>Searches draft or sent invoices. Filters are supplied in the request body.</summary>
+        [HttpPost("search")]
+        public async Task<ActionResult<PagedResult<InvoiceOverviewDTO>>> Search(
+            InvoiceSearchRequestDTO query, CancellationToken cancellationToken) =>
+            Ok(await service.GetOverviewAsync(query, cancellationToken));
 
         /// <summary>Reads the payment plan attached to an uninsured patient's invoice.</summary>
         [HttpGet("{id:int}/payment-plan")]

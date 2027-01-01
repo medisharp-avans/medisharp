@@ -77,6 +77,38 @@ public class PatientInvoiceDeliveryTests : DatabaseTestBase
     }
 
     [TestMethod]
+    public async Task SearchInvoices_FiltersByPatientAndPaymentStatusBeforePaging()
+    {
+        var paid = await InvoiceTestData.CreateAsync(DbContext, InvoiceStatus.Paid);
+        var open = await InvoiceTestData.CreateAsync(DbContext, InvoiceStatus.Open);
+        var draft = await CreateDraftAsync();
+        await using var api = await StartApiAsync();
+        using var admin = api.CreateClient(UserRole.Administratiemedewerker);
+
+        using var paidResponse = await admin.PostAsJsonAsync("/api/invoices/search",
+            new { sent = true, search = " Jan Jansen ", status = "Paid", page = 2, pageSize = 1 });
+        paidResponse.EnsureSuccessStatusCode();
+        var paidPage = (await paidResponse.Content.ReadFromJsonAsync<PagedResult<InvoiceOverviewDTO>>())!;
+        Assert.AreEqual(1, paidPage.Page);
+        Assert.AreEqual(1, paidPage.TotalCount);
+        Assert.AreEqual(paid, paidPage.Items.Single().Id);
+
+        using var openResponse = await admin.PostAsJsonAsync("/api/invoices/search",
+            new { sent = true, search = "Jansen", status = "Open" });
+        openResponse.EnsureSuccessStatusCode();
+        Assert.AreEqual(open, (await openResponse.Content.ReadFromJsonAsync<PagedResult<InvoiceOverviewDTO>>())!.Items.Single().Id);
+
+        using var noMatch = await admin.PostAsJsonAsync("/api/invoices/search",
+            new { sent = true, search = "Onbekende Testpatiënt", status = "Open" });
+        noMatch.EnsureSuccessStatusCode();
+        Assert.IsEmpty((await noMatch.Content.ReadFromJsonAsync<PagedResult<InvoiceOverviewDTO>>())!.Items);
+
+        using var draftsResponse = await admin.PostAsJsonAsync("/api/invoices/search", new { search = "Jan Jansen" });
+        draftsResponse.EnsureSuccessStatusCode();
+        Assert.AreEqual(draft, (await draftsResponse.Content.ReadFromJsonAsync<PagedResult<InvoiceOverviewDTO>>())!.Items.Single().Id);
+    }
+
+    [TestMethod]
     [DataRow(8, 3, "08-02-2027", "08-03-2027", "08-04-2027", "50,00")]
     [DataRow(31, 3, "28-02-2027", "31-03-2027", "30-04-2027", "50,00")]
     [DataRow(8, 50, "08-02-2027", "08-03-2027", "08-03-2031", "3,00")]

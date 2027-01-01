@@ -4,21 +4,24 @@ using Microsoft.EntityFrameworkCore;
 using Server.Exceptions;
 using Server.Repositories.Interfaces.Claims;
 using Server.Services.Interfaces;
+using Server.Services.Interfaces.Claims;
 using Server.Utils;
 
 namespace Server.Services.Claims;
 
 /// <summary>Lets the administration manage patient invoices and confirm delivery of drafts.</summary>
-public sealed class InvoiceService(IInvoiceRepository repository, IEmailService email, TimeProvider clock)
+public sealed class InvoiceService(IInvoiceRepository repository, IEmailService email, TimeProvider clock) : IInvoiceService
 {
     private const int PaymentTermDays = 30;
     private const string Subject = "Uw nota van De Zachte Heelmeesters";
     private const string Body = "Geachte heer/mevrouw,\n\nIn de bijlage vindt u uw nota.\n\nMet vriendelijke groet,\nDe Zachte Heelmeesters";
 
+    /// <inheritdoc />
     public Task<PagedResult<InvoiceOverviewDTO>> GetOverviewAsync(
-        PagedQuery query, bool sent, CancellationToken cancellationToken) =>
-        repository.GetOverviewAsync(query, sent, cancellationToken);
+        InvoiceSearchRequestDTO query, CancellationToken cancellationToken) =>
+        repository.GetOverviewAsync(query, cancellationToken);
 
+    /// <inheritdoc />
     public async Task<PaymentPlanDTO?> GetPaymentPlanAsync(int id, CancellationToken cancellationToken)
     {
         var invoice = await repository.GetWithPaymentPlanAsync(id, cancellationToken)
@@ -30,6 +33,7 @@ public sealed class InvoiceService(IInvoiceRepository repository, IEmailService 
             : null;
     }
 
+    /// <inheritdoc />
     public Task SavePaymentPlanAsync(int id, SavePaymentPlanRequestDTO request, CancellationToken cancellationToken)
     {
         var startDate = request.StartDate ?? throw new ArgumentException("Vul de startdatum in.");
@@ -62,6 +66,7 @@ public sealed class InvoiceService(IInvoiceRepository repository, IEmailService 
             throw new InvalidOperationException("Een betalingsregeling is beschikbaar bij een nota voor een onverzekerde patiënt.");
     }
 
+    /// <inheritdoc />
     public async Task SendAsync(int id, string confirmedEmail, CancellationToken cancellationToken)
     {
         var invoice = await repository.GetForSendingAsync(id, cancellationToken)

@@ -1,28 +1,10 @@
 import api from '@/services/api'
+import type { InvoiceOverview, InvoiceSearch, PaymentPlan } from '@/types/invoice'
 import type { PagedResult } from '@/types/pagination'
 
-export interface InvoiceOverview {
-  id: number
-  patientName: string
-  recipientEmail: string | null
-  reason: 'NoInsurer' | 'LateCancellation' | 'NotReimbursed'
-  status: 'Draft' | 'Sending' | 'Open' | 'Paid' | 'SentToCollection' | 'WrittenOff'
-  amount: number
-  invoiceNumber: string | null
-  hasPaymentPlan: boolean
-}
-
-export interface PaymentPlan {
-  numberOfInstallments: number
-  installmentAmount: number
-  startDate: string
-  terms: string | null
-}
-
 export const invoiceService = {
-  async getOverview(list: 'drafts' | 'sent', page: number): Promise<PagedResult<InvoiceOverview>> {
-    const { data } = await api.get<PagedResult<InvoiceOverview>>(`invoices/${list}`, {
-      params: { page },
+  async getOverview(query: InvoiceSearch): Promise<PagedResult<InvoiceOverview>> {
+    const { data } = await api.post<PagedResult<InvoiceOverview>>('invoices/search', query, {
       skipErrorRedirect: true,
     })
     return data

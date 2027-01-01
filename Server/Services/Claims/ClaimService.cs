@@ -218,16 +218,13 @@ namespace Server.Services.Claims
             && rejectionReason is RejectionReason.PolicyCondition or RejectionReason.MaximumReached;
 
         /// <inheritdoc />
-        public async Task<Claim> AddClaimLineAsync(int appointmentId) =>
-            await AddClaimLineAsync(await GetCompletedAppointmentAsync(appointmentId));
-
-        /// <inheritdoc />
         public async Task PrepareBillingForCompletedAppointmentAsync(int appointmentId)
         {
             var appointment = await GetCompletedAppointmentAsync(appointmentId);
             if (appointment.HasInsurance || !configuration.IsFeatureEnabled(Feature.PatientInvoicing))
             {
-                await AddClaimLineAsync(appointment);
+                var (policyNumber, amount) = GetClaimableDetails(appointment);
+                await _repository.AddLineToOpenClaimAsync(appointment.PatientId, policyNumber, appointment.Id, amount);
                 return;
             }
 
@@ -282,12 +279,6 @@ namespace Server.Services.Claims
                 throw new InvalidOperationException("Afspraak is nog niet voltooid.");
 
             return appointment;
-        }
-
-        private Task<Claim> AddClaimLineAsync(ClaimableAppointment appointment)
-        {
-            var (policyNumber, amount) = GetClaimableDetails(appointment);
-            return _repository.AddLineToOpenClaimAsync(appointment.PatientId, policyNumber, appointment.Id, amount);
         }
 
         /// <inheritdoc />
