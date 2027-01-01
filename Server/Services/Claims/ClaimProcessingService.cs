@@ -92,7 +92,7 @@ namespace Server.Services.Claims
             }
 
             line.Status = reimbursed == 0m ? ClaimLineStatus.Rejected : ClaimLineStatus.PartiallyReimbursed;
-            line.RejectionReason = reason ?? RejectionReason.PolicyCondition;
+            line.RejectionReason = reason;
         }
 
         /// <summary>A claim is processed once the insurer answered all of its lines.</summary>

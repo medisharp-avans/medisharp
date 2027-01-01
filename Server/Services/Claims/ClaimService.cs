@@ -252,7 +252,8 @@ namespace Server.Services.Claims
         {
             if (!configuration.IsFeatureEnabled(Feature.PatientInvoicing) ||
                 line.Status != ClaimLineStatus.PartiallyReimbursed ||
-                line.ReimbursedAmount is not { } reimbursed)
+                line.ReimbursedAmount is not { } reimbursed ||
+                ClaimResubmissionRules.IsCorrectable(line.Status, line.RejectionReason, line.SubmissionCount))
                 return Task.CompletedTask;
 
             return StageDraftInvoiceAsync(line.AppointmentId, InvoiceReason.NotReimbursed,

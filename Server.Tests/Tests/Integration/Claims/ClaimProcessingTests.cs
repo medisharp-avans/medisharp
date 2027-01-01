@@ -226,17 +226,23 @@ namespace Server.Tests.Tests.Integration.Claims
         [TestMethod]
         [TestCategory("DEC-02")]
         [TestCategory("DEC-04")]
-        [DataRow(90, 60)]
-        [DataRow(150, 0)]
-        public async Task Resubmit_CorrectedPolicy_PreparesDraftOnlyForTheFinalDifference(int reimbursed, int expectedAmount)
+        [DataRow(0, 90, 60)]
+        [DataRow(0, 150, 0)]
+        [DataRow(45, 90, 60)]
+        [DataRow(45, 150, 0)]
+        public async Task Resubmit_CorrectedPolicy_PreparesDraftOnlyForTheFinalDifference(
+            int initiallyReimbursed, int reimbursed, int expectedAmount)
         {
             var cancellationToken = TestContext.CancellationToken;
             var claimId = await CreateReadyClaimAsync("POLIS-ONGELDIG", submittedAmount: 150m);
             await _claims.SubmitBatchAsync([claimId], _staff.UserId);
 
-            Assert.AreEqual(1, await _sut.ProcessAwaitingLinesAsync(cancellationToken));
+            var firstAnswer = ProcessorWithReimbursement(initiallyReimbursed, RejectionReason.InvalidPolicyNumber);
+            Assert.AreEqual(1, await firstAnswer.ProcessAwaitingLinesAsync(cancellationToken));
             var rejected = (await StoredClaimAsync(claimId)).ClaimLines.Single();
             Assert.AreEqual(RejectionReason.InvalidPolicyNumber, rejected.RejectionReason);
+            Assert.AreEqual((decimal)initiallyReimbursed, rejected.ReimbursedAmount);
+            Assert.IsTrue((await _claims.GetDetailsAsync(claimId))!.ClaimLines.Single().CanBeCorrected);
             Assert.IsEmpty(await FindInvoiceLinesAsync(rejected.AppointmentId));
 
             await _claims.ResubmitAsync(claimId, "ABC123456");
@@ -327,13 +333,15 @@ namespace Server.Tests.Tests.Integration.Claims
         [TestCategory("DEC-04")]
         [DataRow(RejectionReason.InvalidPolicyNumber)]
         [DataRow(RejectionReason.InvalidRequest)]
-        public async Task PreparePatientInvoice_WithAdministrativeRejection_DoesNotPrepareADraft(RejectionReason reason)
+        [DataRow(null)]
+        public async Task PreparePatientInvoice_WithoutEligibleRejectionReason_DoesNotPrepareADraft(RejectionReason? reason)
         {
             var claimId = await CreateReadyClaimAsync("ABC123456", submittedAmount: 150m);
             await _claims.SubmitBatchAsync([claimId], _staff.UserId);
             await ProcessorWithReimbursement(0m, reason).ProcessAwaitingLinesAsync(TestContext.CancellationToken);
             var rejected = (await StoredClaimAsync(claimId)).ClaimLines.Single();
             Assert.AreEqual(reason, rejected.RejectionReason);
+            Assert.IsFalse((await _claims.GetDetailsAsync(claimId))!.ClaimLines.Single().CanPreparePatientInvoice);
 
             await using var api = await StartInvoiceApiAsync();
             using var admin = api.CreateClient(UserRole.Administratiemedewerker, _staff.UserId);
