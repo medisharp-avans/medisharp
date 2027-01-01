@@ -67,6 +67,7 @@ namespace Server.Repositories.Claims
                             ReimbursedAmount = l.ReimbursedAmount,
                             Status = l.Status,
                             RejectionReasonCode = l.RejectionReason,
+                            HasPatientInvoice = _context.InvoiceLines.Any(invoiceLine => invoiceLine.AppointmentId == l.AppointmentId),
                             SubmissionCount = l.SubmissionCount,
                             SubmittedAt = l.SubmittedAt
                         })
@@ -247,8 +248,30 @@ namespace Server.Repositories.Claims
                 .FirstOrDefaultAsync();
 
         /// <inheritdoc />
+        public async Task StageDraftInvoiceAsync(Invoice invoice)
+        {
+            var appointmentId = invoice.InvoiceLines.Single().AppointmentId;
+            if (await _context.InvoiceLines.AnyAsync(line => line.AppointmentId == appointmentId))
+                return;
+
+            if (invoice.Reason != InvoiceReason.NotReimbursed && await IsAppointmentClaimedAsync(appointmentId))
+                throw new AppointmentAlreadyClaimedException(appointmentId);
+
+            _context.Invoices.Add(invoice);
+        }
+
+        /// <inheritdoc />
+        public Task<ClaimLine?> LockClaimLineForInvoicingAsync(int claimLineId) =>
+            _context.ClaimLines
+                .FromSqlInterpolated($"SELECT * FROM dbo.claim_lines WITH (UPDLOCK) WHERE id = {claimLineId}")
+                .SingleOrDefaultAsync();
+
+        /// <inheritdoc />
         public async Task<Claim> AddLineToOpenClaimAsync(int patientId, string policyNumber, int appointmentId, decimal amount)
         {
+            if (await _context.InvoiceLines.AnyAsync(line => line.AppointmentId == appointmentId))
+                throw new InvalidOperationException("Voor deze afspraak is al een patiëntnota aangemaakt.");
+
             for (var attempt = 1; ; attempt++)
             {
                 try

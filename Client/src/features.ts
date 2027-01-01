@@ -26,6 +26,7 @@ export const Feature = {
   AuditTrail: 'auditTrail',
   Claims: 'claims',
   ClaimsSubmit: 'claimsSubmit',
+  PatientInvoicing: 'patientInvoicing',
   UserManagement: 'userManagement',
   Prescriptions: 'prescriptions',
 } as const

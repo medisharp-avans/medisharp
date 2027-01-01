@@ -31,7 +31,8 @@ namespace Server.Tests.Tests.Unit.Claims
             _encryptionServiceMock = new Mock<IEncryptionService>();
             _sut = new ClaimProcessingService(_repositoryMock.Object, _insurerMock.Object, TimeProvider.System,
                 NullLogger<ClaimProcessingService>.Instance,
-                _encryptionServiceMock.Object);
+                _encryptionServiceMock.Object,
+                Mock.Of<IClaimService>());
 
             _encryptionServiceMock
                 .Setup(e => e.Decrypt(It.IsAny<string>(), It.IsAny<string>()))

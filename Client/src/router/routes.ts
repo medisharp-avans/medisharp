@@ -153,6 +153,17 @@ const routes: RouteRecordRaw[] = [
     },
   },
   {
+    path: '/notas',
+    name: 'Invoices',
+    component: () => import('@/views/invoices/InvoiceView.vue'),
+    meta: {
+      feature: 'patientInvoicing',
+      title: 'Patiëntnota’s',
+      requiresAuth: true,
+      roles: ['Administratiemedewerker'],
+    },
+  },
+  {
     path: '/gebruikers',
     name: 'Users',
     component: () => import('@/views/admin/UsersView.vue'),

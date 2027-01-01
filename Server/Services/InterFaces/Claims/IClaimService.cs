@@ -60,19 +60,17 @@ namespace Server.Services.Interfaces.Claims
         /// <exception cref="InvalidOperationException">The claim is not processed, or everything was reimbursed.</exception>
         Task HandleManuallyAsync(int claimId);
 
-        /// <summary>
-        /// Puts a fulfilled appointment on a claim as a new claim line: on the open claim of the patient
-        /// when there is one, otherwise on a new claim. Patient, policy number and amount are read from
-        /// the appointment itself, never supplied by the caller.
-        /// </summary>
-        /// <param name="appointmentId">The fulfilled appointment.</param>
-        /// <returns>The claim that now contains the line.</returns>
-        /// <exception cref="KeyNotFoundException">The appointment does not exist.</exception>
-        /// <exception cref="AppointmentAlreadyClaimedException">The appointment already has a claim line.</exception>
-        /// <exception cref="InvalidOperationException">
-        /// The appointment is not fulfilled, or has no referral with a treatment price to claim.
-        /// </exception>
-        Task<Claim> AddClaimLineAsync(int appointmentId);
+        /// <summary>Prepares an unsent patient invoice for a confirmed, non-correctable zero reimbursement.</summary>
+        Task PreparePatientInvoiceForRejectedLineAsync(int claimLineId, decimal? confirmedAmount = null);
+
+        /// <summary>Routes a completed appointment to the insurer claim or prepares an uninsured patient's draft invoice.</summary>
+        Task PrepareBillingForCompletedAppointmentAsync(int appointmentId);
+
+        /// <summary>Prepares a patient invoice for a confirmed late cancellation when patient invoicing is enabled.</summary>
+        Task PrepareInvoiceForLateCancellationAsync(Appointment appointment);
+
+        /// <summary>Stages a patient invoice for the unpaid part of a partially reimbursed claim line that cannot be resubmitted.</summary>
+        Task StageInvoiceForPartialReimbursementAsync(ClaimLine line);
 
         /// <summary>
         /// Updates the status of a claim when the requested status is part of the review workflow.

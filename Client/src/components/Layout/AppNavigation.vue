@@ -31,6 +31,7 @@ const navigationItems = [
     icon: ClipboardIcon,
   },
   { routeName: 'Claims', label: 'Declaraties', icon: Invoice01Icon },
+  { routeName: 'Invoices', label: 'Patiëntnota’s', icon: Invoice01Icon },
   { routeName: 'Users', label: 'Gebruikers', icon: UserSettings01Icon },
   { routeName: 'AuditTrail', label: 'Audit trail', icon: AuditIcon },
 ]

@@ -136,13 +136,24 @@ namespace Server.Services.Appointments
                     "Deze afspraak begint binnen 24 uur. Als u nu annuleert, komen de kosten van de afspraak voor uw eigen rekening. " +
                     "Bevestig de annulering om door te gaan.");
 
-            // "TeLaatGeannuleerd" is the label DEC-04 uses to send the bill to the patient instead of the insurer (AC-DEC-04_3).
             appointment.Status = isLate ? AppointmentStatus.TeLaatGeannuleerd : AppointmentStatus.Geannuleerd;
             appointment.IsLateCancellation = isLate;
             appointment.CancelledById = userId;
             appointment.CancelledAt = _timeProvider.GetUtcNow().UtcDateTime;
 
-            await repository.SaveChangesAsync();
+            if (isLate)
+            {
+                await repository.ExecuteInTransactionAsync(async () =>
+                {
+                    await repository.SaveChangesAsync();
+                    await claimService.PrepareInvoiceForLateCancellationAsync(appointment);
+                });
+            }
+            else
+            {
+                await repository.SaveChangesAsync();
+            }
+
             await notificationService.SendCancelledAsync(appointment);
 
             return new CancelAppointmentResultDTO(appointment.Id, appointment.Status.ToString(), isLate);
@@ -419,7 +430,7 @@ namespace Server.Services.Appointments
 
                 if (appointment.Status == AppointmentStatus.Voltooid)
                 {
-                    await claimService.AddClaimLineAsync(appointment.Id);
+                    await claimService.PrepareBillingForCompletedAppointmentAsync(appointment.Id);
                 }
             });
         }

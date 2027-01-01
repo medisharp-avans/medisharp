@@ -11,7 +11,7 @@ const props = withDefaults(
     type?: 'text' | 'email' | 'password' | 'tel' | 'search' | 'date' | 'url'
     hint?: string
     maxlength?: number
-    inputmode?: 'text' | 'numeric' | 'email' | 'tel'
+    inputmode?: 'text' | 'numeric' | 'decimal' | 'email' | 'tel'
     autocomplete?: string
     placeholder?: string
     required?: boolean

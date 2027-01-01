@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Server.Models.Claims;
 using Server.Repositories;
 using Server.Repositories.Claims;
@@ -38,7 +39,8 @@ namespace Server.Tests.Tests.Integration.Claims
         [TestInitialize]
         public async Task CreateSut()
         {
-            _sut = new ClaimService(new ClaimRepository(DbContext, TestEncryptionService.Instance), TestEncryptionService.Instance);
+            _sut = new ClaimService(new ClaimRepository(DbContext, TestEncryptionService.Instance),
+                TestEncryptionService.Instance, new ConfigurationBuilder().Build());
 
             // Base data: Jan Jansen, the cardiologist and the codes ABC123 (€ 100) and DER001 (€ 60).
             _patient = await DbContext.Patients.SingleAsync(p => p.Bsn == "111222333", TestContext.CancellationToken);

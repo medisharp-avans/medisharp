@@ -1,4 +1,5 @@
 using Moq;
+using Microsoft.Extensions.Configuration;
 using Server.Repositories.Interfaces.Claims;
 using Server.Services.Claims;
 
@@ -26,7 +27,7 @@ namespace Server.Tests.Tests.Unit.Claims
             _encryptionServiceMock = new Mock<IEncryptionService>();
             _encryptionServiceMock.Setup(e => e.Decrypt(It.IsAny<string>(), ClaimPurpose)).Returns((string v, string _) => v);
             _encryptionServiceMock.Setup(e => e.Encrypt(It.IsAny<string>(), ClaimPurpose)).Returns((string v, string _) => "enc:" + v);
-            _sut = new ClaimService(_repositoryMock.Object, _encryptionServiceMock.Object);
+            _sut = new ClaimService(_repositoryMock.Object, _encryptionServiceMock.Object, new ConfigurationManager());
         }
 
         private static ClaimLine Line(

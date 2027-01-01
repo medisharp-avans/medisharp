@@ -1,4 +1,6 @@
 using Moq;
+using Microsoft.Extensions.Configuration;
+using Server.Extensions;
 using Server.Repositories.Interfaces.Claims;
 using Server.Services.Claims;
 
@@ -21,6 +23,7 @@ namespace Server.Tests.Tests.Unit.Claims
 
         private Mock<IClaimRepository> _repositoryMock = null!;
         private Mock<IEncryptionService> _encryptionServiceMock = null!;
+        private ConfigurationManager _configuration = null!;
         private ClaimService _sut = null!;
 
         [TestInitialize]
@@ -33,7 +36,11 @@ namespace Server.Tests.Tests.Unit.Claims
                 .Setup(e => e.Decrypt(It.IsAny<string>(), "PatientPolicyNumbers"))
                 .Returns((string value, string purpose) => value);
 
-            _sut = new ClaimService(_repositoryMock.Object, _encryptionServiceMock.Object);
+            _configuration = new ConfigurationManager
+            {
+                [$"Features:{Feature.PatientInvoicing}"] = "true"
+            };
+            _sut = new ClaimService(_repositoryMock.Object, _encryptionServiceMock.Object, _configuration);
         }
 
         private static ClaimableAppointment Claimable(
@@ -131,26 +138,34 @@ namespace Server.Tests.Tests.Unit.Claims
         }
 
         [TestMethod]
-        public async Task AddClaimLineAsync_FulfilledAppointment_UsesPatientPolicyAndAmountFromTheAppointment()
+        public async Task PrepareBillingForCompletedAppointment_FulfilledAppointment_UsesPatientPolicyAndAmountFromTheAppointment()
         {
-            var claim = new Claim { Id = 5 };
             SetupAppointment(Claimable(encryptedPolicyNumber: "POLIS-XYZ", amount: 125.50m));
             _repositoryMock
                 .Setup(r => r.AddLineToOpenClaimAsync(PatientId, "POLIS-XYZ", AppointmentId, 125.50m))
-                .ReturnsAsync(claim);
+                .ReturnsAsync(new Claim());
 
-            var result = await _sut.AddClaimLineAsync(AppointmentId);
-
-            Assert.AreSame(claim, result);
+            await _sut.PrepareBillingForCompletedAppointmentAsync(AppointmentId);
             _repositoryMock.Verify(r => r.AddLineToOpenClaimAsync(PatientId, "POLIS-XYZ", AppointmentId, 125.50m), Times.Once);
         }
 
         [TestMethod]
-        public async Task AddClaimLineAsync_UnknownAppointment_ThrowsKeyNotFound()
+        public async Task PrepareBillingForCompletedAppointment_WithInsurance_AddsOnlyAnInsurerClaimLine()
+        {
+            SetupAppointment(Claimable());
+
+            await _sut.PrepareBillingForCompletedAppointmentAsync(AppointmentId);
+
+            _repositoryMock.Verify(r => r.AddLineToOpenClaimAsync(PatientId, "POLIS-TEST", AppointmentId, 80m), Times.Once);
+            _repositoryMock.Verify(r => r.StageDraftInvoiceAsync(It.IsAny<Invoice>()), Times.Never);
+        }
+
+        [TestMethod]
+        public async Task PrepareBillingForCompletedAppointment_UnknownAppointment_ThrowsKeyNotFound()
         {
             SetupAppointment(null);
 
-            await Assert.ThrowsExactlyAsync<KeyNotFoundException>(() => _sut.AddClaimLineAsync(AppointmentId));
+            await Assert.ThrowsExactlyAsync<KeyNotFoundException>(() => _sut.PrepareBillingForCompletedAppointmentAsync(AppointmentId));
 
             VerifyNothingWasClaimed();
         }
@@ -158,21 +173,22 @@ namespace Server.Tests.Tests.Unit.Claims
         [TestMethod]
         [DataRow(AppointmentStatus.Ingepland)]
         [DataRow(AppointmentStatus.Geannuleerd)]
-        public async Task AddClaimLineAsync_AppointmentNotFulfilled_ThrowsInvalidOperation(AppointmentStatus status)
+        public async Task PrepareBillingForCompletedAppointment_AppointmentNotFulfilled_ThrowsInvalidOperation(AppointmentStatus status)
         {
             SetupAppointment(Claimable(status: status));
 
-            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => _sut.AddClaimLineAsync(AppointmentId));
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => _sut.PrepareBillingForCompletedAppointmentAsync(AppointmentId));
 
             VerifyNothingWasClaimed();
         }
 
         [TestMethod]
-        public async Task AddClaimLineAsync_PatientWithoutInsurance_ThrowsInvalidOperation()
+        public async Task PrepareBillingForCompletedAppointment_WithoutInsuranceAndInvoicingDisabled_ThrowsInvalidOperation()
         {
+            _configuration[$"Features:{Feature.PatientInvoicing}"] = "false";
             SetupAppointment(Claimable(hasInsurance: false));
 
-            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => _sut.AddClaimLineAsync(AppointmentId));
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => _sut.PrepareBillingForCompletedAppointmentAsync(AppointmentId));
 
             VerifyNothingWasClaimed();
         }
@@ -181,21 +197,21 @@ namespace Server.Tests.Tests.Unit.Claims
         [DataRow(null)]
         [DataRow("")]
         [DataRow("   ")]
-        public async Task AddClaimLineAsync_MissingPolicyNumber_ThrowsInvalidOperation(string? policyNumber)
+        public async Task PrepareBillingForCompletedAppointment_MissingPolicyNumber_ThrowsInvalidOperation(string? policyNumber)
         {
             SetupAppointment(Claimable(encryptedPolicyNumber: policyNumber));
 
-            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => _sut.AddClaimLineAsync(AppointmentId));
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => _sut.PrepareBillingForCompletedAppointmentAsync(AppointmentId));
 
             VerifyNothingWasClaimed();
         }
 
         [TestMethod]
-        public async Task AddClaimLineAsync_NoReferralWithTreatment_ThrowsInvalidOperation()
+        public async Task PrepareBillingForCompletedAppointment_NoReferralWithTreatment_ThrowsInvalidOperation()
         {
             SetupAppointment(Claimable(amount: null));
 
-            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => _sut.AddClaimLineAsync(AppointmentId));
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => _sut.PrepareBillingForCompletedAppointmentAsync(AppointmentId));
 
             VerifyNothingWasClaimed();
         }
@@ -203,28 +219,28 @@ namespace Server.Tests.Tests.Unit.Claims
         [TestMethod]
         [DataRow(0)]
         [DataRow(-5)]
-        public async Task AddClaimLineAsync_NoPositiveCost_ThrowsInvalidOperation(int amount)
+        public async Task PrepareBillingForCompletedAppointment_NoPositiveCost_ThrowsInvalidOperation(int amount)
         {
             SetupAppointment(Claimable(amount: amount));
 
-            await Assert.ThrowsExactlyAsync<ArgumentException>(() => _sut.AddClaimLineAsync(AppointmentId));
+            await Assert.ThrowsExactlyAsync<ArgumentException>(() => _sut.PrepareBillingForCompletedAppointmentAsync(AppointmentId));
 
             VerifyNothingWasClaimed();
         }
 
         [TestMethod]
-        public async Task AddClaimLineAsync_AppointmentAlreadyClaimed_PassesTheExceptionOn()
+        public async Task PrepareBillingForCompletedAppointment_AppointmentAlreadyClaimed_PassesTheExceptionOn()
         {
             SetupAppointment(Claimable());
             _repositoryMock
                 .Setup(r => r.AddLineToOpenClaimAsync(PatientId, "POLIS-TEST", AppointmentId, 80m))
                 .ThrowsAsync(new AppointmentAlreadyClaimedException(AppointmentId));
 
-            await Assert.ThrowsExactlyAsync<AppointmentAlreadyClaimedException>(() => _sut.AddClaimLineAsync(AppointmentId));
+            await Assert.ThrowsExactlyAsync<AppointmentAlreadyClaimedException>(() => _sut.PrepareBillingForCompletedAppointmentAsync(AppointmentId));
         }
 
         [TestMethod]
-        public async Task AddClaimLineAsync_RepositoryFails_ThrowsException()
+        public async Task PrepareBillingForCompletedAppointment_RepositoryFails_ThrowsException()
         {
             SetupAppointment(Claimable());
 
@@ -237,7 +253,7 @@ namespace Server.Tests.Tests.Unit.Claims
                 .ThrowsAsync(new InvalidOperationException("Databasefout"));
 
             var exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(
-                () => _sut.AddClaimLineAsync(AppointmentId));
+                () => _sut.PrepareBillingForCompletedAppointmentAsync(AppointmentId));
 
             Assert.AreEqual("Databasefout", exception.Message);
         }

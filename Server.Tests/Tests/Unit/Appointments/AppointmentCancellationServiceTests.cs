@@ -64,6 +64,9 @@ namespace Server.Tests.Tests.Unit.Appointments
 
             _saved = false;
             _repositoryMock
+                .Setup(r => r.ExecuteInTransactionAsync(It.IsAny<Func<Task>>()))
+                .Returns((Func<Task> work) => work());
+            _repositoryMock
                 .Setup(r => r.SaveChangesAsync())
                 .Callback(() =>
                 {

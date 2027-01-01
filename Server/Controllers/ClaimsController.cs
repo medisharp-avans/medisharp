@@ -1,6 +1,7 @@
 ﻿using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.EntityFrameworkCore;
 using Server.Authorization;
 using Server.Extensions;
@@ -146,6 +147,23 @@ namespace Server.Controllers
         public async Task<ActionResult> HandleManually(int claimId)
         {
             await _service.HandleManuallyAsync(claimId);
+            return NoContent();
+        }
+
+        /// <summary>Prepares a patient invoice after the administration confirms a zero reimbursement.</summary>
+        /// <response code="204">The draft invoice is ready.</response>
+        /// <response code="404">The claim line does not exist or patient invoicing is disabled.</response>
+        /// <response code="409">The insurer's outcome is ineligible or the confirmed amount has changed.</response>
+        [RequiresFeature(Feature.PatientInvoicing)]
+        [HttpPost("lines/{claimLineId:int}/prepare-patient-invoice")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+        public async Task<ActionResult> PreparePatientInvoice(
+            int claimLineId,
+            [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] decimal? confirmedAmount)
+        {
+            await _service.PreparePatientInvoiceForRejectedLineAsync(claimLineId, confirmedAmount);
             return NoContent();
         }
 

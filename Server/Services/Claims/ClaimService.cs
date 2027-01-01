@@ -1,11 +1,15 @@
 ﻿using Server.Repositories.Interfaces;
 using Server.Repositories.Interfaces.Claims;
+using Server.Extensions;
 using Server.Services.Interfaces;
 using Server.Services.Interfaces.Claims;
 
 namespace Server.Services.Claims
 {
-    public class ClaimService(IClaimRepository _repository, IEncryptionService _encryptionService) : IClaimService
+    public class ClaimService(
+        IClaimRepository _repository,
+        IEncryptionService _encryptionService,
+        IConfiguration configuration) : IClaimService
     {
         private const string PatientPolicyNumberPurpose = "PatientPolicyNumbers";
         private const string ClaimPolicyNumberPurpose = "ClaimPolicyNumbers";
@@ -94,13 +98,15 @@ namespace Server.Services.Claims
             if (claim is null)
                 return null;
 
-            // The reason in plain text and the resubmit flags are decided here, so the client only shows them.
+            var patientInvoicingEnabled = configuration.IsFeatureEnabled(Feature.PatientInvoicing);
             var lines = claim.ClaimLines
                 .Select(line => line with
                 {
                     RejectionReason = ClaimResubmissionRules.ReasonText(line.RejectionReasonCode),
                     CanBeCorrected = claim.Status == ClaimStatus.Processed
-                        && ClaimResubmissionRules.IsCorrectable(line.Status, line.RejectionReasonCode, line.SubmissionCount)
+                        && ClaimResubmissionRules.IsCorrectable(line.Status, line.RejectionReasonCode, line.SubmissionCount),
+                    CanPreparePatientInvoice = patientInvoicingEnabled && !line.HasPatientInvoice
+                        && CanInvoiceZeroReimbursement(line.Status, line.ReimbursedAmount, line.SubmittedAmount, line.RejectionReasonCode)
                 })
                 .ToList();
 
@@ -191,15 +197,88 @@ namespace Server.Services.Claims
         }
 
         /// <inheritdoc />
-        public async Task<Claim> AddClaimLineAsync(int appointmentId)
+        public Task PreparePatientInvoiceForRejectedLineAsync(int claimLineId, decimal? confirmedAmount = null) =>
+            _repository.ExecuteInTransactionAsync(async () =>
+            {
+                var line = await _repository.LockClaimLineForInvoicingAsync(claimLineId)
+                    ?? throw new KeyNotFoundException("Deze declaratieregel bestaat niet.");
+
+                if (!CanInvoiceZeroReimbursement(line.Status, line.ReimbursedAmount, line.SubmittedAmount, line.RejectionReason))
+                    throw new InvalidOperationException("Voor deze declaratieregel kan geen patiëntnota worden klaargezet.");
+
+                if (confirmedAmount.HasValue && confirmedAmount.Value != line.SubmittedAmount)
+                    throw new InvalidOperationException("Het notabedrag is gewijzigd. Open de declaratie opnieuw en controleer het nieuwe bedrag.");
+
+                await StageDraftInvoiceAsync(line.AppointmentId, InvoiceReason.NotReimbursed, line.SubmittedAmount);
+            });
+
+        private static bool CanInvoiceZeroReimbursement(
+            ClaimLineStatus status, decimal? reimbursedAmount, decimal submittedAmount, RejectionReason? rejectionReason) =>
+            status == ClaimLineStatus.Rejected && reimbursedAmount == 0m && submittedAmount > 0m
+            && rejectionReason is RejectionReason.PolicyCondition or RejectionReason.MaximumReached;
+
+        /// <inheritdoc />
+        public async Task PrepareBillingForCompletedAppointmentAsync(int appointmentId)
         {
-            var claimingAppointment = await _repository.GetClaimableAppointmentAsync(appointmentId)
+            var appointment = await GetCompletedAppointmentAsync(appointmentId);
+            if (appointment.HasInsurance || !configuration.IsFeatureEnabled(Feature.PatientInvoicing))
+            {
+                var (policyNumber, amount) = GetClaimableDetails(appointment);
+                await _repository.AddLineToOpenClaimAsync(appointment.PatientId, policyNumber, appointment.Id, amount);
+                return;
+            }
+
+            await StageDraftInvoiceAsync(appointment.Id, InvoiceReason.NoInsurer, GetTreatmentAmount(appointment.Amount));
+        }
+
+        /// <inheritdoc />
+        public Task PrepareInvoiceForLateCancellationAsync(Appointment appointment)
+        {
+            if (!configuration.IsFeatureEnabled(Feature.PatientInvoicing))
+                return Task.CompletedTask;
+
+            if (appointment.Status != AppointmentStatus.TeLaatGeannuleerd)
+                throw new InvalidOperationException("Deze afspraak is niet te laat geannuleerd.");
+
+            return StageDraftInvoiceAsync(appointment.Id, InvoiceReason.LateCancellation,
+                GetTreatmentPrice(appointment.TreatmentCodeDetails?.Cost));
+        }
+
+        /// <inheritdoc />
+        public Task StageInvoiceForPartialReimbursementAsync(ClaimLine line)
+        {
+            if (!configuration.IsFeatureEnabled(Feature.PatientInvoicing) ||
+                line.Status != ClaimLineStatus.PartiallyReimbursed ||
+                line.ReimbursedAmount is not { } reimbursed ||
+                ClaimResubmissionRules.IsCorrectable(line.Status, line.RejectionReason, line.SubmissionCount))
+                return Task.CompletedTask;
+
+            return StageDraftInvoiceAsync(line.AppointmentId, InvoiceReason.NotReimbursed,
+                line.SubmittedAmount - reimbursed);
+        }
+
+        private Task StageDraftInvoiceAsync(int appointmentId, InvoiceReason reason, decimal amount) =>
+            _repository.StageDraftInvoiceAsync(new Invoice
+            {
+                Reason = reason,
+                Status = InvoiceStatus.Draft,
+                InvoiceDateTime = DateTime.UtcNow,
+                InvoiceLines = [new InvoiceLine
+                {
+                    AppointmentId = appointmentId,
+                    Amount = amount
+                }]
+            });
+
+        private async Task<ClaimableAppointment> GetCompletedAppointmentAsync(int appointmentId)
+        {
+            var appointment = await _repository.GetClaimableAppointmentAsync(appointmentId)
                 ?? throw new KeyNotFoundException("Afspraak waarvoor u een claim wilt maken bestaat niet.");
 
-            var (policyNumber, amount) = GetClaimableDetails(claimingAppointment);
+            if (appointment.Status != AppointmentStatus.Voltooid)
+                throw new InvalidOperationException("Afspraak is nog niet voltooid.");
 
-            return await _repository.AddLineToOpenClaimAsync(
-                claimingAppointment.PatientId, policyNumber, claimingAppointment.Id, amount);
+            return appointment;
         }
 
         /// <inheritdoc />
@@ -247,26 +326,32 @@ namespace Server.Services.Claims
         /// </summary>
         private (string PolicyNumber, decimal Amount) GetClaimableDetails(ClaimableAppointment appointment)
         {
-            if (appointment.Status != AppointmentStatus.Voltooid)
-                throw new InvalidOperationException("Afspraak is nog niet voltooid.");
-
             if (!appointment.HasInsurance)
                 throw new InvalidOperationException("De patiënt heeft geen verzekering.");
 
             if (string.IsNullOrWhiteSpace(appointment.EncryptedPolicyNumber))
                 throw new InvalidOperationException("De patiënt heeft geen polisnummer.");
 
-            if (appointment.Amount is not { } amount)
-                throw new InvalidOperationException("De afspraak heeft geen verwijzing met een behandeling en/of daarbijhorend behandelingsbedrag.");
-
-            if (amount <= 0)
-                throw new ArgumentException("De bijbehorende behandeling heeft geen positieve prijs.");
-
+            var amount = GetTreatmentAmount(appointment.Amount);
             var policyNumber = _encryptionService.Decrypt(
                 appointment.EncryptedPolicyNumber,
                 PatientPolicyNumberPurpose);
 
             return (policyNumber, amount);
+        }
+
+        private static decimal GetTreatmentPrice(decimal? treatmentPrice) =>
+            treatmentPrice ?? throw new InvalidOperationException(
+                "De afspraak heeft geen verwijzing met een behandeling en/of daarbijhorend behandelingsbedrag.");
+
+        private static decimal GetTreatmentAmount(decimal? treatmentPrice)
+        {
+            var amount = GetTreatmentPrice(treatmentPrice);
+
+            if (amount <= 0)
+                throw new ArgumentException("De bijbehorende behandeling heeft geen positieve prijs.");
+
+            return amount;
         }
 
         /// <summary>Throws when a claim may not be sent to the insurer (the rule itself is in ClaimSubmissionRules).</summary>
