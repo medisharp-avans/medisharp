@@ -13,6 +13,7 @@ vi.mock('@/services/claimService', () => ({
     updateAmount: vi.fn<(claimId: number, lineId: number, amount: number) => Promise<void>>(),
     resubmit: vi.fn<(claimId: number, policyNumber: string) => Promise<void>>(),
     handleManually: vi.fn<(claimId: number) => Promise<void>>(),
+    preparePatientInvoice: vi.fn<(lineId: number, confirmedAmount: number) => Promise<void>>(),
   },
 }))
 
@@ -40,6 +41,7 @@ const mockClaim: ClaimDetails = {
       status: ClaimLineStatus.Pending,
       rejectionReason: null,
       canBeCorrected: false,
+      canPreparePatientInvoice: false,
       submissionCount: 0,
       submittedAt: null,
     },
@@ -61,6 +63,40 @@ describe('ClaimDetailsDialog', () => {
   afterEach(() => {
     vi.clearAllMocks()
     document.body.innerHTML = ''
+  })
+
+  it('only prepares an eligible patient invoice after confirming the displayed amount', async () => {
+    const claim = structuredClone(mockClaim)
+    claim.status = ClaimStatus.Processed
+    const [line] = claim.claimLines
+    if (!line) throw new Error('Expected a claim line in the fixture.')
+    claim.claimLines.push({
+      ...line,
+      id: 102,
+      status: ClaimLineStatus.Rejected,
+      reimbursedAmount: 0,
+      rejectionReason: 'Polisvoorwaarde',
+      canPreparePatientInvoice: true,
+    })
+    vi.mocked(claimService.getClaimDetails).mockResolvedValue(claim)
+    vi.mocked(claimService.preparePatientInvoice).mockResolvedValue(undefined)
+    const wrapper = mount(ClaimDetailsDialog, { props: { claimId: 42 }, attachTo: document.body })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="claim-details-prepare-invoice-101"]').exists()).toBe(false)
+    const button = wrapper.get('[data-testid="claim-details-prepare-invoice-102"]')
+    await button.trigger('click')
+    expect(wrapper.get('[data-testid="claim-invoice-confirm"]').text()).toContain('150,00')
+    await wrapper.get('[data-testid="claim-invoice-confirm-cancel"]').trigger('click')
+    expect(claimService.preparePatientInvoice).not.toHaveBeenCalled()
+
+    await button.trigger('click')
+    await wrapper.get('[data-testid="claim-invoice-confirm-confirm"]').trigger('click')
+    await flushPromises()
+    expect(claimService.preparePatientInvoice).toHaveBeenCalledExactlyOnceWith(102, 150)
+    expect(wrapper.find('[data-testid="claim-details-prepare-invoice-102"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Conceptnota staat klaar bij Patiëntnota’s.')
+    wrapper.unmount()
   })
 
   it('opens native dialog with showModal and closes on Escape', async () => {

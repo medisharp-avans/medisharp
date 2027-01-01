@@ -206,6 +206,7 @@ export interface ClaimLineDetails {
   rejectionReason: string | null
   /** This line is sent again after the policy number is corrected. */
   canBeCorrected: boolean
+  canPreparePatientInvoice: boolean
   submissionCount: number
   submittedAt: string | null
 }

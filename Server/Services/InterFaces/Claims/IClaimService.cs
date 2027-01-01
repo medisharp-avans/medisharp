@@ -61,7 +61,7 @@ namespace Server.Services.Interfaces.Claims
         Task HandleManuallyAsync(int claimId);
 
         /// <summary>Prepares an unsent patient invoice for a confirmed, non-correctable zero reimbursement.</summary>
-        Task PreparePatientInvoiceForRejectedLineAsync(int claimLineId);
+        Task PreparePatientInvoiceForRejectedLineAsync(int claimLineId, decimal? confirmedAmount = null);
 
         /// <summary>
         /// Puts a fulfilled appointment on a claim as a new claim line: on the open claim of the patient

@@ -67,6 +67,7 @@ namespace Server.Repositories.Claims
                             ReimbursedAmount = l.ReimbursedAmount,
                             Status = l.Status,
                             RejectionReasonCode = l.RejectionReason,
+                            HasPatientInvoice = _context.InvoiceLines.Any(invoiceLine => invoiceLine.AppointmentId == l.AppointmentId),
                             SubmissionCount = l.SubmissionCount,
                             SubmittedAt = l.SubmittedAt
                         })

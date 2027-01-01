@@ -1,6 +1,7 @@
 ﻿using Server.Models.Claims;
 using Microsoft.EntityFrameworkCore;
 using System.Net;
+using System.Net.Http.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -299,8 +300,15 @@ namespace Server.Tests.Tests.Integration.Claims
 
             await using var api = await StartInvoiceApiAsync();
             using var admin = api.CreateClient(UserRole.Administratiemedewerker, _staff.UserId);
+            Assert.IsTrue((await _claims.GetDetailsAsync(claimId))!.ClaimLines.Single().CanPreparePatientInvoice);
+
+            var url = $"/api/claims/lines/{rejected.Id}/prepare-patient-invoice";
+            using var stale = await admin.PostAsJsonAsync(url, 149m, cancellationToken);
+            Assert.AreEqual(HttpStatusCode.Conflict, stale.StatusCode);
+            Assert.IsEmpty(await FindInvoiceLinesAsync(rejected.AppointmentId));
+
             var responses = await Task.WhenAll(
-                PreparePatientInvoiceAsync(admin, rejected.Id), PreparePatientInvoiceAsync(admin, rejected.Id));
+                admin.PostAsJsonAsync(url, 150m, cancellationToken), admin.PostAsJsonAsync(url, 150m, cancellationToken));
             using var first = responses[0];
             using var second = responses[1];
             Assert.IsTrue(first.IsSuccessStatusCode || second.IsSuccessStatusCode,
@@ -311,6 +319,7 @@ namespace Server.Tests.Tests.Integration.Claims
             Assert.AreEqual(InvoiceStatus.Draft, line.Invoice.Status);
             Assert.AreEqual(InvoiceReason.NotReimbursed, line.Invoice.Reason);
             Assert.IsFalse(await DbContext.EmailMessages.AnyAsync(message => message.InvoiceId == line.InvoiceId, cancellationToken));
+            Assert.IsFalse((await _claims.GetDetailsAsync(claimId))!.ClaimLines.Single().CanPreparePatientInvoice);
         }
 
         [TestMethod]

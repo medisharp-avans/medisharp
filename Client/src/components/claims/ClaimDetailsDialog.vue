@@ -10,9 +10,11 @@ import {
   claimLineStatusLabels,
   claimLineStatusClasses,
   type ClaimDetails,
+  type ClaimLineDetails,
 } from '@/types/claim'
 import BaseButton from '../elements/BaseButton.vue'
 import BaseInput from '../elements/BaseInput.vue'
+import ConfirmDialog from '../elements/ConfirmDialog.vue'
 import ClaimStatusBadge from '@/components/claims/ClaimStatusBadge.vue'
 import { formatAmount } from '@/utils/numberformat'
 import { HugeiconsIcon } from '@hugeicons/vue'
@@ -70,6 +72,37 @@ const updatingAmount = ref(false)
 
 const editingAmountLineId = ref<number | null>(null)
 const editedAmount = ref<number | null>(null)
+const invoiceLine = ref<ClaimLineDetails | null>(null)
+const preparingInvoice = ref(false)
+const invoiceError = ref('')
+const preparedInvoiceLineIds = ref(new Set<number>())
+
+function openInvoiceConfirmation(line: ClaimLineDetails) {
+  invoiceError.value = ''
+  invoiceLine.value = line
+}
+
+async function preparePatientInvoice() {
+  const line = invoiceLine.value
+  if (!line || preparingInvoice.value) return
+
+  preparingInvoice.value = true
+  invoiceError.value = ''
+  try {
+    await claimService.preparePatientInvoice(line.id, line.submittedAmount)
+  } catch (error) {
+    invoiceError.value = messageOf(error)
+    return
+  } finally {
+    preparingInvoice.value = false
+  }
+
+  preparedInvoiceLineIds.value.add(line.id)
+  invoiceLine.value = null
+  await nextTick()
+  await nextTick()
+  closeButtonRef.value?.focus()
+}
 
 const nextStatus = computed<ClaimStatus | null>(() => {
   if (claim.value?.status === ClaimStatus.ToReview) {
@@ -581,6 +614,23 @@ onBeforeUnmount(() => {
                       >
                         {{ line.rejectionReason }}
                       </p>
+                      <p
+                        v-if="preparedInvoiceLineIds.has(line.id)"
+                        role="status"
+                        class="mt-2 text-sm text-green-800"
+                      >
+                        Conceptnota staat klaar bij Patiëntnota’s.
+                      </p>
+                      <BaseButton
+                        v-else-if="line.canPreparePatientInvoice"
+                        variant="secondary"
+                        class="mt-2"
+                        :disabled="updatingAmount || resubmitting || handlingManually"
+                        :data-testid="`claim-details-prepare-invoice-${line.id}`"
+                        @click="openInvoiceConfirmation(line)"
+                      >
+                        Patiëntnota klaarzetten
+                      </BaseButton>
                     </td>
                   </tr>
                 </tbody>
@@ -670,4 +720,22 @@ onBeforeUnmount(() => {
       </footer>
     </div>
   </dialog>
+
+  <ConfirmDialog
+    :open="invoiceLine !== null"
+    title="Patiëntnota klaarzetten"
+    confirm-label="Bedrag bevestigen"
+    cancel-label="Annuleren"
+    :loading="preparingInvoice"
+    testid="claim-invoice-confirm"
+    @confirm="preparePatientInvoice"
+    @cancel="invoiceLine = null"
+  >
+    <p v-if="invoiceLine">
+      Zet een conceptnota van <strong>{{ formatAmount(invoiceLine.submittedAmount) }}</strong> klaar
+      voor {{ invoiceLine.treatmentDescription }}. Je kunt de nota daarna versturen vanuit
+      Patiëntnota’s.
+    </p>
+    <p v-if="invoiceError" role="alert" class="text-red-700">{{ invoiceError }}</p>
+  </ConfirmDialog>
 </template>

@@ -98,13 +98,15 @@ namespace Server.Services.Claims
             if (claim is null)
                 return null;
 
-            // The reason in plain text and the resubmit flags are decided here, so the client only shows them.
+            var patientInvoicingEnabled = configuration.IsFeatureEnabled(Feature.PatientInvoicing);
             var lines = claim.ClaimLines
                 .Select(line => line with
                 {
                     RejectionReason = ClaimResubmissionRules.ReasonText(line.RejectionReasonCode),
                     CanBeCorrected = claim.Status == ClaimStatus.Processed
-                        && ClaimResubmissionRules.IsCorrectable(line.Status, line.RejectionReasonCode, line.SubmissionCount)
+                        && ClaimResubmissionRules.IsCorrectable(line.Status, line.RejectionReasonCode, line.SubmissionCount),
+                    CanPreparePatientInvoice = patientInvoicingEnabled && !line.HasPatientInvoice
+                        && CanInvoiceZeroReimbursement(line.Status, line.ReimbursedAmount, line.SubmittedAmount, line.RejectionReasonCode)
                 })
                 .ToList();
 
@@ -195,18 +197,25 @@ namespace Server.Services.Claims
         }
 
         /// <inheritdoc />
-        public Task PreparePatientInvoiceForRejectedLineAsync(int claimLineId) =>
+        public Task PreparePatientInvoiceForRejectedLineAsync(int claimLineId, decimal? confirmedAmount = null) =>
             _repository.ExecuteInTransactionAsync(async () =>
             {
                 var line = await _repository.LockClaimLineForInvoicingAsync(claimLineId)
                     ?? throw new KeyNotFoundException("Deze declaratieregel bestaat niet.");
 
-                if (line.Status != ClaimLineStatus.Rejected || line.ReimbursedAmount != 0m || line.SubmittedAmount <= 0m ||
-                    line.RejectionReason is not (RejectionReason.PolicyCondition or RejectionReason.MaximumReached))
+                if (!CanInvoiceZeroReimbursement(line.Status, line.ReimbursedAmount, line.SubmittedAmount, line.RejectionReason))
                     throw new InvalidOperationException("Voor deze declaratieregel kan geen patiëntnota worden klaargezet.");
+
+                if (confirmedAmount.HasValue && confirmedAmount.Value != line.SubmittedAmount)
+                    throw new InvalidOperationException("Het notabedrag is gewijzigd. Open de declaratie opnieuw en controleer het nieuwe bedrag.");
 
                 await StageDraftInvoiceAsync(line.AppointmentId, InvoiceReason.NotReimbursed, line.SubmittedAmount);
             });
+
+        private static bool CanInvoiceZeroReimbursement(
+            ClaimLineStatus status, decimal? reimbursedAmount, decimal submittedAmount, RejectionReason? rejectionReason) =>
+            status == ClaimLineStatus.Rejected && reimbursedAmount == 0m && submittedAmount > 0m
+            && rejectionReason is RejectionReason.PolicyCondition or RejectionReason.MaximumReached;
 
         /// <inheritdoc />
         public async Task<Claim> AddClaimLineAsync(int appointmentId) =>

@@ -67,6 +67,12 @@ export const claimService = {
     await api.post(`Claims/${claimId}/handle-manually`, undefined, { skipErrorRedirect: true })
   },
 
+  async preparePatientInvoice(claimLineId: number, confirmedAmount: number): Promise<void> {
+    await api.post(`Claims/lines/${claimLineId}/prepare-patient-invoice`, confirmedAmount, {
+      skipErrorRedirect: true,
+    })
+  },
+
   async updateClaimStatus(claimId: number, status: ClaimStatus): Promise<string> {
     const response = await api.put(`claims/${claimId}/status`, { status })
     return response.data
